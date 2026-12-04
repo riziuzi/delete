@@ -21,13 +21,22 @@ jobs:
           java-version: "17"
 
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          # This branch isn't the default one: without this the download cache is never saved and every build
+          # fetches everything again (and gets rate-limited).
+          cache-read-only: false
 
       - name: Build and run unit tests
         id: build
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease --stacktrace 2>&1 | tee build.log
+          # One retry if a download server refused us (429): that isn't a code error.
+          for try in 1 2; do
+            if ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease --stacktrace 2>&1 | tee build.log; then break; fi
+            if [ "$try" = 2 ] || ! grep -q "status code 429" build.log; then exit 1; fi
+            echo "Download refused (429), trying again in 60 s"; sleep 60
+          done
 
       - name: Show errors
         if: failure() && steps.build.outcome == 'failure'
