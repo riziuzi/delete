@@ -243,6 +243,7 @@ class DeskCheckService : Service(), LifecycleOwner {
         val before = DeskCheck.state(p)
         val d = DeskRules.after(before, seen, now, DeskRules.gapMs(Random.nextDouble()))
         DeskCheck.saveState(p, d.state)
+        com.riziuzi.utho.data.Changes.bump()
         val next = d.nextMs?.let { DeskCheck.clock(this, it) } ?: ""
         val store = Store.get(this)
         when (d.act) {
@@ -315,7 +316,7 @@ class DeskCheckService : Service(), LifecycleOwner {
             this,
             DeskCheck.Entry(
                 seenAt, "back",
-                if (countAway) lang.t("Back at the desk, timer on again", "Desk par wapas, timer phir chalu")
+                if (countAway) lang.t("Timer on again; time away not counted", "Timer phir chalu; bahar ka time count nahi")
                 else lang.t("You said you were studying", "Aapne kaha padh rahe the"),
             ),
         )

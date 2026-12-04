@@ -355,8 +355,9 @@ private fun AllowRow(title: String, sub: String, done: Boolean, tag: String, onO
 
 // ---------------------------------------------------------------- Study plan
 
-private const val DAY_FROM = 5 * 60
-private const val DAY_TO = 23 * 60
+// The day bar runs 6 AM to 10 PM so its five labels (6, 10, 2, 6, 10) sit exactly at 0, 25, 50, 75 and 100%.
+private const val DAY_FROM = 6 * 60
+private const val DAY_TO = 22 * 60
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -481,7 +482,7 @@ fun StudyPlanScreen(nav: Nav) {
     }
 }
 
-/** The day from 5 AM to 11 PM with the study blocks on it. */
+/** The day from 6 AM to 10 PM with the study blocks on it. */
 @Composable
 private fun DayBar(blocks: List<PlanBlock>) {
     val ctx = LocalContext.current

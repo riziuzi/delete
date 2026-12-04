@@ -52,6 +52,31 @@ fun StudyScreen(nav: Nav) {
     var editTiming by remember { mutableStateOf(false) }
 
     ScreenScaffold(title = tr("Study session", "Padhai session"), onBack = { nav.back() }) {
+        if (session == null && remember(tick) { prefs.deskAwaySince } >= 0) {
+            // The desk check stopped the timer: nobody at the desk twice.
+            val first = remember(tick) { prefs.deskFirstMissMs.takeIf { it > 0 } ?: prefs.deskAwaySince }
+            val at = clockOf(ctx, first)
+            CardBox(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.testTag("leftDeskCard")) {
+                Text(tr("Timer stopped · you left the desk", "Timer ruka · aap desk se uthe"), fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                Muted(
+                    tr(
+                        "No one at the desk at $at and after. Counted till $at. Sit down and it starts again at the next check.",
+                        "$at aur uske baad desk par koi nahi. $at tak count. Baith jaiye, agle check par phir shuru.",
+                    ),
+                )
+                BigButton(tr("Resume now", "Abhi shuru"), {
+                    runCatching { ctx.startService(Intent(ctx, com.riziuzi.utho.camera.DeskCheckService::class.java).setAction(com.riziuzi.utho.camera.DeskCheck.ACTION_RESUME)) }
+                }, Modifier.testTag("deskResume"))
+                SecondButton(tr("I was studying", "Main padh raha tha"), {
+                    runCatching { ctx.startService(Intent(ctx, com.riziuzi.utho.camera.DeskCheckService::class.java).setAction(com.riziuzi.utho.camera.DeskCheck.ACTION_WAS_STUDYING)) }
+                })
+            }
+            SmallTextButton(tr("Stop for now", "Abhi ke liye band")) {
+                com.riziuzi.utho.camera.DeskCheck.stop(ctx)
+                com.riziuzi.utho.data.Changes.bump()
+            }
+            return@ScreenScaffold
+        }
         if (session == null) {
             Muted(tr("No session is running.", "Abhi koi session nahi chal raha."))
             BigButton(tr("Start studying", "Padhai shuru karein"), { pickNew = true })

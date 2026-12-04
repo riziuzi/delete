@@ -104,6 +104,12 @@ class AutoTrackingTest {
         assertEquals(45 * MIN, r.notCountedMs)
     }
 
+    @Test fun underAMinuteIsNotListed() {
+        val now = at(day, 22, 0) + 20_000L
+        val s = StudySession(2, at(day, 22, 0), null, "Polity")
+        assertTrue(Review.day(listOf(s), from, to, now).rows.isEmpty())
+    }
+
     @Test fun topicAtFollowsNotes() {
         val s = StudySession(
             1, at(day, 9, 0), at(day, 11, 0), "Polity",

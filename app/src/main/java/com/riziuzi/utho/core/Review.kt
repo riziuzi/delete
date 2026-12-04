@@ -7,6 +7,8 @@ package com.riziuzi.utho.core
 object Review {
     enum class Kind { SURE, UNSURE, NOT_COUNTED }
 
+    const val MIN_ROW_MS = 60_000L
+
     /**
      * One line of the check. [ms] is the time it stands for (gaps already taken out).
      * UNSURE lines carry either [checkInMs] (a check-in still waiting inside a running session) or
@@ -95,7 +97,9 @@ object Review {
                 if (b > a) rows += Row(Kind.NOT_COUNTED, a, b, b - a, topicAt(s, g.startMs), s.id, s.source, gap = g)
             }
         }
-        return Day(rows.sortedWith(compareBy({ it.startMs }, { it.kind.ordinal })))
+        // Under a minute of sure or not-counted time is noise ("Polity · 0 min" right after Start).
+        val shown = rows.filter { it.kind == Kind.UNSURE || it.ms >= MIN_ROW_MS }
+        return Day(shown.sortedWith(compareBy({ it.startMs }, { it.kind.ordinal })))
     }
 
     /** The topic the session was on at [t]. */
