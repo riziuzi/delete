@@ -79,6 +79,7 @@ fun beginStudy(ctx: Context, subject: String) {
 }
 
 fun endStudy(ctx: Context) {
+    com.riziuzi.utho.data.PhoneUse.refresh(ctx)
     val store = Store.get(ctx)
     store.activeSession()?.let { s ->
         // You stopped it yourself, so you were there: a check-in still waiting is simply dropped.
@@ -89,6 +90,7 @@ fun endStudy(ctx: Context) {
     AlarmScheduler.cancelDeadline(ctx)
     Notifications.cancel(ctx, Notifications.ID_SESSION)
     Notifications.cancel(ctx, Notifications.ID_CHECKIN)
+    Notifications.cancel(ctx, Notifications.ID_AUTOSTART)
 }
 
 fun needsFullScreenPermission(ctx: Context): Boolean =
@@ -117,6 +119,7 @@ fun TodayScreen(nav: Nav) {
     val prefs = remember { Prefs(ctx) }
     val lang = LocalLang.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    RefreshPhoneUse()
     LaunchedEffect(Unit) {
         while (true) {
             delay(1000)

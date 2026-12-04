@@ -28,6 +28,7 @@ object Notifications {
     const val ID_MISSED = 48
     const val ID_PHOTO_TEST = 49
     const val ID_PHOTO_TEST_RESULT = 50
+    const val ID_AUTOSTART = 51
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)

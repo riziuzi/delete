@@ -81,6 +81,8 @@ object CheckIns {
         // Drop every unanswered placeholder after that point: no entry for these intervals.
         session.checkIns.filter { it.kind == CheckInKind.MISSED && it.timeMs >= endAt }.forEach { store.removeCheckIn(it.timeMs) }
         store.endSession(session.id, endAt)
+        // The stretch up to this check-in is "not sure": it can be confirmed in tonight's check.
+        if (timeMs > endAt) store.setUnanswered(session.id, timeMs)
         AlarmScheduler.cancelCheckIn(ctx)
         Notifications.cancel(ctx, Notifications.ID_SESSION)
         // It can still be answered (by voice or by typing) from the lock screen; that continues study.

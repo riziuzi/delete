@@ -70,6 +70,27 @@ class Prefs(context: Context) {
         get() = p.getString("theme", "system") ?: "system"
         set(v) = edit { putString("theme", v) }
 
+    // ---- auto tracking ----
+    /** Count phone use (another app open) during study as not studying. Needs Usage access. */
+    var trackPhoneUse: Boolean
+        get() = p.getBoolean("trackPhoneUse", true)
+        set(v) = edit { putBoolean("trackPhoneUse", v) }
+
+    /** Study plan blocks, as JSON: [{"s":420,"e":510,"t":"Economy"}, ...] (minutes of the day). */
+    var planJson: String
+        get() = p.getString("plan", "[]") ?: "[]"
+        set(v) = edit { putString("plan", v) }
+
+    /** After "Not studying", don't auto-start again before this time (end of that block). */
+    var planSkipUntil: Long
+        get() = p.getLong("planSkipUntil", 0L)
+        set(v) = edit { putLong("planSkipUntil", v) }
+
+        /** Start the timer by itself inside a plan block once the phone is put down. */
+    var planAutoStart: Boolean
+        get() = p.getBoolean("planAutoStart", false)
+        set(v) = edit { putBoolean("planAutoStart", v) }
+
     /** One of Accents.keys: "indigo", "teal", "plum", "rose", "ocean". */
     var accent: String
         get() = p.getString("accent", "indigo") ?: "indigo"

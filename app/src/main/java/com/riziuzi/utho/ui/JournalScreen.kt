@@ -66,6 +66,10 @@ fun JournalScreen(nav: Nav, date: LocalDate, inTab: Boolean = false) {
             Segmented(listOf(Lang.EN to "EN", Lang.HI to "Hinglish"), viewLang, { viewLang = it }, Modifier.width(150.dp).testTag("journalLang"))
         },
     ) {
+        RefreshPhoneUse()
+        // ---- sure / not sure / not counted, and the way into the night check
+        CheckDayCard(nav, date)
+
         // ---- the day in a few lines (notes are listed below, so they're left out here)
         val overview = JournalWriter.write(summary.copy(checkIns = emptyList(), checkInsAsked = 0), Summaries.zone, viewLang)
         CardBox(modifier = Modifier.testTag("daySummary")) {

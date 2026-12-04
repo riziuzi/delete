@@ -67,9 +67,103 @@ class Store private constructor(context: Context) {
     fun reopenSession(id: Long): StudySession? = change {
         val i = sessionsList.indexOfFirst { it.id == id }
         if (i < 0 || sessionsList.any { it.active }) return@change null
-        sessionsList[i] = sessionsList[i].copy(endMs = null)
+        sessionsList[i] = sessionsList[i].copy(endMs = null, unansweredMs = null)
         sessionsList[i]
     }
+
+    /** The check-in at [timeMs] got no answer and stopped this session: remember it so it can be confirmed at night. */
+    fun setUnanswered(sessionId: Long, timeMs: Long?) = change {
+        val i = sessionsList.indexOfFirst { it.id == sessionId }
+        if (i >= 0) sessionsList[i] = sessionsList[i].copy(unansweredMs = timeMs)
+    }
+
+    /**
+     * "Yes, I was studying" for the stretch a session lost to an unanswered check-in: the session ends at that
+     * check-in instead, with [text] as its answer, so the stretch counts.
+     */
+    fun confirmUnanswered(sessionId: Long, text: String) = change {
+        val i = sessionsList.indexOfFirst { it.id == sessionId }
+        val s = sessionsList.getOrNull(i) ?: return@change
+        val u = s.unansweredMs ?: return@change
+        if (s.active) return@change
+        sessionsList[i] = s.copy(
+            endMs = maxOf(s.endMs ?: u, u),
+            unansweredMs = null,
+            checkIns = s.checkIns + CheckIn(u, text, null, CheckInKind.SPOKEN),
+        )
+    }
+
+    /**
+     * "Count it after all" for a stretch the user had said wasn't study ("said-no"). Inside the session the gap just goes;
+     * after its end (a stretch lost to an unanswered check-in) the session ends at the gap's end with [text] as the answer.
+     */
+    fun countSaidNo(sessionId: Long, gapStart: Long, text: String) = change {
+        val i = sessionsList.indexOfFirst { it.id == sessionId }
+        val s = sessionsList.getOrNull(i) ?: return@change
+        val g = s.gaps.firstOrNull { it.startMs == gapStart && it.reason == "said-no" } ?: return@change
+        val rest = s.gaps - g
+        val end = s.endMs
+        sessionsList[i] = if (end != null && g.startMs >= end) {
+            s.copy(gaps = rest, endMs = g.endMs, checkIns = s.checkIns + CheckIn(g.endMs, text, null, CheckInKind.SPOKEN))
+        } else {
+            s.copy(gaps = rest)
+        }
+    }
+
+    /** "No, don't count it" for that stretch: it stays out and is listed as not counted. */
+    fun rejectUnanswered(sessionId: Long) = change {
+        val i = sessionsList.indexOfFirst { it.id == sessionId }
+        val s = sessionsList.getOrNull(i) ?: return@change
+        val u = s.unansweredMs ?: return@change
+        val from = s.endMs ?: return@change
+        sessionsList[i] = s.copy(unansweredMs = null, gaps = s.gaps + com.riziuzi.utho.core.Gap(from, u, "said-no"))
+    }
+
+    /** Replaces this session's gaps of [reason] with [gaps]. Saves (and notifies screens) only when something changed. */
+    fun setGaps(sessionId: Long, reason: String, fresh: List<com.riziuzi.utho.core.Gap>) {
+        // A gap the user already said was study stays counted when it is read again.
+        val old = synchronized(lock) { sessionsList.firstOrNull { it.id == sessionId }?.gaps?.filter { it.reason == reason } } ?: return
+        val gaps = fresh.map { g -> if (old.any { it.counted && it.startMs < g.endMs && g.startMs < it.endMs }) g.copy(counted = true) else g }
+        if (old == gaps) return
+        change {
+            val i = sessionsList.indexOfFirst { it.id == sessionId }
+            if (i >= 0) {
+                val s = sessionsList[i]
+                sessionsList[i] = s.copy(gaps = s.gaps.filter { it.reason != reason } + gaps)
+            }
+        }
+    }
+
+    fun addGap(sessionId: Long, gap: com.riziuzi.utho.core.Gap) = change {
+        val i = sessionsList.indexOfFirst { it.id == sessionId }
+        if (i >= 0) sessionsList[i] = sessionsList[i].let { it.copy(gaps = it.gaps + gap) }
+    }
+
+    /** Marks the gap that starts at [startMs] as study after all ([counted] = true) or not counted again. */
+    fun setGapCounted(sessionId: Long, startMs: Long, counted: Boolean) = change {
+        val i = sessionsList.indexOfFirst { it.id == sessionId }
+        if (i >= 0) sessionsList[i] = sessionsList[i].let { s ->
+            s.copy(gaps = s.gaps.map { if (it.startMs == startMs) it.copy(counted = counted) else it })
+        }
+    }
+
+    /** Removes a gap the user added ("said-no") so that time counts again. */
+    fun removeGap(sessionId: Long, startMs: Long, reason: String) = change {
+        val i = sessionsList.indexOfFirst { it.id == sessionId }
+        if (i >= 0) sessionsList[i] = sessionsList[i].let { s -> s.copy(gaps = s.gaps.filterNot { it.startMs == startMs && it.reason == reason }) }
+    }
+
+    /** An unanswered check-in confirmed later ("sab sahi", "Yes, count it"): it becomes an answer, so its stretch counts. */
+    fun confirmMissed(timeMs: Long, text: String) = updateCheckIn(timeMs) {
+        if (it.kind == CheckInKind.MISSED) it.copy(kind = CheckInKind.SPOKEN, text = text) else it
+    }
+
+    fun setSessionSource(sessionId: Long, source: String) = change {
+        val i = sessionsList.indexOfFirst { it.id == sessionId }
+        if (i >= 0) sessionsList[i] = sessionsList[i].copy(source = source)
+    }
+
+    fun deleteSession(sessionId: Long) = change { sessionsList.removeAll { it.id == sessionId } }
 
     fun addCheckIn(sessionId: Long, c: CheckIn) = change {
         val i = sessionsList.indexOfFirst { it.id == sessionId }
@@ -203,6 +297,11 @@ class Store private constructor(context: Context) {
                     put("end", s.endMs ?: JSONObject.NULL)
                     put("subject", s.subject)
                     put("checkIns", JSONArray().apply { s.checkIns.forEach { put(checkInJson(it)) } })
+                    put("gaps", JSONArray().apply {
+                        s.gaps.forEach { g -> put(JSONObject().put("s", g.startMs).put("e", g.endMs).put("r", g.reason).put("l", g.label).put("c", g.counted)) }
+                    })
+                    put("source", s.source)
+                    s.unansweredMs?.let { put("unanswered", it) }
                 })
             }
         })
@@ -265,6 +364,14 @@ class Store private constructor(context: Context) {
                         endMs = if (s.isNull("end")) null else s.getLong("end"),
                         subject = s.optString("subject", ""),
                         checkIns = checkIns,
+                        gaps = (s.optJSONArray("gaps") ?: JSONArray()).let { ga ->
+                            (0 until ga.length()).map { k ->
+                                val g = ga.getJSONObject(k)
+                                com.riziuzi.utho.core.Gap(g.getLong("s"), g.getLong("e"), g.optString("r", "phone"), g.optString("l", ""), g.optBoolean("c", false))
+                            }
+                        },
+                        source = s.optString("source", "manual"),
+                        unansweredMs = if (s.has("unanswered")) s.getLong("unanswered") else null,
                     )
                 }
             }

@@ -33,7 +33,45 @@ object Stats {
             }
         }
         if (end > from) out += Segment(from, end, current)
+        return subtractGaps(out, s.gaps)
+    }
+
+    /** Removes the parts of [segs] that fall inside any gap (phone in use, away from the desk). */
+    fun subtractGaps(segs: List<Segment>, gaps: List<Gap>): List<Segment> {
+        val sorted = gaps.filter { !it.counted }.sortedBy { it.startMs }
+        if (sorted.isEmpty()) return segs
+        val out = mutableListOf<Segment>()
+        for (seg in segs) {
+            var from = seg.startMs
+            for (g in sorted) {
+                if (g.endMs <= from || g.startMs >= seg.endMs) continue
+                if (g.startMs > from) out += Segment(from, g.startMs, seg.topic)
+                from = maxOf(from, g.endMs)
+                if (from >= seg.endMs) break
+            }
+            if (seg.endMs > from) out += Segment(from, seg.endMs, seg.topic)
+        }
         return out
+    }
+
+    /**
+     * Stretches that end in an unanswered check-in: not counted until confirmed ("not sure").
+     * Each runs from the last confirmed moment before the check-in to the check-in itself.
+     */
+    fun unsureStretches(s: StudySession, nowMs: Long): List<Segment> {
+        val end = s.endMs ?: nowMs
+        val out = mutableListOf<Segment>()
+        var current = s.subject
+        var from = s.startMs
+        for (c in s.checkIns.sortedBy { it.timeMs }) {
+            val t = c.timeMs.coerceIn(s.startMs, end)
+            when (c.kind) {
+                CheckInKind.SPOKEN -> { current = c.topic ?: current; from = t }
+                CheckInKind.SWITCH -> { current = c.topic ?: current; from = t }
+                CheckInKind.MISSED -> { if (t > from) out += Segment(from, t, current); from = maxOf(from, t) }
+            }
+        }
+        return subtractGaps(out, s.gaps)
     }
 
     /**

@@ -185,6 +185,43 @@ class ScreenTour {
         // ---- journal tab
         tag("tab-journal").performClick()
         shot("16-journal-tab")
+
+        // ---- the night check: a stretch lost to an unanswered check-in, and 4 minutes of Instagram
+        val now = System.currentTimeMillis()
+        val dayStart = com.riziuzi.utho.core.Stats.dayStart(java.time.LocalDate.now(), java.time.ZoneId.systemDefault())
+        val base = if (now - dayStart > 3 * 3600_000L) now - 3 * 3600_000L else dayStart + 60_000L
+        val demoId = 990_001L
+        com.riziuzi.utho.data.Store.get(ctx).addSessionForDemo(
+            com.riziuzi.utho.core.StudySession(
+                demoId, base, base + 40 * 60_000L, "Environment",
+                listOf(com.riziuzi.utho.core.CheckIn(base + 40 * 60_000L, "wetlands and ramsar sites", "Environment")),
+                gaps = listOf(com.riziuzi.utho.core.Gap(base + 10 * 60_000L, base + 14 * 60_000L, "phone", "Instagram")),
+                unansweredMs = base + 85 * 60_000L,
+            ),
+        )
+        rule.waitForIdle()
+        tag("checkDayCard").performScrollTo()
+        shot("16b-journal-check-card")
+        tag("checkDayCard").performClick()
+        shot("16c-night-check")
+        rule.onNodeWithText("got no answer", substring = true, useUnmergedTree = true).performClick()
+        shot("16d-what-utho-noticed", 1200)
+        tag("noticedYes").performClick()
+        rule.waitForIdle()
+        com.riziuzi.utho.data.Store.get(ctx).sessions.single { it.id == demoId }.let {
+            org.junit.Assert.assertNull("the not-sure stretch is confirmed", it.unansweredMs)
+            org.junit.Assert.assertEquals(base + 85 * 60_000L, it.endMs)
+        }
+        shot("16e-night-check-confirmed")
+        rule.onNodeWithText("Instagram was open", substring = true, useUnmergedTree = true).performClick()
+        shot("16f-gap-noticed", 800)
+        tag("noticedCount").performClick()
+        rule.waitForIdle()
+        org.junit.Assert.assertTrue(
+            "Instagram time counted after 'It was for study'",
+            com.riziuzi.utho.data.Store.get(ctx).sessions.single { it.id == demoId }.gaps.single().counted,
+        )
+        back()
         tag("tab-today").performClick()
 
         // ---- you, look and more options
@@ -196,6 +233,24 @@ class ScreenTour {
         shot("17c-look-teal")
         org.junit.Assert.assertEquals("teal", Prefs(ctx).accent)
         tag("accent-indigo").performClick()
+        back()
+        // Auto tracking and the study plan
+        tag("openTracking").performScrollTo().performClick()
+        shot("17d-tracking")
+        tag("openStudyPlan").performScrollTo().performClick()
+        shot("17e-plan-empty")
+        tag("addBlock").performScrollTo().performClick()
+        shot("17f-plan-new-block", 500)
+        tag("blockSave").performClick()
+        rule.waitForIdle()
+        org.junit.Assert.assertEquals(1, com.riziuzi.utho.data.Plan.blocks(ctx).size)
+        org.junit.Assert.assertTrue("the first block turns start-by-itself on", Prefs(ctx).planAutoStart)
+        shot("17g-plan")
+        // Keep the plan from starting a session in the middle of the tour.
+        com.riziuzi.utho.data.Plan.save(ctx, emptyList())
+        Prefs(ctx).planAutoStart = false
+        com.riziuzi.utho.alarm.AlarmScheduler.schedulePlan(ctx)
+        back()
         back()
         tag("openSettings").performScrollTo().performClick()
         shot("18-settings-top")
@@ -262,9 +317,15 @@ class ScreenTour {
         back()
         tag("tab-journal").performClick()
         shot("45-dark-journal-tab")
+        tag("checkDayCard").performScrollTo().performClick()
+        shot("45b-dark-night-check")
+        back()
         tag("tab-today").performClick()
         tag("avatar").performClick()
         shot("46-dark-you")
+        tag("openTracking").performScrollTo().performClick()
+        shot("46c-dark-tracking")
+        back()
         tag("openLook").performScrollTo().performClick()
         shot("46b-dark-look")
         back()

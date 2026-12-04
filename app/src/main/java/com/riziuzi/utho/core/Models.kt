@@ -28,12 +28,33 @@ data class CheckIn(
     val mood: Int? = null,
 )
 
+/**
+ * Time inside a session that is not counted as study. [reason]: "phone" (another app was open; [label] = app name),
+ * "away" (desk check saw nobody) or "said-no" (the user said they weren't studying then).
+ */
+data class Gap(
+    val startMs: Long,
+    val endMs: Long,
+    val reason: String,
+    val label: String = "",
+    /** The user said this time was study after all (e.g. "It was for study"): it is counted again. */
+    val counted: Boolean = false,
+)
+
 data class StudySession(
     val id: Long,
     val startMs: Long,
     val endMs: Long?,
     val subject: String,
     val checkIns: List<CheckIn> = emptyList(),
+    val gaps: List<Gap> = emptyList(),
+    /** How the session started: "manual", "plan" (study plan block) or "stand" (desk check on). */
+    val source: String = "manual",
+    /**
+     * Set when a check-in at this time got no answer and stopped the session (at [endMs], the last confirmed moment).
+     * The stretch from [endMs] to it is "not sure": not counted until confirmed at night.
+     */
+    val unansweredMs: Long? = null,
 ) {
     val active: Boolean get() = endMs == null
 }

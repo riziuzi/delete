@@ -184,6 +184,23 @@ fun ProfileScreen(nav: Nav, inTab: Boolean = false) {
             )
         }
 
+        // ---- hands-free: what Utho may use to count study time by itself
+        val resume = rememberResumeTick()
+        val (trackOn, trackAll) = remember(tick, resume) { trackingOnCount(ctx) }
+        val planBlocks = remember(tick) { com.riziuzi.utho.data.Plan.blocks(ctx) }
+        CardBox {
+            Box(Modifier.testTag("openTracking")) {
+                NavRow(tr("Auto tracking", "Auto tracking"), tr("$trackOn of $trackAll on", "$trackAll mein $trackOn on"), { nav.go(Route.Tracking) })
+            }
+            Divider()
+            NavRow(
+                tr("Study plan", "Study plan"),
+                if (planBlocks.isEmpty()) tr("Not set", "Set nahi")
+                else tr("${planBlocks.size} blocks", "${planBlocks.size} block"),
+                { nav.go(Route.StudyPlan) },
+            )
+        }
+
         CardBox {
             Box(Modifier.testTag("openLook")) {
                 NavRow(

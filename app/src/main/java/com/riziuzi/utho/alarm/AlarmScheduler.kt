@@ -20,6 +20,9 @@ object AlarmScheduler {
     const val EXTRA_TIME = "time"
     const val ACTION_STUDY_REMINDER = "com.riziuzi.utho.STUDY_REMINDER"
     const val ACTION_JOURNAL_REMINDER = "com.riziuzi.utho.JOURNAL_REMINDER"
+    /** A study plan block starts (or a re-check inside one): start the timer by itself if the phone is down. */
+    const val ACTION_PLAN = "com.riziuzi.utho.PLAN"
+    const val ACTION_PLAN_UNDO = "com.riziuzi.utho.PLAN_UNDO"
 
     private const val AWAKE_DELAY_MS = 5 * 60_000L
 
@@ -105,9 +108,23 @@ object AlarmScheduler {
         if (p.journalReminderOn) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMinuteOfDay(p.journalReminderMin), journal)
     }
 
+    /** Next study-plan alarm: [atMs] if given (a re-check), else the next block start. */
+    fun schedulePlan(ctx: Context, atMs: Long? = null) {
+        val pi = broadcast(ctx, ACTION_PLAN, 8)
+        am(ctx).cancel(pi)
+        val p = Prefs(ctx)
+        if (!p.planAutoStart) return
+        val at = atMs ?: com.riziuzi.utho.data.Plan.nextStartMs(com.riziuzi.utho.data.Plan.blocks(ctx), System.currentTimeMillis()) ?: return
+        // Not an alarm clock: it must not show the alarm icon or replace the morning alarm on the lock screen.
+        val m = am(ctx)
+        if (android.os.Build.VERSION.SDK_INT < 31 || m.canScheduleExactAlarms()) m.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        else m.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+    }
+
     fun rescheduleAll(ctx: Context) {
         scheduleWake(ctx)
         scheduleReminders(ctx)
+        schedulePlan(ctx)
         val next = Prefs(ctx).nextCheckInMs
         if (Store.get(ctx).activeSession() != null && next > System.currentTimeMillis()) {
             scheduleCheckIn(ctx, next)

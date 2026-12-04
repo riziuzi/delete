@@ -51,6 +51,9 @@ sealed interface Route {
     data object Learned : Route
     data object PopupSetup : Route
     data object Look : Route
+    data object Tracking : Route
+    data object StudyPlan : Route
+    data class NightReview(val epochDay: Long) : Route
 }
 
 enum class Tab { TODAY, JOURNAL, PROGRESS, YOU }
@@ -99,6 +102,7 @@ class MainActivity : ComponentActivity() {
         const val OPEN_STUDY = "study"
         const val OPEN_JOURNAL = "journal"
         const val OPEN_SETTINGS = "settings"
+        const val OPEN_REVIEW = "review"
     }
 }
 
@@ -119,6 +123,7 @@ fun AppRoot(open: MutableState<String?>) {
                 MainActivity.OPEN_STUDY -> if (nav.current != Route.Study) nav.go(Route.Study)
                 MainActivity.OPEN_JOURNAL -> nav.go(Route.Journal(LocalDate.now(Summaries.zone).toEpochDay()))
                 MainActivity.OPEN_SETTINGS -> if (nav.current != Route.Settings) nav.go(Route.Settings)
+                MainActivity.OPEN_REVIEW -> nav.go(Route.NightReview(LocalDate.now(Summaries.zone).toEpochDay()))
             }
         }
         open.value = null
@@ -139,6 +144,9 @@ fun AppRoot(open: MutableState<String?>) {
                 is Route.Journal -> JournalScreen(nav, LocalDate.ofEpochDay(r.epochDay))
                 Route.Profile -> ProfileScreen(nav)
                 Route.Look -> LookScreen(nav)
+                Route.Tracking -> TrackingScreen(nav)
+                Route.StudyPlan -> StudyPlanScreen(nav)
+                is Route.NightReview -> NightReviewScreen(nav, LocalDate.ofEpochDay(r.epochDay))
                 Route.Settings -> SettingsScreen(nav)
                 Route.Learned -> LearnedScreen(nav)
                 Route.PopupSetup -> PopupSetupScreen(nav)

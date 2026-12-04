@@ -36,7 +36,12 @@ class AlarmReceiver : BroadcastReceiver() {
                 )
                 Notifications.post(ctx, Notifications.ID_AWAKE, n)
             }
-            AlarmScheduler.ACTION_CHECK_IN -> CheckIns.start(ctx)
+            AlarmScheduler.ACTION_CHECK_IN -> {
+                com.riziuzi.utho.data.PhoneUse.refresh(ctx)
+                CheckIns.start(ctx)
+            }
+            AlarmScheduler.ACTION_PLAN -> AutoStart.onAlarm(ctx)
+            AlarmScheduler.ACTION_PLAN_UNDO -> AutoStart.undo(ctx)
             // The pop-up never opened (or was never answered): stop studying, no entry for this interval.
             AlarmScheduler.ACTION_CHECK_IN_DEADLINE -> CheckIns.noAnswer(ctx, intent.getLongExtra(AlarmScheduler.EXTRA_TIME, -1L))
             AlarmScheduler.ACTION_TEST_POPUP -> CheckIns.open(
@@ -59,7 +64,26 @@ class AlarmReceiver : BroadcastReceiver() {
             AlarmScheduler.ACTION_JOURNAL_REMINDER -> {
                 AlarmScheduler.scheduleReminders(ctx)
                 val today = LocalDate.now(Summaries.zone)
-                if (Store.get(ctx).note(today).mood == null && prefs.setupDone) {
+                com.riziuzi.utho.data.PhoneUse.refresh(ctx)
+                val review = com.riziuzi.utho.core.Review.day(
+                    Store.get(ctx).sessions,
+                    com.riziuzi.utho.core.Stats.dayStart(today, Summaries.zone),
+                    com.riziuzi.utho.core.Stats.dayEnd(today, Summaries.zone),
+                    System.currentTimeMillis(),
+                )
+                fun d(ms: Long) = com.riziuzi.utho.core.JournalWriter.duration(((ms + 30_000L) / 60_000L).toInt(), lang)
+                if (review.unsureMs > 0 && prefs.setupDone) {
+                    // Some time is "not sure": the night check comes first.
+                    Notifications.simple(
+                        ctx, Notifications.ID_JOURNAL,
+                        lang.t("Check today", "Aaj ka check"),
+                        lang.t(
+                            "Sure ${d(review.sureMs)}, not sure ${d(review.unsureMs)}. Tap to say if you were studying.",
+                            "Pakka ${d(review.sureMs)}, pakka nahi ${d(review.unsureMs)}. Tap karke bataiye padh rahe the ya nahi.",
+                        ),
+                        Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_REVIEW),
+                    )
+                } else if (Store.get(ctx).note(today).mood == null && prefs.setupDone) {
                     Notifications.simple(
                         ctx, Notifications.ID_JOURNAL,
                         lang.t("Your journal is ready", "Aapka journal taiyaar hai"),
