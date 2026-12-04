@@ -72,6 +72,8 @@ fun StudyScreen(nav: Nav) {
             }
         }
 
+        DeskCard(nav, session.id)
+
         val interval = remember(tick) { prefs.checkInEverySec }
         val span = JournalWriter.span(interval, lang)
         val listenSpan = JournalWriter.span(remember(tick) { prefs.listenSeconds }, lang)

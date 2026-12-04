@@ -70,12 +70,16 @@ import java.time.temporal.ChronoUnit
 
 /** Starts a study session: saves it, shows the timer notification, plans the first voice check-in. */
 fun beginStudy(ctx: Context, subject: String) {
+    // Desk checks belong to one session (a stopped one may still be looking for you): a new start ends them.
+    com.riziuzi.utho.camera.DeskCheck.stop(ctx)
     val s = Store.get(ctx).startSession(subject)
     // A "Study stopped" notice from before is out of date now, and so is answering it.
     Notifications.cancel(ctx, Notifications.ID_STUDY)
     com.riziuzi.utho.alarm.CheckIns.clearWaiting(ctx)
     Notifications.showSession(ctx, s)
     AlarmScheduler.scheduleNextCheckIn(ctx, s.startMs)
+    com.riziuzi.utho.alarm.Breaks.clear(ctx)
+    com.riziuzi.utho.alarm.FaceUpTip.schedule(ctx, s.startMs)
 }
 
 fun endStudy(ctx: Context) {
@@ -86,6 +90,8 @@ fun endStudy(ctx: Context) {
         s.checkIns.filter { it.kind == com.riziuzi.utho.core.CheckInKind.MISSED }.forEach { store.removeCheckIn(it.timeMs) }
         store.endSession(s.id)
     }
+    com.riziuzi.utho.camera.DeskCheck.stop(ctx)
+    com.riziuzi.utho.alarm.FaceUpTip.cancel(ctx)
     AlarmScheduler.cancelCheckIn(ctx)
     AlarmScheduler.cancelDeadline(ctx)
     Notifications.cancel(ctx, Notifications.ID_SESSION)
@@ -182,7 +188,13 @@ fun TodayScreen(nav: Nav) {
         // The one main action.
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primary)
-                .clickable { if (active != null) nav.go(Route.Study) else pickSubject = true }
+                .clickable {
+                    when {
+                        active != null -> nav.go(Route.Study)
+                        prefs.deskCheckOn -> nav.go(Route.StartPlace(null))
+                        else -> pickSubject = true
+                    }
+                }
                 .padding(20.dp)
                 .testTag("startStudy"),
             verticalAlignment = Alignment.CenterVertically,

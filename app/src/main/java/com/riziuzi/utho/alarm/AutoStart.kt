@@ -24,27 +24,45 @@ import java.time.format.DateTimeFormatter
 object AutoStart {
     private const val RECHECK_MS = 2 * 60_000L
 
-    fun onAlarm(ctx: Context, now: Long = System.currentTimeMillis()) {
+    /** [done] is called when finished (the motion reading takes a moment); the receiver waits for it. */
+    fun onAlarm(ctx: Context, now: Long = System.currentTimeMillis(), done: () -> Unit = {}) {
         val prefs = Prefs(ctx)
-        if (!prefs.planAutoStart) return
+        if (!prefs.planAutoStart) return done()
         val block = Plan.blockAt(Plan.blocks(ctx), now)
         val store = Store.get(ctx)
-        if (block != null && store.activeSession() == null && now >= prefs.planSkipUntil && prefs.setupDone) {
-            val screenOn = ctx.getSystemService(PowerManager::class.java)?.isInteractive == true
-            if (!screenOn) {
-                start(ctx, block, now)
-            } else {
-                val end = Plan.blockEndMs(block, now)
-                if (now + RECHECK_MS < end) {
-                    AlarmScheduler.schedulePlan(ctx, now + RECHECK_MS)
-                    return
+        if (block == null || store.activeSession() != null || now < prefs.planSkipUntil || !prefs.setupDone) {
+            AlarmScheduler.schedulePlan(ctx)
+            return done()
+        }
+        fun lookAgain() {
+            val end = Plan.blockEndMs(block, now)
+            if (now + RECHECK_MS < end) AlarmScheduler.schedulePlan(ctx, now + RECHECK_MS) else AlarmScheduler.schedulePlan(ctx)
+        }
+        val screenOn = ctx.getSystemService(PowerManager::class.java)?.isInteractive == true
+        if (screenOn) {
+            lookAgain()
+            return done()
+        }
+        if (!prefs.trackStill) {
+            start(ctx, block, now)
+            AlarmScheduler.schedulePlan(ctx)
+            return done()
+        }
+        // Screen off: is the phone lying still (face down or on a stand), not in a pocket or a bag?
+        com.riziuzi.utho.data.Motion.sample(ctx) { r ->
+            runCatching {
+                if (!r.ok || r.still) {
+                    start(ctx, block, now, faceDown = r.ok && r.faceDown)
+                    AlarmScheduler.schedulePlan(ctx)
+                } else {
+                    lookAgain()
                 }
             }
+            done()
         }
-        AlarmScheduler.schedulePlan(ctx)
     }
 
-    private fun start(ctx: Context, block: PlanBlock, now: Long) {
+    private fun start(ctx: Context, block: PlanBlock, now: Long, faceDown: Boolean = false) {
         val subject = block.subject.ifBlank { Prefs(ctx).subjects.firstOrNull() ?: "Study" }
         beginStudy(ctx, subject)
         val s = Store.get(ctx).activeSession() ?: return
@@ -63,8 +81,10 @@ object AutoStart {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         )
         val text = lang.t(
-            "The phone went down at $at, inside your $subject block (${clock(block.startMin)} to ${clock(block.endMin)}).",
-            "Phone $at par neeche rakha gaya, aapke $subject block (${clock(block.startMin)} se ${clock(block.endMin)}) mein.",
+            (if (faceDown) "The phone went face down at $at" else "The phone went still on your desk at $at") +
+                ", inside your $subject block (${clock(block.startMin)} to ${clock(block.endMin)}).",
+            (if (faceDown) "Phone $at par ulta rakha gaya" else "Phone $at par desk par ruk gaya") +
+                ", aapke $subject block (${clock(block.startMin)} se ${clock(block.endMin)}) mein.",
         )
         val n = NotificationCompat.Builder(ctx, Notifications.CH_SESSION)
             .setSmallIcon(android.R.drawable.ic_menu_recent_history)

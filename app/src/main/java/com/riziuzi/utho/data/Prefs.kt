@@ -86,10 +86,54 @@ class Prefs(context: Context) {
         get() = p.getLong("planSkipUntil", 0L)
         set(v) = edit { putLong("planSkipUntil", v) }
 
-        /** Start the timer by itself inside a plan block once the phone is put down. */
+    /** Start the timer by itself inside a plan block once the phone is put down. */
     var planAutoStart: Boolean
         get() = p.getBoolean("planAutoStart", false)
         set(v) = edit { putBoolean("planAutoStart", v) }
+
+    /** Auto-start only when the phone lies still (face down or on a stand), read from the motion sensor for a second. */
+    var trackStill: Boolean
+        get() = p.getBoolean("trackStill", true)
+        set(v) = edit { putBoolean("trackStill", v) }
+
+    /** Offer the desk check (phone on a stand, a few photos an hour) when starting study. */
+    var deskCheckOn: Boolean
+        get() = p.getBoolean("deskCheckOn", false)
+        set(v) = edit { putBoolean("deskCheckOn", v) }
+
+    // Desk check state while it runs (written by the desk check service; no screen refresh needed).
+    var deskSessionId: Long
+        get() = p.getLong("deskSession", -1L)
+        set(v) = p.edit().putLong("deskSession", v).apply()
+    var deskMisses: Int
+        get() = p.getInt("deskMisses", 0)
+        set(v) = p.edit().putInt("deskMisses", v).apply()
+    var deskFirstMissMs: Long
+        get() = p.getLong("deskFirstMiss", -1L)
+        set(v) = p.edit().putLong("deskFirstMiss", v).apply()
+    var deskAwaySince: Long
+        get() = p.getLong("deskAway", -1L)
+        set(v) = edit { putLong("deskAway", v) }
+    var deskNextMs: Long
+        get() = p.getLong("deskNext", 0L)
+        set(v) = p.edit().putLong("deskNext", v).apply()
+    /** Desk checks of the last days, as JSON: [{"t":..,"r":"yes","n":".."}]. */
+    var deskLogJson: String
+        get() = p.getString("deskLog", "[]") ?: "[]"
+        set(v) = edit { putString("deskLog", v) }
+
+    /** A break said in a check-in ("break 10 minute"): the subject to go back to, and when it ends. */
+    var breakSubject: String
+        get() = p.getString("breakSubject", "") ?: ""
+        set(v) = p.edit().putString("breakSubject", v).apply()
+    var breakUntil: Long
+        get() = p.getLong("breakUntil", 0L)
+        set(v) = edit { putLong("breakUntil", v) }
+
+    /** The day (epoch day) the "put the phone face down" tip was last shown: once a day at most. */
+    var faceTipDay: Long
+        get() = p.getLong("faceTipDay", -1L)
+        set(v) = p.edit().putLong("faceTipDay", v).apply()
 
     /** One of Accents.keys: "indigo", "teal", "plum", "rose", "ocean". */
     var accent: String

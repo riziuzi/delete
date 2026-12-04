@@ -23,6 +23,12 @@ object AlarmScheduler {
     /** A study plan block starts (or a re-check inside one): start the timer by itself if the phone is down. */
     const val ACTION_PLAN = "com.riziuzi.utho.PLAN"
     const val ACTION_PLAN_UNDO = "com.riziuzi.utho.PLAN_UNDO"
+    const val ACTION_BREAK_OVER = "com.riziuzi.utho.BREAK_OVER"
+    const val ACTION_BREAK_START = "com.riziuzi.utho.BREAK_START"
+    /** A few minutes into study: is the phone lying face up? (a tip, once a day) */
+    const val ACTION_FACE_CHECK = "com.riziuzi.utho.FACE_CHECK"
+    /** Time for the next desk check photo. */
+    const val ACTION_DESK = "com.riziuzi.utho.DESK"
 
     private const val AWAKE_DELAY_MS = 5 * 60_000L
 
@@ -119,6 +125,26 @@ object AlarmScheduler {
         val m = am(ctx)
         if (android.os.Build.VERSION.SDK_INT < 31 || m.canScheduleExactAlarms()) m.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         else m.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+    }
+
+    /** The next desk check at [atMs] (or none). A quiet exact alarm, like the study plan's. */
+    fun scheduleDesk(ctx: Context, atMs: Long?) {
+        val pi = broadcast(ctx, ACTION_DESK, 10)
+        val m = am(ctx)
+        m.cancel(pi)
+        if (atMs == null) return
+        if (Build.VERSION.SDK_INT < 31 || m.canScheduleExactAlarms()) m.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi)
+        else m.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi)
+    }
+
+    /** A one-off quiet alarm for [action] at [atMs] (or cancel it with null). */
+    fun quiet(ctx: Context, action: String, req: Int, atMs: Long?) {
+        val pi = broadcast(ctx, action, req)
+        val m = am(ctx)
+        m.cancel(pi)
+        if (atMs == null) return
+        if (Build.VERSION.SDK_INT < 31 || m.canScheduleExactAlarms()) m.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi)
+        else m.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi)
     }
 
     fun rescheduleAll(ctx: Context) {

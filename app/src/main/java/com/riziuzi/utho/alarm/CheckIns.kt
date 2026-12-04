@@ -77,10 +77,20 @@ object CheckIns {
         // Only for a check-in of the study running now that is still unanswered (not one from an earlier session).
         val pending = session.checkIns.firstOrNull { it.timeMs == timeMs }
         if (pending == null || pending.kind != CheckInKind.MISSED) return null
+        // Desk check on and it saw you at the desk lately: that answers the check-in, study goes on.
+        val prefs0 = Prefs(ctx)
+        if (prefs0.deskSessionId == session.id && prefs0.deskAwaySince < 0) {
+            val seen = com.riziuzi.utho.camera.DeskCheck.log(ctx).lastOrNull { it.result == "yes" || it.result == "back" }
+            if (seen != null && System.currentTimeMillis() - seen.timeMs < 25 * 60_000L) {
+                store.confirmMissed(timeMs, prefs0.lang.t("Seen at the desk", "Desk par dikhe"))
+                return null
+            }
+        }
         val endAt = Stats.lastConfirmedMs(session)
         // Drop every unanswered placeholder after that point: no entry for these intervals.
         session.checkIns.filter { it.kind == CheckInKind.MISSED && it.timeMs >= endAt }.forEach { store.removeCheckIn(it.timeMs) }
         store.endSession(session.id, endAt)
+        com.riziuzi.utho.camera.DeskCheck.stop(ctx)
         // The stretch up to this check-in is "not sure": it can be confirmed in tonight's check.
         if (timeMs > endAt) store.setUnanswered(session.id, timeMs)
         AlarmScheduler.cancelCheckIn(ctx)

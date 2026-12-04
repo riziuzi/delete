@@ -54,6 +54,9 @@ sealed interface Route {
     data object Tracking : Route
     data object StudyPlan : Route
     data class NightReview(val epochDay: Long) : Route
+    data class StartPlace(val subject: String?) : Route
+    data class DeskAim(val subject: String, val reaim: Boolean = false) : Route
+    data object DeskLog : Route
 }
 
 enum class Tab { TODAY, JOURNAL, PROGRESS, YOU }
@@ -147,6 +150,9 @@ fun AppRoot(open: MutableState<String?>) {
                 Route.Tracking -> TrackingScreen(nav)
                 Route.StudyPlan -> StudyPlanScreen(nav)
                 is Route.NightReview -> NightReviewScreen(nav, LocalDate.ofEpochDay(r.epochDay))
+                is Route.StartPlace -> StartPlaceScreen(nav, r.subject)
+                is Route.DeskAim -> DeskAimScreen(nav, r.subject, r.reaim)
+                Route.DeskLog -> DeskLogScreen(nav)
                 Route.Settings -> SettingsScreen(nav)
                 Route.Learned -> LearnedScreen(nav)
                 Route.PopupSetup -> PopupSetupScreen(nav)

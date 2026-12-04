@@ -40,7 +40,18 @@ class AlarmReceiver : BroadcastReceiver() {
                 com.riziuzi.utho.data.PhoneUse.refresh(ctx)
                 CheckIns.start(ctx)
             }
-            AlarmScheduler.ACTION_PLAN -> AutoStart.onAlarm(ctx)
+            AlarmScheduler.ACTION_PLAN -> {
+                // The motion reading takes a moment: keep the receiver alive until it's done.
+                val pending = goAsync()
+                AutoStart.onAlarm(ctx) { runCatching { pending.finish() } }
+            }
+            AlarmScheduler.ACTION_DESK -> com.riziuzi.utho.camera.DeskCheck.onAlarm(ctx)
+            AlarmScheduler.ACTION_BREAK_OVER -> Breaks.over(ctx)
+            AlarmScheduler.ACTION_BREAK_START -> Breaks.startAgain(ctx)
+            AlarmScheduler.ACTION_FACE_CHECK -> {
+                val pending = goAsync()
+                FaceUpTip.onAlarm(ctx) { runCatching { pending.finish() } }
+            }
             AlarmScheduler.ACTION_PLAN_UNDO -> AutoStart.undo(ctx)
             // The pop-up never opened (or was never answered): stop studying, no entry for this interval.
             AlarmScheduler.ACTION_CHECK_IN_DEADLINE -> CheckIns.noAnswer(ctx, intent.getLongExtra(AlarmScheduler.EXTRA_TIME, -1L))

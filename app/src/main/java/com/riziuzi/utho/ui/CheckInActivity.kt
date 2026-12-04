@@ -250,6 +250,8 @@ private fun CheckInScreen(
     var closeAt by remember { mutableLongStateOf(0L) }
     var saved by remember { mutableStateOf(false) }
     var touched by remember { mutableStateOf(false) }
+    // Said besides the note: "break 10 minute", "aaj ke liye bas", "subject badlo History", "wapas aa gaya".
+    var command by remember { mutableStateOf<com.riziuzi.utho.core.VoiceCommands.Command?>(null) }
 
     val micOk = remember { ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED }
     // One soft sound when the mic really opens, one when it closes. Utho opens the mic itself, so the
@@ -288,9 +290,10 @@ private fun CheckInScreen(
             else -> store.addFreeNote(c)
         }
         mood?.let { store.setDayMood(Instant.ofEpochMilli(startedAt).atZone(Summaries.zone).toLocalDate(), it) }
+        applyCommand(ctx, command)
         // The word list grows from notes you confirmed: a fix counts double, a plain Save once.
         // A timed pop-up that saved itself without a tap teaches nothing (it may have guessed wrong).
-        if (chosen != null && text.isNotBlank()) {
+        if (chosen != null && text.isNotBlank() && command == null) {
             if (corrected) store.learn(chosen, text, strong = true) else if (!isAuto() || touched) store.learn(chosen, text, strong = false)
         }
         onDone()
@@ -300,8 +303,11 @@ private fun CheckInScreen(
     fun analyse(original: String, written: String) {
         text = written
         val found = Summaries.classifier(ctx).classify("$original $written").best
-        guessedTopic = found
-        topic = found
+        command = if (test) null else com.riziuzi.utho.core.VoiceCommands.parse("$original $written", subjects)
+        // "Subject badlo History": the time so far was the subject before; History starts now.
+        val before = if (command is com.riziuzi.utho.core.VoiceCommands.Switch) session?.let { com.riziuzi.utho.core.Review.lastTopic(it) } else null
+        guessedTopic = before ?: found
+        topic = before ?: found
         mood = Moods.detect(written) ?: Moods.detect(original)
         closeIn = 3
         closeAt = System.currentTimeMillis() + 3000
@@ -602,6 +608,19 @@ private fun CheckInScreen(
 
             Stage.RESULT -> {
                 Text(text, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.testTag("checkInText"))
+                command?.let { cmd ->
+                    CardBox(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.testTag("checkInCommand")) {
+                        Text(
+                            when (cmd) {
+                                is com.riziuzi.utho.core.VoiceCommands.Break -> tr("Break for ${cmd.minutes} min after this. Utho will remind you.", "Iske baad ${cmd.minutes} minute ka break. Utho yaad dilayega.")
+                                com.riziuzi.utho.core.VoiceCommands.StopForToday -> tr("Stopping for today after this.", "Iske baad aaj ke liye band.")
+                                is com.riziuzi.utho.core.VoiceCommands.Switch -> tr("Switching to ${cmd.subject} from now.", "Ab se ${cmd.subject}.")
+                                com.riziuzi.utho.core.VoiceCommands.Back -> tr("Welcome back. The timer goes on.", "Wapas aaye. Timer chalu.")
+                            },
+                            fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
                 CardBox {
                     Text(
                         "Subject: " + (topic ?: tr("not selected", "select nahi hua")),
@@ -749,5 +768,24 @@ private fun AwakeScreen(beepVolume: Int, onAwake: () -> Unit, onTimeout: () -> U
             answered = true
             onAwake()
         }, Modifier.testTag("imAwake"))
+    }
+}
+
+
+/** Does what was said besides the note, after the note itself is saved. */
+internal fun applyCommand(ctx: Context, cmd: com.riziuzi.utho.core.VoiceCommands.Command?) {
+    val store = Store.get(ctx)
+    when (cmd) {
+        null -> {}
+        is com.riziuzi.utho.core.VoiceCommands.Break -> com.riziuzi.utho.alarm.Breaks.start(ctx, cmd.minutes)
+        com.riziuzi.utho.core.VoiceCommands.StopForToday -> if (store.activeSession() != null) endStudy(ctx)
+        is com.riziuzi.utho.core.VoiceCommands.Switch -> store.activeSession()?.let {
+            store.addCheckIn(it.id, CheckIn(System.currentTimeMillis() + 1, "", cmd.subject, CheckInKind.SWITCH))
+        }
+        com.riziuzi.utho.core.VoiceCommands.Back -> if (Prefs(ctx).deskAwaySince >= 0) {
+            runCatching {
+                ctx.startService(Intent(ctx, com.riziuzi.utho.camera.DeskCheckService::class.java).setAction(com.riziuzi.utho.camera.DeskCheck.ACTION_RESUME))
+            }
+        }
     }
 }

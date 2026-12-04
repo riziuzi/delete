@@ -28,7 +28,9 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.automirrored.outlined.EventNote
+import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.ScreenLockRotation
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -107,7 +109,10 @@ fun RefreshPhoneUse() {
 /** How many of the auto-tracking parts are on, for the You screen. */
 fun trackingOnCount(ctx: Context): Pair<Int, Int> {
     val p = Prefs(ctx)
-    val on = listOf(p.trackPhoneUse && PhoneUse.hasAccess(ctx), p.checkInOn, p.planAutoStart && Plan.blocks(ctx).isNotEmpty())
+    val on = listOf(
+        p.trackPhoneUse && PhoneUse.hasAccess(ctx), p.trackStill, p.checkInOn,
+        p.planAutoStart && Plan.blocks(ctx).isNotEmpty(), p.deskCheckOn,
+    )
     return on.count { it } to on.size
 }
 
@@ -153,6 +158,15 @@ fun TrackingScreen(nav: Nav) {
             }
             com.riziuzi.utho.data.Changes.bump()
         }
+        val still = remember(tick) { prefs.trackStill }
+        TrackOption(
+            Icons.Outlined.ScreenLockRotation,
+            tr("Phone lying still", "Phone shaant pada"),
+            tr("Starts by itself only when the phone lies still, face down or on a stand. Not in a pocket or a bag.", "Apne aap tabhi shuru jab phone shaant pada ho, ulta ya stand par. Jeb ya bag mein nahi."),
+            tr("Motion sensor · read for a second", "Motion sensor · ek second"),
+            on = still,
+            tag = "track-still",
+        ) { prefs.trackStill = !still }
         TrackOption(
             Icons.Outlined.Mic,
             tr("Voice check-ins", "Voice check-in"),
@@ -181,6 +195,15 @@ fun TrackingScreen(nav: Nav) {
                 com.riziuzi.utho.data.Changes.bump()
             }
         }
+        val desk = remember(tick) { prefs.deskCheckOn }
+        TrackOption(
+            Icons.Outlined.CameraAlt,
+            tr("Desk check with camera", "Camera se desk check"),
+            tr("Phone on a stand, facing you. A few photos an hour, deleted at once.", "Phone stand par, aapki taraf. Ghante mein kuch photo, turant delete."),
+            if (desk) tr("Offered when you start studying", "Padhai shuru karte waqt milega") else tr("Off unless you turn it on", "Jab tak on na karein, off"),
+            on = desk,
+            tag = "track-desk",
+        ) { prefs.deskCheckOn = !desk }
         CardBox {
             Box(Modifier.testTag("openStudyPlan")) {
                 NavRow(
@@ -188,6 +211,19 @@ fun TrackingScreen(nav: Nav) {
                     if (blocks.isEmpty()) tr("Add blocks", "Block jodein") else JournalWriter.duration(blocks.sumOf { it.minutes }, lang),
                     { nav.go(Route.StudyPlan) },
                 )
+            }
+        }
+
+        if (desk) {
+            SectionLabel(tr("Desk check", "Desk check"))
+            CardBox {
+                InfoRow(tr("How often", "Kitni baar"), tr("3 to 4 times an hour", "Ghante mein 3 se 4 baar"))
+                Divider()
+                InfoRow(tr("Notice before each photo", "Har photo se pehle notice"), tr("5 s · always on", "5 second · hamesha"))
+                Divider()
+                InfoRow(tr("Photos", "Photo"), tr("Never saved", "Kabhi save nahi"))
+                Divider()
+                NavRow(tr("Desk checks today", "Aaj ke desk check"), null, { nav.go(Route.DeskLog) })
             }
         }
 
@@ -211,6 +247,28 @@ fun TrackingScreen(nav: Nav) {
                 "Kuch bhi phone se bahar nahi jaata. Utho sirf padhai ke time kaunsa app khula tha yeh dekhta hai.",
             ),
         )
+        SectionLabel(tr("One-tap start", "Ek tap mein shuru"))
+        CardBox {
+            Text(tr("Utho tile in Quick Settings", "Quick Settings mein Utho tile"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Muted(
+                tr(
+                    "Swipe down from the top and tap Utho to start or stop studying, even on the lock screen.",
+                    "Upar se neeche swipe karke Utho dabaiye: padhai shuru ya band, lock screen par bhi.",
+                ),
+            )
+            var tileMsg by remember { mutableStateOf<String?>(null) }
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                val added = tr("The Utho tile is in Quick Settings.", "Utho tile Quick Settings mein hai.")
+                val notAdded = tr("Not added. You can add it from the pencil in Quick Settings.", "Nahi juda. Quick Settings ke pencil se jod sakte hain.")
+                OutlinedButton(onClick = { StudyTileService.askToAdd(ctx) { ok -> tileMsg = if (ok) added else notAdded } }, modifier = Modifier.testTag("addTile")) {
+                    Text(tr("Add the Utho tile", "Utho tile jodein"))
+                }
+            } else {
+                Muted(tr("Swipe down twice, tap the pencil, and drag Utho in.", "Do baar swipe karein, pencil dabaiye, aur Utho ko kheench laaiye."))
+            }
+            tileMsg?.let { Muted(it) }
+        }
+
         SectionLabel(tr("Apps that count as study", "Padhai wale apps"))
         Muted(
             tr(
@@ -262,6 +320,14 @@ private fun TrackOption(
                 .border(if (on) 0.dp else 2.dp, cs.outline, RoundedCornerShape(6.dp)),
             contentAlignment = Alignment.Center,
         ) { if (on) Icon(Icons.Filled.Check, contentDescription = null, tint = cs.onPrimary, modifier = Modifier.size(16.dp)) }
+    }
+}
+
+@Composable
+private fun InfoRow(title: String, value: String) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        Text(value, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

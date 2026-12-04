@@ -29,6 +29,9 @@ object Notifications {
     const val ID_PHOTO_TEST = 49
     const val ID_PHOTO_TEST_RESULT = 50
     const val ID_AUTOSTART = 51
+    const val ID_DESK_NOTE = 52
+    const val ID_BREAK = 53
+    const val ID_FACE_TIP = 54
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -162,17 +165,24 @@ object Notifications {
 
     /** Ongoing "Studying · Polity 1:20:05" notification while a session runs. */
     fun showSession(ctx: Context, s: StudySession) {
+        post(ctx, ID_SESSION, sessionNotification(ctx, s))
+    }
+
+    /** The study timer notification; with the desk check on it also says when the last and next checks are. */
+    fun sessionNotification(ctx: Context, s: StudySession, deskLine: String? = null): Notification {
         val lang = Prefs(ctx).lang
         val open = Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_STUDY)
-        val n = NotificationCompat.Builder(ctx, CH_SESSION)
+        val line = deskLine ?: com.riziuzi.utho.camera.DeskCheck.line(ctx, s.id)
+        val b = NotificationCompat.Builder(ctx, CH_SESSION)
             .setSmallIcon(android.R.drawable.ic_menu_recent_history)
             .setContentTitle(lang.t("Studying", "Padhai chal rahi hai") + " · " + s.subject)
             .setWhen(s.startMs)
             .setUsesChronometer(true)
             .setShowWhen(true)
             .setOngoing(true)
+            .setSilent(true)
             .setContentIntent(activityPending(ctx, ID_SESSION, open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)))
-            .build()
-        post(ctx, ID_SESSION, n)
+        if (line != null) b.setContentText(line).setStyle(NotificationCompat.BigTextStyle().bigText(line))
+        return b.build()
     }
 }

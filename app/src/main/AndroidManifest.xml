@@ -95,6 +95,22 @@
             android:name=".camera.PhotoTestService"
             android:exported="false"
             android:foregroundServiceType="camera" />
+        <!-- Quick Settings tile: start or stop studying with one tap from the notification shade. -->
+        <service
+            android:name=".ui.StudyTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_study"
+            android:label="Utho"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <!-- Desk check: a few photos an hour while studying with the phone on a stand (started from the Start button). -->
+        <service
+            android:name=".camera.DeskCheckService"
+            android:exported="false"
+            android:foregroundServiceType="camera" />
 
         <receiver
             android:name=".alarm.AlarmReceiver"
