@@ -94,6 +94,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN = "open"
         const val OPEN_STUDY = "study"
         const val OPEN_JOURNAL = "journal"
+        const val OPEN_SETTINGS = "settings"
     }
 }
 
@@ -112,6 +113,7 @@ fun AppRoot(open: MutableState<String?>) {
             when (req) {
                 MainActivity.OPEN_STUDY -> if (nav.current != Route.Study) nav.go(Route.Study)
                 MainActivity.OPEN_JOURNAL -> nav.go(Route.Journal(LocalDate.now(Summaries.zone).toEpochDay()))
+                MainActivity.OPEN_SETTINGS -> if (nav.current != Route.Settings) nav.go(Route.Settings)
             }
         }
         open.value = null

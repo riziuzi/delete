@@ -309,6 +309,9 @@ fun SettingsScreen(nav: Nav) {
     }
 
     ScreenScaffold(title = tr("Settings", "Settings"), onBack = { nav.back() }) {
+        SectionLabel(tr("Lab (test)", "Lab (test)"))
+        PhotoTestCard()
+
         SectionLabel(tr("General", "General"))
         CardBox {
             Text(tr("Language", "Bhasha"), fontSize = 16.sp)
@@ -412,7 +415,10 @@ fun SettingsScreen(nav: Nav) {
             }
         }
         Muted(
-            tr("Everything stays on this phone. Camera video and voice audio are never saved.", "Sab kuch isi phone par rehta hai. Camera video aur awaaz kabhi save nahi hoti."),
+            tr(
+                "Everything stays on this phone. Camera video and voice audio are never saved; only the Lab test photo is kept until you delete it.",
+                "Sab kuch isi phone par rehta hai. Camera video aur awaaz kabhi save nahi hoti; sirf Lab test ki photo rehti hai jab tak aap delete na karein.",
+            ),
             Modifier.padding(bottom = 24.dp),
         )
     }
@@ -442,6 +448,7 @@ fun SettingsScreen(nav: Nav) {
                     endStudy(ctx)
                     Store.get(ctx).clearAll()
                     prefs.clearAll()
+                    com.riziuzi.utho.camera.PhotoTest.clear(ctx)
                     AlarmScheduler.rescheduleAll(ctx)
                     nav.reset(Route.Setup)
                 }) { Text(tr("Delete", "Delete"), color = MaterialTheme.colorScheme.error) }
