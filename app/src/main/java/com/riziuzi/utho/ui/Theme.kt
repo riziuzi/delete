@@ -68,8 +68,36 @@ private val Dark = darkColorScheme(
     error = Color(0xFFFFB4AB),
 )
 
+/**
+ * Accent colours. Light mode uses the deep shade for buttons and text; dark mode uses the light shade
+ * (dark text on it), as Android apps do, so text stays readable on the dark background.
+ * Amber (needs a look) and green (done) never change with the accent.
+ */
+data class Accent(
+    val key: String, val en: String, val hi: String,
+    val light: Color, val lightContainer: Color,
+    val dark: Color, val onDark: Color, val darkContainer: Color, val onDarkContainer: Color,
+)
+
+object Accents {
+    val all = listOf(
+        Accent("indigo", "Indigo", "Indigo", Color(0xFF3443C4), Color(0xFFECEEFB), Color(0xFFAAB4FF), Color(0xFF10196B), Color(0xFF2A3591), Color(0xFFE0E3FF)),
+        Accent("teal", "Teal", "Teal", Color(0xFF00696B), Color(0xFFE2F1F0), Color(0xFF7FD8D3), Color(0xFF003735), Color(0xFF00504F), Color(0xFFA5F2EC)),
+        Accent("plum", "Plum", "Plum", Color(0xFF7B3FA0), Color(0xFFF2EAF7), Color(0xFFDDB8F5), Color(0xFF3F1A5C), Color(0xFF5A2E7A), Color(0xFFF3E1FF)),
+        Accent("rose", "Rose", "Rose", Color(0xFFB0275B), Color(0xFFF9E8EE), Color(0xFFFFB3CA), Color(0xFF5E0A2C), Color(0xFF861E45), Color(0xFFFFD9E3)),
+        Accent("ocean", "Ocean", "Ocean", Color(0xFF0B62A8), Color(0xFFE4EFF8), Color(0xFF9DCBFF), Color(0xFF00315C), Color(0xFF0A4A80), Color(0xFFD3E4FF)),
+    )
+    fun byKey(key: String) = all.firstOrNull { it.key == key } ?: all[0]
+}
+
+fun colorSchemeFor(dark: Boolean, accentKey: String): androidx.compose.material3.ColorScheme {
+    val a = Accents.byKey(accentKey)
+    return if (dark) Dark.copy(primary = a.dark, onPrimary = a.onDark, primaryContainer = a.darkContainer, onPrimaryContainer = a.onDarkContainer, surfaceTint = a.dark)
+    else Light.copy(primary = a.light, primaryContainer = a.lightContainer, surfaceTint = a.light)
+}
+
 @Composable
-fun UthoTheme(theme: String, lang: Lang, content: @Composable () -> Unit) {
+fun UthoTheme(theme: String, lang: Lang, accent: String = "indigo", content: @Composable () -> Unit) {
     val dark = when (theme) {
         "dark" -> true
         "light" -> false
@@ -90,7 +118,7 @@ fun UthoTheme(theme: String, lang: Lang, content: @Composable () -> Unit) {
         }
     }
     CompositionLocalProvider(LocalLang provides lang) {
-        val scheme = if (dark) Dark else Light
+        val scheme = colorSchemeFor(dark, accent)
         MaterialTheme(colorScheme = scheme) {
             // Text without its own colour follows the theme (it was black on dark screens without a Surface).
             CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)

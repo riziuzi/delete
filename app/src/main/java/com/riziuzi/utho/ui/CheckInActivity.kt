@@ -150,7 +150,7 @@ class CheckInActivity : ComponentActivity() {
         val typeFirst = intent.getBooleanExtra(EXTRA_TYPE, false)
         val prefs = Prefs(this)
         setContent {
-            UthoTheme(prefs.theme, prefs.lang) {
+            UthoTheme(prefs.theme, prefs.lang, prefs.accent) {
                 CheckInScreen(mode, session, target, waiting, typeFirst, prefs.checkInSec, prefs.listenSeconds) { finish() }
             }
         }
@@ -713,7 +713,7 @@ class AwakeCheckActivity : ComponentActivity() {
         Notifications.cancel(this, Notifications.ID_AWAKE)
         val prefs = Prefs(this)
         setContent {
-            UthoTheme(prefs.theme, prefs.lang) {
+            UthoTheme(prefs.theme, prefs.lang, prefs.accent) {
                 AwakeScreen(prefs.beepVolume, onAwake = { finish() }, onTimeout = {
                     ContextCompat.startForegroundService(this, Intent(this, AlarmService::class.java))
                     finish()

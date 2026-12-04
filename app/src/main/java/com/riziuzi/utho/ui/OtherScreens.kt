@@ -119,7 +119,7 @@ fun GroupScreen() {
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileScreen(nav: Nav) {
+fun ProfileScreen(nav: Nav, inTab: Boolean = false) {
     val ctx = LocalContext.current
     val tick = rememberTick()
     val lang = LocalLang.current
@@ -142,14 +142,11 @@ fun ProfileScreen(nav: Nav) {
     var editGoal by remember { mutableStateOf(false) }
     var addSubject by remember { mutableStateOf(false) }
 
+    val theme = remember(tick) { prefs.theme }
+    val accent = remember(tick) { Accents.byKey(prefs.accent) }
     ScreenScaffold(
-        title = tr("Profile", "Profile"),
-        onBack = { nav.back() },
-        actions = {
-            IconButton(onClick = { nav.go(Route.Settings) }, modifier = Modifier.testTag("openSettings")) {
-                Icon(Icons.Outlined.Tune, contentDescription = tr("Settings", "Settings"))
-            }
-        },
+        title = tr("You", "Aap"),
+        onBack = if (inTab) null else ({ nav.back() }),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Avatar(name, 72.dp)
@@ -179,6 +176,26 @@ fun ProfileScreen(nav: Nav) {
             )
             Divider()
             NavRow(tr("Daily study goal", "Roz ka target"), JournalWriter.duration(goal, lang), { editGoal = true })
+            Divider()
+            NavRow(
+                tr("Morning alarm", "Subah ka alarm"),
+                if (remember(tick) { prefs.alarmEnabled }) clockText(prefs.alarmHour, prefs.alarmMinute) else tr("Off", "Off"),
+                { nav.go(Route.Alarm) },
+            )
+        }
+
+        CardBox {
+            Box(Modifier.testTag("openLook")) {
+                NavRow(
+                    tr("Look", "Look"),
+                    (when (theme) { "dark" -> tr("Dark", "Dark"); "light" -> tr("Light", "Light"); else -> tr("Like the phone", "Phone jaisa") }) + " · " + tr(accent.en, accent.hi),
+                    { nav.go(Route.Look) },
+                )
+            }
+            Divider()
+            NavRow(tr("Phone setup", "Phone setup"), null, { nav.go(Route.PopupSetup) })
+            Divider()
+            Box(Modifier.testTag("openSettings")) { NavRow(tr("More options", "Aur options"), null, { nav.go(Route.Settings) }) }
         }
 
         SectionLabel(tr("My subjects", "Mere subjects"))
@@ -308,20 +325,13 @@ fun SettingsScreen(nav: Nav) {
         }
     }
 
-    ScreenScaffold(title = tr("Settings", "Settings"), onBack = { nav.back() }) {
-        SectionLabel(tr("Lab (test)", "Lab (test)"))
-        PhotoTestCard()
-
+    ScreenScaffold(title = tr("More options", "Aur options"), onBack = { nav.back() }) {
         SectionLabel(tr("General", "General"))
         CardBox {
             Text(tr("Language", "Bhasha"), fontSize = 16.sp)
             Segmented(listOf(Lang.EN to "English", Lang.HI to "Hinglish"), lang, { prefs.lang = it }, Modifier.fillMaxWidth().testTag("langSetting"))
             Divider()
-            Text(tr("Theme", "Theme"), fontSize = 16.sp)
-            Segmented(
-                listOf("light" to tr("Light", "Light"), "dark" to tr("Dark", "Dark"), "system" to tr("Phone", "Phone jaisa")),
-                theme, { prefs.theme = it }, Modifier.fillMaxWidth(),
-            )
+            NavRow(tr("Look: theme and colour", "Look: theme aur rang"), null, { nav.go(Route.Look) })
         }
 
         SectionLabel(tr("Voice check-ins", "Voice check-ins"))
@@ -404,6 +414,9 @@ fun SettingsScreen(nav: Nav) {
             }
             if (journalOn) SmallTextButton(tr("Change time", "Time badlein")) { pickJournalTime = true }
         }
+
+        SectionLabel(tr("Lab (test)", "Lab (test)"))
+        PhotoTestCard()
 
         SectionLabel(tr("Your data", "Aapka data"))
         CardBox {

@@ -145,7 +145,7 @@ fun TodayScreen(nav: Nav) {
                     style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                 )
             }
-            Avatar(name, 44.dp, Modifier.clip(CircleShape).clickable { nav.go(Route.Profile) }.testTag("avatar"))
+            Avatar(name, 44.dp, Modifier.clip(CircleShape).clickable { nav.setTab(Tab.YOU) }.testTag("avatar"))
         }
 
         val resumed = rememberResumeTick()

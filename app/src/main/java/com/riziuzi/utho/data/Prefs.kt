@@ -70,6 +70,11 @@ class Prefs(context: Context) {
         get() = p.getString("theme", "system") ?: "system"
         set(v) = edit { putString("theme", v) }
 
+    /** One of Accents.keys: "indigo", "teal", "plum", "rose", "ocean". */
+    var accent: String
+        get() = p.getString("accent", "indigo") ?: "indigo"
+        set(v) = edit { putString("accent", v) }
+
     // ---- wake-up alarm ----
     var alarmEnabled: Boolean
         get() = p.getBoolean("alarmEnabled", false)

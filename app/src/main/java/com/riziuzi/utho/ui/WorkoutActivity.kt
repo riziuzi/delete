@@ -112,7 +112,7 @@ class WorkoutActivity : ComponentActivity() {
         })
 
         setContent {
-            UthoTheme("dark", prefs.lang) {
+            UthoTheme("dark", prefs.lang, prefs.accent) {
                 WorkoutScreen(
                     owner = this, alarm = alarm, exercise = exercise, target = target, level = level,
                     beepVolume = prefs.beepVolume, emergencySec = prefs.emergencySec,

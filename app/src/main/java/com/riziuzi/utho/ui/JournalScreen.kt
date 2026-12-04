@@ -46,7 +46,7 @@ import java.time.LocalDate
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun JournalScreen(nav: Nav, date: LocalDate) {
+fun JournalScreen(nav: Nav, date: LocalDate, inTab: Boolean = false) {
     val ctx = LocalContext.current
     val tick = rememberTick()
     val appLang = LocalLang.current
@@ -60,8 +60,8 @@ fun JournalScreen(nav: Nav, date: LocalDate) {
     val isToday = date == LocalDate.now(Summaries.zone)
 
     ScreenScaffold(
-        title = date.format(dateFormatter(appLang, "EEE, d MMM")),
-        onBack = { nav.back() },
+        title = if (inTab) tr("Journal", "Journal") else date.format(dateFormatter(appLang, "EEE, d MMM")),
+        onBack = if (inTab) null else ({ nav.back() }),
         actions = {
             Segmented(listOf(Lang.EN to "EN", Lang.HI to "Hinglish"), viewLang, { viewLang = it }, Modifier.width(150.dp).testTag("journalLang"))
         },

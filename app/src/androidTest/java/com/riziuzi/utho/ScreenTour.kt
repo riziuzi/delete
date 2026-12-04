@@ -182,15 +182,22 @@ class ScreenTour {
         shot("15e-journal-mood")
         back()
 
-        // ---- group
-        tag("tab-group").performClick()
-        shot("16-group")
+        // ---- journal tab
+        tag("tab-journal").performClick()
+        shot("16-journal-tab")
         tag("tab-today").performClick()
 
-        // ---- profile and settings
+        // ---- you, look and more options
         tag("avatar").performClick()
-        shot("17-profile")
-        tag("openSettings").performClick()
+        shot("17-you")
+        tag("openLook").performScrollTo().performClick()
+        shot("17b-look")
+        tag("accent-teal").performClick()
+        shot("17c-look-teal")
+        org.junit.Assert.assertEquals("teal", Prefs(ctx).accent)
+        tag("accent-indigo").performClick()
+        back()
+        tag("openSettings").performScrollTo().performClick()
         shot("18-settings-top")
         rule.onNodeWithText("I speak in").performScrollTo()
         shot("19-settings-voice")
@@ -234,8 +241,9 @@ class ScreenTour {
         Prefs(ctx).lang = Lang.EN
         rule.waitForIdle()
 
-        // ---- every main screen in the dark theme
+        // ---- every main screen in the dark theme (with the Teal accent)
         Prefs(ctx).theme = "dark"
+        Prefs(ctx).accent = "teal"
         rule.waitForIdle()
         tag("tab-today").performClick()
         shot("40-dark-today")
@@ -252,12 +260,15 @@ class ScreenTour {
         }
         shot("44-dark-journal")
         back()
-        tag("tab-group").performClick()
-        shot("45-dark-group")
+        tag("tab-journal").performClick()
+        shot("45-dark-journal-tab")
         tag("tab-today").performClick()
         tag("avatar").performClick()
-        shot("46-dark-profile")
-        tag("openSettings").performClick()
+        shot("46-dark-you")
+        tag("openLook").performScrollTo().performClick()
+        shot("46b-dark-look")
+        back()
+        tag("openSettings").performScrollTo().performClick()
         shot("47-dark-settings")
         tag("openPopupSetup").performScrollTo().performClick()
         shot("48-dark-popup-setup")
@@ -265,6 +276,7 @@ class ScreenTour {
         back()
         back()
         Prefs(ctx).theme = "system"
+        Prefs(ctx).accent = "indigo"
         rule.waitForIdle()
 
         // ---- camera workout (practice)
