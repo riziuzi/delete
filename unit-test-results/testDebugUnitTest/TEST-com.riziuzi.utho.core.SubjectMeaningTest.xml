@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.utho.core.SubjectMeaningTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-05T04:14:15.062Z" hostname="runnervmdxvd2" time="0.666">
+  <properties/>
+  <testcase name="everydayTalkGetsNoSubject" classname="com.riziuzi.utho.core.SubjectMeaningTest" time="0.26"/>
+  <testcase name="politicalPartiesIsPolity" classname="com.riziuzi.utho.core.SubjectMeaningTest" time="0.11"/>
+  <testcase name="phrasingWithNoListWords" classname="com.riziuzi.utho.core.SubjectMeaningTest" time="0.096"/>
+  <testcase name="newPhrasing" classname="com.riziuzi.utho.core.SubjectMeaningTest" time="0.095"/>
+  <testcase name="builtPhrases" classname="com.riziuzi.utho.core.SubjectMeaningTest" time="0.101"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.utho.core.DeskRulesTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-05T04:14:14.121Z" hostname="runnervmdxvd2" time="0.014">
+  <properties/>
+  <testcase name="motionStillFaceDown" classname="com.riziuzi.utho.core.DeskRulesTest" time="0.006"/>
+  <testcase name="backAtTheDeskResumes" classname="com.riziuzi.utho.core.DeskRulesTest" time="0.001"/>
+  <testcase name="gapsAre3To4AnHour" classname="com.riziuzi.utho.core.DeskRulesTest" time="0.0"/>
+  <testcase name="nobodyOnceLooksAgainIn5Minutes" classname="com.riziuzi.utho.core.DeskRulesTest" time="0.001"/>
+  <testcase name="motionOnAStand" classname="com.riziuzi.utho.core.DeskRulesTest" time="0.0"/>
+  <testcase name="nobodyTwiceStopsAtTheFirstMiss" classname="com.riziuzi.utho.core.DeskRulesTest" time="0.0"/>
+  <testcase name="motionWalkingIsNotStill" classname="com.riziuzi.utho.core.DeskRulesTest" time="0.0"/>
+  <testcase name="personNeedsHeadAndShoulders" classname="com.riziuzi.utho.core.DeskRulesTest" time="0.001"/>
+  <testcase name="seenOnceInBetweenResetsTheCount" classname="com.riziuzi.utho.core.DeskRulesTest" time="0.0"/>
+  <testcase name="awayForAnHourGivesUp" classname="com.riziuzi.utho.core.DeskRulesTest" time="0.0"/>
+  <testcase name="tooDarkChangesNothing" classname="com.riziuzi.utho.core.DeskRulesTest" time="0.001"/>
+  <testcase name="seenCarriesOn" classname="com.riziuzi.utho.core.DeskRulesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

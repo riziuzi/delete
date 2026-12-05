@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.utho.core.SpokenTopicTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-05T04:14:14.404Z" hostname="runnervmdxvd2" time="0.537">
+  <properties/>
+  <testcase name="economy" classname="com.riziuzi.utho.core.SpokenTopicTest" time="0.1"/>
+  <testcase name="scienceTech" classname="com.riziuzi.utho.core.SpokenTopicTest" time="0.038"/>
+  <testcase name="ethics" classname="com.riziuzi.utho.core.SpokenTopicTest" time="0.058"/>
+  <testcase name="polity" classname="com.riziuzi.utho.core.SpokenTopicTest" time="0.033"/>
+  <testcase name="typedHinglish" classname="com.riziuzi.utho.core.SpokenTopicTest" time="0.027"/>
+  <testcase name="environment" classname="com.riziuzi.utho.core.SpokenTopicTest" time="0.027"/>
+  <testcase name="csat" classname="com.riziuzi.utho.core.SpokenTopicTest" time="0.025"/>
+  <testcase name="essay" classname="com.riziuzi.utho.core.SpokenTopicTest" time="0.024"/>
+  <testcase name="maths" classname="com.riziuzi.utho.core.SpokenTopicTest" time="0.027"/>
+  <testcase name="history" classname="com.riziuzi.utho.core.SpokenTopicTest" time="0.024"/>
+  <testcase name="commonWordsDoNotMisfire" classname="com.riziuzi.utho.core.SpokenTopicTest" time="0.03"/>
+  <testcase name="geography" classname="com.riziuzi.utho.core.SpokenTopicTest" time="0.023"/>
+  <testcase name="currentAffairs" classname="com.riziuzi.utho.core.SpokenTopicTest" time="0.042"/>
+  <testcase name="pureHindiPolity" classname="com.riziuzi.utho.core.SpokenTopicTest" time="0.044"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

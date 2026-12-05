@@ -1,0 +1,5 @@
+-rw-r--r-- 1 runner runner 39470419 Dec  5 04:16 app/build/outputs/apk/release/app-arm64-v8a-release.apk
+-rw-r--r-- 1 runner runner 37741135 Dec  5 04:16 app/build/outputs/apk/release/app-x86_64-release.apk
+-rw-r--r-- 1 runner runner 1003564 Dec  5 04:14 app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+-rw-r--r-- 1 runner runner 55979213 Dec  5 04:14 app/build/outputs/apk/debug/app-x86_64-debug.apk
+-rw-r--r-- 1 runner runner 57708497 Dec  5 04:14 app/build/outputs/apk/debug/app-arm64-v8a-debug.apk

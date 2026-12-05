@@ -1,0 +1,1 @@
+Result(running=false, dueAt=1796444464354, at=1796444465909, ok=true, screenOff=true, locked=false, brightness=156, message=, file=/data/user/0/com.riziuzi.utho/files/photo-test/test-1796444465256.jpg, tookMs=1465)

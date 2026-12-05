@@ -1,0 +1,7 @@
+     0 ms  guard:mute
+     2 ms  guard:hold
+     2 ms  voice:start
+   203 ms  voice:end
+   203 ms  guard:release
+  8255 ms  guard:unmute
+other sounds: []
