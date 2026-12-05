@@ -40,6 +40,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.isSystemInDarkTheme
 import com.riziuzi.utho.data.Prefs
@@ -54,72 +58,89 @@ fun LookScreen(nav: Nav) {
     val accent = remember(tick) { prefs.accent }
     val dark = when (theme) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
 
+    val c = LocalUtho.current
     ScreenScaffold(title = tr("Look", "Look"), onBack = { nav.back() }) {
-        SectionLabel(tr("Theme", "Theme"))
+        UCardLabel(tr("Theme", "Theme"))
         Segmented(
             listOf("light" to tr("Light", "Light"), "dark" to tr("Dark", "Dark"), "system" to tr("Like the phone", "Phone jaisa")),
             theme, { prefs.theme = it }, Modifier.fillMaxWidth().testTag("themeSetting"),
         )
-        Muted(tr("Dark is easier on the eyes at night and saves battery on most phone screens.", "Dark raat mein aankhon ke liye aasaan hai aur zyaadatar phone screen par battery bachata hai."))
+        Text(
+            tr("Dark is easier on the eyes at night and saves battery on most phone screens.", "Dark raat mein aankhon ke liye aasaan hai aur zyaadatar phone screen par battery bachata hai."),
+            fontSize = 14.sp, lineHeight = 20.sp, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp),
+        )
 
-        SectionLabel(tr("Accent colour", "Accent rang"))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        UCardLabel(tr("Accent colour", "Accent rang"))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Accents.all.forEach { a ->
                 val on = a.key == accent
-                val fill = if (dark) a.dark else a.light
+                val fill = Palettes.of(dark, a.key).afill
                 val name = tr(a.en, a.hi)
                 Column(
-                    Modifier
+                    Modifier.weight(1f)
                         .clip(RoundedCornerShape(12.dp))
                         .clickable(role = Role.RadioButton) { prefs.accent = a.key }
                         .semantics { contentDescription = name; selected = on }
-                        .padding(horizontal = 4.dp, vertical = 6.dp)
+                        .padding(vertical = 6.dp)
                         .testTag("accent-${a.key}"),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Box(
-                        Modifier
-                            .size(56.dp)
-                            .then(if (on) Modifier.border(3.dp, MaterialTheme.colorScheme.onBackground, CircleShape) else Modifier)
-                            .padding(if (on) 5.dp else 4.dp)
+                        Modifier.size(58.dp)
+                            .then(if (on) Modifier.border(2.dp, c.ink, CircleShape) else Modifier)
+                            .padding(5.dp)
                             .clip(CircleShape)
                             .background(fill),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (on) Icon(Icons.Filled.Check, contentDescription = null, tint = if (dark) a.onDark else androidx.compose.ui.graphics.Color.White)
+                        if (on) Icon(UIcons.check, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
                     }
-                    Text(name, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                        color = if (on) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(name, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) c.ink else c.muted)
                 }
             }
         }
 
-        SectionLabel(tr("Preview", "Preview"))
-        CardBox(color = MaterialTheme.colorScheme.primaryContainer) {
-            Text(tr("Study time today", "Aaj ki padhai"), color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
-            LinearProgressIndicator(progress = { 0.36f }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)))
-            Button(onClick = {}, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(16.dp)) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                Text(" " + tr("Start studying", "Padhai shuru karein"), fontWeight = FontWeight.SemiBold)
+        UCardLabel(tr("Preview", "Preview"))
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.afill).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(tr("Today", "Aaj"), fontSize = 14.sp, color = c.aonm)
+            Text(tr("2 h 10 m of 6 h", "6 h mein se 2 h 10 m"), fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Bar(0.36f, color = Color.White, track = Color.White.copy(alpha = 0.25f))
+            Row(
+                Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(24.dp)).background(c.surf),
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(UIcons.play, contentDescription = null, tint = c.atext, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(tr("Start studying", "Padhai shuru karein"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.atext)
             }
         }
-        CardBox {
+        CardBox(padding = 14.dp) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                UChip("Polity", true, {})
+                UChip("Economy", false, {})
+                Row(
+                    Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(c.afill).padding(start = 8.dp, end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(UIcons.sun, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                    Text("1:18", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            }
             var sw by remember { mutableStateOf(true) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = true, onClick = {}, label = { Text("Polity") })
-                FilterChip(selected = false, onClick = {}, label = { Text("Economy") })
+            Row(Modifier.toggleable(sw, role = Role.Switch) { sw = it }, verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("A switch that is on", "Chalu switch"), fontSize = 15.sp, color = c.ink, modifier = Modifier.weight(1f))
+                USwitch(sw)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("A switch that is on", "Chalu switch"), Modifier.weight(1f))
-                Switch(checked = sw, onCheckedChange = { sw = it })
-            }
-            Text(tr("Links and highlights look like this", "Links aur highlights aise dikhte hain"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+            Text(tr("See what was counted ›", "Dekhein kya count hua ›"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.atext)
         }
-        Muted(
+        Text(
             tr("Amber and green keep their meaning in every colour: amber needs a look, green is done.",
                "Har rang mein amber aur green ka matlab wahi rehta hai: amber par dhyaan dein, green ho gaya."),
-            Modifier.padding(bottom = 24.dp),
+            fontSize = 13.sp, lineHeight = 19.sp, color = c.muted, modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 24.dp),
         )
     }
 }

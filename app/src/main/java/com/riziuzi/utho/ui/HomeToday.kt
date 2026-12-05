@@ -442,15 +442,19 @@ private fun BreakView(nav: Nav, until: Long, now: Long) {
         Spacer(Modifier.height(12.dp))
         val mins = ((total + 30_000) / 60_000).toInt()
         Text(tr("Break · $mins minutes", "Break · $mins minute"), fontSize = 30.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, color = c.ink)
-        Spacer(Modifier.height(36.dp))
+        Text(tr("The timer is stopped", "Timer ruka hai"), fontSize = 15.sp, color = c.muted)
+        Spacer(Modifier.height(30.dp))
         Text("%d:%02d".format(left / 60_000, (left / 1000) % 60), fontSize = 80.sp, lineHeight = 88.sp, fontWeight = FontWeight.Bold, color = c.sectext)
         Text(tr("left", "baaki"), fontSize = 15.sp, color = c.muted)
         Spacer(Modifier.height(18.dp))
         Bar(1f - left / total.toFloat(), Modifier.padding(horizontal = 16.dp), color = c.sectext)
         Spacer(Modifier.height(32.dp))
+        val subject = prefs.breakSubject
+        val savedMin = remember(until) { Summaries.day(ctx, LocalDate.now(Summaries.zone)).byTopic.firstOrNull { it.first == subject }?.second ?: 0 }
         UGroup {
-            InfoLine(UIcons.bell, tr("Utho calls you back at ${clockOf(ctx, until)}", "Utho ${clockOf(ctx, until)} par wapas bulayega"), first = true)
-            InfoLine(UIcons.mic, tr("Back early? Tap below, or say “wapas aa gaya” in a check-in", "Jaldi wapas? Neeche dabaiye, ya check-in mein “wapas aa gaya” boliye"))
+            InfoLine(UIcons.bell, tr("Utho calls you back at ${clockOf(ctx, until)} with one beep", "Utho ${clockOf(ctx, until)} par ek beep se wapas bulayega"), first = true)
+            if (subject.isNotBlank() && savedMin > 0) InfoLine(UIcons.check, tr("${hm(savedMin, Lang.EN)} of $subject is saved", "$subject ke ${hm(savedMin, Lang.HI)} save hain"), tint = c.oktext)
+            InfoLine(UIcons.mic, tr("Back early? Tap below", "Jaldi wapas? Neeche dabaiye"))
         }
         Spacer(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
