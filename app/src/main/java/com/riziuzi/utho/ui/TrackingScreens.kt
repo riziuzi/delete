@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxSize
@@ -813,9 +814,9 @@ private fun NoticedDialog(r: Review.Row, confirmText: String, onClose: () -> Uni
     val c = LocalUtho.current
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onClose,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Column(Modifier.fillMaxSize().background(c.bg)) {
+        Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding()) {
             UTopBar(
                 "${r.topic} · ${dur(r.ms, lang)}", onBack = onClose, close = true,
                 sub = range + " · " + when (r.kind) {

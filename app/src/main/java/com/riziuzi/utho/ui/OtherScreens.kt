@@ -226,7 +226,7 @@ fun ProfileScreen(nav: Nav, inTab: Boolean = false) {
                     trailing = if (fixes > 0) ({
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Box(Modifier.height(26.dp).clip(RoundedCornerShape(13.dp)).background(c.secfill).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                                Text(tr("$fixes to fix", "$fixes theek karein"), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text(tr("$fixes to fix", "$fixes theek karni"), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
                             }
                             Icon(UIcons.chev, contentDescription = null, tint = c.muted, modifier = Modifier.size(20.dp))
                         }

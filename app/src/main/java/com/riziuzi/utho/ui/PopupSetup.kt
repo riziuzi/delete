@@ -122,7 +122,11 @@ fun PopupSetupScreen(nav: Nav) {
 
     ScreenScaffold(
         title = tr("Phone setup", "Phone setup"), onBack = { nav.back() },
-        sub = if (fixes == 0) tr("All set", "Sab ready") else tr("$fixes things to fix", "$fixes cheezein theek karni hain"),
+        sub = when (fixes) {
+            0 -> tr("All set", "Sab ready")
+            1 -> tr("1 thing to fix", "1 cheez theek karni hai")
+            else -> tr("$fixes things to fix", "$fixes cheezein theek karni hain")
+        },
     ) {
         Text(
             tr(
