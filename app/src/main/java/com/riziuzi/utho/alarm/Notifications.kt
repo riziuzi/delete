@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import com.riziuzi.utho.core.StudySession
 import com.riziuzi.utho.core.t
@@ -173,23 +174,39 @@ object Notifications {
         val lang = Prefs(ctx).lang
         val open = Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_STUDY)
         val line = deskLine ?: com.riziuzi.utho.camera.DeskCheck.line(ctx, s.id)
+        // As on the board: "Studying · Polity", the running time, today's bar, then Pause and Stop.
+        val p = Prefs(ctx)
+        val today = com.riziuzi.utho.data.Summaries.day(ctx, java.time.LocalDate.now(com.riziuzi.utho.data.Summaries.zone))
+        val goal = p.dailyGoalMin.coerceAtLeast(1)
+        val next = p.nextCheckInMs.takeIf { it > System.currentTimeMillis() && p.checkInEverySec > 0 }
+        val summary = lang.t(
+            "${com.riziuzi.utho.core.JournalWriter.duration(today.studyMinutes, com.riziuzi.utho.core.Lang.EN)} of ${com.riziuzi.utho.core.JournalWriter.duration(goal, com.riziuzi.utho.core.Lang.EN)} today",
+            "Aaj ${com.riziuzi.utho.core.JournalWriter.duration(goal, com.riziuzi.utho.core.Lang.HI)} mein se ${com.riziuzi.utho.core.JournalWriter.duration(today.studyMinutes, com.riziuzi.utho.core.Lang.HI)}",
+        ) + (next?.let { lang.t(" · next check-in ", " · agla check-in ") + com.riziuzi.utho.ui.clockOf(ctx, it) } ?: "")
+        val accent = com.riziuzi.utho.ui.Palettes.of(false, p.accent).afill
+        fun action(code: Int, act: String) = android.app.PendingIntent.getBroadcast(
+            ctx, code, Intent(ctx, AlarmReceiver::class.java).setAction(act),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         val b = NotificationCompat.Builder(ctx, CH_SESSION)
-            .setSmallIcon(android.R.drawable.ic_menu_recent_history)
-            .setContentTitle(lang.t("Studying", "Padhai chal rahi hai") + " · " + s.subject)
+            .setSmallIcon(com.riziuzi.utho.R.drawable.ic_tile_study)
+            .setColor(accent.toArgb())
+            .setContentTitle(lang.t("Studying", "Padhai") + " · " + com.riziuzi.utho.core.Review.lastTopic(s))
+            .setContentText(summary)
+            .setProgress(goal, today.studyMinutes.coerceAtMost(goal), false)
             .setWhen(s.startMs)
             .setUsesChronometer(true)
             .setShowWhen(true)
             .setOngoing(true)
             .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setContentIntent(activityPending(ctx, ID_SESSION, open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)))
+            .addAction(0, lang.t("Pause", "Rokein"), action(17, AlarmScheduler.ACTION_PAUSE))
+            .addAction(0, lang.t("Stop", "Band"), action(18, AlarmScheduler.ACTION_STOP_STUDY))
         if (line != null) {
-            b.setContentText(line).setStyle(NotificationCompat.BigTextStyle().bigText(line))
+            b.setStyle(NotificationCompat.BigTextStyle().bigText(summary + "\n" + line))
             // The desk check can always be stopped from here, without opening Utho.
-            val stop = android.app.PendingIntent.getBroadcast(
-                ctx, 16, Intent(ctx, AlarmReceiver::class.java).setAction(AlarmScheduler.ACTION_DESK_STOP),
-                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-            b.addAction(0, lang.t("Stop desk check", "Desk check band"), stop)
+            b.addAction(0, lang.t("Stop desk check", "Desk check band"), action(16, AlarmScheduler.ACTION_DESK_STOP))
         }
         return b.build()
     }

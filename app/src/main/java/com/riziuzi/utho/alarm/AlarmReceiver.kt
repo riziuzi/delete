@@ -53,6 +53,11 @@ class AlarmReceiver : BroadcastReceiver() {
                 com.riziuzi.utho.camera.DeskCheck.stop(ctx)
             }
             AlarmScheduler.ACTION_BREAK_OVER -> Breaks.over(ctx)
+            AlarmScheduler.ACTION_PAUSE -> Breaks.start(ctx, 10)
+            AlarmScheduler.ACTION_STOP_STUDY -> {
+                com.riziuzi.utho.ui.endStudy(ctx)
+                com.riziuzi.utho.data.Changes.bump()
+            }
             AlarmScheduler.ACTION_BREAK_START -> Breaks.startAgain(ctx)
             AlarmScheduler.ACTION_FACE_CHECK -> {
                 val pending = goAsync()

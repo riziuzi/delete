@@ -2,6 +2,12 @@ package com.riziuzi.utho.ui
 
 import android.content.Context
 import android.content.Intent
+import androidx.core.content.ContextCompat
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -99,102 +105,119 @@ fun rememberResumeTick(): Int {
 @Composable
 fun PopupSetupScreen(nav: Nav) {
     val ctx = LocalContext.current
+    val c = LocalUtho.current
     val refresh = rememberResumeTick()
+    val mic = remember(refresh) { ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED }
     val notifications = remember(refresh) { notificationsAllowed(ctx) }
     val fullScreen = remember(refresh) { !needsFullScreenPermission(ctx) }
     val overApps = remember(refresh) { canOpenOverApps(ctx) }
     val battery = remember(refresh) { ignoresBatteryLimits(ctx) }
+    val fixes = remember(refresh) { setupIssueCount(ctx) }
     var testing by remember { mutableStateOf(false) }
+    var tileMsg by remember { mutableStateOf<String?>(null) }
+    var micAsked by remember { mutableIntStateOf(0) }
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { micAsked++ }
+    val added = tr("Added. Pull down the panel to find it.", "Jud gaya. Panel neeche kheenchkar dekhein.")
+    val notAdded = tr("Not added. You can add it from the panel's edit (pencil) button.", "Nahi juda. Panel ke edit (pencil) button se jod sakte hain.")
 
-    ScreenScaffold(title = tr("Pop-up opens by itself", "Pop-up apne aap khule"), onBack = { nav.back() }) {
-        Muted(
+    ScreenScaffold(
+        title = tr("Phone setup", "Phone setup"), onBack = { nav.back() },
+        sub = if (fixes == 0) tr("All set", "Sab ready") else tr("$fixes things to fix", "$fixes cheezein theek karni hain"),
+    ) {
+        Text(
             tr(
-                "When a study interval ends, the check-in should wake the screen and start listening without a tap. Phones only allow that once these are on.",
-                "Interval khatam hone par check-in ko screen jagani chahiye aur bina tap ke sunna shuru karna chahiye. Phone yeh tabhi karne deta hai jab yeh sab on hon.",
+                "Utho works on the lock screen only when these are on. Fix opens the right Android page; come back and it turns green.",
+                "Utho lock screen par tabhi chalta hai jab yeh on hon. Fix dabane se sahi Android page khulta hai; wapas aaiye, hara ho jaayega.",
             ),
+            fontSize = 15.sp, lineHeight = 22.sp, color = c.body, modifier = Modifier.padding(horizontal = 4.dp),
         )
-        CardBox {
-            SetupRow(
-                notifications, tr("Notifications", "Notifications"),
-                tr("The pop-up arrives as a notification first.", "Pop-up pehle notification ke roop mein aata hai."),
-                "setup-notifications",
-            ) {
-                open(
-                    ctx, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName),
-                    appDetails(ctx),
-                )
+        UGroup {
+            SetupRow(mic, UIcons.mic, tr("Microphone", "Microphone"), tr("To hear your check-in answers", "Check-in ke jawaab sunne ke liye"), "setup-mic", first = true) {
+                if (micAsked == 0) micLauncher.launch(android.Manifest.permission.RECORD_AUDIO) else open(ctx, appDetails(ctx))
             }
-            Divider()
+            SetupRow(notifications, UIcons.bell, tr("Notifications", "Notifications"), tr("To show study time and missed check-ins", "Padhai ka time aur missed check-in dikhane ke liye"), "setup-notifications") {
+                open(ctx, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName), appDetails(ctx))
+            }
+            SetupRow(true, UIcons.alarm, tr("Alarms", "Alarms"), tr("To wake you and to ask on time", "Uthane aur time par poochhne ke liye"), "setup-alarms") {}
             if (Build.VERSION.SDK_INT >= 34) {
-                SetupRow(
-                    fullScreen, tr("Full-screen pop-up", "Full-screen pop-up"),
-                    tr("Shows over the lock screen and wakes it.", "Lock screen par dikhe aur screen jagaye."),
-                    "setup-fullscreen",
-                ) { openFullScreenSettings(ctx) }
-                Divider()
+                SetupRow(fullScreen, UIcons.lock, tr("Show on the lock screen", "Lock screen par dikhe"), tr("So a check-in opens without unlocking", "Taaki check-in bina unlock kiye khule"), "setup-fullscreen") {
+                    openFullScreenSettings(ctx)
+                }
             }
-            SetupRow(
-                overApps, tr("Appear on top", "Upar dikhe"),
-                tr("Opens by itself while you're using the phone.", "Phone chalate waqt bhi apne aap khule."),
-                "setup-overlay",
-            ) { open(ctx, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")), appDetails(ctx)) }
+            SetupRow(overApps, UIcons.flip, tr("Appear on top", "Upar dikhe"), tr("Opens by itself while you're using the phone", "Phone chalate waqt bhi apne aap khule"), "setup-overlay") {
+                open(ctx, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")), appDetails(ctx))
+            }
             // Android 13+ blocks this switch for apps installed from a downloaded APK ("App was denied access")
             // until "Allow restricted settings" is turned on in the app's info page.
-            if (!overApps && Build.VERSION.SDK_INT >= 33) RestrictedHelp { open(ctx, appDetails(ctx)) }
-            Divider()
+            if (!overApps && Build.VERSION.SDK_INT >= 33) Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) { RestrictedHelp { open(ctx, appDetails(ctx)) } }
             // Google Play doesn't allow the one-tap "Allow" pop-up for this, so Utho opens the list instead.
             SetupRow(
-                battery, tr("No battery limits", "Battery ki rok nahi"),
+                battery, UIcons.leaf, tr("Battery saver", "Battery saver"),
                 tr(
-                    "So check-ins come on time and the phone doesn't close Utho while you study. In the list, switch to “All apps”, tap Utho, choose “Don’t optimize”.",
-                    "Taaki check-in time par aaye aur phone padhai ke beech Utho band na kare. List mein “All apps” chunein, Utho dabaiye, “Don’t optimize” chunein.",
+                    "So Android does not stop Utho while you study. In the list pick “All apps”, tap Utho, choose “Don’t optimize”.",
+                    "Taaki padhai ke beech Android Utho band na kare. List mein “All apps” chunein, Utho dabaiye, “Don’t optimize” chunein.",
                 ),
                 "setup-battery",
-            ) {
-                open(ctx, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), appDetails(ctx))
-            }
+            ) { open(ctx, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), appDetails(ctx)) }
             if (isXiaomi) {
-                Divider()
                 SetupRow(
-                    null, tr("Xiaomi: two more switches", "Xiaomi: do aur switch"),
+                    null, UIcons.lock, tr("Xiaomi: two more switches", "Xiaomi: do aur switch"),
                     tr(
-                        "In \"Other permissions\" turn on \"Show on lock screen\" and \"Display pop-up windows while running in the background\". (Xiaomi doesn't let apps check these.)",
-                        "\"Other permissions\" mein \"Show on lock screen\" aur \"Display pop-up windows while running in the background\" on karein. (Xiaomi apps ko yeh check nahi karne deta.)",
+                        "In \"Other permissions\" turn on \"Show on lock screen\" and \"Display pop-up windows while running in the background\".",
+                        "\"Other permissions\" mein \"Show on lock screen\" aur \"Display pop-up windows while running in the background\" on karein.",
                     ),
                     "setup-xiaomi",
                 ) { openXiaomiPermissions(ctx) }
             }
+            if (Build.VERSION.SDK_INT >= 33) {
+                URow(
+                    tr("Utho button in the pull-down panel", "Pull-down panel mein Utho button"),
+                    sub = tileMsg ?: tr("Start or stop with one tap", "Ek tap se shuru ya band"), minHeight = 68.dp,
+                    lead = { UIconTile(UIcons.sun, size = 40.dp) },
+                    onClick = { StudyTileService.askToAdd(ctx) { ok -> tileMsg = if (ok) added else notAdded } },
+                    modifier = Modifier.testTag("setup-tile"),
+                    trailing = {
+                        Box(Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, c.afill, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                            Text(tr("Add", "Jodein"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.atext)
+                        }
+                    },
+                )
+            }
         }
         CardBox {
-            Text(tr("Test it", "Test karein"), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-            Muted(
+            Text(tr("Test it", "Test karein"), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = c.ink)
+            Text(
                 if (testing) tr("Coming in 10 seconds. Lock the phone now to see it on the lock screen.", "10 second mein aayega. Abhi phone lock karein, lock screen par dikhega.")
-                else tr("The pop-up comes in 10 seconds and listens, like a real check-in. Nothing is saved.", "Pop-up 10 second mein aayega aur sunega, asli check-in jaisa. Kuch save nahi hoga."),
+                else tr("The check-in comes in 10 seconds and listens, like a real one. Nothing is saved.", "Check-in 10 second mein aayega aur sunega, asli jaisa. Kuch save nahi hoga."),
+                fontSize = 14.sp, lineHeight = 20.sp, color = c.muted,
             )
-            BigButton(tr("Test the pop-up", "Pop-up test karein"), {
+            SecondButton(tr("Test the check-in", "Check-in test karein"), {
                 AlarmScheduler.scheduleTestPopup(ctx, 10_000L)
                 testing = true
-            }, Modifier.testTag("testPopup"))
+            }, Modifier.testTag("testPopup"), icon = UIcons.bell)
         }
     }
 }
 
-/** One switch: ✓ when on, ! when off, and a button to its settings page. [on] = null when the phone can't tell us. */
+/** One switch: a green tick when on, an amber Fix when off. [on] = null when the phone can't tell us. */
 @Composable
-private fun SetupRow(on: Boolean?, title: String, sub: String, tag: String, onOpen: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    val green = if (cs.background.luminance() < 0.5f) Color(0xFF81C784) else Color(0xFF2E7D32)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.testTag(tag)) {
-        Icon(
-            if (on == true) Icons.Filled.CheckCircle else Icons.Outlined.ErrorOutline, contentDescription = null,
-            tint = if (on == true) green else if (on == false) cs.error else cs.onSurfaceVariant, modifier = Modifier.size(22.dp),
-        )
-        Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Muted(sub)
-        }
-        if (on != true) SmallTextButton(if (on == null) tr("Open", "Kholein") else tr("Allow", "Allow karein")) { onOpen() }
-    }
+private fun SetupRow(on: Boolean?, icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, tag: String, first: Boolean = false, onOpen: () -> Unit) {
+    val c = LocalUtho.current
+    URow(
+        title, sub = sub, first = first, minHeight = 68.dp,
+        lead = { UIconTile(icon, size = 40.dp) },
+        onClick = if (on == true) null else onOpen,
+        modifier = Modifier.testTag(tag),
+        trailing = {
+            if (on == true) {
+                UDone()
+            } else {
+                Box(Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(c.secfill).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                    Text(if (on == null) tr("Open", "Kholein") else tr("Fix", "Theek karein"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            }
+        },
+    )
 }
 
 /** Steps from Google's help page (support.google.com/android/?p=restricted_settings), with a button to the app's info page. */
@@ -202,7 +225,7 @@ private fun SetupRow(on: Boolean?, title: String, sub: String, tag: String, onOp
 private fun RestrictedHelp(openAppInfo: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Column(
-        Modifier.fillMaxWidth().padding(start = 34.dp).clip(RoundedCornerShape(12.dp)).background(cs.surfaceVariant)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(LocalUtho.current.n2)
             .padding(12.dp).testTag("restrictedHelp"),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

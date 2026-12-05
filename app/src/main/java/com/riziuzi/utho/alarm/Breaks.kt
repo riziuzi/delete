@@ -75,7 +75,7 @@ object Breaks {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val n = NotificationCompat.Builder(ctx, if (silent) Notifications.CH_SESSION else Notifications.CH_REMIND)
-            .setSmallIcon(android.R.drawable.ic_menu_recent_history)
+            .setSmallIcon(com.riziuzi.utho.R.drawable.ic_tile_study)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))

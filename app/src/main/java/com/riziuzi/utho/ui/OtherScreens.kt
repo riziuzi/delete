@@ -687,7 +687,7 @@ private fun SilentModelRow(name: String, lang: VoiceLang, tag: String) {
             SilentUi.CHECKING -> Muted("…")
             SilentUi.READY -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 val green = if (cs.background.luminance() < 0.5f) androidx.compose.ui.graphics.Color(0xFF81C784) else androidx.compose.ui.graphics.Color(0xFF2E7D32)
-                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = green, modifier = Modifier.size(20.dp))
+                Icon(UIcons.check, contentDescription = null, tint = green, modifier = Modifier.size(20.dp))
                 Text(tr("Ready", "Ready"), color = green, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
             SilentUi.DOWNLOADABLE, SilentUi.FAILED -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -756,7 +756,7 @@ private fun PackRow(name: String, tag: String) {
             PackUi.CHECKING -> Muted("…")
             PackUi.INSTALLED -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 val green = if (cs.background.luminance() < 0.5f) androidx.compose.ui.graphics.Color(0xFF81C784) else androidx.compose.ui.graphics.Color(0xFF2E7D32)
-                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = green, modifier = Modifier.size(20.dp))
+                Icon(UIcons.check, contentDescription = null, tint = green, modifier = Modifier.size(20.dp))
                 Text(tr("Installed", "Installed"), color = green, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
             PackUi.NOT_INSTALLED, PackUi.FAILED -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -853,7 +853,7 @@ fun LearnedScreen(nav: Nav) {
                         words.forEach { w ->
                             InputChip(
                                 selected = false, onClick = { store.forgetWord(subject, w) }, label = { Text(w) },
-                                trailingIcon = { Icon(Icons.Filled.Close, contentDescription = tr("Remove", "Hatayein"), Modifier.size(16.dp)) },
+                                trailingIcon = { Icon(UIcons.close, contentDescription = tr("Remove", "Hatayein"), Modifier.size(16.dp)) },
                             )
                         }
                     }

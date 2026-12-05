@@ -254,7 +254,7 @@ private fun WorkoutScreen(
             }
             val sees = granted && state.hint != Hint.NOT_VISIBLE
             Row(
-                Modifier.padding(14.dp).height(30.dp).clip(RoundedCornerShape(15.dp)).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 12.dp),
+                Modifier.padding(14.dp).height(30.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xB30F1020)).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {

@@ -175,9 +175,9 @@ fun ProgressScreen(nav: Nav) {
             val max = byTopic.maxOfOrNull { it.second } ?: 1
             byTopic.take(8).forEach { (t, m) ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(t, fontSize = 14.sp, color = c.ink, modifier = Modifier.width(100.dp), maxLines = 1)
+                    Text(t, fontSize = 14.sp, color = c.ink, modifier = Modifier.width(96.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     Bar(m / max.toFloat(), Modifier.weight(1f))
-                    Text(JournalWriter.duration(m, Lang.EN), fontSize = 13.sp, color = c.muted, modifier = Modifier.width(64.dp), textAlign = TextAlign.End, maxLines = 1)
+                    Text(JournalWriter.duration(m, Lang.EN), fontSize = 13.sp, color = c.muted, modifier = Modifier.width(78.dp), textAlign = TextAlign.End, maxLines = 1)
                 }
             }
         }

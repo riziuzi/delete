@@ -376,7 +376,7 @@ fun StudyingView(nav: Nav, session: StudySession, now: Long) {
                 Icon(UIcons.bell, contentDescription = null, tint = c.muted, modifier = Modifier.size(18.dp))
                 Text(
                     if (mins < 1) tr("Next check-in in under a minute", "Agla check-in ek minute se kam mein")
-                    else tr("Next check-in in $mins min", "Agla check-in $mins min mein"),
+                    else tr("Next check-in in ${hm(mins, Lang.EN)}", "Agla check-in ${hm(mins, Lang.HI)} mein"),
                     fontSize = 15.sp, color = c.muted,
                 )
             }

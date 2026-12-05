@@ -59,6 +59,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.unit.sp
 import com.riziuzi.utho.alarm.AlarmScheduler
 import com.riziuzi.utho.alarm.CheckIns
@@ -83,10 +86,8 @@ private data class StatusColors(val ok: Color, val okBg: Color, val warn: Color,
 
 @Composable
 private fun statusColors(): StatusColors {
-    val cs = MaterialTheme.colorScheme
-    val dark = cs.background.luminance() < 0.5f
-    return if (dark) StatusColors(Color(0xFF85D49C), Color(0xFF1B3323), cs.secondary, cs.secondaryContainer, cs.onSurfaceVariant, cs.surfaceVariant)
-    else StatusColors(Color(0xFF1E6B34), Color(0xFFE4F2E7), cs.secondary, cs.secondaryContainer, cs.onSurfaceVariant, cs.surfaceVariant)
+    val c = LocalUtho.current
+    return StatusColors(c.oktext, c.okcont, c.sectext, c.seccont, c.muted, c.n2)
 }
 
 /** "9:03 AM" (or 09:03 on a 24-hour phone) for a moment in time. */
@@ -138,15 +139,22 @@ fun TrackingScreen(nav: Nav) {
         if (prefs.usageConsent) PhoneUse.openSettings(ctx) else askUsage = true
     }
 
-    ScreenScaffold(title = tr("Auto tracking", "Auto tracking"), onBack = { nav.back() }) {
-        Muted(
+    ScreenScaffold(
+        title = tr("Auto tracking", "Auto tracking"), onBack = { nav.back() }, sub = tr("Pick what Utho may use", "Chunein Utho kya use kare"),
+        bottom = {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp, top = 8.dp)) {
+                BigButton(tr("Done · $onCount on", "Ho gaya · $onCount on"), { nav.back() }, pill = true)
+            }
+        },
+    ) {
+        BodyText(
             tr(
                 "Utho counts your study time by itself. Turn on what it may use. You can change this any time. $onCount of $total on.",
                 "Utho padhai ka time apne aap ginta hai. Jo use kar sakta hai woh on karein. Kabhi bhi badal sakte hain. $total mein se $onCount on.",
             ),
         )
         TrackOption(
-            Icons.Outlined.Smartphone,
+            UIcons.lock,
             tr("Phone use", "Phone ka use"),
             tr("Phone down counts. Opening Instagram or YouTube for a minute or more isn't counted.", "Phone neeche rakha to count. Instagram ya YouTube ek minute se zyada khula to count nahi."),
             if (phone && !access) tr("Needs Usage access · tap Allow below", "Usage access chahiye · neeche Allow dabaiye")
@@ -165,7 +173,7 @@ fun TrackingScreen(nav: Nav) {
         }
         val still = remember(tick) { prefs.trackStill }
         TrackOption(
-            Icons.Outlined.ScreenLockRotation,
+            UIcons.flip,
             tr("Phone lying still", "Phone shaant pada"),
             tr("Starts by itself only when the phone lies still, face down or on a stand. Not in a pocket or a bag.", "Apne aap tabhi shuru jab phone shaant pada ho, ulta ya stand par. Jeb ya bag mein nahi."),
             tr("Motion sensor · read for a second", "Motion sensor · ek second"),
@@ -173,7 +181,7 @@ fun TrackingScreen(nav: Nav) {
             tag = "track-still",
         ) { prefs.trackStill = !still }
         TrackOption(
-            Icons.Outlined.Mic,
+            UIcons.mic,
             tr("Voice check-ins", "Voice check-in"),
             tr("“Kya padha?” at random times. No answer marks that time not sure.", "Beech beech mein “Kya padha?”. Jawaab nahi to woh time pakka nahi."),
             tr("Mic opens for ${prefs.listenSeconds} s only", "Mic sirf ${prefs.listenSeconds} second khulta hai"),
@@ -184,7 +192,7 @@ fun TrackingScreen(nav: Nav) {
             com.riziuzi.utho.data.Changes.bump()
         }
         TrackOption(
-            Icons.AutoMirrored.Outlined.EventNote,
+            UIcons.cal,
             tr("Study plan", "Study plan"),
             tr("Starts the timer by itself in your study blocks when the phone goes down.", "Aapke study block mein phone neeche rakhte hi timer apne aap shuru."),
             if (blocks.isEmpty()) tr("No blocks yet · tap to add", "Abhi koi block nahi · jodne ke liye tap")
@@ -202,7 +210,7 @@ fun TrackingScreen(nav: Nav) {
         }
         val desk = remember(tick) { prefs.deskCheckOn }
         TrackOption(
-            Icons.Outlined.CameraAlt,
+            UIcons.camera,
             tr("Desk check with camera", "Camera se desk check"),
             tr("Phone on a stand, facing you. A few photos an hour, deleted at once.", "Phone stand par, aapki taraf. Ghante mein kuch photo, turant delete."),
             if (desk) tr("Offered when you start studying", "Padhai shuru karte waqt milega") else tr("Off unless you turn it on", "Jab tak on na karein, off"),
@@ -257,7 +265,7 @@ fun TrackingScreen(nav: Nav) {
             ),
         )
         UCard(tr("One-tap start", "Ek tap mein shuru")) {
-            Text(tr("Utho tile in Quick Settings", "Quick Settings mein Utho tile"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("Utho button in the pull-down panel", "Pull-down panel mein Utho button"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = LocalUtho.current.ink, modifier = Modifier.padding(top = 8.dp))
             Muted(
                 tr(
                     "Swipe down from the top and tap Utho to start or stop studying, even on the lock screen.",
@@ -268,9 +276,7 @@ fun TrackingScreen(nav: Nav) {
             if (android.os.Build.VERSION.SDK_INT >= 33) {
                 val added = tr("The Utho tile is in Quick Settings.", "Utho tile Quick Settings mein hai.")
                 val notAdded = tr("Not added. You can add it from the pencil in Quick Settings.", "Nahi juda. Quick Settings ke pencil se jod sakte hain.")
-                OutlinedButton(onClick = { StudyTileService.askToAdd(ctx) { ok -> tileMsg = if (ok) added else notAdded } }, modifier = Modifier.testTag("addTile")) {
-                    Text(tr("Add the Utho tile", "Utho tile jodein"))
-                }
+                UOutlineChip(tr("Add the Utho button", "Utho button jodein"), { StudyTileService.askToAdd(ctx) { ok -> tileMsg = if (ok) added else notAdded } }, Modifier.testTag("addTile"), icon = UIcons.plus)
             } else {
                 Muted(tr("Swipe down twice, tap the pencil, and drag Utho in.", "Do baar swipe karein, pencil dabaiye, aur Utho ko kheench laaiye."))
             }
@@ -316,65 +322,65 @@ private fun TrackOption(
     warn: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val cs = MaterialTheme.colorScheme
-    val st = statusColors()
+    val c = LocalUtho.current
     val shape = RoundedCornerShape(16.dp)
     Row(
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(cs.surface)
-            .border(if (on) 2.dp else 1.dp, if (on) cs.primary else cs.outlineVariant, shape)
+            .background(c.surf)
+            .border(if (on) 2.dp else 1.dp, if (on) c.afill else c.out, shape)
             .clickable(role = Role.Checkbox, onClick = onClick)
             .semantics { stateDescription = if (on) "on" else "off" }
-            .padding(14.dp)
+            .padding(horizontal = if (on) 12.dp else 13.dp, vertical = if (on) 10.dp else 11.dp)
             .testTag(tag),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (on) cs.primaryContainer else cs.surfaceVariant),
+            Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(if (on) c.acont else c.n2),
             contentAlignment = Alignment.Center,
-        ) { Icon(icon, contentDescription = null, tint = if (on) cs.primary else cs.onSurfaceVariant) }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text(desc, fontSize = 14.sp, lineHeight = 19.sp, color = cs.onSurfaceVariant)
-            Text(note, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = if (warn) st.warn else if (on) cs.primary else cs.onSurfaceVariant)
+        ) { Icon(icon, contentDescription = null, tint = if (on) c.atext else c.muted, modifier = Modifier.size(20.dp)) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.ink)
+            Text(desc, fontSize = 13.sp, lineHeight = 17.sp, color = c.muted)
+            Text(note, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (warn) c.sectext else if (on) c.atext else c.muted, modifier = Modifier.padding(top = 2.dp))
         }
         Box(
-            Modifier.size(24.dp).clip(RoundedCornerShape(6.dp))
-                .background(if (on) cs.primary else Color.Transparent)
-                .border(if (on) 0.dp else 2.dp, cs.outline, RoundedCornerShape(6.dp)),
+            Modifier.size(24.dp).clip(RoundedCornerShape(7.dp))
+                .background(if (on) c.afill else Color.Transparent)
+                .then(if (on) Modifier else Modifier.border(2.dp, c.knob, RoundedCornerShape(7.dp))),
             contentAlignment = Alignment.Center,
-        ) { if (on) Icon(Icons.Filled.Check, contentDescription = null, tint = cs.onPrimary, modifier = Modifier.size(16.dp)) }
+        ) { if (on) Icon(UIcons.check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp)) }
     }
 }
 
 @Composable
 private fun InfoRow(title: String, value: String) {
+    val c = LocalUtho.current
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, fontSize = 16.sp, modifier = Modifier.weight(1f))
-        Text(value, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(title, fontSize = 16.sp, color = c.ink, modifier = Modifier.weight(1f))
+        Text(value, fontSize = 15.sp, color = c.muted)
     }
 }
 
 @Composable
 private fun AllowRow(title: String, sub: String, done: Boolean, tag: String, onOpen: () -> Unit) {
-    val st = statusColors()
+    val c = LocalUtho.current
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = !done, onClick = onOpen).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 16.sp)
-            Text(sub, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, fontSize = 16.sp, color = c.ink)
+            Text(sub, fontSize = 13.sp, lineHeight = 18.sp, color = c.muted)
         }
         if (done) {
-            Box(Modifier.size(28.dp).clip(CircleShape).background(st.okBg), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Check, contentDescription = tr("Done", "Ho gaya"), tint = st.ok, modifier = Modifier.size(18.dp))
-            }
+            UDone()
         } else {
-            Button(onClick = onOpen, shape = RoundedCornerShape(12.dp)) { Text(tr("Allow", "Allow")) }
+            Box(Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(c.secfill).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                Text(tr("Allow", "Allow"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            }
         }
     }
 }
@@ -405,77 +411,81 @@ fun StudyPlanScreen(nav: Nav) {
         com.riziuzi.utho.data.Changes.bump()
     }
 
-    ScreenScaffold(title = tr("Study plan", "Study plan"), onBack = { nav.back() }) {
-        Muted(tr("The same blocks every day.", "Har din yahi block."))
+    val c = LocalUtho.current
+    ScreenScaffold(
+        title = tr("Study plan", "Study plan"), onBack = { nav.back() }, sub = tr("The same blocks every day", "Har din yahi block"),
+        bottom = {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp, top = 8.dp)) {
+                BigButton(tr("Save plan", "Plan save karein"), { nav.back() }, pill = true)
+            }
+        },
+    ) {
         DayBar(blocks)
-        CardBox {
+        UGroup(tr("Blocks", "Block")) {
             if (blocks.isEmpty()) {
-                Muted(tr("No blocks yet. Add the times you usually study.", "Abhi koi block nahi. Jab aap aam taur par padhte hain woh time jodiye."))
+                Text(
+                    tr("No blocks yet. Add the times you usually study.", "Abhi koi block nahi. Jab aap aam taur par padhte hain woh time jodiye."),
+                    fontSize = 14.sp, color = c.muted, modifier = Modifier.padding(16.dp),
+                )
             }
             blocks.forEachIndexed { i, b ->
-                if (i > 0) Divider()
+                URow(
+                    b.subject.ifBlank { tr("Any subject", "Koi bhi subject") }, value = JournalWriter.duration(b.minutes, lang), first = i == 0, minHeight = 60.dp,
+                    lead = {
+                        Column(Modifier.width(86.dp)) {
+                            Text(clockOfMin(ctx, b.startMin), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                            Text(tr("to ", "se ") + clockOfMin(ctx, b.endMin), fontSize = 13.sp, color = c.muted)
+                        }
+                    },
+                    onClick = { editing = i to b }, modifier = Modifier.testTag("block-$i"),
+                )
+            }
+            Column {
+                if (blocks.isNotEmpty()) Divider()
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable { editing = i to b }.testTag("block-$i"),
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable {
+                        val start = ((blocks.lastOrNull()?.endMin ?: (9 * 60 - 30)) + 30).coerceAtMost(DAY_TO - 60)
+                        editing = -1 to PlanBlock(start, (start + 60).coerceAtMost(24 * 60 - 1), prefs.subjects.firstOrNull() ?: "")
+                    }.padding(horizontal = 16.dp).testTag("addBlock"),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Column(Modifier.width(84.dp)) {
-                        Text(clockOfMin(ctx, b.startMin), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text(tr("to ", "se ") + clockOfMin(ctx, b.endMin), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text(b.subject.ifBlank { tr("Any subject", "Koi bhi subject") }, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                    Text(JournalWriter.duration(b.minutes, lang), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(UIcons.plus, contentDescription = null, tint = c.atext, modifier = Modifier.size(22.dp))
+                    Text(tr("Add a block", "Block jodein"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.atext)
                 }
             }
-            if (blocks.isNotEmpty()) Divider()
-            TextButton(
-                onClick = {
-                    val start = ((blocks.lastOrNull()?.endMin ?: (9 * 60 - 30)) + 30).coerceAtMost(DAY_TO - 60)
-                    editing = -1 to PlanBlock(start, (start + 60).coerceAtMost(24 * 60 - 1), prefs.subjects.firstOrNull() ?: "")
-                },
-                modifier = Modifier.testTag("addBlock"),
+        }
+        UGroup {
+            USwitchRow(
+                tr("Start by itself in these blocks", "In block mein apne aap shuru"),
+                tr("When the phone goes down on your desk", "Jab phone desk par neeche rakha jaaye"),
+                auto && blocks.isNotEmpty(), first = true, minHeight = 64.dp, modifier = Modifier.testTag("planAutoStart"),
             ) {
-                Icon(Icons.Filled.Add, contentDescription = null)
-                Text("  " + tr("Add a block", "Block jodein"), fontWeight = FontWeight.SemiBold)
-            }
-        }
-        CardBox {
-            Box(Modifier.testTag("planAutoStart")) {
-                ToggleRow(
-                    tr("Start by itself in these blocks", "In block mein apne aap shuru"),
-                    tr("When the phone goes down (screen off)", "Jab phone neeche rakha jaaye (screen off)"),
-                    auto && blocks.isNotEmpty(),
-                ) {
-                    if (blocks.isNotEmpty()) {
-                        prefs.planAutoStart = it
-                        AlarmScheduler.schedulePlan(ctx)
-                        com.riziuzi.utho.data.Changes.bump()
-                    }
+                if (blocks.isNotEmpty()) {
+                    prefs.planAutoStart = it
+                    AlarmScheduler.schedulePlan(ctx)
+                    com.riziuzi.utho.data.Changes.bump()
                 }
             }
         }
-        Muted(
+        BodyText(
             tr(
                 "Outside these blocks Utho never starts by itself. If it starts when you aren't studying, tap “Not studying” on the notification and nothing is counted.",
                 "In block ke bahar Utho kabhi apne aap shuru nahi hota. Galat shuru ho to notification par “Nahi padh raha” dabaiye, kuch count nahi hoga.",
             ),
+            Modifier.padding(horizontal = 4.dp),
         )
         if (blocks.isNotEmpty()) {
             val planned = blocks.sumOf { it.minutes }
-            val st = statusColors()
             val enough = planned >= goal
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (enough) st.okBg else st.warnBg).padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(if (enough) Icons.Filled.Check else Icons.Filled.Remove, contentDescription = null, tint = if (enough) st.ok else st.warn)
+            Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(if (enough) UIcons.check else UIcons.bell, contentDescription = null, tint = if (enough) c.oktext else c.sectext, modifier = Modifier.size(20.dp))
                 Text(
                     tr(
                         "${JournalWriter.duration(planned, lang)} planned · your goal is ${JournalWriter.duration(goal, lang)}",
                         "${JournalWriter.duration(planned, lang)} plan · aapka target ${JournalWriter.duration(goal, lang)}",
                     ),
-                    fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                    fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (enough) c.oktext else c.sectext,
                 )
             }
         }
@@ -516,18 +526,18 @@ private fun DayBar(blocks: List<PlanBlock>) {
     val desc = if (blocks.isEmpty()) tr("Your day, no study blocks yet", "Aapka din, abhi koi block nahi")
     else tr("Your day with ${blocks.size} study blocks", "Aapka din, ${blocks.size} study block")
     Column(Modifier.fillMaxWidth().semantics { contentDescription = desc }) {
-        BoxWithConstraints(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(8.dp)).background(cs.surfaceVariant)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(6.dp)).background(LocalUtho.current.n2)) {
             val w = maxWidth
             val span = (DAY_TO - DAY_FROM).toFloat()
             blocks.forEach { b ->
                 val s = (b.startMin.coerceIn(DAY_FROM, DAY_TO) - DAY_FROM) / span
                 val e = (b.endMin.coerceIn(DAY_FROM, DAY_TO) - DAY_FROM) / span
-                if (e > s) Box(Modifier.offset(x = w * s).width(w * (e - s)).height(28.dp).background(cs.primary))
+                if (e > s) Box(Modifier.offset(x = w * s).width(w * (e - s)).height(28.dp).clip(RoundedCornerShape(6.dp)).background(LocalUtho.current.afill))
             }
         }
         Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf(6, 10, 14, 18, 22).forEach { h -> Text(clockOfMin(ctx, h * 60).replace(":00", ""), fontSize = 11.sp, color = cs.onSurfaceVariant) }
+            listOf(6, 10, 14, 18, 22).forEach { h -> Text(clockOfMin(ctx, h * 60).replace(":00", ""), fontSize = 12.sp, color = LocalUtho.current.muted) }
         }
     }
 }
@@ -619,45 +629,43 @@ fun NightReviewScreen(nav: Nav, date: LocalDate) {
     val isToday = date == LocalDate.now(Summaries.zone)
     val confirmText = lang.t2("Confirmed at night", "Raat ko confirm kiya")
 
+    val c = LocalUtho.current
     ScreenScaffold(
         title = if (isToday) tr("Check today", "Aaj ka check") else tr("Check the day", "Din ka check"),
         onBack = { nav.back() },
+        sub = date.format(dateFormatter(lang, "EEEE, d MMMM")),
+        bottom = if (review.unsure.isNotEmpty()) ({
+            Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BigButton(tr("Sab sahi", "Sab sahi"), { review.unsure.forEach { confirmUnsure(ctx, it, confirmText) } }, Modifier.weight(1f).testTag("sabSahi"), pill = true, icon = UIcons.mic)
+                SecondButton(tr("Fix one", "Ek theek karein"), { open = review.unsure.first() }, Modifier.weight(1f), pill = true, accentText = true)
+            }
+        }) else null,
     ) {
-        Muted(date.format(dateFormatter(lang, "EEEE, d MMMM")))
         val st = statusColors()
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatTileSmall(dur(review.sureMs, lang), tr("Sure", "Pakka"), st.ok, Modifier.weight(1f).testTag("review-sure"))
             StatTileSmall(dur(review.unsureMs, lang), tr("Not sure", "Pakka nahi"), st.warn, Modifier.weight(1f).testTag("review-unsure"))
-            StatTileSmall(dur(review.notCountedMs, lang), tr("Not counted", "Count nahi"), st.off, Modifier.weight(1f).testTag("review-not"))
+            StatTileSmall(dur(review.notCountedMs, lang), tr("Not counted", "Count nahi"), c.muted2, Modifier.weight(1f).testTag("review-not"))
         }
         if (review.rows.isEmpty()) {
             CardBox { Muted(tr("No study time on this day yet.", "Is din abhi koi padhai ka time nahi.")) }
         } else {
-            CardBox(modifier = Modifier.testTag("reviewRows")) {
-                review.rows.forEachIndexed { i, r ->
-                    if (i > 0) Divider()
-                    ReviewRow(r, i) { open = r }
-                }
+            UGroup(modifier = Modifier.testTag("reviewRows")) {
+                review.rows.forEachIndexed { i, r -> ReviewRow(r, i) { open = r } }
             }
         }
         if (review.unsure.isNotEmpty()) {
-            Muted(
+            BodyText(
                 tr(
-                    "Tap “Sab sahi” to count the not-sure time too: ${dur(review.sureMs + review.unsureMs, lang)} of your ${JournalWriter.duration(goal, lang)}. Or tap a line to fix it.",
-                    "“Sab sahi” dabaiye to pakka-nahi wala time bhi count hoga: ${JournalWriter.duration(goal, lang)} mein se ${dur(review.sureMs + review.unsureMs, lang)}. Ya ek line par tap karke theek karein.",
+                    "Say or tap “Sab sahi” to count the not-sure time too: ${dur(review.sureMs + review.unsureMs, lang)} of your ${JournalWriter.duration(goal, lang)}. Or tap a row to fix it.",
+                    "“Sab sahi” boliye ya dabaiye to pakka-nahi wala time bhi count hoga: ${JournalWriter.duration(goal, lang)} mein se ${dur(review.sureMs + review.unsureMs, lang)}. Ya ek line par tap karke theek karein.",
                 ),
-            )
-            BigButton(
-                tr("Sab sahi · count it all", "Sab sahi · sab count karein"),
-                {
-                    review.unsure.forEach { confirmUnsure(ctx, it, confirmText) }
-                },
-                Modifier.testTag("sabSahi"),
+                Modifier.padding(horizontal = 4.dp),
             )
         } else if (review.rows.isNotEmpty()) {
-            Muted(tr("Tap a line to see what Utho noticed, or to change it.", "Kisi line par tap karein: Utho ne kya dekha, ya badlein."))
+            BodyText(tr("Tap a row to see what Utho noticed, or to change it.", "Kisi line par tap karein: Utho ne kya dekha, ya badlein."), Modifier.padding(horizontal = 4.dp))
         }
-        Muted(tr("Utho keeps only these lines. Sound is never saved.", "Utho sirf yeh lines rakhta hai. Awaaz kabhi save nahi hoti."))
+        Text(tr("Utho keeps only these lines. Photos and sound are never saved.", "Utho sirf yeh lines rakhta hai. Photo aur awaaz kabhi save nahi hoti."), fontSize = 13.sp, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp))
     }
 
     open?.let { r -> NoticedDialog(r, confirmText) { open = null } }
@@ -665,16 +673,16 @@ fun NightReviewScreen(nav: Nav, date: LocalDate) {
 
 @Composable
 private fun StatTileSmall(value: String, label: String, dot: Color, modifier: Modifier) {
-    val cs = MaterialTheme.colorScheme
+    val c = LocalUtho.current
     Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(cs.surface)
-            .border(1.dp, cs.outlineVariant, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier.clip(RoundedCornerShape(14.dp)).background(c.surf)
+            .border(1.dp, c.line, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
-            Text(label, fontSize = 12.sp, color = cs.onSurfaceVariant, maxLines = 1)
+            Text(label, fontSize = 13.sp, color = c.muted, maxLines = 1)
         }
     }
 }
@@ -706,27 +714,29 @@ private fun gapText(g: Gap?): String = when (g?.reason) {
 private fun ReviewRow(r: Review.Row, index: Int, onClick: () -> Unit) {
     val ctx = LocalContext.current
     val lang = LocalLang.current
-    val cs = MaterialTheme.colorScheme
-    val st = statusColors()
+    val c = LocalUtho.current
     val (label, fg, bg) = when (r.kind) {
-        Review.Kind.SURE -> Triple(tr("Sure", "Pakka"), st.ok, st.okBg)
-        Review.Kind.UNSURE -> Triple(tr("Not sure", "Pakka nahi"), cs.onSecondary, st.warn)
-        Review.Kind.NOT_COUNTED -> Triple(tr("Not counted", "Count nahi"), st.off, st.offBg)
+        Review.Kind.SURE -> Triple(tr("Sure", "Pakka"), c.oktext, c.okcont)
+        Review.Kind.UNSURE -> Triple(tr("Not sure", "Pakka nahi"), Color.White, c.secfill)
+        Review.Kind.NOT_COUNTED -> Triple(tr("Not counted", "Count nahi"), c.muted, c.n2)
     }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(onClick = onClick).testTag("reviewRow-$index"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(clockOf(ctx, r.startMs), fontSize = 13.sp, color = cs.onSurfaceVariant, modifier = Modifier.width(62.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                "${r.topic} · ${dur(r.ms, lang)}", fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                color = if (r.kind == Review.Kind.NOT_COUNTED) cs.onSurfaceVariant else cs.onSurface,
-            )
-            Text(whyText(r), fontSize = 13.sp, color = cs.onSurfaceVariant, lineHeight = 17.sp)
+    Column {
+        if (index > 0) Divider()
+        Row(
+            Modifier.fillMaxWidth().background(if (r.kind == Review.Kind.UNSURE) c.seccont else Color.Transparent)
+                .heightIn(min = 54.dp).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp).testTag("reviewRow-$index"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(clockOf(ctx, r.startMs), fontSize = 13.sp, color = c.muted, modifier = Modifier.width(66.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text("${r.topic} · ${dur(r.ms, lang)}", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = if (r.kind == Review.Kind.NOT_COUNTED) c.muted else c.ink)
+                Text(whyText(r), fontSize = 12.sp, lineHeight = 16.sp, color = c.muted)
+            }
+            Box(Modifier.height(24.dp).clip(RoundedCornerShape(12.dp)).background(bg).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
+            }
         }
-        Pill(label, bg, fg)
     }
 }
 
@@ -800,77 +810,98 @@ private fun NoticedDialog(r: Review.Row, confirmText: String, onClose: () -> Uni
         Review.Kind.NOT_COUNTED -> seen += Seen("no", gapText(r.gap), range)
     }
 
-    AlertDialog(
+    val c = LocalUtho.current
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onClose,
-        title = {
-            Column {
-                Text("${r.topic} · ${dur(r.ms, lang)}", fontWeight = FontWeight.Bold)
-                Text(
-                    range + " · " + when (r.kind) {
-                        Review.Kind.SURE -> tr("counted", "count hua")
-                        Review.Kind.UNSURE -> tr("not sure", "pakka nahi")
-                        Review.Kind.NOT_COUNTED -> tr("not counted", "count nahi")
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(Modifier.fillMaxSize().background(c.bg)) {
+            UTopBar(
+                "${r.topic} · ${dur(r.ms, lang)}", onBack = onClose, close = true,
+                sub = range + " · " + when (r.kind) {
+                    Review.Kind.SURE -> tr("counted", "count hua")
+                    Review.Kind.UNSURE -> tr("not sure", "pakka nahi")
+                    Review.Kind.NOT_COUNTED -> tr("not counted", "count nahi")
+                },
+            )
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                BodyText(
+                    when (r.kind) {
+                        Review.Kind.SURE -> tr("This time is counted. Here is why.", "Yeh time count hua hai. Kyun, yeh rahi wajah.")
+                        Review.Kind.UNSURE -> tr("It may have been study, but the check-in got no answer.", "Shayad padhai thi, par check-in ka jawaab nahi mila.")
+                        Review.Kind.NOT_COUNTED -> tr("This time was left out.", "Yeh time count nahi hua.")
                     },
-                    fontSize = 14.sp, color = cs.onSurfaceVariant,
+                    Modifier.padding(horizontal = 4.dp),
+                )
+                UGroup(tr("What Utho noticed", "Utho ne kya dekha")) {
+                    seen.forEachIndexed { i, s ->
+                        Column {
+                            if (i > 0) Divider()
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                val (bg, fg, ic) = when (s.kind) {
+                                    "yes" -> Triple(st.okBg, st.ok, UIcons.check)
+                                    "no" -> Triple(st.warnBg, st.warn, UIcons.close)
+                                    else -> Triple(st.offBg, st.off, UIcons.minus)
+                                }
+                                Box(Modifier.size(32.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
+                                    Icon(ic, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(s.title, fontSize = 16.sp, color = c.ink)
+                                    Text(s.sub, fontSize = 13.sp, color = c.muted)
+                                }
+                            }
+                        }
+                    }
+                }
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surf).border(1.dp, c.line, RoundedCornerShape(16.dp)).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    when (r.kind) {
+                        Review.Kind.UNSURE -> {
+                            Text(tr("Were you studying ${r.topic}?", "Kya aap ${r.topic} padh rahe the?"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                            BigButton(tr("Yes, count ${dur(r.ms, lang)}", "Haan, ${dur(r.ms, lang)} count karein"), { confirmUnsure(ctx, r, confirmText); onClose() }, Modifier.testTag("noticedYes"), pill = true, height = 48.dp)
+                            Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(22.dp)).clickable { rejectUnsure(ctx, r); onClose() }.testTag("noticedNo"), contentAlignment = Alignment.Center) {
+                                Text(tr("No, don’t count it", "Nahi, count mat karein"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.muted)
+                            }
+                        }
+                        Review.Kind.NOT_COUNTED -> {
+                            val g = r.gap
+                            Text(tr("Should it count?", "Count hona chahiye?"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                            if (g != null) {
+                                BigButton(
+                                    if (g.reason == "phone") tr("It was for study", "Padhai ke liye tha") else tr("Count it after all", "Phir bhi count karein"),
+                                    {
+                                        if (g.reason == "said-no") store.countSaidNo(r.sessionId, g.startMs, confirmText)
+                                        else store.setGapCounted(r.sessionId, g.startMs, true)
+                                        onClose()
+                                    },
+                                    Modifier.testTag("noticedCount"), pill = true, height = 48.dp,
+                                )
+                            }
+                            SecondButton(tr("Keep it out", "Bahar hi rakhein"), onClose, pill = true, accentText = true, height = 48.dp)
+                        }
+                        Review.Kind.SURE -> {
+                            Text(tr("Not right?", "Galat hai?"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                            SecondButton(
+                                tr("I wasn’t studying then", "Tab padh nahi raha tha"),
+                                { store.addGap(r.sessionId, Gap(r.startMs, r.endMs, "said-no")); onClose() },
+                                Modifier.testTag("noticedDontCount"), pill = true, accentText = true, height = 48.dp,
+                            )
+                        }
+                    }
+                }
+                Text(
+                    tr("Utho keeps only these lines. Photos and sound are never saved.", "Utho sirf yeh lines rakhta hai. Photo aur awaaz kabhi save nahi hoti."),
+                    fontSize = 14.sp, lineHeight = 20.sp, color = c.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
             }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(tr("What Utho noticed", "Utho ne kya dekha"), fontWeight = FontWeight.SemiBold, color = cs.primary)
-                seen.forEach { s ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val (bg, fg, ic) = when (s.kind) {
-                            "yes" -> Triple(st.okBg, st.ok, Icons.Filled.Check)
-                            "no" -> Triple(st.warnBg, st.warn, Icons.Filled.Close)
-                            else -> Triple(st.offBg, st.off, Icons.Filled.Remove)
-                        }
-                        Box(Modifier.size(28.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
-                            Icon(ic, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
-                        }
-                        Column {
-                            Text(s.title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                            Text(s.sub, fontSize = 13.sp, color = cs.onSurfaceVariant)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(2.dp))
-                when (r.kind) {
-                    Review.Kind.UNSURE -> {
-                        Text(tr("Were you studying ${r.topic}?", "Kya aap ${r.topic} padh rahe the?"), fontWeight = FontWeight.SemiBold)
-                        Button(
-                            onClick = { confirmUnsure(ctx, r, confirmText); onClose() },
-                            modifier = Modifier.fillMaxWidth().testTag("noticedYes"), shape = RoundedCornerShape(14.dp),
-                        ) { Text(tr("Yes, count ${dur(r.ms, lang)}", "Haan, ${dur(r.ms, lang)} count karein")) }
-                        OutlinedButton(
-                            onClick = { rejectUnsure(ctx, r); onClose() },
-                            modifier = Modifier.fillMaxWidth().testTag("noticedNo"), shape = RoundedCornerShape(14.dp),
-                        ) { Text(tr("No, don’t count it", "Nahi, count mat karein")) }
-                    }
-                    Review.Kind.NOT_COUNTED -> {
-                        val g = r.gap
-                        if (g != null) {
-                            Button(
-                                onClick = {
-                                    if (g.reason == "said-no") store.countSaidNo(r.sessionId, g.startMs, confirmText)
-                                    else store.setGapCounted(r.sessionId, g.startMs, true)
-                                    onClose()
-                                },
-                                modifier = Modifier.fillMaxWidth().testTag("noticedCount"), shape = RoundedCornerShape(14.dp),
-                            ) { Text(if (g.reason == "phone") tr("It was for study", "Padhai ke liye tha") else tr("Count it after all", "Phir bhi count karein")) }
-                        }
-                    }
-                    Review.Kind.SURE -> {
-                        OutlinedButton(
-                            onClick = { store.addGap(r.sessionId, Gap(r.startMs, r.endMs, "said-no")); onClose() },
-                            modifier = Modifier.fillMaxWidth().testTag("noticedDontCount"), shape = RoundedCornerShape(14.dp),
-                        ) { Text(tr("I wasn’t studying then", "Tab padh nahi raha tha")) }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onClose) { Text(tr("Close", "Band karein")) } },
-    )
+        }
+    }
 }
 
 /** The Journal's "Check today" card: sure / not sure / not counted, and a way into the night check. */
@@ -888,12 +919,12 @@ fun CheckDayCard(nav: Nav, date: LocalDate) {
     val needs = review.unsureMs > 0
     CardBox(
         modifier = Modifier.testTag("checkDayCard"),
-        color = if (needs) st.warnBg else MaterialTheme.colorScheme.surface,
+        color = if (needs) st.warnBg else LocalUtho.current.surf,
         onClick = { nav.go(Route.NightReview(date.toEpochDay())) },
     ) {
         Text(
             if (needs) tr("Check today", "Aaj ka check") else tr("Counted today", "Aaj count hua"),
-            color = if (needs) st.warn else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+            color = if (needs) st.warn else LocalUtho.current.atext, fontWeight = FontWeight.Bold, fontSize = 13.sp,
         )
         Text(
             buildString {
@@ -901,7 +932,7 @@ fun CheckDayCard(nav: Nav, date: LocalDate) {
                 if (review.unsureMs > 0) append(tr(" · not sure ", " · pakka nahi ") + dur(review.unsureMs, lang))
                 if (review.notCountedMs > 0) append(tr(" · not counted ", " · count nahi ") + dur(review.notCountedMs, lang))
             },
-            fontSize = 16.sp, fontWeight = FontWeight.Medium,
+            fontSize = 16.sp, fontWeight = FontWeight.Medium, color = LocalUtho.current.ink,
         )
         Muted(
             if (needs) tr("A check-in got no answer. Tap to say if you were studying.", "Ek check-in ka jawaab nahi mila. Tap karke bataiye padh rahe the ya nahi.")

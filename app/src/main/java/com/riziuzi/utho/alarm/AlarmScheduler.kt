@@ -31,6 +31,9 @@ object AlarmScheduler {
     const val ACTION_DESK_STOP = "com.riziuzi.utho.DESK_STOP"
     /** Time for the next desk check photo. */
     const val ACTION_DESK = "com.riziuzi.utho.DESK"
+    /** Pause (a 10-minute break) and Stop, from the study timer notification. */
+    const val ACTION_PAUSE = "com.riziuzi.utho.PAUSE"
+    const val ACTION_STOP_STUDY = "com.riziuzi.utho.STOP_STUDY"
 
     private const val AWAKE_DELAY_MS = 5 * 60_000L
 
