@@ -122,13 +122,13 @@ class DeskCheckTest {
         tag("startStudy").performClick()
         shot("desk-1-start-place")
         tag("placeStand").performClick()
-        tag("placeStart").performScrollTo().performClick()
+        tag("placeStart").performClick()
         // First time: what the desk check does, before anything starts.
         shot("desk-1b-consent")
         tag("deskConsent-agree").performClick()
         assertTrue("agreed", Prefs(ctx).deskConsent)
         shot("desk-2-aim", 2500)
-        tag("deskStart").performScrollTo().performClick()
+        tag("deskStart").performClick()
         rule.waitForIdle()
         Thread.sleep(1500)
         // The test runs the checks itself; the service's own first check (in a minute) would get in the way.
