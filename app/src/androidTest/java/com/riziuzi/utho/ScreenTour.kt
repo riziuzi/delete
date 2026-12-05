@@ -119,7 +119,9 @@ class ScreenTour {
         shot("03-setup-step2")
         click("Continue")
         shot("04-setup-step3")
-        click("Finish")
+        tag("setupPrivacy").performScrollTo()
+        shot("04b-setup-what-utho-uses")
+        click("Agree and finish")
         rule.waitUntil(10_000) { rule.onAllNodes(hasText("Start studying")).fetchSemanticsNodes().isNotEmpty() }
 
         // ---- sample history so the progress and journal screens have something to show

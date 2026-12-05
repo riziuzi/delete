@@ -46,6 +46,12 @@ class AlarmReceiver : BroadcastReceiver() {
                 AutoStart.onAlarm(ctx) { runCatching { pending.finish() } }
             }
             AlarmScheduler.ACTION_DESK -> com.riziuzi.utho.camera.DeskCheck.onAlarm(ctx)
+            AlarmScheduler.ACTION_DESK_STOP -> {
+                com.riziuzi.utho.camera.DeskCheck.add(
+                    ctx, com.riziuzi.utho.camera.DeskCheck.Entry(System.currentTimeMillis(), "off", Prefs(ctx).lang.t("Stopped from the notification", "Notification se band kiya")),
+                )
+                com.riziuzi.utho.camera.DeskCheck.stop(ctx)
+            }
             AlarmScheduler.ACTION_BREAK_OVER -> Breaks.over(ctx)
             AlarmScheduler.ACTION_BREAK_START -> Breaks.startAgain(ctx)
             AlarmScheduler.ACTION_FACE_CHECK -> {

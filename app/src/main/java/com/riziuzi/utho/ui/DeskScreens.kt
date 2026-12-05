@@ -88,6 +88,7 @@ fun StartPlaceScreen(nav: Nav, firstSubject: String?) {
     val block = remember { Plan.blockAt(Plan.blocks(ctx), System.currentTimeMillis()) }
     var subject by remember { mutableStateOf(firstSubject ?: block?.subject?.takeIf { it in subjects } ?: subjects.first()) }
     var stand by remember { mutableStateOf(true) }
+    var askDesk by remember { mutableStateOf(false) }
 
     ScreenScaffold(title = tr("Start studying", "Padhai shuru"), onBack = { nav.back() }) {
         Muted(
@@ -126,7 +127,7 @@ fun StartPlaceScreen(nav: Nav, firstSubject: String?) {
             if (stand) tr("Next · aim the camera", "Aage · camera set karein") else tr("Start · $subject", "Shuru · $subject"),
             {
                 if (stand) {
-                    nav.go(Route.DeskAim(subject))
+                    if (prefs.deskConsent) nav.go(Route.DeskAim(subject)) else askDesk = true
                 } else {
                     beginStudy(ctx, subject)
                     nav.reset(Route.Home())
@@ -136,6 +137,14 @@ fun StartPlaceScreen(nav: Nav, firstSubject: String?) {
             Modifier.testTag("placeStart"),
         )
     }
+    if (askDesk) DeskConsentDialog(
+        onAgree = {
+            askDesk = false
+            prefs.deskConsent = true
+            nav.go(Route.DeskAim(subject))
+        },
+        onCancel = { askDesk = false },
+    )
 }
 
 @Composable

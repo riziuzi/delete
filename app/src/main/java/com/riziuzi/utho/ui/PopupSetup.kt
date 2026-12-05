@@ -134,15 +134,16 @@ fun PopupSetupScreen(nav: Nav) {
             // until "Allow restricted settings" is turned on in the app's info page.
             if (!overApps && Build.VERSION.SDK_INT >= 33) RestrictedHelp { open(ctx, appDetails(ctx)) }
             Divider()
+            // Google Play doesn't allow the one-tap "Allow" pop-up for this, so Utho opens the list instead.
             SetupRow(
                 battery, tr("No battery limits", "Battery ki rok nahi"),
-                tr("So check-ins come on time, not minutes late.", "Taaki check-in time par aaye, minute late nahi."),
+                tr(
+                    "So check-ins come on time and the phone doesn't close Utho while you study. In the list, switch to “All apps”, tap Utho, choose “Don’t optimize”.",
+                    "Taaki check-in time par aaye aur phone padhai ke beech Utho band na kare. List mein “All apps” chunein, Utho dabaiye, “Don’t optimize” chunein.",
+                ),
                 "setup-battery",
             ) {
-                open(
-                    ctx, Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")),
-                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
-                )
+                open(ctx, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), appDetails(ctx))
             }
             if (isXiaomi) {
                 Divider()

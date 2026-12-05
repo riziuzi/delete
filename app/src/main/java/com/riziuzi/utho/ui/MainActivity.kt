@@ -57,6 +57,7 @@ sealed interface Route {
     data class StartPlace(val subject: String?) : Route
     data class DeskAim(val subject: String, val reaim: Boolean = false) : Route
     data object DeskLog : Route
+    data object Privacy : Route
 }
 
 enum class Tab { TODAY, JOURNAL, PROGRESS, YOU }
@@ -153,6 +154,7 @@ fun AppRoot(open: MutableState<String?>) {
                 is Route.StartPlace -> StartPlaceScreen(nav, r.subject)
                 is Route.DeskAim -> DeskAimScreen(nav, r.subject, r.reaim)
                 Route.DeskLog -> DeskLogScreen(nav)
+                Route.Privacy -> PrivacyScreen { nav.back() }
                 Route.Settings -> SettingsScreen(nav)
                 Route.Learned -> LearnedScreen(nav)
                 Route.PopupSetup -> PopupSetupScreen(nav)

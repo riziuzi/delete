@@ -123,6 +123,10 @@ class DeskCheckTest {
         shot("desk-1-start-place")
         tag("placeStand").performClick()
         tag("placeStart").performScrollTo().performClick()
+        // First time: what the desk check does, before anything starts.
+        shot("desk-1b-consent")
+        tag("deskConsent-agree").performClick()
+        assertTrue("agreed", Prefs(ctx).deskConsent)
         shot("desk-2-aim", 2500)
         tag("deskStart").performScrollTo().performClick()
         rule.waitForIdle()

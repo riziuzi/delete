@@ -8,12 +8,12 @@ val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
 android {
     namespace = "com.riziuzi.utho"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.riziuzi.utho"
         minSdk = 27
-        targetSdk = 35
+        targetSdk = 36
         // Always increases, so a new build installs over the old one.
         versionCode = 100 + runNumber
         versionName = "1.0.$runNumber"

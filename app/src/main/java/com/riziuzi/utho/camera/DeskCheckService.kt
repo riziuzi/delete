@@ -366,6 +366,13 @@ class DeskCheckService : Service(), LifecycleOwner {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .addAction(0, lang.t("Resume now", "Abhi shuru"), resume)
             .addAction(0, lang.t("I was studying", "Main padh raha tha"), was)
+            .addAction(
+                0, lang.t("Stop desk check", "Desk check band"),
+                PendingIntent.getBroadcast(
+                    this, 16, Intent(this, com.riziuzi.utho.alarm.AlarmReceiver::class.java).setAction(AlarmScheduler.ACTION_DESK_STOP),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
             .setContentIntent(open)
             .setOngoing(true)
             .setSilent(true)

@@ -342,6 +342,19 @@ fun SettingsScreen(nav: Nav) {
         }
     }
 
+    // Restore: read the file first, then ask before replacing what's on the phone.
+    var restoreText by remember { mutableStateOf<String?>(null) }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val text = runCatching { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
+            if (text == null || runCatching { org.json.JSONObject(text) }.isFailure) {
+                exported = lang.t2("That file isn't a Utho backup.", "Yeh file Utho ka backup nahi hai.")
+            } else {
+                restoreText = text
+            }
+        }
+    }
+
     ScreenScaffold(title = tr("More options", "Aur options"), onBack = { nav.back() }) {
         SectionLabel(tr("General", "General"))
         CardBox {
@@ -438,7 +451,15 @@ fun SettingsScreen(nav: Nav) {
         SectionLabel(tr("Your data", "Aapka data"))
         CardBox {
             NavRow(tr("Back up to a file", "File mein backup"), null, { exporter.launch("utho-backup.json") })
+            Divider()
+            Box(Modifier.testTag("restoreBackup")) {
+                NavRow(tr("Restore from a backup file", "Backup file se wapas laayein"), null, { importer.launch(arrayOf("application/json", "application/octet-stream", "text/*")) })
+            }
             exported?.let { Muted(it) }
+            Divider()
+            Box(Modifier.testTag("openPrivacy")) {
+                NavRow(tr("Privacy policy", "Privacy policy"), null, { nav.go(Route.Privacy) })
+            }
             Divider()
             TextButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth().testTag("deleteAll")) {
                 Text(tr("Delete all my data", "Mera saara data delete karein"), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
@@ -466,6 +487,29 @@ fun SettingsScreen(nav: Nav) {
             AlarmScheduler.scheduleReminders(ctx)
             pickJournalTime = false
         }
+    }
+    restoreText?.let { text ->
+        AlertDialog(
+            onDismissRequest = { restoreText = null },
+            title = { Text(tr("Restore this backup?", "Yeh backup wapas laayein?")) },
+            text = {
+                Text(
+                    tr(
+                        "Your study history, journal and notes on this phone will be replaced by the ones in the backup. Settings stay as they are.",
+                        "Is phone par padhai ka record, journal aur notes backup wale se badal jaayenge. Settings waise hi rahengi.",
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val n = Store.get(ctx).importJson(text)
+                    exported = if (n < 0) lang.t2("That file isn't a Utho backup.", "Yeh file Utho ka backup nahi hai.")
+                    else lang.t2("Restored: $n study sessions.", "Wapas aa gaya: $n study session.")
+                    restoreText = null
+                }, modifier = Modifier.testTag("restoreConfirm")) { Text(tr("Replace and restore", "Badlein aur laayein")) }
+            },
+            dismissButton = { TextButton(onClick = { restoreText = null }) { Text(tr("Cancel", "Cancel")) } },
+        )
     }
     if (confirmDelete) {
         AlertDialog(

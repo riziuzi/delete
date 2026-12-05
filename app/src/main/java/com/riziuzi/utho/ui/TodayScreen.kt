@@ -141,6 +141,7 @@ fun TodayScreen(nav: Nav) {
     var pickSubject by remember { mutableStateOf(false) }
 
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    var askMicFor by remember { mutableStateOf<String?>(null) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
@@ -287,9 +288,32 @@ fun TodayScreen(nav: Nav) {
             onDismiss = { pickSubject = false },
             onPick = { s ->
                 pickSubject = false
-                if (prefs.checkInEverySec > 0 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                    micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                val needMic = prefs.checkInEverySec > 0 && prefs.checkInOn &&
+                    ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+                when {
+                    // Say why first; Android's own question comes after "Allow microphone".
+                    needMic && !prefs.micConsent -> askMicFor = s
+                    else -> {
+                        if (needMic) micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        beginStudy(ctx, s)
+                        nav.go(Route.Study)
+                    }
                 }
+            },
+        )
+    }
+    askMicFor?.let { s ->
+        MicConsentDialog(
+            listenSec = prefs.listenSeconds,
+            onAgree = {
+                askMicFor = null
+                prefs.micConsent = true
+                micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                beginStudy(ctx, s)
+                nav.go(Route.Study)
+            },
+            onCancel = {
+                askMicFor = null
                 beginStudy(ctx, s)
                 nav.go(Route.Study)
             },

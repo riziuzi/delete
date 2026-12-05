@@ -182,7 +182,15 @@ object Notifications {
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(activityPending(ctx, ID_SESSION, open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)))
-        if (line != null) b.setContentText(line).setStyle(NotificationCompat.BigTextStyle().bigText(line))
+        if (line != null) {
+            b.setContentText(line).setStyle(NotificationCompat.BigTextStyle().bigText(line))
+            // The desk check can always be stopped from here, without opening Utho.
+            val stop = android.app.PendingIntent.getBroadcast(
+                ctx, 16, Intent(ctx, AlarmReceiver::class.java).setAction(AlarmScheduler.ACTION_DESK_STOP),
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            b.addAction(0, lang.t("Stop desk check", "Desk check band"), stop)
+        }
         return b.build()
     }
 }

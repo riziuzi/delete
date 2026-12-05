@@ -122,6 +122,17 @@ class Prefs(context: Context) {
         get() = p.getString("deskLog", "[]") ?: "[]"
         set(v) = edit { putString("deskLog", v) }
 
+    // The user has read and agreed to what each of these uses (Google Play's "prominent disclosure").
+    var deskConsent: Boolean
+        get() = p.getBoolean("deskConsent", false)
+        set(v) = edit { putBoolean("deskConsent", v) }
+    var usageConsent: Boolean
+        get() = p.getBoolean("usageConsent", false)
+        set(v) = edit { putBoolean("usageConsent", v) }
+    var micConsent: Boolean
+        get() = p.getBoolean("micConsent", false)
+        set(v) = edit { putBoolean("micConsent", v) }
+
     /** A break said in a check-in ("break 10 minute"): the subject to go back to, and when it ends. */
     var breakSubject: String
         get() = p.getString("breakSubject", "") ?: ""

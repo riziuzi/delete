@@ -120,6 +120,7 @@ fun SetupScreen(onDone: () -> Unit) {
     }
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { finish() }
+    var showPrivacy by remember { mutableStateOf(false) }
 
     fun requestThenFinish() {
         val needed = mutableListOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
@@ -246,12 +247,37 @@ fun SetupScreen(onDone: () -> Unit) {
                         Text(tr("To stop it, do", "Band karne ke liye karein"), fontWeight = FontWeight.SemiBold)
                         ExerciseGrid(exercise) { exercise = it }
                     }
-                    Muted(
-                        tr(
-                            "Next, Android will ask for camera (counts reps), microphone (voice journal) and notifications (alarm). Everything stays on this phone.",
-                            "Ab Android camera (ginti), mic (voice journal) aur notification (alarm) ki permission maangega. Sab kuch isi phone par rehta hai.",
-                        ),
-                    )
+                    // What Utho uses, said plainly before Android asks (Google Play's "prominent disclosure").
+                    CardBox(modifier = Modifier.testTag("setupDisclosure")) {
+                        Text(tr("What Utho uses", "Utho kya use karta hai"), fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                        Text(
+                            tr(
+                                "• Camera: counts your push-ups live. Frames are not saved.",
+                                "• Camera: push-up live ginta hai. Kuch save nahi hota.",
+                            ),
+                            fontSize = 15.sp,
+                        )
+                        Text(
+                            tr(
+                                "• Microphone: hears your check-in answers (“Kya padha?”) for a few seconds. Only the text is kept; sound is never saved.",
+                                "• Mic: check-in ka jawaab (“Kya padha?”) kuch second sunta hai. Sirf text rehta hai; awaaz kabhi save nahi hoti.",
+                            ),
+                            fontSize = 15.sp,
+                        )
+                        Text(
+                            tr("• Notifications: the alarm, check-ins and the study timer.", "• Notification: alarm, check-in aur study timer."),
+                            fontSize = 15.sp,
+                        )
+                        Muted(
+                            tr(
+                                "Everything stays on this phone. Next, Android asks for each one; you can say no and turn them on later.",
+                                "Sab kuch isi phone par rehta hai. Ab Android har ek ke liye poochega; mana kar sakte hain aur baad mein on kar sakte hain.",
+                            ),
+                        )
+                        Box(Modifier.testTag("setupPrivacy")) {
+                            SmallTextButton(tr("Read the privacy policy", "Privacy policy padhein")) { showPrivacy = true }
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -260,10 +286,21 @@ fun SetupScreen(onDone: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (step > 1) SecondButton(tr("Back", "Peeche"), { step-- }, Modifier.weight(1f))
             BigButton(
-                if (step < 3) tr("Continue", "Aage") else tr("Finish", "Shuru karein"),
+                if (step < 3) tr("Continue", "Aage") else tr("Agree and finish", "Theek hai, shuru karein"),
                 { if (step < 3) step++ else requestThenFinish() },
                 Modifier.weight(1f),
             )
+        }
+    }
+
+    if (showPrivacy) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showPrivacy = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                PrivacyScreen { showPrivacy = false }
+            }
         }
     }
 

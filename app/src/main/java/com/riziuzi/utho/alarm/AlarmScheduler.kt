@@ -27,6 +27,8 @@ object AlarmScheduler {
     const val ACTION_BREAK_START = "com.riziuzi.utho.BREAK_START"
     /** A few minutes into study: is the phone lying face up? (a tip, once a day) */
     const val ACTION_FACE_CHECK = "com.riziuzi.utho.FACE_CHECK"
+    /** "Stop desk check" on the timer notification. */
+    const val ACTION_DESK_STOP = "com.riziuzi.utho.DESK_STOP"
     /** Time for the next desk check photo. */
     const val ACTION_DESK = "com.riziuzi.utho.DESK"
 

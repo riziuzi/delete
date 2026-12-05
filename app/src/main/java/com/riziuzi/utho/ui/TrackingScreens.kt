@@ -132,6 +132,11 @@ fun TrackingScreen(nav: Nav) {
     val blocks = remember(tick) { Plan.blocks(ctx) }
     val battery = remember(resume) { ignoresBatteryLimits(ctx) }
     val (onCount, total) = remember(tick, resume) { trackingOnCount(ctx) }
+    var askUsage by remember { mutableStateOf(false) }
+    var askDesk by remember { mutableStateOf(false) }
+    fun openUsage() {
+        if (prefs.usageConsent) PhoneUse.openSettings(ctx) else askUsage = true
+    }
 
     ScreenScaffold(title = tr("Auto tracking", "Auto tracking"), onBack = { nav.back() }) {
         Muted(
@@ -152,7 +157,7 @@ fun TrackingScreen(nav: Nav) {
         ) {
             if (!phone || !access) {
                 prefs.trackPhoneUse = true
-                if (!access) PhoneUse.openSettings(ctx)
+                if (!access) openUsage()
             } else {
                 prefs.trackPhoneUse = false
             }
@@ -203,7 +208,13 @@ fun TrackingScreen(nav: Nav) {
             if (desk) tr("Offered when you start studying", "Padhai shuru karte waqt milega") else tr("Off unless you turn it on", "Jab tak on na karein, off"),
             on = desk,
             tag = "track-desk",
-        ) { prefs.deskCheckOn = !desk }
+        ) {
+            when {
+                desk -> prefs.deskCheckOn = false
+                prefs.deskConsent -> prefs.deskCheckOn = true
+                else -> askDesk = true
+            }
+        }
         CardBox {
             Box(Modifier.testTag("openStudyPlan")) {
                 NavRow(
@@ -233,7 +244,7 @@ fun TrackingScreen(nav: Nav) {
                 tr("Usage access", "Usage access"),
                 tr("See which app was open during study", "Padhai ke time kaunsa app khula tha"),
                 access, "allow-usage",
-            ) { PhoneUse.openSettings(ctx) }
+            ) { openUsage() }
             Divider()
             AllowRow(
                 tr("Battery: Don’t optimize", "Battery: Don’t optimize"),
@@ -277,6 +288,24 @@ fun TrackingScreen(nav: Nav) {
             ),
         )
     }
+
+    if (askUsage) UsageConsentDialog(
+        onAgree = {
+            askUsage = false
+            prefs.usageConsent = true
+            prefs.trackPhoneUse = true
+            PhoneUse.openSettings(ctx)
+        },
+        onCancel = { askUsage = false },
+    )
+    if (askDesk) DeskConsentDialog(
+        onAgree = {
+            askDesk = false
+            prefs.deskConsent = true
+            prefs.deskCheckOn = true
+        },
+        onCancel = { askDesk = false },
+    )
 }
 
 @Composable

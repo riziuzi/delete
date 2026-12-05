@@ -351,8 +351,30 @@ class Store private constructor(context: Context) {
 
     private fun load() {
         if (!file.exists()) return
-        runCatching {
-            val o = JSONObject(file.readText())
+        runCatching { readFrom(JSONObject(file.readText())) }
+    }
+
+    /**
+     * Restore from a backup file made with "Back up to a file": replaces the study history, journal and notes
+     * on this phone (settings stay). Returns how many study sessions came back, or -1 if the file isn't a Utho backup.
+     */
+    fun importJson(text: String): Int {
+        val o = runCatching { JSONObject(text) }.getOrNull() ?: return -1
+        if (!o.has("sessions") && !o.has("notes") && !o.has("freeNotes")) return -1
+        return change {
+            sessionsList.clear()
+            workoutsList.clear()
+            notesMap.clear()
+            examplesMap.clear()
+            wordCountsMap.clear()
+            freeNotesList.clear()
+            runCatching { readFrom(o) }
+            sessionsList.size
+        }
+    }
+
+    private fun readFrom(o: JSONObject) {
+        run {
             o.optJSONArray("sessions")?.let { a ->
                 for (i in 0 until a.length()) {
                     val s = a.getJSONObject(i)
