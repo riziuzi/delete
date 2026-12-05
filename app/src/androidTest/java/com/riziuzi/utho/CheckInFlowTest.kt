@@ -140,8 +140,8 @@ class CheckInFlowTest {
         ctx.startActivity(CheckInActivity.timedIntent(ctx, t).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         waitForTag("checkInSubject")
         shot("flow-3-answer-result")
-        tag("checkInSubject").assertTextEquals("Subject: Polity")
-        tag("checkInMood").assertTextEquals("Mood: Good")
+        tag("checkInSubject").assertTextEquals("Polity")
+        tag("checkInMood").assertTextEquals("Good")
         passTime(5_000) // saves and closes by itself
         val now = store.activeSession()
         assertNotNull("study keeps going", now)
@@ -160,7 +160,7 @@ class CheckInFlowTest {
         FakeVoice.script = listOf(700L to "haan padh raha hoon")
         ctx.startActivity(CheckInActivity.timedIntent(ctx, t).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         waitForTag("checkInSubject")
-        tag("checkInSubject").assertTextEquals("Subject: not selected")
+        tag("checkInSubject").assertTextEquals("not selected")
         passTime(5_000)
         val c = store.activeSession()!!.checkIns.single { it.timeMs == t }
         assertEquals(CheckInKind.SPOKEN, c.kind)
@@ -181,7 +181,7 @@ class CheckInFlowTest {
         shot("flow-5-timed-typing")
         tag("checkInNext").performClick()
         waitForTag("checkInSubject")
-        tag("checkInSubject").assertTextEquals("Subject: Economy")
+        tag("checkInSubject").assertTextEquals("Economy")
         passTime(5_000) // saves and closes by itself
         val c = store.activeSession()!!.checkIns.single { it.timeMs == t }
         assertEquals(CheckInKind.SPOKEN, c.kind)
@@ -218,7 +218,7 @@ class CheckInFlowTest {
         ctx.startActivity(CheckInActivity.testIntent(ctx).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         waitForTag("checkInSubject")
         shot("flow-4-test-popup")
-        tag("checkInSubject").assertTextEquals("Subject: Geography")
+        tag("checkInSubject").assertTextEquals("Geography")
         passTime(5_000)
         assertTrue(store.sessions.isEmpty())
         assertTrue(store.freeNotes.isEmpty())

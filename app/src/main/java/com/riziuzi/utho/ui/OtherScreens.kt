@@ -25,6 +25,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -144,95 +152,122 @@ fun ProfileScreen(nav: Nav, inTab: Boolean = false) {
 
     val theme = remember(tick) { prefs.theme }
     val accent = remember(tick) { Accents.byKey(prefs.accent) }
-    ScreenScaffold(
-        title = tr("You", "Aap"),
-        onBack = if (inTab) null else ({ nav.back() }),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Avatar(name, 72.dp)
-            Column(Modifier.weight(1f)) {
-                Text(name.ifBlank { tr("Your name", "Aapka naam") }, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Muted(exam.name)
+    val c = LocalUtho.current
+    val resume = rememberResumeTick()
+    val (trackOn, trackAll) = remember(tick, resume) { trackingOnCount(ctx) }
+    val planBlocks = remember(tick) { com.riziuzi.utho.data.Plan.blocks(ctx) }
+    val fixes = remember(tick, resume) { setupIssueCount(ctx) }
+    var pickLang by remember { mutableStateOf(false) }
+    var pickEvery by remember { mutableStateOf(false) }
+    val today = LocalDate.now(Summaries.zone)
+
+    Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding()) {
+        if (!inTab) UTopBar(tr("You", "Aap"), onBack = { nav.back() })
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Spacer(Modifier.height(if (inTab) 14.dp else 4.dp))
+            Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Avatar(name, 52.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(name.ifBlank { tr("Your name", "Aapka naam") }, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                    val days = if (examDate >= 0) java.time.temporal.ChronoUnit.DAYS.between(today, LocalDate.ofEpochDay(examDate)).coerceAtLeast(0) else null
+                    Text(
+                        exam.name + (if (days != null) tr(" · $days days to go", " · $days din baaki") else ""),
+                        fontSize = 14.sp, color = c.muted,
+                    )
+                }
+                UOutlineChip(tr("Edit", "Badlein"), { editName = true }, Modifier.testTag("editName"))
             }
-            SecondButton(tr("Edit", "Badlein"), { editName = true }, Modifier.size(width = 96.dp, height = 48.dp))
-        }
 
-        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile(JournalWriter.duration(totalMin, lang), tr("studied in total", "kul padhai"), Modifier.weight(1f).fillMaxHeight())
-            StatTile("$reps", tr("reps done", "reps kiye"), Modifier.weight(1f).fillMaxHeight())
-        }
-        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile("$mornings", tr("mornings up on time", "time par uthe"), Modifier.weight(1f).fillMaxHeight())
-            StatTile(tr("$streak days", "$streak din"), tr("current run", "lagatar"), Modifier.weight(1f).fillMaxHeight())
-        }
-
-        CardBox {
-            NavRow(tr("Exam", "Exam"), exam.name, { pickExam = true })
-            Divider()
-            NavRow(
-                tr("Exam date", "Exam ki date"),
-                if (examDate >= 0) LocalDate.ofEpochDay(examDate).format(dateFormatter(lang, "d MMM yyyy")) else tr("Not set", "Set nahi"),
-                { pickDate = true },
-            )
-            Divider()
-            NavRow(tr("Daily study goal", "Roz ka target"), JournalWriter.duration(goal, lang), { editGoal = true })
-            Divider()
-            NavRow(
-                tr("Morning alarm", "Subah ka alarm"),
-                if (remember(tick) { prefs.alarmEnabled }) clockText(prefs.alarmHour, prefs.alarmMinute) else tr("Off", "Off"),
-                { nav.go(Route.Alarm) },
-            )
-        }
-
-        // ---- hands-free: what Utho may use to count study time by itself
-        val resume = rememberResumeTick()
-        val (trackOn, trackAll) = remember(tick, resume) { trackingOnCount(ctx) }
-        val planBlocks = remember(tick) { com.riziuzi.utho.data.Plan.blocks(ctx) }
-        CardBox {
-            Box(Modifier.testTag("openTracking")) {
-                NavRow(tr("Auto tracking", "Auto tracking"), tr("$trackOn of $trackAll on", "$trackAll mein $trackOn on"), { nav.go(Route.Tracking) })
+            UGroup(tr("Your plan", "Aapka plan")) {
+                URow(
+                    tr("Exam and date", "Exam aur date"),
+                    value = exam.name.substringBefore(" (").substringBefore(" CSE") + (if (examDate >= 0) " · " + LocalDate.ofEpochDay(examDate).format(dateFormatter(lang, "d MMM yyyy")) else ""),
+                    first = true, onClick = { pickExam = true },
+                )
+                URow(tr("Study each day", "Roz padhai"), value = JournalWriter.duration(goal, Lang.EN), onClick = { editGoal = true })
+                val alarmOn = remember(tick) { prefs.alarmEnabled }
+                val ex = remember(tick) { prefs.exercise }
+                val target = remember(tick) { prefs.alarmTarget }
+                URow(
+                    tr("Morning alarm", "Subah ka alarm"),
+                    value = if (alarmOn) clockText(prefs.alarmHour, prefs.alarmMinute) + " · " + (if (ex.isHold) "${target}s plank" else "$target ${JournalWriter.exerciseName(ex, Lang.EN)}") else tr("Off", "Off"),
+                    onClick = { nav.go(Route.Alarm) }, modifier = Modifier.testTag("openAlarm"),
+                )
+                val every = remember(tick) { prefs.checkInEverySec }
+                URow(
+                    tr("Check-in every", "Check-in har"),
+                    value = if (every > 0) JournalWriter.span(every, lang) else tr("Off", "Off"),
+                    onClick = { pickEvery = true },
+                )
+                URow(tr("Subjects", "Subjects"), value = tr("${subjects.size} subjects", "${subjects.size} subject"), onClick = { addSubject = true })
+                URow(tr("Language", "Bhasha"), value = if (lang == Lang.HI) "Hinglish" else "English", onClick = { pickLang = true })
             }
-            Divider()
-            NavRow(
-                tr("Study plan", "Study plan"),
-                if (planBlocks.isEmpty()) tr("Not set", "Set nahi")
-                else tr("${planBlocks.size} blocks", "${planBlocks.size} block"),
-                { nav.go(Route.StudyPlan) },
-            )
-        }
 
-        CardBox {
-            Box(Modifier.testTag("openLook")) {
-                NavRow(
+            UGroup(tr("Hands-free", "Bina haath lagaye")) {
+                URow(
+                    tr("Auto tracking", "Auto tracking"), sub = tr("Phone use, lying still, check-ins, plan", "Phone use, phone ka pada rehna, check-in, plan"),
+                    value = tr("$trackOn of $trackAll on", "$trackAll mein $trackOn on"), first = true, minHeight = 60.dp,
+                    onClick = { nav.go(Route.Tracking) }, modifier = Modifier.testTag("openTracking"),
+                )
+                URow(
+                    tr("Study plan", "Study plan"), sub = tr("Starts the timer by itself in your blocks", "Aapke block mein timer apne aap shuru"),
+                    value = if (planBlocks.isEmpty()) tr("Not set", "Set nahi") else tr("${planBlocks.size} blocks", "${planBlocks.size} block"),
+                    minHeight = 60.dp, onClick = { nav.go(Route.StudyPlan) },
+                )
+            }
+
+            UGroup {
+                URow(
+                    tr("Phone setup", "Phone setup"), first = true, onClick = { nav.go(Route.PopupSetup) },
+                    value = if (fixes == 0) tr("Ready", "Ready") else null, modifier = Modifier.testTag("openPhoneSetup"),
+                    trailing = if (fixes > 0) ({
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.height(26.dp).clip(RoundedCornerShape(13.dp)).background(c.secfill).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                                Text(tr("$fixes to fix", "$fixes theek karein"), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            }
+                            Icon(UIcons.chev, contentDescription = null, tint = c.muted, modifier = Modifier.size(20.dp))
+                        }
+                    }) else null,
+                )
+                URow(
                     tr("Look", "Look"),
-                    (when (theme) { "dark" -> tr("Dark", "Dark"); "light" -> tr("Light", "Light"); else -> tr("Like the phone", "Phone jaisa") }) + " · " + tr(accent.en, accent.hi),
-                    { nav.go(Route.Look) },
+                    value = (when (theme) { "dark" -> tr("Dark", "Dark"); "light" -> tr("Light", "Light"); else -> tr("Like the phone", "Phone jaisa") }) + " · " + tr(accent.en, accent.hi),
+                    onClick = { nav.go(Route.Look) }, modifier = Modifier.testTag("openLook"),
                 )
+                URow(tr("More options", "Aur options"), onClick = { nav.go(Route.Settings) }, modifier = Modifier.testTag("openSettings"))
             }
-            Divider()
-            NavRow(tr("Phone setup", "Phone setup"), null, { nav.go(Route.PopupSetup) })
-            Divider()
-            Box(Modifier.testTag("openSettings")) { NavRow(tr("More options", "Aur options"), null, { nav.go(Route.Settings) }) }
+            Spacer(Modifier.height(16.dp))
         }
+    }
 
-        SectionLabel(tr("My subjects", "Mere subjects"))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            subjects.forEach { s ->
-                InputChip(
-                    selected = false, onClick = { prefs.subjects = subjects - s },
-                    label = { Text(s, fontSize = 14.sp) },
-                    trailingIcon = { Icon(Icons.Filled.Close, contentDescription = tr("Remove", "Hatayein"), Modifier.size(16.dp)) },
-                    modifier = Modifier.heightIn(min = 40.dp),
-                )
-            }
-            InputChip(
-                selected = false, onClick = { addSubject = true },
-                label = { Text(tr("Add", "Jodein"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold) },
-                leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, Modifier.size(16.dp)) },
-                modifier = Modifier.heightIn(min = 40.dp),
-            )
-        }
-        Muted(tr("Tap a subject to remove it.", "Hatane ke liye subject par tap karein."))
+    if (pickLang) {
+        AlertDialog(
+            onDismissRequest = { pickLang = false },
+            title = { Text(tr("Language", "Bhasha")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(Lang.EN to "English", Lang.HI to "Hinglish").forEach { (l, label) ->
+                        OptionTile(label, l == lang, {
+                            prefs.lang = l
+                            pickLang = false
+                        }, Modifier.fillMaxWidth())
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { pickLang = false }) { Text(tr("Cancel", "Cancel")) } },
+        )
+    }
+    if (pickEvery) {
+        AlertDialog(
+            onDismissRequest = { pickEvery = false },
+            title = { Text(tr("Check-ins", "Check-ins")) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { CheckInTiming() } },
+            confirmButton = { TextButton(onClick = { pickEvery = false }) { Text(tr("Done", "Ho gaya")) } },
+        )
     }
 
     if (editName) {
@@ -242,10 +277,7 @@ fun ProfileScreen(nav: Nav, inTab: Boolean = false) {
         }
     }
     if (addSubject) {
-        TextDialog(tr("New subject", "Naya subject"), "", { addSubject = false }) {
-            if (it.isNotBlank()) prefs.subjects = subjects + it.trim()
-            addSubject = false
-        }
+        SubjectsDialog(subjects, { prefs.subjects = it }) { addSubject = false }
     }
     if (pickExam) {
         AlertDialog(
@@ -261,7 +293,12 @@ fun ProfileScreen(nav: Nav, inTab: Boolean = false) {
                     }
                 }
             },
-            confirmButton = {},
+            confirmButton = {
+                TextButton(onClick = {
+                    pickExam = false
+                    pickDate = true
+                }) { Text(tr("Exam date…", "Exam ki date…")) }
+            },
             dismissButton = { TextButton(onClick = { pickExam = false }) { Text(tr("Cancel", "Cancel")) } },
         )
     }
@@ -297,6 +334,50 @@ private fun StatTile(big: String, small: String, modifier: Modifier) {
         Text(big, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Muted(small)
     }
+}
+
+/** Your subjects: tap one to remove it, or add a new one. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SubjectsDialog(subjects: List<String>, onChange: (List<String>) -> Unit, onDismiss: () -> Unit) {
+    var list by remember { mutableStateOf(subjects) }
+    var adding by remember { mutableStateOf("") }
+    val c = LocalUtho.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("Your subjects", "Aapke subjects")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    list.forEach { s ->
+                        Row(
+                            Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.surf).border(1.dp, c.out, RoundedCornerShape(20.dp))
+                                .clickable { list = list - s; onChange(list) }.padding(start = 14.dp, end = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(s, fontSize = 15.sp, color = c.ink)
+                            Icon(UIcons.close, contentDescription = tr("Remove", "Hatayein"), tint = c.muted, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+                Text(tr("Tap a subject to remove it.", "Hatane ke liye subject par tap karein."), fontSize = 13.sp, color = c.muted)
+                OutlinedTextField(
+                    value = adding, onValueChange = { adding = it }, singleLine = true, shape = RoundedCornerShape(16.dp),
+                    placeholder = { Text(tr("New subject", "Naya subject"), color = c.muted) }, modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (adding.isNotBlank() && adding.trim() !in list) {
+                    list = list + adding.trim()
+                    onChange(list)
+                }
+                adding = ""
+                onDismiss()
+            }) { Text(if (adding.isNotBlank()) tr("Add", "Jodein") else tr("Done", "Ho gaya")) }
+        },
+    )
 }
 
 @Composable
@@ -356,16 +437,14 @@ fun SettingsScreen(nav: Nav) {
     }
 
     ScreenScaffold(title = tr("More options", "Aur options"), onBack = { nav.back() }) {
-        SectionLabel(tr("General", "General"))
-        CardBox {
+        UCard(tr("General", "General")) {
             Text(tr("Language", "Bhasha"), fontSize = 16.sp)
             Segmented(listOf(Lang.EN to "English", Lang.HI to "Hinglish"), lang, { prefs.lang = it }, Modifier.fillMaxWidth().testTag("langSetting"))
             Divider()
             NavRow(tr("Look: theme and colour", "Look: theme aur rang"), null, { nav.go(Route.Look) })
         }
 
-        SectionLabel(tr("Voice check-ins", "Voice check-ins"))
-        CardBox {
+        UCard(tr("Voice check-ins", "Voice check-ins")) {
             CheckInTiming()
             Divider()
             Text(tr("I speak in", "Main bolta/bolti hoon"), fontSize = 16.sp)
@@ -389,8 +468,7 @@ fun SettingsScreen(nav: Nav) {
             OfflineVoice()
         }
 
-        SectionLabel(tr("Alarm", "Alarm"))
-        CardBox {
+        UCard(tr("Alarm", "Alarm")) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Beep on each rep", "Har rep par beep"), fontSize = 16.sp, modifier = Modifier.weight(1f))
                 Muted(if (beep < 1f) tr("Off", "Off") else "${beep.toInt()}%")
@@ -422,8 +500,7 @@ fun SettingsScreen(nav: Nav) {
             }
         }
 
-        SectionLabel(tr("Reminders", "Reminders"))
-        CardBox {
+        UCard(tr("Reminders", "Reminders")) {
             ToggleRow(
                 tr("Study reminder", "Padhai reminder"),
                 tr("If not started by ", "Agar ") + clockText(studyMin / 60, studyMin % 60) + tr("", " tak shuru na ho"),
@@ -448,8 +525,7 @@ fun SettingsScreen(nav: Nav) {
         SectionLabel(tr("Lab (test)", "Lab (test)"))
         PhotoTestCard()
 
-        SectionLabel(tr("Your data", "Aapka data"))
-        CardBox {
+        UCard(tr("Your data", "Aapka data")) {
             NavRow(tr("Back up to a file", "File mein backup"), null, { exporter.launch("utho-backup.json") })
             Divider()
             Box(Modifier.testTag("restoreBackup")) {

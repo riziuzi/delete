@@ -109,7 +109,7 @@ class DeskCheckTest {
     @Test
     fun standModeChecksWithTheScreenOff() {
         // You > Auto tracking with the desk check on
-        tag("avatar").performClick()
+        tag("tab-you").performClick()
         tag("openTracking").performScrollTo().performClick()
         shot("desk-0-tracking")
         tag("track-desk").performScrollTo()

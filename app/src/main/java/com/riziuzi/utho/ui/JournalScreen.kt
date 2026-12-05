@@ -1,6 +1,24 @@
 package com.riziuzi.utho.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -41,8 +59,8 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 
 /**
- * A day at a glance: a short summary the app writes, then the study notes as one line each
- * (time, subject, mood; tap a line to read it), then the day's mood.
+ * The board's Journal: a week strip to pick the day, "How was today?" faces, the day in a few lines, then
+ * each note as a card. In the tab a round Start button floats above the bottom bar.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -50,95 +68,148 @@ fun JournalScreen(nav: Nav, date: LocalDate, inTab: Boolean = false) {
     val ctx = LocalContext.current
     val tick = rememberTick()
     val appLang = LocalLang.current
+    val c = LocalUtho.current
     val store = remember { Store.get(ctx) }
     val prefs = remember { Prefs(ctx) }
     var viewLang by remember { mutableStateOf(appLang) }
-    val summary = remember(tick, date) { Summaries.day(ctx, date) }
-    val notes = remember(tick, date) { Summaries.notes(ctx, date) }
+    var shown by remember(date) { mutableStateOf(date) }
+    val today = LocalDate.now(Summaries.zone)
+    val summary = remember(tick, shown) { Summaries.day(ctx, shown) }
+    val notes = remember(tick, shown) { Summaries.notes(ctx, shown) }
     val subjects = remember(tick) { prefs.subjects }
-    val saved = remember(tick, date) { store.note(date) }
-    val isToday = date == LocalDate.now(Summaries.zone)
+    val saved = remember(tick, shown) { store.note(shown) }
+    val isToday = shown == today
+    val perDay = remember(tick) { Summaries.minutesPerDay(ctx) }
 
-    ScreenScaffold(
-        title = if (inTab) tr("Journal", "Journal") else date.format(dateFormatter(appLang, "EEE, d MMM")),
-        onBack = if (inTab) null else ({ nav.back() }),
-        actions = {
-            Segmented(listOf(Lang.EN to "EN", Lang.HI to "Hinglish"), viewLang, { viewLang = it }, Modifier.width(150.dp).testTag("journalLang"))
-        },
+    Box(Modifier.fillMaxSize().background(c.bg)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            if (inTab) {
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Journal", "Journal"), fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f))
+                    UOutlineChip(tr("Speak a note", "Note bolein"), { ctx.startActivity(CheckInActivity.noteIntent(ctx)) }, Modifier.testTag("speakNote"), icon = UIcons.mic)
+                }
+            } else {
+                UTopBar(shown.format(dateFormatter(appLang, "EEEE, d MMMM")), onBack = { nav.back() })
+            }
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                RefreshPhoneUse()
+                Spacer(Modifier.height(2.dp))
+                // ---- the week: tap a day to read it
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val monday = shown.with(DayOfWeek.MONDAY)
+                    (0L..6L).forEach { i ->
+                        val d = monday.plusDays(i)
+                        val on = d == shown
+                        val future = d.isAfter(today)
+                        Column(
+                            Modifier.weight(1f).height(62.dp).clip(RoundedCornerShape(14.dp))
+                                .background(if (on) c.afill else if (future) Color.Transparent else c.surf)
+                                .clickable(enabled = !future) { shown = d }
+                                .testTag("jday-${d.dayOfMonth}"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                        ) {
+                            val fg = if (on) Color.White else if (future) c.muted2 else c.ink
+                            Text(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.ENGLISH), fontSize = 12.sp, color = fg)
+                            Text("${d.dayOfMonth}", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = fg)
+                            if (!on && !future && (perDay[d] ?: 0) > 0) Box(Modifier.size(5.dp).clip(CircleShape).background(c.afill))
+                        }
+                    }
+                }
+
+                // ---- the day's mood: picked from what you said, or tap one
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surf).border(1.dp, c.line, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 10.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        if (isToday) tr("How was today?", "Aaj kaisa raha?") else tr("How was this day?", "Yeh din kaisa raha?"),
+                        fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.padding(start = 6.dp),
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        (0..4).forEach { i ->
+                            val on = saved.mood == i
+                            val fg = if (on) c.sectext else c.muted
+                            Column(
+                                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                    .background(if (on) c.seccont else Color.Transparent)
+                                    .border(1.dp, if (on) c.secborder else Color.Transparent, RoundedCornerShape(12.dp))
+                                    .clickable { store.setNote(shown, store.note(shown).copy(mood = if (saved.mood == i) null else i)) }
+                                    .padding(vertical = 8.dp).testTag("mood-$i"),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(moodIcon(i), contentDescription = null, tint = fg, modifier = Modifier.size(28.dp))
+                                Text(Moods.label(i, appLang), fontSize = 12.sp, color = fg, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+
+                // ---- the day in a few lines (notes are listed below, so they're left out here)
+                val overview = JournalWriter.write(summary.copy(checkIns = emptyList(), checkInsAsked = 0), Summaries.zone, viewLang)
+                Column(Modifier.fillMaxWidth().testTag("daySummary"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(shown.format(dateFormatter(appLang, "EEEE, d MMMM")), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f))
+                        Segmented(listOf(Lang.EN to "EN", Lang.HI to "Hinglish"), viewLang, { viewLang = it }, Modifier.width(140.dp).testTag("journalLang"), height = 32.dp, fontSize = 12)
+                    }
+                    Text(overview.joinToString(" "), fontSize = 15.sp, lineHeight = 22.sp, color = c.body)
+                }
+
+                // ---- sure / not sure / not counted, and the way into the night check
+                CheckDayCard(nav, shown)
+
+                // ---- notes
+                val missed = notes.count { it.kind == CheckInKind.MISSED }
+                NotesList(
+                    notes, subjects,
+                    if (isToday) tr("No notes yet. Tap “Speak a note” and say what you studied.", "Abhi koi note nahi. “Note bolein” dabakar bataiye kya padha.")
+                    else tr("No notes on this day.", "Is din koi note nahi."),
+                )
+                if (missed > 0) {
+                    Muted(tr("Missed check-ins don't count as study time until you answer them.", "Missed check-in ka jawaab dene tak woh time padhai mein count nahi hota."))
+                }
+                if (isToday) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!inTab) UOutlineChip(tr("Speak a note", "Note bolein"), { ctx.startActivity(CheckInActivity.noteIntent(ctx)) }, Modifier.testTag("micButton"), icon = UIcons.mic)
+                        UOutlineChip(tr("Type a note", "Note likhein"), { ctx.startActivity(CheckInActivity.noteIntent(ctx, type = true)) }, Modifier.testTag("typeButton"), icon = UIcons.keyboard)
+                    }
+                }
+                if (saved.note.isNotBlank()) {
+                    CardBox { Text(tr("Note: ", "Note: ") + saved.note, fontSize = 15.sp, color = c.ink) }
+                }
+                if (shown.dayOfWeek == DayOfWeek.SUNDAY) {
+                    val week = remember(tick, shown) { Summaries.week(ctx, shown.with(DayOfWeek.MONDAY)) }
+                    CardBox(color = c.seccont) {
+                        Text(viewLang.t2("Week summary", "Hafte ka summary"), fontWeight = FontWeight.Bold, color = c.ink)
+                        Text(JournalWriter.week(week, viewLang), fontSize = 15.sp, lineHeight = 22.sp, color = c.body)
+                    }
+                }
+                Spacer(Modifier.height(if (inTab) 92.dp else 24.dp))
+            }
+        }
+        if (inTab) StartFab(nav, Modifier.align(Alignment.BottomEnd).padding(16.dp))
+    }
+}
+
+/** The board's round Start button: opens the start screen, or Today if study is already running. */
+@Composable
+fun StartFab(nav: Nav, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val c = LocalUtho.current
+    Box(
+        modifier.shadow(10.dp, CircleShape, ambientColor = c.afill, spotColor = c.afill).size(60.dp).clip(CircleShape).background(c.afill)
+            .clickable {
+                if (Store.get(ctx).activeSession() != null) nav.setTab(Tab.TODAY) else nav.go(Route.StartPlace(null))
+            }
+            .semantics { contentDescription = "Start studying" }.testTag("startFab"),
+        contentAlignment = Alignment.Center,
     ) {
-        RefreshPhoneUse()
-        // ---- sure / not sure / not counted, and the way into the night check
-        CheckDayCard(nav, date)
-
-        // ---- the day in a few lines (notes are listed below, so they're left out here)
-        val overview = JournalWriter.write(summary.copy(checkIns = emptyList(), checkInsAsked = 0), Summaries.zone, viewLang)
-        CardBox(modifier = Modifier.testTag("daySummary")) {
-            Text(viewLang.t2("Summary", "Summary"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            overview.forEach { Text(it, fontSize = 16.sp, lineHeight = 24.sp) }
-        }
-
-        // ---- notes: time · subject · mood, tap to read
-        val missed = notes.count { it.kind == CheckInKind.MISSED }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Study notes", "Padhai ke notes"), fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-            if (notes.isNotEmpty()) Muted(tr("Tap a line to read it", "Padhne ke liye line par tap karein"))
-        }
-        NotesList(
-            notes, subjects,
-            if (isToday) tr("No notes yet. Tap Speak and say what you studied.", "Abhi koi note nahi. Bolein dabakar bataiye kya padha.")
-            else tr("No notes on this day.", "Is din koi note nahi."),
-        )
-        if (missed > 0) {
-            Muted(
-                tr(
-                    "Missed check-ins don't count as study time until you answer them.",
-                    "Missed check-in ka jawaab dene tak woh time padhai mein count nahi hota.",
-                ),
-            )
-        }
-        if (isToday) {
-            ButtonsRow {
-                Button(
-                    onClick = { ctx.startActivity(CheckInActivity.noteIntent(ctx)) },
-                    modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("micButton"), shape = RoundedCornerShape(16.dp),
-                ) {
-                    Icon(Icons.Filled.Mic, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text("  " + tr("Speak", "Bolein"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                }
-                OutlinedButton(
-                    onClick = { ctx.startActivity(CheckInActivity.noteIntent(ctx, type = true)) },
-                    modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("typeButton"), shape = RoundedCornerShape(16.dp),
-                ) {
-                    Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text("  " + tr("Type", "Type"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-
-        // ---- the day's mood: picked from what you said, or tap one
-        Text(tr("Mood of the day", "Aaj ka mood"), fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            (0..4).forEach { i ->
-                OptionTile(Moods.label(i, appLang), saved.mood == i, {
-                    store.setNote(date, store.note(date).copy(mood = if (saved.mood == i) null else i))
-                }, minHeight = 44.dp, modifier = Modifier.testTag("mood-$i"))
-            }
-        }
-        Muted(
-            if (saved.mood == null) tr("Picked by itself when you say how you feel.", "Mood bolenge to apne aap select hoga.")
-            else tr("Tap to change.", "Badalne ke liye tap karein."),
-        )
-        if (saved.note.isNotBlank()) {
-            CardBox { Text(tr("Note: ", "Note: ") + saved.note, fontSize = 15.sp) }
-        }
-
-        if (date.dayOfWeek == DayOfWeek.SUNDAY) {
-            val week = remember(tick, date) { Summaries.week(ctx, date.with(DayOfWeek.MONDAY)) }
-            CardBox(color = MaterialTheme.colorScheme.secondaryContainer) {
-                Text(viewLang.t2("Week summary", "Hafte ka summary"), fontWeight = FontWeight.SemiBold)
-                Text(JournalWriter.week(week, viewLang), fontSize = 15.sp)
-            }
-        }
+        Icon(UIcons.play, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
     }
 }
 

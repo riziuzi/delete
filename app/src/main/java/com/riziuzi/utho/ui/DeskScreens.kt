@@ -131,7 +131,7 @@ fun StartPlaceScreen(nav: Nav, firstSubject: String?) {
                 } else {
                     beginStudy(ctx, subject)
                     nav.reset(Route.Home())
-                    nav.go(Route.Study)
+                    nav.reset(Route.Home())
                 }
             },
             Modifier.testTag("placeStart"),
@@ -267,7 +267,7 @@ fun DeskAimScreen(nav: Nav, subject: String, reaim: Boolean) {
                         DeskCheck.start(ctx, s.id)
                     }
                     nav.reset(Route.Home())
-                    nav.go(Route.Study)
+                    nav.reset(Route.Home())
                 }
             },
             Modifier.testTag("deskStart"),

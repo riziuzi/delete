@@ -139,15 +139,15 @@ class ScreenTour {
 
         // ---- study session
         tag("startStudy").performClick()
-        shot("08-pick-subject")
+        shot("08-start-face-down")
         click("Polity")
+        tag("startNoFlip").performClick()
+        rule.waitForIdle()
         shot("09-study")
-        back()
-        shot("10-today-studying")
 
         // ---- progress
         tag("tab-progress").performClick()
-        shot("11-progress-month")
+        shot("11-progress-week")
         click("Week")
         shot("12-progress-week")
         click("Month")
@@ -169,8 +169,8 @@ class ScreenTour {
         tag("checkInType").performTextInput("polity ke fundamental rights padhe, mood accha hai")
         tag("checkInNext").performClick()
         shot("15c-answer-result", 300)
-        tag("checkInSubject").assertTextEquals("Subject: Polity")
-        tag("checkInMood").assertTextEquals("Mood: Good")
+        tag("checkInSubject").assertTextEquals("Polity")
+        tag("checkInMood").assertTextEquals("Good")
         tag("checkInSave").performClick()
         Thread.sleep(800)
         rule.waitForIdle()
@@ -227,7 +227,7 @@ class ScreenTour {
         tag("tab-today").performClick()
 
         // ---- you, look and more options
-        tag("avatar").performClick()
+        tag("tab-you").performClick()
         shot("17-you")
         tag("openLook").performScrollTo().performClick()
         shot("17b-look")
@@ -304,14 +304,11 @@ class ScreenTour {
         rule.waitForIdle()
         tag("tab-today").performClick()
         shot("40-dark-today")
-        tag("startStudy").performClick()
+        // Study is running, so Today shows the timer; the alarm opens from You.
         shot("41-dark-study")
-        back()
-        tag("alarmCard").performClick()
-        shot("42-dark-alarm")
-        back()
         tag("tab-progress").performClick()
         shot("43-dark-progress")
+        click("Month")
         tag("day-${java.time.LocalDate.now().minusDays(1).dayOfMonth}").let {
             runCatching { it.performClick() }.onFailure { tag("day-${java.time.LocalDate.now().dayOfMonth}").performClick() }
         }
@@ -323,7 +320,7 @@ class ScreenTour {
         shot("45b-dark-night-check")
         back()
         tag("tab-today").performClick()
-        tag("avatar").performClick()
+        tag("tab-you").performClick()
         shot("46-dark-you")
         tag("openTracking").performScrollTo().performClick()
         shot("46c-dark-tracking")
@@ -351,7 +348,8 @@ class ScreenTour {
         back()
 
         // ---- a note from the Speak button (session is still running); no time limit, stop with Done
-        tag("speakNote").performScrollTo().performClick()
+        tag("tab-journal").performClick()
+        tag("speakNote").performClick()
         shot("28-note-listening", 2500)
         tag("checkInDone").performClick()
         // The emulator can't hear: it offers typing instead.
@@ -359,8 +357,8 @@ class ScreenTour {
         tag("checkInType").performTextInput("aaj history ke mughal empire padhe, thoda thak gaya")
         tag("checkInNext").performClick()
         shot("29b-note-result", 300)
-        tag("checkInSubject").assertTextEquals("Subject: History")
-        tag("checkInMood").assertTextEquals("Mood: Tired")
+        tag("checkInSubject").assertTextEquals("History")
+        tag("checkInMood").assertTextEquals("Tired")
         tag("checkInSave").performClick()
         Thread.sleep(800)
         rule.waitForIdle()
@@ -401,8 +399,8 @@ class ScreenTour {
         tag("checkInType").performTextInput("political parties padhi, mood badhiya")
         tag("checkInNext").performClick()
         shot("32-note-dark", 500)
-        tag("checkInSubject").assertTextEquals("Subject: Polity")
-        tag("checkInMood").assertTextEquals("Mood: Great")
+        tag("checkInSubject").assertTextEquals("Polity")
+        tag("checkInMood").assertTextEquals("Great")
         tag("checkInSave").performClick()
         Thread.sleep(800)
         Prefs(ctx).theme = "system"

@@ -29,6 +29,7 @@ object Breaks {
         val p = Prefs(ctx)
         val until = now + minutes * 60_000L
         p.breakSubject = subject
+        p.breakStartedMs = now
         p.breakUntil = until
         AlarmScheduler.quiet(ctx, AlarmScheduler.ACTION_BREAK_OVER, REQ_OVER, until)
         val lang = p.lang

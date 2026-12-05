@@ -11,6 +11,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -500,95 +507,107 @@ private fun CheckInScreen(
         else -> tr("What did you study? How's your mood?", "Kya padha? Mood kaisa hai?")
     }
 
-    // Centred on the screen like a dialog; with the keyboard up it sits in the space above it.
+    // The board's check-in: a ring with the mic, what you said, and the two buttons at the bottom.
+    val c = LocalUtho.current
+    var fixing by remember { mutableStateOf<String?>(null) }
+    val subjectNow = remember { session?.let { com.riziuzi.utho.core.Review.lastTopic(it) } }
     Box(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().imePadding(),
-        contentAlignment = Alignment.Center,
+        Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding().imePadding(),
     ) { Column(
-        Modifier.fillMaxWidth().widthIn(max = 520.dp).verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().widthIn(max = 520.dp).align(Alignment.TopCenter).padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            when {
-                test -> tr("Test check-in", "Test check-in")
-                reviving -> tr("Answer to keep studying", "Jawaab dein, padhai chalti rahegi")
-                mode == CheckInActivity.Mode.ANSWER -> tr("Missed check-in", "Missed check-in")
-                timed -> tr("Quick check-in", "Quick check-in")
-                else -> tr("Study note", "Study note")
-            },
-            color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold,
-        )
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+        Spacer(Modifier.height(20.dp))
+        when (stage) {
+            Stage.LISTENING, Stage.TYPING -> {
+                Row(
+                    Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(c.surf).border(1.dp, c.line, RoundedCornerShape(18.dp)).padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(if (timed || test) UIcons.bell else UIcons.mic, contentDescription = null, tint = c.atext, modifier = Modifier.size(20.dp))
+                    Text(
+                        when {
+                            test -> tr("Test check-in · nothing is saved", "Test check-in · kuch save nahi hoga")
+                            reviving -> tr("Answer to keep studying", "Jawaab dein, padhai chalti rahegi")
+                            mode == CheckInActivity.Mode.ANSWER -> tr("Missed check-in", "Missed check-in")
+                            timed -> tr("Check-in", "Check-in")
+                            else -> tr("Study note", "Study note")
+                        },
+                        fontSize = 14.sp, color = c.body,
+                    )
+                }
+                Text(question, fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, color = c.ink, textAlign = TextAlign.Center)
+                val sub = when {
+                    timed && interval > 0 && subjectNow != null -> JournalWriter.clock(startedAt, Summaries.zone, lang) + " · " +
+                        tr("after ${JournalWriter.span(interval, lang)} of $subjectNow", "$subjectNow ke ${JournalWriter.span(interval, lang)} baad")
+                    else -> tr("e.g. “Polity, fundamental rights. Feeling good.”", "jaise: “Polity ke fundamental rights padhe, mood accha hai”")
+                }
+                Text(sub, fontSize = 14.sp, color = c.muted, textAlign = TextAlign.Center)
+            }
+            else -> {}
+        }
         when (stage) {
             Stage.LISTENING -> {
-                Text(question, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Muted(tr("e.g. \"Polity, fundamental rights. Feeling good.\"", "jaise: \"Polity ke fundamental rights padhe, mood accha hai\""), textAlign = TextAlign.Center)
                 Spacer(Modifier.height(4.dp))
                 val label = when {
                     !ready && problem == null -> "…"
-                    auto -> "$secondsLeft"
+                    auto -> tr("$secondsLeft s left", "$secondsLeft second baaki")
                     else -> "%d:%02d".format(elapsedSec / 60, elapsedSec % 60)
                 }
-                Ring(if (auto) secondsLeft / listenSeconds.toFloat() else 1f, level, label)
+                Ring(if (auto) secondsLeft / listenSeconds.toFloat() else 1f, if (ready) level else 0f, label)
                 val live = (raw + listOf(partial)).filter { it.isNotBlank() }.joinToString(" ") { Hinglish.convert(it) }
                 Text(
-                    live.ifBlank {
-                        when {
-                            problem != null -> tr("The mic didn't start", "Mic shuru nahi hua")
-                            ready -> tr("Listening… speak now", "Sun rahe hain… ab bolein")
-                            else -> tr("Getting the mic ready…", "Mic ready ho raha hai…")
-                        }
+                    if (live.isNotBlank()) "“$live”" else when {
+                        problem != null -> tr("The mic didn't start", "Mic shuru nahi hua")
+                        ready -> tr("Listening… speak now", "Sun rahe hain… ab bolein")
+                        else -> tr("Getting the mic ready…", "Mic ready ho raha hai…")
                     },
-                    fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("checkInLive"),
+                    fontSize = 19.sp, lineHeight = 28.sp, color = if (live.isNotBlank()) c.ink else c.muted,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).testTag("checkInLive"),
                 )
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
-                ButtonsRow {
-                    // Typing works everywhere, also when you can't talk (library) or the mic fails.
-                    SecondButton(tr("Type", "Type"), {
-                        recognizer.destroy()
-                        closeMic()
-                        val heard = (raw + listOf(partial)).filter { it.isNotBlank() }
-                        typed = if (heard.isEmpty()) "" else Hinglish.note(heard)
-                        stage = Stage.TYPING
-                    }, Modifier.weight(1f).testTag("checkInTypeInstead"))
-                    BigButton(tr("Done", "Ho gaya"), { stopListening() }, Modifier.weight(1f).testTag("checkInDone"))
-                }
-                if (auto) {
-                    Muted(
-                        if (test) tr("This is a test. Nothing is saved.", "Yeh test hai. Kuch save nahi hoga.")
-                        else tr("Say nothing and study stops here.", "Kuch nahi bolenge to padhai yahin ruk jaayegi."),
-                        textAlign = TextAlign.Center,
-                    )
-                } else {
-                    SmallTextButton(tr("Cancel", "Cancel")) {
-                        recognizer.destroy()
-                        closeMic()
-                        onDone()
+                if (timed && !test) {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surf).border(1.dp, c.line, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(tr("You can also say", "Yeh bhi bol sakte hain"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val other = subjects.firstOrNull { it != subjectNow } ?: "History"
+                            listOf("“break 10 minute”", "“aaj ke liye bas”", "“subject badlo $other”").forEach { s ->
+                                Box(Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).background(c.acont).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                                    Text(s, fontSize = 14.sp, color = c.adeep)
+                                }
+                            }
+                        }
                     }
+                }
+                if (auto && !test) {
+                    Muted(tr("Say nothing and study stops here.", "Kuch nahi bolenge to padhai yahin ruk jaayegi."), textAlign = TextAlign.Center)
                 }
             }
 
             Stage.TYPING -> {
-                Text(question, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 typeHint?.let { Muted(it, textAlign = TextAlign.Center) }
                 val focus = remember { FocusRequester() }
                 OutlinedTextField(
                     value = typed, onValueChange = { typed = it }, minLines = 3,
+                    shape = RoundedCornerShape(16.dp),
                     placeholder = {
                         Text(
                             tr("e.g. Polity, fundamental rights. Feeling good.", "jaise: Polity ke fundamental rights padhe, mood accha hai"),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            color = c.muted,
                         )
                     },
                     modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("checkInType"),
                 )
                 LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-                ButtonsRow {
-                    SecondButton(tr("Speak", "Bolein"), { listenAgain() }, Modifier.weight(1f).testTag("typingSpeak"))
-                    BigButton(tr("Next", "Aage"), {
-                        if (typed.isNotBlank()) analyse(typed, Hinglish.note(listOf(typed)))
-                    }, Modifier.weight(1f).testTag("checkInNext"), enabled = typed.isNotBlank())
-                }
                 if (timed && !reviving) {
                     Muted(tr("Cancel and study stops here.", "Cancel karne par padhai yahin ruk jaayegi."), textAlign = TextAlign.Center)
                     SmallTextButton(tr("Cancel", "Cancel")) { noAnswer() }
@@ -607,9 +626,29 @@ private fun CheckInScreen(
             }
 
             Stage.RESULT -> {
-                Text(text, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.testTag("checkInText"))
+                Spacer(Modifier.height(28.dp))
+                Box(Modifier.size(64.dp).clip(CircleShape).background(c.okcont), contentAlignment = Alignment.Center) {
+                    Icon(UIcons.check, contentDescription = null, tint = c.oktext, modifier = Modifier.size(32.dp))
+                }
+                Text(
+                    if (test) tr("Heard you", "Sun liya") else topic?.let { tr("$it, saved", "$it, save hua") } ?: tr("Saved", "Save hua"),
+                    fontSize = 30.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, color = c.ink, textAlign = TextAlign.Center,
+                )
+                Text("“$text”", fontSize = 17.sp, lineHeight = 26.sp, color = c.body, textAlign = TextAlign.Center, modifier = Modifier.testTag("checkInText"))
                 command?.let { cmd ->
-                    CardBox(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.testTag("checkInCommand")) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.acont).padding(horizontal = 16.dp, vertical = 14.dp).testTag("checkInCommand"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            when (cmd) {
+                                is com.riziuzi.utho.core.VoiceCommands.Break -> UIcons.pause
+                                com.riziuzi.utho.core.VoiceCommands.StopForToday -> UIcons.stop
+                                else -> UIcons.play
+                            },
+                            contentDescription = null, tint = c.atext, modifier = Modifier.size(20.dp),
+                        )
                         Text(
                             when (cmd) {
                                 is com.riziuzi.utho.core.VoiceCommands.Break -> tr("Break for ${cmd.minutes} min after this. Utho will remind you.", "Iske baad ${cmd.minutes} minute ka break. Utho yaad dilayega.")
@@ -617,58 +656,67 @@ private fun CheckInScreen(
                                 is com.riziuzi.utho.core.VoiceCommands.Switch -> tr("Switching to ${cmd.subject} from now.", "Ab se ${cmd.subject}.")
                                 com.riziuzi.utho.core.VoiceCommands.Back -> tr("Welcome back. The timer goes on.", "Wapas aaye. Timer chalu.")
                             },
-                            fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.adeep,
                         )
                     }
                 }
-                CardBox {
-                    Text(
-                        "Subject: " + (topic ?: tr("not selected", "select nahi hua")),
-                        fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("checkInSubject"),
-                    )
-                    Text(
-                        "Mood: " + (mood?.let { Moods.label(it, lang) } ?: tr("not said", "nahi bataya")),
-                        fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("checkInMood"),
-                    )
-                }
-                Muted(tr("Wrong? Tap to fix.", "Galat hai? Tap karke theek karein."))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    subjects.forEach { s ->
-                        OptionTile(s, s == topic, {
-                            topic = if (topic == s) null else s
-                            touched = true
-                            closeAt = System.currentTimeMillis() + 4000
-                        }, minHeight = 44.dp)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ResultTile(tr("Subject", "Subject"), topic ?: tr("not selected", "select nahi hua"), null, c.ink, fixing == "subject", Modifier.weight(1f), "checkInSubject") {
+                        fixing = if (fixing == "subject") null else "subject"
+                        touched = true
+                        closeAt = System.currentTimeMillis() + 6000
+                    }
+                    ResultTile(tr("Mood", "Mood"), mood?.let { Moods.label(it, lang) } ?: tr("not said", "nahi bataya"), mood?.let { moodIcon(it) }, if (mood != null) c.sectext else c.muted, fixing == "mood", Modifier.weight(1f), "checkInMood") {
+                        fixing = if (fixing == "mood") null else "mood"
+                        touched = true
+                        closeAt = System.currentTimeMillis() + 6000
                     }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (0..4).forEach { m ->
-                        OptionTile(Moods.label(m, lang), m == mood, {
-                            mood = if (mood == m) null else m
-                            touched = true
-                            closeAt = System.currentTimeMillis() + 4000
-                        }, minHeight = 44.dp)
+                Text(tr("Wrong? Tap one to change it.", "Galat hai? Badalne ke liye tap karein."), fontSize = 14.sp, color = c.muted, textAlign = TextAlign.Center)
+                if (fixing == "subject") {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        subjects.forEach { s ->
+                            UChip(s, s == topic, {
+                                topic = if (topic == s) null else s
+                                touched = true
+                                closeAt = System.currentTimeMillis() + 4000
+                            })
+                        }
+                    }
+                }
+                if (fixing == "mood") {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        (0..4).forEach { m ->
+                            UChip(Moods.label(m, lang), m == mood, {
+                                mood = if (mood == m) null else m
+                                touched = true
+                                closeAt = System.currentTimeMillis() + 4000
+                            })
+                        }
                     }
                 }
                 if (auto) {
-                    BigButton(if (test) tr("Close ($closeIn)", "Band ($closeIn)") else "Save ($closeIn)", {
-                        touched = true
-                        save()
-                    }, Modifier.testTag("checkInSave"))
-                } else {
-                    ButtonsRow {
-                        SecondButton(tr("Speak again", "Phir bolein"), { listenAgain() }, Modifier.weight(1f))
-                        BigButton("Save", { save() }, Modifier.weight(1f).testTag("checkInSave"))
-                    }
+                    Spacer(Modifier.height(12.dp))
+                    Bar(1f - (closeIn / 5f).coerceIn(0f, 1f), height = 4.dp)
+                    Text(
+                        if (test) tr("Closing in $closeIn s", "$closeIn second mein band")
+                        else tr("Back to study in $closeIn s · the screen turns off by itself", "$closeIn second mein padhai par wapas · screen apne aap band hogi"),
+                        fontSize = 13.sp, color = c.muted, textAlign = TextAlign.Center,
+                    )
                 }
             }
 
             Stage.STOPPED -> {
+                Spacer(Modifier.height(28.dp))
+                Box(Modifier.size(64.dp).clip(CircleShape).background(c.seccont), contentAlignment = Alignment.Center) {
+                    Icon(UIcons.pause, contentDescription = null, tint = c.sectext, modifier = Modifier.size(28.dp))
+                }
                 Text(
                     if (test) tr("Nothing heard", "Kuch sunai nahi diya") else tr("Study stopped", "Padhai ruk gayi"),
-                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("checkInStopped"),
+                    fontSize = 30.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.testTag("checkInStopped"),
                 )
-                Muted(
+                Text(
                     when {
                         test -> tr("In a real check-in the study timer would stop here.", "Asli check-in mein padhai ka timer yahin ruk jaata.")
                         stoppedAt > 0 -> tr(
@@ -677,47 +725,127 @@ private fun CheckInScreen(
                         )
                         else -> tr("Nothing was said.", "Kuch nahi bola.")
                     },
-                    textAlign = TextAlign.Center,
+                    fontSize = 16.sp, lineHeight = 24.sp, color = c.body, textAlign = TextAlign.Center,
                 )
-                val w = remember(stage) { if (timed) CheckIns.waiting(ctx) else null }
-                if (w != null) {
-                    ButtonsRow {
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        }
+        // The buttons sit at the bottom, like on the board.
+        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            when (stage) {
+                Stage.LISTENING -> {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // Typing works everywhere, also when you can't talk (library) or the mic fails.
                         SecondButton(tr("Type", "Type"), {
-                            reviveTarget = w
-                            reviving = true
-                            resolved = false
-                            Notifications.cancel(ctx, Notifications.ID_MISSED)
-                            typed = ""
-                            typeHint = null
+                            recognizer.destroy()
+                            closeMic()
+                            val heard = (raw + listOf(partial)).filter { it.isNotBlank() }
+                            typed = if (heard.isEmpty()) "" else Hinglish.note(heard)
                             stage = Stage.TYPING
-                        }, Modifier.weight(1f).testTag("reviveType"))
-                        BigButton(tr("Speak", "Bolein"), {
-                            reviveTarget = w
-                            reviving = true
-                            resolved = false
-                            Notifications.cancel(ctx, Notifications.ID_MISSED)
-                            listenAgain()
-                        }, Modifier.weight(1f).testTag("reviveSpeak"))
+                        }, Modifier.weight(1f).testTag("checkInTypeInstead"), icon = UIcons.keyboard)
+                        BigButton(tr("Done", "Ho gaya"), { stopListening() }, Modifier.weight(2f).testTag("checkInDone"))
+                    }
+                    if (!auto) SmallTextButton(tr("Cancel", "Cancel")) {
+                        recognizer.destroy()
+                        closeMic()
+                        onDone()
                     }
                 }
-                if (timed) SmallTextButton(tr("Close", "Band karein")) { onDone() }
+                Stage.TYPING -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SecondButton(tr("Speak", "Bolein"), { listenAgain() }, Modifier.weight(1f).testTag("typingSpeak"), icon = UIcons.mic)
+                    BigButton(tr("Next", "Aage"), {
+                        if (typed.isNotBlank()) analyse(typed, Hinglish.note(listOf(typed)))
+                    }, Modifier.weight(2f).testTag("checkInNext"), enabled = typed.isNotBlank())
+                }
+                Stage.RESULT -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!auto) SecondButton(tr("Speak again", "Phir bolein"), { listenAgain() }, Modifier.weight(1f))
+                    BigButton(
+                        when {
+                            test -> tr("Close ($closeIn)", "Band ($closeIn)")
+                            auto -> tr("Done", "Ho gaya")
+                            else -> tr("Save", "Save")
+                        },
+                        {
+                            touched = true
+                            save()
+                        },
+                        Modifier.weight(1f).testTag("checkInSave"),
+                    )
+                }
+                Stage.STOPPED -> {
+                    val w = remember(stage) { if (timed) CheckIns.waiting(ctx) else null }
+                    if (w != null) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SecondButton(tr("Type", "Type"), {
+                                reviveTarget = w
+                                reviving = true
+                                resolved = false
+                                Notifications.cancel(ctx, Notifications.ID_MISSED)
+                                typed = ""
+                                typeHint = null
+                                stage = Stage.TYPING
+                            }, Modifier.weight(1f).testTag("reviveType"), icon = UIcons.keyboard)
+                            BigButton(tr("Speak", "Bolein"), {
+                                reviveTarget = w
+                                reviving = true
+                                resolved = false
+                                Notifications.cancel(ctx, Notifications.ID_MISSED)
+                                listenAgain()
+                            }, Modifier.weight(1f).testTag("reviveSpeak"), icon = UIcons.mic)
+                        }
+                    }
+                    if (timed) SmallTextButton(tr("Close", "Band karein")) { onDone() }
+                }
             }
         }
     } }
 }
 
 @Composable
-private fun Ring(fraction: Float, level: Float, label: String) {
-    val cs = MaterialTheme.colorScheme
-    Box(Modifier.size(170.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(170.dp)) {
-            val stroke = 14.dp.toPx()
-            val inset = stroke / 2
-            drawArc(cs.surfaceVariant, 0f, 360f, false, Offset(inset, inset), Size(size.width - stroke, size.height - stroke), style = Stroke(stroke))
-            drawArc(cs.primary, -90f, 360f * fraction, false, Offset(inset, inset), Size(size.width - stroke, size.height - stroke), style = Stroke(stroke, cap = StrokeCap.Round))
-            drawCircle(cs.primaryContainer, radius = size.minDimension * (0.25f + 0.12f * level), center = center)
+private fun ResultTile(label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, color: androidx.compose.ui.graphics.Color, open: Boolean, modifier: Modifier, tag: String, onClick: () -> Unit) {
+    val c = LocalUtho.current
+    Column(
+        modifier.height(104.dp).clip(RoundedCornerShape(20.dp)).background(if (open) c.acont else c.surf)
+            .border(if (open) 2.dp else 1.dp, if (open) c.afill else c.out, RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick).padding(horizontal = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+    ) {
+        Text(label, fontSize = 13.sp, color = c.muted)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (icon != null) Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(26.dp))
+            Text(value, fontSize = if (value.length > 9) 17.sp else 22.sp, fontWeight = FontWeight.Bold, color = color, maxLines = 1, modifier = Modifier.weight(1f, fill = false).testTag(tag))
+            if (icon == null) Icon(UIcons.pencil, contentDescription = null, tint = c.muted, modifier = Modifier.size(18.dp))
         }
-        Text(label, fontSize = if (label.length > 3) 34.sp else 44.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** The board's listening ring: progress around the edge, the mic in the middle and bars that move with your voice. */
+@Composable
+private fun Ring(fraction: Float, level: Float, label: String) {
+    val c = LocalUtho.current
+    ProgressRing(fraction, 240.dp, 14.dp, c.n3, c.afill) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.size(72.dp).clip(CircleShape).background(c.acont), contentAlignment = Alignment.Center) {
+                Icon(UIcons.mic, contentDescription = null, tint = c.afill, modifier = Modifier.size(32.dp))
+            }
+            Row(Modifier.height(36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(10 to 0.4f, 18 to 0.6f, 30 to 0.9f, 22 to 0.8f, 36 to 1f, 26 to 0.85f, 14 to 0.6f, 20 to 0.7f, 10 to 0.4f).forEach { (h, o) ->
+                    val scaled = (6 + (h - 6) * (0.15f + 0.85f * level.coerceIn(0f, 1f))).dp
+                    Box(Modifier.size(6.dp, scaled).clip(RoundedCornerShape(3.dp)).background(c.afill.copy(alpha = o)))
+                }
+            }
+            Text(label, fontSize = 14.sp, color = c.muted)
+        }
+    }
+}
+
+/** A big number in a ring (the "Still awake?" screen). */
+@Composable
+private fun CountRing(fraction: Float, label: String) {
+    val c = LocalUtho.current
+    ProgressRing(fraction, 200.dp, 14.dp, c.n3, c.afill) {
+        Text(label, fontSize = 56.sp, fontWeight = FontWeight.Bold, color = c.ink)
     }
 }
 
@@ -757,12 +885,12 @@ private fun AwakeScreen(beepVolume: Int, onAwake: () -> Unit, onTimeout: () -> U
         if (!answered) onTimeout()
     }
     Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().padding(24.dp),
+        Modifier.fillMaxSize().background(LocalUtho.current.bg).statusBarsPadding().navigationBarsPadding().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
     ) {
-        Text(tr("Still awake?", "Jaag rahe ho?"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Ring(left / 60f, 0f, "$left")
+        Text(tr("Still awake?", "Jaag rahe ho?"), fontSize = 30.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, color = LocalUtho.current.ink)
+        CountRing(left / 60f, "$left")
         Muted(tr("If you don't tap, the alarm rings again.", "Tap nahi kiya to alarm phir bajega."))
         BigButton(tr("I'm awake", "Main jaag gaya"), {
             answered = true

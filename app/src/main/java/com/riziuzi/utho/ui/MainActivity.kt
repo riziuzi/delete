@@ -6,7 +6,25 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -124,7 +142,7 @@ fun AppRoot(open: MutableState<String?>) {
         val req = open.value ?: return@LaunchedEffect
         if (prefs.setupDone) {
             when (req) {
-                MainActivity.OPEN_STUDY -> if (nav.current != Route.Study) nav.go(Route.Study)
+                MainActivity.OPEN_STUDY -> if ((nav.current as? Route.Home)?.tab != Tab.TODAY) nav.reset(Route.Home())
                 MainActivity.OPEN_JOURNAL -> nav.go(Route.Journal(LocalDate.now(Summaries.zone).toEpochDay()))
                 MainActivity.OPEN_SETTINGS -> if (nav.current != Route.Settings) nav.go(Route.Settings)
                 MainActivity.OPEN_REVIEW -> nav.go(Route.NightReview(LocalDate.now(Summaries.zone).toEpochDay()))
@@ -144,14 +162,14 @@ fun AppRoot(open: MutableState<String?>) {
                 Route.Setup -> SetupScreen(onDone = { nav.reset(Route.Home()) })
                 is Route.Home -> HomeScreen(nav, r.tab)
                 Route.Alarm -> AlarmScreen(nav)
-                Route.Study -> StudyScreen(nav)
+                Route.Study -> HomeScreen(nav, Tab.TODAY)
                 is Route.Journal -> JournalScreen(nav, LocalDate.ofEpochDay(r.epochDay))
                 Route.Profile -> ProfileScreen(nav)
                 Route.Look -> LookScreen(nav)
                 Route.Tracking -> TrackingScreen(nav)
                 Route.StudyPlan -> StudyPlanScreen(nav)
                 is Route.NightReview -> NightReviewScreen(nav, LocalDate.ofEpochDay(r.epochDay))
-                is Route.StartPlace -> StartPlaceScreen(nav, r.subject)
+                is Route.StartPlace -> if (remember(tick) { prefs.deskCheckOn }) StartPlaceScreen(nav, r.subject) else StartFaceDownScreen(nav, r.subject)
                 is Route.DeskAim -> DeskAimScreen(nav, r.subject, r.reaim)
                 Route.DeskLog -> DeskLogScreen(nav)
                 Route.Privacy -> PrivacyScreen { nav.back() }
@@ -163,39 +181,15 @@ fun AppRoot(open: MutableState<String?>) {
     }
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(nav: Nav, tab: Tab) {
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                val colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer)
-                NavigationBarItem(
-                    selected = tab == Tab.TODAY, onClick = { nav.setTab(Tab.TODAY) },
-                    icon = { Icon(Icons.Outlined.WbSunny, contentDescription = null) },
-                    label = { Text(tr("Today", "Aaj")) }, modifier = Modifier.testTag("tab-today"), colors = colors,
-                )
-                NavigationBarItem(
-                    selected = tab == Tab.JOURNAL, onClick = { nav.setTab(Tab.JOURNAL) },
-                    icon = { Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null) },
-                    label = { Text(tr("Journal", "Journal")) }, modifier = Modifier.testTag("tab-journal"), colors = colors,
-                )
-                NavigationBarItem(
-                    selected = tab == Tab.PROGRESS, onClick = { nav.setTab(Tab.PROGRESS) },
-                    icon = { Icon(Icons.Outlined.BarChart, contentDescription = null) },
-                    label = { Text(tr("Progress", "Progress")) }, modifier = Modifier.testTag("tab-progress"), colors = colors,
-                )
-                NavigationBarItem(
-                    selected = tab == Tab.YOU, onClick = { nav.setTab(Tab.YOU) },
-                    icon = { Icon(Icons.Outlined.Person, contentDescription = null) },
-                    label = { Text(tr("You", "Aap")) }, modifier = Modifier.testTag("tab-you"), colors = colors,
-                )
-            }
-        },
-    ) { pad ->
-        // Tab screens that draw their own top bar must not pad for the status bar a second time.
-        Box(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val c = LocalUtho.current
+    val resume = rememberResumeTick()
+    val fixes = remember(resume) { setupIssueCount(ctx) }
+    Column(Modifier.fillMaxSize().background(c.bg)) {
+        // Tab screens draw their own top part; the bar below is the board's bottom navigation.
+        Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
                 Tab.TODAY -> TodayScreen(nav)
                 Tab.JOURNAL -> JournalScreen(nav, LocalDate.now(Summaries.zone), inTab = true)
@@ -203,5 +197,55 @@ fun HomeScreen(nav: Nav, tab: Tab) {
                 Tab.YOU -> ProfileScreen(nav, inTab = true)
             }
         }
+        UNavBar(tab, fixes) { nav.setTab(it) }
+    }
+}
+
+/** The board's bottom navigation: four tabs, an accent pill behind the current one, a badge for phone setup. */
+@Composable
+fun UNavBar(tab: Tab, badge: Int, onTab: (Tab) -> Unit) {
+    val c = LocalUtho.current
+    Column(Modifier.fillMaxWidth().background(c.surf)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+        Row(
+            Modifier.fillMaxWidth().height(80.dp).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val items = listOf(
+                Triple(Tab.TODAY, UIcons.today, tr("Today", "Aaj")),
+                Triple(Tab.JOURNAL, UIcons.journal, tr("Journal", "Journal")),
+                Triple(Tab.PROGRESS, UIcons.progress, tr("Progress", "Progress")),
+                Triple(Tab.YOU, UIcons.you, tr("You", "Aap")),
+            )
+            items.forEach { (t, icon, label) ->
+                val on = t == tab
+                Column(
+                    Modifier.weight(1f).fillMaxHeight()
+                        .clickable(role = androidx.compose.ui.semantics.Role.Tab) { onTab(t) }
+                        .testTag("tab-" + t.name.lowercase()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Box(
+                        Modifier.size(60.dp, 30.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(15.dp))
+                            .background(if (on) c.acont else androidx.compose.ui.graphics.Color.Transparent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(icon, contentDescription = null, tint = if (on) c.atext else c.muted, modifier = Modifier.size(24.dp))
+                        if (t == Tab.YOU && badge > 0) {
+                            Box(
+                                Modifier.align(Alignment.TopEnd).offset(x = (-12).dp, y = (-2).dp).height(18.dp).widthIn(min = 18.dp)
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp)).background(c.secfill).padding(horizontal = 5.dp)
+                                    .testTag("setupBadge"),
+                                contentAlignment = Alignment.Center,
+                            ) { Text("$badge", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White) }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(label, fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) c.ink else c.muted)
+                }
+            }
+        }
+        Spacer(Modifier.navigationBarsPadding())
     }
 }

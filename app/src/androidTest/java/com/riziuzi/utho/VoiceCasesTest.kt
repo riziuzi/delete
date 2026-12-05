@@ -305,7 +305,7 @@ class VoiceCasesTest {
         beginStudy(ctx, "History")
         broadcast(AlarmScheduler.ACTION_CHECK_IN)
         waitForTag("checkInSubject", 20_000)
-        tag("checkInSubject").assertTextEquals("Subject: Polity")
+        tag("checkInSubject").assertTextEquals("Polity")
         passTime(5_000) // saves and closes by itself
         val c = store.activeSession()!!.checkIns.single()
         assertEquals(CheckInKind.SPOKEN, c.kind)
@@ -353,7 +353,7 @@ class VoiceCasesTest {
         shot("voice-4-answer-listening")
         tag("checkInDone").performClick()
         waitForTag("checkInSubject")
-        tag("checkInSubject").assertTextEquals("Subject: Geography")
+        tag("checkInSubject").assertTextEquals("Geography")
         tag("checkInSave").performClick()
         waitUntil("study going on again") { store.activeSession() != null }
         assertEquals(id, store.activeSession()!!.id)
@@ -367,7 +367,7 @@ class VoiceCasesTest {
         tag("checkInType").performTextInput("ethics ke case studies kiye")
         tag("checkInNext").performClick()
         waitForTag("checkInSubject")
-        tag("checkInSubject").assertTextEquals("Subject: Ethics")
+        tag("checkInSubject").assertTextEquals("Ethics")
         tag("checkInSave").performClick()
         waitUntil("study going on again") { store.activeSession() != null }
         assertEquals(id, store.activeSession()!!.id)
@@ -386,8 +386,8 @@ class VoiceCasesTest {
         passTime(2_500)
         tag("checkInDone").performClick()
         waitForTag("checkInSubject")
-        tag("checkInSubject").assertTextEquals("Subject: History")
-        tag("checkInMood").assertTextEquals("Mood: Tired")
+        tag("checkInSubject").assertTextEquals("History")
+        tag("checkInMood").assertTextEquals("Tired")
         shot("voice-5-answer-from-notification")
         tag("checkInSave").performClick()
         waitUntil("study going on again") { store.activeSession() != null }
@@ -447,7 +447,7 @@ class VoiceCasesTest {
         tag("checkInDone").assertExists() // still listening
         tag("checkInDone").performClick()
         waitForTag("checkInSubject")
-        tag("checkInSubject").assertTextEquals("Subject: Ethics")
+        tag("checkInSubject").assertTextEquals("Ethics")
         tag("checkInSave").performClick()
         waitUntil("note saved") { store.freeNotes.isNotEmpty() }
         assertTrue(store.freeNotes.single().text.contains("case studies"))
@@ -488,7 +488,7 @@ class VoiceCasesTest {
         assertTrue("mic closed on leaving: ${events()}", count("mic:close") >= 1)
         start(CheckInActivity.noteIntent(ctx)) // back to the open pop-up
         waitForTag("checkInSubject")
-        tag("checkInSubject").assertTextEquals("Subject: History")
+        tag("checkInSubject").assertTextEquals("History")
         tag("checkInSave").performClick()
         waitUntil("note saved") { store.freeNotes.isNotEmpty() }
         checkSilence(micRounds = 1)

@@ -7,6 +7,12 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -339,15 +345,27 @@ fun SetupScreen(onDone: () -> Unit) {
 
 @Composable
 fun Stepper(value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        androidx.compose.material3.OutlinedIconButton(onClick = onMinus, modifier = Modifier.size(48.dp)) {
-            Text("−", fontSize = 22.sp)
-        }
-        Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(110.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        androidx.compose.material3.OutlinedIconButton(onClick = onPlus, modifier = Modifier.size(48.dp)) {
-            Text("+", fontSize = 22.sp)
+    val c = LocalUtho.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        listOf(false, true).forEach { plus ->
+            if (plus) Text(value, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.widthIn(min = 44.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(c.surf).border(1.dp, c.out, CircleShape)
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = if (plus) onPlus else onMinus)
+                    .semantics { contentDescription = if (plus) "More" else "Fewer" },
+                contentAlignment = Alignment.Center,
+            ) { Icon(if (plus) UIcons.plus else UIcons.minus, contentDescription = null, tint = c.ink, modifier = Modifier.size(22.dp)) }
         }
     }
+}
+
+/** Short exercise names for the board's segmented picker. */
+@Composable
+fun exerciseShort(e: Exercise): String = when (e) {
+    Exercise.PUSHUP -> tr("Push-ups", "Push-ups")
+    Exercise.SQUAT -> tr("Squats", "Squats")
+    Exercise.JUMPING_JACK -> tr("Jacks", "Jacks")
+    Exercise.PLANK -> tr("Plank", "Plank")
 }
 
 @Composable

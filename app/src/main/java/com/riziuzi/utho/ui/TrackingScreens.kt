@@ -226,8 +226,7 @@ fun TrackingScreen(nav: Nav) {
         }
 
         if (desk) {
-            SectionLabel(tr("Desk check", "Desk check"))
-            CardBox {
+            UCard(tr("Desk check", "Desk check")) {
                 InfoRow(tr("How often", "Kitni baar"), tr("3 to 4 times an hour", "Ghante mein 3 se 4 baar"))
                 Divider()
                 InfoRow(tr("Notice before each photo", "Har photo se pehle notice"), tr("5 s · always on", "5 second · hamesha"))
@@ -238,8 +237,7 @@ fun TrackingScreen(nav: Nav) {
             }
         }
 
-        SectionLabel(tr("Allow on this phone", "Is phone par allow karein"))
-        CardBox {
+        UCard(tr("Allow on this phone", "Is phone par allow karein")) {
             AllowRow(
                 tr("Usage access", "Usage access"),
                 tr("See which app was open during study", "Padhai ke time kaunsa app khula tha"),
@@ -258,8 +256,7 @@ fun TrackingScreen(nav: Nav) {
                 "Kuch bhi phone se bahar nahi jaata. Utho sirf padhai ke time kaunsa app khula tha yeh dekhta hai.",
             ),
         )
-        SectionLabel(tr("One-tap start", "Ek tap mein shuru"))
-        CardBox {
+        UCard(tr("One-tap start", "Ek tap mein shuru")) {
             Text(tr("Utho tile in Quick Settings", "Quick Settings mein Utho tile"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Muted(
                 tr(

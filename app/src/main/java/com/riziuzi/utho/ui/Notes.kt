@@ -1,6 +1,7 @@
 package com.riziuzi.utho.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,79 +51,58 @@ private val MoodCol = 96.dp
 @Composable
 fun Pill(text: String, container: Color, content: Color, modifier: Modifier = Modifier) {
     Text(
-        text, color = content, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = modifier.clip(RoundedCornerShape(50)).background(container).padding(horizontal = 10.dp, vertical = 4.dp),
+        text, color = content, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = modifier.clip(RoundedCornerShape(10.dp)).background(container).padding(horizontal = 10.dp, vertical = 3.dp),
     )
 }
 
-/** Column titles above a list of notes. */
-@Composable
-fun NotesHeader() {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        val style = MaterialTheme.typography.labelMedium
-        val color = MaterialTheme.colorScheme.onSurfaceVariant
-        Text(tr("TIME", "TIME"), style = style, color = color, modifier = Modifier.width(TimeCol))
-        Text(tr("SUBJECT", "SUBJECT"), style = style, color = color, modifier = Modifier.weight(1f))
-        Text(tr("MOOD", "MOOD"), style = style, color = color, modifier = Modifier.width(MoodCol))
-        Box(Modifier.size(24.dp))
-    }
-}
-
 /**
- * One note in a line: time, subject, mood. Tap to see what was said and to fix the subject or mood.
- * A missed check-in shows "Missed" and opens the answer screen.
+ * One note as a card, like the board: time, subject and mood on top, what was said below.
+ * Tap it to fix the subject or mood. A missed check-in shows "Missed" and opens the answer screen.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NoteRow(c: CheckIn, subjects: List<String>, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val lang = LocalLang.current
-    val cs = MaterialTheme.colorScheme
+    val u = LocalUtho.current
     var open by remember(c.timeMs) { mutableStateOf(false) }
     val missed = c.kind == CheckInKind.MISSED
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
-                if (missed) ctx.startActivity(CheckInActivity.answerIntent(ctx, c.timeMs)) else open = !open
-            }.padding(vertical = 8.dp).testTag("note-${c.timeMs}"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(JournalWriter.clock(c.timeMs, Summaries.zone, com.riziuzi.utho.core.Lang.EN), fontSize = 14.sp, modifier = Modifier.width(TimeCol))
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(u.surf).border(1.dp, u.line, RoundedCornerShape(16.dp))
+            .clickable { if (missed) ctx.startActivity(CheckInActivity.answerIntent(ctx, c.timeMs)) else open = !open }
+            .padding(horizontal = 16.dp, vertical = 12.dp).testTag("note-${c.timeMs}"),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(JournalWriter.clock(c.timeMs, Summaries.zone, com.riziuzi.utho.core.Lang.EN), fontSize = 13.sp, color = u.muted)
+            when {
+                missed -> Pill(tr("Missed", "Missed"), u.seccont, u.sectext)
+                c.topic != null -> Pill(c.topic, u.acont, u.adeep)
+                else -> Text(tr("Subject not set", "Subject set nahi"), fontSize = 13.sp, color = u.muted)
+            }
+            Box(Modifier.weight(1f))
             if (missed) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Pill(tr("Missed", "Missed"), cs.errorContainer, cs.onErrorContainer)
+                Text(tr("Answer", "Jawaab dein"), color = u.atext, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Icon(UIcons.chev, contentDescription = null, tint = u.muted, modifier = Modifier.size(18.dp))
+            } else if (c.mood != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(moodIcon(c.mood), contentDescription = null, tint = u.sectext, modifier = Modifier.size(18.dp))
+                    Text(Moods.label(c.mood, lang), fontSize = 13.sp, color = u.sectext)
                 }
-                Text(tr("Answer", "Jawaab dein"), color = cs.primary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.width(MoodCol))
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = cs.onSurfaceVariant, modifier = Modifier.size(24.dp))
-            } else {
-                Row(Modifier.weight(1f).padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (c.topic != null) {
-                        Pill(c.topic, cs.primaryContainer, cs.onPrimaryContainer)
-                    } else {
-                        Text(tr("Not set", "Set nahi"), color = cs.onSurfaceVariant, fontSize = 14.sp)
-                    }
-                }
-                Box(Modifier.width(MoodCol)) {
-                    if (c.mood != null) {
-                        Pill(Moods.label(c.mood, lang), cs.secondaryContainer, cs.onSecondaryContainer)
-                    } else {
-                        Text("—", color = cs.onSurfaceVariant, fontSize = 14.sp)
-                    }
-                }
-                Icon(
-                    if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                    contentDescription = if (open) tr("Hide note", "Note chhupayein") else tr("Show note", "Note dekhein"),
-                    tint = cs.onSurfaceVariant, modifier = Modifier.size(24.dp),
-                )
             }
         }
+        if (missed) {
+            Text(tr("No answer at this check-in. Answer to count the time.", "Is check-in ka jawaab nahi. Time count karne ke liye jawaab dein."), fontSize = 15.sp, lineHeight = 21.sp, color = u.body)
+        } else if (c.text.isNotBlank()) {
+            Text(c.text.replaceFirstChar { it.uppercase() }, fontSize = 15.sp, lineHeight = 21.sp, color = u.ink, modifier = if (open) Modifier.testTag("noteText") else Modifier)
+        }
         if (open && !missed) {
-            Text(c.text, fontSize = 16.sp, lineHeight = 23.sp, modifier = Modifier.testTag("noteText"))
             val store = Store.get(ctx)
-            Muted(tr("Subject (tap to change)", "Subject (badalne ke liye tap karein)"))
+            Text(tr("Subject · tap to change", "Subject · badalne ke liye tap karein"), fontSize = 13.sp, color = u.muted, modifier = Modifier.padding(top = 4.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 subjects.forEach { s ->
-                    OptionTile(s, s == c.topic, {
+                    UChip(s, s == c.topic, {
                         if (s != c.topic) {
                             store.updateCheckIn(c.timeMs) { it.copy(topic = s, corrected = true) }
                             if (c.text.isNotBlank()) {
@@ -130,35 +110,31 @@ fun NoteRow(c: CheckIn, subjects: List<String>, modifier: Modifier = Modifier) {
                                 store.learn(s, c.text, strong = true)
                             }
                         }
-                    }, minHeight = 36.dp)
+                    })
                 }
             }
-            Muted(tr("Mood (tap to change)", "Mood (badalne ke liye tap karein)"))
+            Text(tr("Mood · tap to change", "Mood · badalne ke liye tap karein"), fontSize = 13.sp, color = u.muted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 (0..4).forEach { m ->
-                    OptionTile(Moods.label(m, lang), m == c.mood, {
+                    UChip(Moods.label(m, lang), m == c.mood, {
                         val newMood = if (c.mood == m) null else m
                         store.updateCheckIn(c.timeMs) { it.copy(mood = newMood) }
                         if (newMood != null) store.setDayMood(Instant.ofEpochMilli(c.timeMs).atZone(Summaries.zone).toLocalDate(), newMood)
-                    }, minHeight = 36.dp)
+                    })
                 }
             }
         }
     }
 }
 
-/** A list of notes with column titles, or a hint when there are none. */
+/** The notes as cards, or a hint when there are none. */
 @Composable
 fun NotesList(notes: List<CheckIn>, subjects: List<String>, empty: String) {
-    CardBox(modifier = Modifier.testTag("notesList")) {
+    Column(Modifier.fillMaxWidth().testTag("notesList"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (notes.isEmpty()) {
-            Muted(empty)
+            if (empty.isNotBlank()) Muted(empty)
         } else {
-            NotesHeader()
-            notes.forEachIndexed { i, c ->
-                if (i > 0) Divider()
-                NoteRow(c, subjects)
-            }
+            notes.forEach { c -> NoteRow(c, subjects) }
         }
     }
 }

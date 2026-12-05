@@ -52,6 +52,14 @@ fun ignoresBatteryLimits(ctx: Context): Boolean =
 /** Everything Android itself lets us check for the check-in pop-up to open on its own. */
 fun notificationsAllowed(ctx: Context): Boolean = androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled()
 
+/** How many phone switches still need turning on (the number on the You tab). */
+fun setupIssueCount(ctx: Context): Int = listOf(
+    notificationsAllowed(ctx),
+    !needsFullScreenPermission(ctx),
+    canOpenOverApps(ctx),
+    ignoresBatteryLimits(ctx),
+).count { !it }
+
 fun popupReady(ctx: Context): Boolean = notificationsAllowed(ctx) && !needsFullScreenPermission(ctx) && canOpenOverApps(ctx)
 
 private fun open(ctx: Context, intent: Intent, fallback: Intent? = null) {

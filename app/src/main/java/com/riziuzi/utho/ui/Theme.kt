@@ -3,98 +3,89 @@ package com.riziuzi.utho.ui
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.core.view.WindowCompat
+import com.riziuzi.utho.R
 import com.riziuzi.utho.core.Lang
 
 val LocalLang = staticCompositionLocalOf { Lang.EN }
+
+/** The board's colours for the current theme and accent (see Palette.kt). */
+val LocalUtho = staticCompositionLocalOf { Palettes.of(false, "indigo") }
 
 /** English or Hindi text for the current app language. */
 @Composable
 fun tr(en: String, hi: String): String = if (LocalLang.current == Lang.HI) hi else en
 
-private val Light = lightColorScheme(
-    primary = Color(0xFF3443C4),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFECEEFB),
-    onPrimaryContainer = Color(0xFF1B1B1F),
-    secondary = Color(0xFFA4520A),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFFDF0E1),
-    onSecondaryContainer = Color(0xFF1B1B1F),
-    background = Color(0xFFF6F5F1),
-    onBackground = Color(0xFF1B1B1F),
-    surface = Color.White,
-    onSurface = Color(0xFF1B1B1F),
-    surfaceVariant = Color(0xFFECEAE4),
-    onSurfaceVariant = Color(0xFF5F5E66),
-    surfaceContainerHighest = Color(0xFFECEAE4),
-    surfaceContainerHigh = Color(0xFFF1EFEA),
-    surfaceContainer = Color.White,
-    surfaceContainerLow = Color.White,
-    outline = Color(0xFFC9C6BE),
-    outlineVariant = Color(0xFFE4E2DC),
-    error = Color(0xFFB3261E),
+/** Roboto, as on the board (the phone's own font may differ, e.g. OnePlus Sans). */
+val Roboto = FontFamily(
+    Font(R.font.roboto_300, FontWeight.Light),
+    Font(R.font.roboto_400, FontWeight.Normal),
+    Font(R.font.roboto_500, FontWeight.Medium),
+    Font(R.font.roboto_700, FontWeight.Bold),
+    Font(R.font.roboto_700, FontWeight.SemiBold),
 )
 
-private val Dark = darkColorScheme(
-    primary = Color(0xFFAAB4FF),
-    onPrimary = Color(0xFF10196B),
-    primaryContainer = Color(0xFF2A3591),
-    onPrimaryContainer = Color(0xFFE0E3FF),
-    secondary = Color(0xFFF2B36B),
-    onSecondary = Color(0xFF3A2200),
-    secondaryContainer = Color(0xFF4A2E0C),
-    onSecondaryContainer = Color(0xFFFFE0C2),
-    background = Color(0xFF131316),
-    onBackground = Color(0xFFE6E4EA),
-    surface = Color(0xFF1D1D21),
-    onSurface = Color(0xFFE6E4EA),
-    surfaceVariant = Color(0xFF2C2B31),
-    onSurfaceVariant = Color(0xFFB5B3BC),
-    surfaceContainerHighest = Color(0xFF2C2B31),
-    surfaceContainerHigh = Color(0xFF26252B),
-    surfaceContainer = Color(0xFF1D1D21),
-    surfaceContainerLow = Color(0xFF1D1D21),
-    outline = Color(0xFF55545C),
-    outlineVariant = Color(0xFF3A3940),
-    error = Color(0xFFFFB4AB),
-)
+private fun typography(): Typography {
+    val base = Typography()
+    fun TextStyle.r() = copy(fontFamily = Roboto)
+    return Typography(
+        displayLarge = base.displayLarge.r(), displayMedium = base.displayMedium.r(), displaySmall = base.displaySmall.r(),
+        headlineLarge = base.headlineLarge.r(), headlineMedium = base.headlineMedium.r(), headlineSmall = base.headlineSmall.r(),
+        titleLarge = base.titleLarge.r(), titleMedium = base.titleMedium.r(), titleSmall = base.titleSmall.r(),
+        bodyLarge = base.bodyLarge.r(), bodyMedium = base.bodyMedium.r(), bodySmall = base.bodySmall.r(),
+        labelLarge = base.labelLarge.r(), labelMedium = base.labelMedium.r(), labelSmall = base.labelSmall.r(),
+    )
+}
 
-/**
- * Accent colours. Light mode uses the deep shade for buttons and text; dark mode uses the light shade
- * (dark text on it), as Android apps do, so text stays readable on the dark background.
- * Amber (needs a look) and green (done) never change with the accent.
- */
-data class Accent(
-    val key: String, val en: String, val hi: String,
-    val light: Color, val lightContainer: Color,
-    val dark: Color, val onDark: Color, val darkContainer: Color, val onDarkContainer: Color,
-)
+/** Accent names for the Look screen; the colours themselves come from the board palette. */
+data class Accent(val key: String, val en: String, val hi: String)
 
 object Accents {
     val all = listOf(
-        Accent("indigo", "Indigo", "Indigo", Color(0xFF3443C4), Color(0xFFECEEFB), Color(0xFFAAB4FF), Color(0xFF10196B), Color(0xFF2A3591), Color(0xFFE0E3FF)),
-        Accent("teal", "Teal", "Teal", Color(0xFF00696B), Color(0xFFE2F1F0), Color(0xFF7FD8D3), Color(0xFF003735), Color(0xFF00504F), Color(0xFFA5F2EC)),
-        Accent("plum", "Plum", "Plum", Color(0xFF7B3FA0), Color(0xFFF2EAF7), Color(0xFFDDB8F5), Color(0xFF3F1A5C), Color(0xFF5A2E7A), Color(0xFFF3E1FF)),
-        Accent("rose", "Rose", "Rose", Color(0xFFB0275B), Color(0xFFF9E8EE), Color(0xFFFFB3CA), Color(0xFF5E0A2C), Color(0xFF861E45), Color(0xFFFFD9E3)),
-        Accent("ocean", "Ocean", "Ocean", Color(0xFF0B62A8), Color(0xFFE4EFF8), Color(0xFF9DCBFF), Color(0xFF00315C), Color(0xFF0A4A80), Color(0xFFD3E4FF)),
+        Accent("indigo", "Indigo", "Indigo"),
+        Accent("teal", "Teal", "Teal"),
+        Accent("plum", "Plum", "Plum"),
+        Accent("rose", "Rose", "Rose"),
+        Accent("ocean", "Ocean", "Ocean"),
     )
     fun byKey(key: String) = all.firstOrNull { it.key == key } ?: all[0]
 }
 
-fun colorSchemeFor(dark: Boolean, accentKey: String): androidx.compose.material3.ColorScheme {
-    val a = Accents.byKey(accentKey)
-    return if (dark) Dark.copy(primary = a.dark, onPrimary = a.onDark, primaryContainer = a.darkContainer, onPrimaryContainer = a.onDarkContainer, surfaceTint = a.dark)
-    else Light.copy(primary = a.light, primaryContainer = a.lightContainer, surfaceTint = a.light)
+/** Material colours made from the board palette, for the few Material parts still used (dialogs, fields, pickers). */
+fun colorSchemeFor(p: UthoPalette): androidx.compose.material3.ColorScheme {
+    val base = if (p.dark) darkColorScheme() else lightColorScheme()
+    return base.copy(
+        primary = p.afill, onPrimary = Color.White,
+        primaryContainer = p.acont, onPrimaryContainer = if (p.dark) p.ink else p.adeep,
+        secondary = p.sectext, onSecondary = Color.White,
+        secondaryContainer = p.seccont, onSecondaryContainer = p.ink,
+        tertiary = p.oktext, tertiaryContainer = p.okcont,
+        background = p.bg, onBackground = p.ink,
+        surface = p.surf, onSurface = p.ink,
+        surfaceVariant = p.n2, onSurfaceVariant = p.muted,
+        surfaceContainerLowest = p.surf, surfaceContainerLow = p.surf, surfaceContainer = p.surf,
+        surfaceContainerHigh = p.surf, surfaceContainerHighest = p.n2,
+        surfaceTint = p.afill,
+        outline = p.out, outlineVariant = p.line,
+        inverseSurface = p.ink, inverseOnSurface = p.bg,
+    )
 }
+
+fun colorSchemeFor(dark: Boolean, accentKey: String) = colorSchemeFor(Palettes.of(dark, accentKey))
 
 @Composable
 fun UthoTheme(theme: String, lang: Lang, accent: String = "indigo", content: @Composable () -> Unit) {
@@ -117,11 +108,13 @@ fun UthoTheme(theme: String, lang: Lang, accent: String = "indigo", content: @Co
             }
         }
     }
-    CompositionLocalProvider(LocalLang provides lang) {
-        val scheme = colorSchemeFor(dark, accent)
-        MaterialTheme(colorScheme = scheme) {
-            // Text without its own colour follows the theme (it was black on dark screens without a Surface).
-            CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
+    val palette = remember(dark, accent) { Palettes.of(dark, accent) }
+    val scheme = remember(palette) { colorSchemeFor(palette) }
+    val type = remember { typography() }
+    CompositionLocalProvider(LocalLang provides lang, LocalUtho provides palette) {
+        MaterialTheme(colorScheme = scheme, typography = type) {
+            // Text without its own colour follows the theme, in Roboto like the board.
+            CompositionLocalProvider(LocalContentColor provides palette.ink, content = content)
         }
     }
 }

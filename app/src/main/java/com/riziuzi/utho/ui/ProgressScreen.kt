@@ -37,6 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -53,23 +56,30 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 
-private val levelColorsLight = listOf(Color.White, Color(0xFFDDE1FA), Color(0xFFA9B2F0), Color(0xFF5C6AD6), Color(0xFF2B3AAE))
-
-private fun levelOf(min: Int) = when {
-    min <= 0 -> 0
-    min < 150 -> 1
-    min < 270 -> 2
-    min < 360 -> 3
-    else -> 4
+/** The board's five shades: none, under 2 h, under 4 h, under 6 h, 6 h or more. */
+@Composable
+private fun shadeOf(min: Int?): Color {
+    val c = LocalUtho.current
+    return when {
+        min == null -> Color.Transparent
+        min <= 0 -> c.n2
+        min < 120 -> c.h1
+        min < 240 -> c.h2
+        min < 360 -> c.h3
+        else -> c.afill
+    }
 }
+
+private fun hmShort(m: Int): String = if (m % 60 == 0) "${m / 60}h" else if (m < 60) "${m}m" else "${m / 60}h ${m % 60}m"
 
 @Composable
 fun ProgressScreen(nav: Nav) {
     val ctx = LocalContext.current
     val tick = rememberTick()
     val lang = LocalLang.current
+    val c = LocalUtho.current
     val prefs = remember { Prefs(ctx) }
-    var monthView by rememberSaveable { mutableStateOf(true) }
+    var monthView by rememberSaveable { mutableStateOf(false) }
     var month by remember { mutableStateOf(YearMonth.now(Summaries.zone)) }
     val today = LocalDate.now(Summaries.zone)
     val weekStart = today.with(DayOfWeek.MONDAY)
@@ -84,77 +94,96 @@ fun ProgressScreen(nav: Nav) {
     val exercise = remember(tick) { prefs.exercise }
     val target = remember(tick) { prefs.alarmTarget }
     val best = remember(tick) { Stats.bestSeconds(Store.get(ctx).workouts, exercise, target) }
+    val daysSoFar = today.dayOfWeek.value
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+        Modifier.fillMaxSize().background(c.bg).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Progress", "Progress"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(tr("Progress", "Progress"), fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f))
             Segmented(
                 listOf(false to tr("Week", "Hafta"), true to tr("Month", "Mahina")), monthView, { monthView = it },
-                Modifier.width(180.dp),
+                Modifier.width(150.dp), height = 36.dp, fontSize = 13,
             )
         }
 
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile(tr("${week.activeDays} of 7", "${week.activeDays} / 7"), tr("days this week", "din is hafte"), Modifier.weight(1f).fillMaxHeight())
-            Tile(JournalWriter.duration(week.studyMinutes, lang), tr("studied this week", "padhai is hafte"), Modifier.weight(1f).fillMaxHeight())
-            Tile(tr("$streak days", "$streak din"), tr("current run", "lagatar"), Modifier.weight(1f).fillMaxHeight())
+            Tile(tr("This week", "Is hafte"), hmShort(week.studyMinutes), tr("Mon to today", "Som se aaj tak"), Modifier.weight(1f).fillMaxHeight())
+            Tile(tr("Daily average", "Roz ka average"), hmShort(week.studyMinutes / daysSoFar), tr("this week", "is hafte"), Modifier.weight(1f).fillMaxHeight())
+            Tile(tr("Streak", "Streak"), tr("$streak days", "$streak din"), tr("in a row", "lagatar"), Modifier.weight(1f).fillMaxHeight())
         }
 
-        if (monthView) {
-            CardBox {
+        if (!monthView) {
+            val from = weekStart.minusWeeks(4)
+            val to = weekStart.plusDays(6)
+            CardBox(padding = 14.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { month = month.minusMonths(1) }) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = tr("Previous month", "Pichhla mahina"))
+                    Text(tr("Last 5 weeks", "Pichhle 5 hafte"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f))
+                    Text(from.format(dateFormatter(lang, "d MMM")) + " – " + to.format(dateFormatter(lang, "d MMM")), fontSize = 13.sp, color = c.muted)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DayHeads()
+                    (0L until 5L).forEach { w ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            (0L until 7L).forEach { i ->
+                                val d = from.plusWeeks(w).plusDays(i)
+                                val future = d.isAfter(today)
+                                val shape = RoundedCornerShape(8.dp)
+                                Box(
+                                    Modifier.weight(1f).height(34.dp)
+                                        .then(if (d == today) Modifier.border(2.dp, c.ink, shape) else if (future) Modifier.border(1.dp, c.out, shape) else Modifier)
+                                        .padding(if (d == today) 2.dp else 0.dp)
+                                        .clip(shape).background(shadeOf(if (future) null else perDay[d] ?: 0))
+                                        .clickable(enabled = !future) { nav.go(Route.Journal(d.toEpochDay())) }
+                                        .semantics { contentDescription = d.format(dateFormatter(lang, "d MMMM")) + ": " + JournalWriter.duration(perDay[d] ?: 0, Lang.EN) },
+                                )
+                            }
+                        }
+                    }
+                }
+                Legend()
+            }
+        } else {
+            CardBox(padding = 14.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).clickable { month = month.minusMonths(1) }.semantics { contentDescription = "Previous month" }, contentAlignment = Alignment.Center) {
+                        Icon(UIcons.back, contentDescription = null, tint = c.ink, modifier = Modifier.size(22.dp))
                     }
                     Text(
                         month.atDay(1).format(dateFormatter(lang, "MMMM yyyy")),
-                        fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
+                        fontWeight = FontWeight.Bold, fontSize = 15.sp, color = c.ink, modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
                     )
-                    IconButton(onClick = { month = month.plusMonths(1) }, enabled = month.isBefore(YearMonth.from(today))) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = tr("Next month", "Agla mahina"))
+                    val canNext = month.isBefore(YearMonth.from(today))
+                    Box(Modifier.size(40.dp).clip(CircleShape).clickable(enabled = canNext) { month = month.plusMonths(1) }.semantics { contentDescription = "Next month" }, contentAlignment = Alignment.Center) {
+                        Icon(UIcons.chev, contentDescription = null, tint = if (canNext) c.ink else c.out, modifier = Modifier.size(22.dp))
                     }
                 }
                 MonthGrid(month, today, perDay, workoutDays) { d -> nav.go(Route.Journal(d.toEpochDay())) }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Muted("0")
-                    levelColorsLight.forEachIndexed { i, c ->
-                        Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(if (i == 0) MaterialTheme.colorScheme.surface else c).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(4.dp)))
-                    }
-                    Muted(tr("6 h+", "6 ghante+"))
-                    Spacer(Modifier.weight(1f))
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurfaceVariant))
-                    Muted(tr("workout", "workout"))
-                }
-                Muted(tr("Tap a day to open its journal", "Journal dekhne ke liye din par tap karein"))
-            }
-        } else {
-            CardBox {
-                Text(tr("This week", "Yeh hafta"), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                WeekBars(weekStart, today, perDay, workoutDays) { d -> nav.go(Route.Journal(d.toEpochDay())) }
+                Legend()
+                Text(tr("Tap a day to open its journal · dot = workout", "Journal ke liye din par tap karein · dot = workout"), fontSize = 12.sp, color = c.muted)
             }
         }
 
-        CardBox {
+        CardBox(padding = 14.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("This week by subject", "Is hafte subject ke hisaab se"), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                Muted(tr("$restLeft rest days left", "$restLeft rest days baaki"))
+                Text(tr("By subject · this week", "Subject ke hisaab se · is hafte"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f))
+                Text(tr("$restLeft rest days left", "$restLeft rest din baaki"), fontSize = 12.sp, color = c.muted)
             }
             if (byTopic.isEmpty()) Muted(tr("Start a study session to see this.", "Yeh dekhne ke liye padhai shuru karein."))
             val max = byTopic.maxOfOrNull { it.second } ?: 1
             byTopic.take(8).forEach { (t, m) ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(t, fontSize = 14.sp, modifier = Modifier.width(110.dp), maxLines = 1)
+                    Text(t, fontSize = 14.sp, color = c.ink, modifier = Modifier.width(100.dp), maxLines = 1)
                     Bar(m / max.toFloat(), Modifier.weight(1f))
-                    Text(JournalWriter.duration(m, Lang.EN), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(78.dp), textAlign = TextAlign.End)
+                    Text(JournalWriter.duration(m, Lang.EN), fontSize = 13.sp, color = c.muted, modifier = Modifier.width(64.dp), textAlign = TextAlign.End, maxLines = 1)
                 }
             }
         }
 
-        CardBox(color = MaterialTheme.colorScheme.secondaryContainer) {
-            Text(JournalWriter.week(week, lang), fontSize = 15.sp)
+        CardBox(color = c.seccont) {
+            Text(JournalWriter.week(week, lang), fontSize = 15.sp, lineHeight = 22.sp, color = c.ink)
             if (best != null) {
                 Text(
                     if (exercise.isHold) tr("Longest plank: $best s", "Sabse lamba plank: $best second")
@@ -162,84 +191,80 @@ fun ProgressScreen(nav: Nav) {
                         "Best $target ${JournalWriter.exerciseName(exercise, Lang.EN)}: ${JournalWriter.seconds(best, Lang.EN)}",
                         "$target ${JournalWriter.exerciseName(exercise, Lang.HI)} ka best time: ${JournalWriter.seconds(best, Lang.HI)}",
                     ),
-                    fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.sectext,
                 )
             }
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun DayHeads() {
+    val c = LocalUtho.current
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("M", "T", "W", "T", "F", "S", "S").forEach {
+            Text(it, fontSize = 12.sp, color = c.muted, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun Tile(big: String, small: String, modifier: Modifier) {
-    CardBox(modifier) {
-        Text(big, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(small, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Legend() {
+    val c = LocalUtho.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("None", "Kuch nahi"), fontSize = 12.sp, color = c.muted, modifier = Modifier.padding(end = 3.dp))
+        listOf(0, 60, 180, 300, 400).forEach { m -> Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(shadeOf(m))) }
+        Text(tr("6 h+", "6 ghante+"), fontSize = 12.sp, color = c.muted, modifier = Modifier.padding(start = 3.dp))
+    }
+}
+
+@Composable
+private fun Tile(label: String, value: String, sub: String, modifier: Modifier) {
+    CardBox(modifier, padding = 12.dp) {
+        val c = LocalUtho.current
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, fontSize = 12.sp, color = c.muted, maxLines = 1)
+            Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1)
+            Text(sub, fontSize = 12.sp, color = c.muted, maxLines = 1)
+        }
     }
 }
 
 @Composable
 private fun MonthGrid(month: YearMonth, today: LocalDate, perDay: Map<LocalDate, Int>, workoutDays: Set<LocalDate>, onDay: (LocalDate) -> Unit) {
-    val cs = MaterialTheme.colorScheme
+    val c = LocalUtho.current
     val first = month.atDay(1)
     val blanks = first.dayOfWeek.value - 1
     val cells: List<LocalDate?> = List(blanks) { null } + (1..month.lengthOfMonth()).map { month.atDay(it) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(tr("M", "M"), tr("T", "T"), tr("W", "W"), tr("T", "T"), tr("F", "F"), tr("S", "S"), tr("S", "S")).forEach {
-                Text(it, fontSize = 12.sp, color = cs.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-            }
-        }
+        DayHeads()
         cells.chunked(7).forEach { week ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (i in 0 until 7) {
                     val d = week.getOrNull(i)
                     if (d == null) {
-                        Spacer(Modifier.weight(1f).height(40.dp))
+                        Spacer(Modifier.weight(1f).height(38.dp))
                         continue
                     }
                     val future = d.isAfter(today)
-                    val lv = levelOf(perDay[d] ?: 0)
-                    val bg = if (future || lv == 0) cs.surface else levelColorsLight[lv]
-                    val fg = if (lv >= 3 && !future) Color.White else if (future) cs.onSurfaceVariant else cs.onSurface
-                    val fgFixed = if (!future && lv in 1..2) Color(0xFF1B1B1F) else fg
+                    val m = perDay[d] ?: 0
+                    val shape = RoundedCornerShape(8.dp)
+                    val dark = !future && m >= 240
+                    val fg = if (dark) Color.White else if (future) c.muted2 else c.ink
                     Column(
-                        Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp)).background(bg)
-                            .border(if (d == today) 2.dp else 1.dp, if (d == today) cs.onSurface else cs.outlineVariant, RoundedCornerShape(10.dp))
+                        Modifier.weight(1f).height(38.dp)
+                            .then(if (d == today) Modifier.border(2.dp, c.ink, shape) else if (future) Modifier.border(1.dp, c.out, shape) else Modifier)
+                            .clip(shape).background(shadeOf(if (future) null else m))
                             .clickable(enabled = !future) { onDay(d) }
                             .testTag("day-${d.dayOfMonth}"),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Text("${d.dayOfMonth}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = fgFixed)
-                        if (d in workoutDays) Box(Modifier.size(5.dp).clip(CircleShape).background(fgFixed))
+                        Text("${d.dayOfMonth}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = fg)
+                        if (d in workoutDays) Box(Modifier.size(4.dp).clip(CircleShape).background(fg))
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WeekBars(weekStart: LocalDate, today: LocalDate, perDay: Map<LocalDate, Int>, workoutDays: Set<LocalDate>, onDay: (LocalDate) -> Unit) {
-    val lang = LocalLang.current
-    val days = (0..6).map { weekStart.plusDays(it.toLong()) }
-    val max = (days.maxOfOrNull { perDay[it] ?: 0 } ?: 0).coerceAtLeast(60)
-    Row(Modifier.fillMaxWidth().height(170.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-        days.forEach { d ->
-            val m = perDay[d] ?: 0
-            Column(
-                Modifier.weight(1f).fillMaxHeight().clickable(enabled = !d.isAfter(today)) { onDay(d) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Bottom,
-            ) {
-                Text(if (m > 0) "%.1f".format(m / 60f) else "", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Box(
-                    Modifier.fillMaxWidth().height((110f * m / max).dp.coerceAtLeast(3.dp)).clip(RoundedCornerShape(6.dp))
-                        .background(if (m > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant),
-                )
-                Spacer(Modifier.height(4.dp))
-                Box(Modifier.size(5.dp).clip(CircleShape).background(if (d in workoutDays) MaterialTheme.colorScheme.secondary else Color.Transparent))
-                Text(d.format(dateFormatter(lang, "EEE")).take(3), fontSize = 12.sp, fontWeight = if (d == today) FontWeight.Bold else FontWeight.Normal)
             }
         }
     }

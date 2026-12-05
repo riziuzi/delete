@@ -140,6 +140,10 @@ class Prefs(context: Context) {
     var breakUntil: Long
         get() = p.getLong("breakUntil", 0L)
         set(v) = edit { putLong("breakUntil", v) }
+    /** When the break started, for the break screen's bar. */
+    var breakStartedMs: Long
+        get() = p.getLong("breakStarted", 0L)
+        set(v) = p.edit().putLong("breakStarted", v).apply()
 
     /** The day (epoch day) the "put the phone face down" tip was last shown: once a day at most. */
     var faceTipDay: Long
