@@ -248,6 +248,23 @@ class ScreenTour {
             ),
         )
         rule.waitForIdle()
+        val found = runCatching {
+            rule.waitUntil(8_000) { rule.onAllNodesWithTag("checkDayCard", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        }.isSuccess
+        if (!found) {
+            // Write what the night check sees, to find out why the card is missing.
+            val st = com.riziuzi.utho.data.Store.get(ctx)
+            val today = java.time.LocalDate.now(com.riziuzi.utho.data.Summaries.zone)
+            val rv = com.riziuzi.utho.core.Review.day(
+                st.sessions, com.riziuzi.utho.core.Stats.dayStart(today, com.riziuzi.utho.data.Summaries.zone),
+                com.riziuzi.utho.core.Stats.dayEnd(today, com.riziuzi.utho.data.Summaries.zone), System.currentTimeMillis(),
+            )
+            val dir = File(ctx.getExternalFilesDir(null), "screens").apply { mkdirs() }
+            File(dir, "review-debug.txt").writeText(
+                "now=$now base=$base dayStart=$dayStart\n" + st.sessions.joinToString("\n") { it.toString() } + "\nROWS\n" + rv.rows.joinToString("\n"),
+            )
+            shot("16a-journal-no-card")
+        }
         tag("checkDayCard").performScrollTo()
         shot("16b-journal-check-card")
         tag("checkDayCard").performClick()
