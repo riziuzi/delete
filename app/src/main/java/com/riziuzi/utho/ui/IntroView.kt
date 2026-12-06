@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -150,10 +151,18 @@ fun IntroScreen(onDone: () -> Unit) {
     }
     val slide by animateFloatAsState(if (logoGone) 1f else 0f, tween(550), label = "logo")
     Box(Modifier.fillMaxSize().background(Color(0xFFF6F5F1))) {
-        IntroWeb(
-            "app=1", Modifier.fillMaxSize().statusBarsPadding().testTag("introWeb"),
-            onReady = { pageReady = true }, onView = { web = it },
-        ) { finish() }
+        // A software-drawn view can't be larger than Android's drawing cache (about one screen): keep it inside that.
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding()) {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val w = constraints.maxWidth.coerceAtLeast(1)
+            val cap = (android.view.ViewConfiguration.get(ctx).scaledMaximumDrawingCacheSize / 4 / w) - 8
+            val h = minOf(constraints.maxHeight, cap).coerceAtLeast(1)
+            IntroWeb(
+                "app=1", Modifier.fillMaxWidth().height(with(density) { h.toDp() }).testTag("introWeb"),
+                onReady = { pageReady = true }, onView = { web = it },
+            ) { finish() }
+        }
         // Utho's mark over the drawing, then sliding up and away.
         if (slide < 1f) {
             Column(
