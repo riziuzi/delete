@@ -176,7 +176,7 @@ class ScreenTour {
         shot("05-today")
 
         // ---- alarm
-        tag("alarmCard").performClick()
+        tag("alarmCard").performScrollTo().performClick()
         shot("06-alarm")
         click("Squats")
         shot("07-alarm-squats")

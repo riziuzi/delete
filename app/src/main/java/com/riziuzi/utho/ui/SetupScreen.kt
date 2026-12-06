@@ -215,7 +215,8 @@ fun SetupScreen(onDone: () -> Unit) {
         }
 
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            // Each step starts at its top.
+            Modifier.weight(1f).verticalScroll(remember(step) { androidx.compose.foundation.ScrollState(0) }).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Spacer(Modifier.height(10.dp))
