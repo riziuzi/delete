@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -127,8 +128,11 @@ class ScreenTour {
         // The emulator can't hear: a pretend engine reads Utho's mic and hears nothing, like a quiet room.
         com.riziuzi.utho.voice.FakeVoice.script = emptyList()
         // ---- intro, then setup
-        shot("00-intro", 5000)
-        tag("introSkip").performClick()
+        // An earlier test in the same run may already have played the intro; it is shown again from You below.
+        if (rule.onAllNodesWithTag("introSkip", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
+            shot("00-intro", 5000)
+            tag("introSkip").performClick()
+        }
         shot("01-setup-exam")
         tag("nameField").performTextInput("Rishi")
         hideKeyboard()
@@ -278,6 +282,11 @@ class ScreenTour {
         org.junit.Assert.assertEquals("teal", Prefs(ctx).accent)
         tag("accent-indigo").performClick()
         back()
+        // The intro, replayed from You
+        tag("openIntro").performScrollTo().performClick()
+        shot("17h-intro-replay", 6000)
+        tag("introSkip").performClick()
+        rule.waitForIdle()
         // Phone place, then the study plan
         tag("openTracking").performScrollTo().performClick()
         shot("17d-phone-place")

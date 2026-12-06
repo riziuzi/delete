@@ -373,7 +373,7 @@ fun PhonePlaceScreen(nav: Nav) {
             val mine = remember(tick) { prefs.studyApps.size }
             URow(
                 tr("Apps that count as study", "Padhai wale apps"),
-                value = tr("PDF readers, Testbook", "PDF reader, Testbook") + if (mine > 0) " +$mine" else "",
+                value = tr("Built-in", "Built-in") + if (mine > 0) " +$mine" else "",
                 onClick = { showApps = true },
             )
         }
@@ -411,7 +411,7 @@ fun PhonePlaceScreen(nav: Nav) {
 private fun PlaceRow(title: String, sub: String, on: Boolean, first: Boolean, tag: String, onPick: () -> Unit) {
     val c = LocalUtho.current
     URow(
-        title, sub = sub, first = first, minHeight = 64.dp, onClick = if (on) null else onPick, modifier = Modifier.testTag(tag),
+        title, sub = sub, first = first, minHeight = 64.dp, onClick = if (on) null else onPick, modifier = Modifier.testTag(tag), end = RowEnd.NONE,
         lead = {
             Box(Modifier.size(22.dp).clip(androidx.compose.foundation.shape.CircleShape).border(2.dp, if (on) c.afill else c.knob, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
                 if (on) Box(Modifier.size(12.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.afill))
