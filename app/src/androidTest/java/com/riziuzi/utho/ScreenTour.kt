@@ -132,7 +132,7 @@ class ScreenTour {
         if (rule.onAllNodesWithTag("introWeb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
             shot("00a-intro-logo", 300)
             rule.waitUntil(15_000) { rule.onAllNodesWithTag("introSkip", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-            shot("00b-intro-playing", 1500)
+            shot("00b-intro-playing", 3000)
             tag("introSkip").performClick()
         }
         shot("01-setup-exam")

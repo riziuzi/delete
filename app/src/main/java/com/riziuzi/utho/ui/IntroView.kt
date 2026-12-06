@@ -87,6 +87,8 @@ fun IntroWeb(
                 isVerticalScrollBarEnabled = false
                 isHorizontalScrollBarEnabled = false
                 settings.allowFileAccess = true
+                // Drawn in software: inside Compose the hardware-drawn page stayed blank (only the background showed).
+                setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
                 webViewClient = object : android.webkit.WebViewClient() {
                     override fun onReceivedError(v: WebView, r: android.webkit.WebResourceRequest, e: android.webkit.WebResourceError) {
                         Log.w("UthoIntro", "load error ${e.errorCode} ${e.description} ${r.url}")

@@ -82,6 +82,13 @@ swap("""    load(VER);
       if (window.__beginAsked) window.__begin();
     }
     console.log('intro ready ' + window.innerWidth + 'x' + window.innerHeight + ' k=' + window.__fitK);
+    setTimeout(function () {
+      try {
+        var cv = document.querySelector('#stage canvas');
+        var px = cv.getContext('2d').getImageData(cv.width / 2, cv.height / 2, 1, 1).data;
+        console.log('intro drawn: canvas ' + cv.width + 'x' + cv.height + ' centre ' + Array.from(px).join(',') + ' t=' + window.__t);
+      } catch (e) { console.error('intro check: ' + e.message); }
+    }, 1500);
     try { if (window.UthoApp && window.UthoApp.ready) window.UthoApp.ready(); } catch (e) { /* not in the app */ }""")
 swap("try { if (fromHash() !== ver) history.replaceState(null, '', '#intro-' + ver.toLowerCase()); } catch (e) { /* the viewer may not allow it */ }", "")
 
