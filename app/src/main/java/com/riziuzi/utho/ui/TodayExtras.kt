@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -363,8 +364,11 @@ fun TodayTip(nav: Nav, ask: (List<Need>) -> Unit) {
                 ),
                 { Tips.close(ctx, tip) },
             ) {
-                Box(Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(16.dp))) {
-                    IntroWeb(if (stand) "from=12.4&to=21.5" else "from=21.5&to=35", Modifier.fillMaxSize())
+                // The same drawing as the intro, showing only the other place.
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Box(Modifier.height(300.dp).aspectRatio(358f / 520f).clip(RoundedCornerShape(16.dp))) {
+                        IntroWeb(if (stand) "from=12.4&to=21.5" else "from=21.5&to=35", Modifier.fillMaxSize())
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SecondButton(tr("Not now", "Abhi nahi"), { Tips.close(ctx, tip) }, Modifier.weight(1f), pill = true, height = 48.dp)

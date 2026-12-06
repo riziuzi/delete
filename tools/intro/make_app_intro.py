@@ -30,7 +30,17 @@ html, body { background: #F6F5F1; overflow: hidden; }
 .phone { box-shadow: none; border-radius: 0; }
 #overlay [data-act] { display: none !important; }
 </style>""")
-swap("var bar = document.querySelector('.bar').offsetHeight;", "var bar = 0;")
+swap("var bar = document.querySelector('.bar').offsetHeight;", """var bar = 0;
+    if (/[?&]from=/.test(location.search)) {
+      // One part only: the picture fills the view, the frame and text around it are left out.
+      var s = Math.min(window.innerWidth / 358, window.innerHeight / 520);
+      var ph = document.getElementById('phone'), wr = document.getElementById('wrap');
+      wr.style.display = 'block'; wr.style.height = window.innerHeight + 'px';
+      ph.style.position = 'absolute'; ph.style.transformOrigin = '0 0';
+      ph.style.transform = 'translate(' + ((window.innerWidth - 358 * s) / 2 - 16 * s) + 'px,' + ((window.innerHeight - 520 * s) / 2 - 72 * s) + 'px) scale(' + s + ')';
+      window.__fitK = s;
+      return;
+    }""")
 swap("let VER = fromHash() || qs.get('v') || 'A';", """let VER = 'A';
   const APP = qs.get('app') === '1';
   const FROM = qs.get('from') !== null ? parseFloat(qs.get('from')) : null;

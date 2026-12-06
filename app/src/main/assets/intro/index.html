@@ -41,6 +41,16 @@ html, body { background: #F6F5F1; overflow: hidden; }
 (function () {
   function fit() {
     var bar = 0;
+    if (/[?&]from=/.test(location.search)) {
+      // One part only: the picture fills the view, the frame and text around it are left out.
+      var s = Math.min(window.innerWidth / 358, window.innerHeight / 520);
+      var ph = document.getElementById('phone'), wr = document.getElementById('wrap');
+      wr.style.display = 'block'; wr.style.height = window.innerHeight + 'px';
+      ph.style.position = 'absolute'; ph.style.transformOrigin = '0 0';
+      ph.style.transform = 'translate(' + ((window.innerWidth - 358 * s) / 2 - 16 * s) + 'px,' + ((window.innerHeight - 520 * s) / 2 - 72 * s) + 'px) scale(' + s + ')';
+      window.__fitK = s;
+      return;
+    }
     var k = Math.min(1.25, window.innerWidth / 398, (window.innerHeight - bar - 10) / 844);
     document.getElementById('phone').style.transform = 'scale(' + k + ')';
     document.getElementById('wrap').style.height = Math.ceil(844 * k) + 'px';
