@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.utho.core.AutoTrackingTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-06T07:46:03.199Z" hostname="runnervmdxvd2" time="0.117">
+  <properties/>
+  <testcase name="confirmingTheUnansweredStretchCountsIt" classname="com.riziuzi.utho.core.AutoTrackingTest" time="0.09"/>
+  <testcase name="planNextStartWrapsToTomorrow" classname="com.riziuzi.utho.core.AutoTrackingTest" time="0.006"/>
+  <testcase name="planFindsTheBlockNow" classname="com.riziuzi.utho.core.AutoTrackingTest" time="0.0"/>
+  <testcase name="topicAtFollowsNotes" classname="com.riziuzi.utho.core.AutoTrackingTest" time="0.001"/>
+  <testcase name="phoneGapIsNotCounted" classname="com.riziuzi.utho.core.AutoTrackingTest" time="0.007"/>
+  <testcase name="gapSaidToBeStudyCountsAgain" classname="com.riziuzi.utho.core.AutoTrackingTest" time="0.0"/>
+  <testcase name="waitingCheckInInsideARunningSessionIsNotSure" classname="com.riziuzi.utho.core.AutoTrackingTest" time="0.0"/>
+  <testcase name="underAMinuteIsNotListed" classname="com.riziuzi.utho.core.AutoTrackingTest" time="0.0"/>
+  <testcase name="saidNoIsListedAsNotCounted" classname="com.riziuzi.utho.core.AutoTrackingTest" time="0.001"/>
+  <testcase name="overlappingGapsAreTakenOutOnce" classname="com.riziuzi.utho.core.AutoTrackingTest" time="0.009"/>
+  <testcase name="stoppedByUnansweredCheckInIsNotSure" classname="com.riziuzi.utho.core.AutoTrackingTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

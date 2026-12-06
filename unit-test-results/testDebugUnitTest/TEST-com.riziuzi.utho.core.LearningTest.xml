@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.utho.core.LearningTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-06T07:46:04.116Z" hostname="runnervmdxvd2" time="0.153">
+  <properties/>
+  <testcase name="aWordNeedsTwoNotesMostlyInOneSubject" classname="com.riziuzi.utho.core.LearningTest" time="0.01"/>
+  <testcase name="everydayWordsAreNotLearned" classname="com.riziuzi.utho.core.LearningTest" time="0.015"/>
+  <testcase name="learnedWordsCountForTheSubject" classname="com.riziuzi.utho.core.LearningTest" time="0.128"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.utho.core.MoodTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-06T07:46:04.281Z" hostname="runnervmdxvd2" time="0.021">
+  <properties/>
+  <testcase name="nothingSaid" classname="com.riziuzi.utho.core.MoodTest" time="0.006"/>
+  <testcase name="labels" classname="com.riziuzi.utho.core.MoodTest" time="0.0"/>
+  <testcase name="bahutBadhiya" classname="com.riziuzi.utho.core.MoodTest" time="0.001"/>
+  <testcase name="phrases" classname="com.riziuzi.utho.core.MoodTest" time="0.009"/>
+  <testcase name="negation" classname="com.riziuzi.utho.core.MoodTest" time="0.001"/>
+  <testcase name="plainMoods" classname="com.riziuzi.utho.core.MoodTest" time="0.0"/>
+  <testcase name="intensifierLiftsGood" classname="com.riziuzi.utho.core.MoodTest" time="0.0"/>
+  <testcase name="devanagariToo" classname="com.riziuzi.utho.core.MoodTest" time="0.0"/>
+  <testcase name="fillerAcchaDoesNotWinOverRealMood" classname="com.riziuzi.utho.core.MoodTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

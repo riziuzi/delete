@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.utho.core.HinglishTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-06T07:46:03.694Z" hostname="runnervmdxvd2" time="0.17">
+  <properties/>
+  <testcase name="englishLoanwordsComeBackInEnglish" classname="com.riziuzi.utho.core.HinglishTest" time="0.142"/>
+  <testcase name="hindiWordsAreTransliterated" classname="com.riziuzi.utho.core.HinglishTest" time="0.005"/>
+  <testcase name="punctuationAndHyphens" classname="com.riziuzi.utho.core.HinglishTest" time="0.004"/>
+  <testcase name="nuktaVariantsMatch" classname="com.riziuzi.utho.core.HinglishTest" time="0.0"/>
+  <testcase name="mixedSentence" classname="com.riziuzi.utho.core.HinglishTest" time="0.001"/>
+  <testcase name="longOrShortVowelSpellingsBothFound" classname="com.riziuzi.utho.core.HinglishTest" time="0.0"/>
+  <testcase name="piecesBecomeOneSentence" classname="com.riziuzi.utho.core.HinglishTest" time="0.014"/>
+  <testcase name="latinTextIsUntouched" classname="com.riziuzi.utho.core.HinglishTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
