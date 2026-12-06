@@ -239,6 +239,8 @@ class ScreenTour {
         val dayStart = com.riziuzi.utho.core.Stats.dayStart(java.time.LocalDate.now(), java.time.ZoneId.systemDefault())
         val base = if (now - dayStart > 3 * 3600_000L) now - 3 * 3600_000L else dayStart + 60_000L
         val demoId = 990_001L
+        // Usage access is on in this tour: reading real phone use would replace the made-up Instagram stretch.
+        Prefs(ctx).trackPhoneUse = false
         com.riziuzi.utho.data.Store.get(ctx).addSessionForDemo(
             com.riziuzi.utho.core.StudySession(
                 demoId, base, base + 40 * 60_000L, "Environment",
@@ -287,6 +289,7 @@ class ScreenTour {
             com.riziuzi.utho.data.Store.get(ctx).sessions.single { it.id == demoId }.gaps.single().counted,
         )
         back()
+        Prefs(ctx).trackPhoneUse = true
         tag("tab-today").performClick()
 
         // ---- you, look and more options
