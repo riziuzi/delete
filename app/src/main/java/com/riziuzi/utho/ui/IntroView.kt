@@ -86,6 +86,15 @@ fun IntroWeb(
                 setBackgroundColor(0xFFF6F5F1.toInt())
                 isVerticalScrollBarEnabled = false
                 isHorizontalScrollBarEnabled = false
+                settings.allowFileAccess = true
+                webViewClient = object : android.webkit.WebViewClient() {
+                    override fun onReceivedError(v: WebView, r: android.webkit.WebResourceRequest, e: android.webkit.WebResourceError) {
+                        Log.w("UthoIntro", "load error ${e.errorCode} ${e.description} ${r.url}")
+                    }
+                    override fun onPageFinished(v: WebView, url: String) {
+                        Log.d("UthoIntro", "page finished $url ${v.width}x${v.height}")
+                    }
+                }
                 webChromeClient = object : WebChromeClient() {
                     override fun onConsoleMessage(m: ConsoleMessage): Boolean {
                         Log.d("UthoIntro", "${m.messageLevel()} ${m.message()} (${m.sourceId()}:${m.lineNumber()})")

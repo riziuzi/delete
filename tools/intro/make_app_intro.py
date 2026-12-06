@@ -29,6 +29,10 @@ swap("<script>\n(function () {\n  function fit() {", """<script>
 window.__P = (window.UthoApp && window.UthoApp.params) ? String(window.UthoApp.params()) : location.search.replace(/^\\?/, '');
 (function () {
   function fit() {""")
+swap("  window.addEventListener('resize', fit); fit();", """  window.addEventListener('resize', fit); fit();
+  window.__fit = fit;
+  // A WebView can start the page before it has its size (0 wide): show any error in the app's log.
+  window.addEventListener('error', function (e) { console.error('intro error: ' + e.message + ' @' + e.lineno); });""")
 swap("</style>", """/* in the app: no tabs, no frame, the app's own Skip button */
 .bar { display: none !important; }
 html, body { background: #F6F5F1; overflow: hidden; }
@@ -56,6 +60,11 @@ swap("let VER = fromHash() || qs.get('v') || 'A';", """let VER = 'A';
   let doneSent = false;""")
 swap("""  function loop() {
     frame(stillT !== null ? stillT : (performance.now() - startAt) / 1000);""", """  function loop() {
+    // Fit again whenever the view's size changes (it can be 0 x 0 when the page starts).
+    if (window.__w !== window.innerWidth || window.__h !== window.innerHeight) {
+      window.__w = window.innerWidth; window.__h = window.innerHeight;
+      if (window.__fit) window.__fit();
+    }
     let t = stillT !== null ? stillT : (performance.now() - startAt) / 1000;
     if (FROM !== null && TO !== null && TO > FROM) t = FROM + (t % (TO - FROM));
     else if (APP && !doneSent && t >= story.cfg().sheet) {
@@ -72,6 +81,7 @@ swap("""    load(VER);
       window.__begin = () => { if (!begun) { begun = true; stillT = null; seek(0); } };
       if (window.__beginAsked) window.__begin();
     }
+    console.log('intro ready ' + window.innerWidth + 'x' + window.innerHeight + ' k=' + window.__fitK);
     try { if (window.UthoApp && window.UthoApp.ready) window.UthoApp.ready(); } catch (e) { /* not in the app */ }""")
 swap("try { if (fromHash() !== ver) history.replaceState(null, '', '#intro-' + ver.toLowerCase()); } catch (e) { /* the viewer may not allow it */ }", "")
 

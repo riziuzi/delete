@@ -59,6 +59,9 @@ window.__P = (window.UthoApp && window.UthoApp.params) ? String(window.UthoApp.p
     window.__fitK = k;
   }
   window.addEventListener('resize', fit); fit();
+  window.__fit = fit;
+  // A WebView can start the page before it has its size (0 wide): show any error in the app's log.
+  window.addEventListener('error', function (e) { console.error('intro error: ' + e.message + ' @' + e.lineno); });
 })();
 </script>
 <script src="./lib/paper-slim.min.js"></script>
@@ -1417,6 +1420,11 @@ class Story {
     window.__last = { v, ph: scr(r.cam, r.ph), head: scr(r.cam, r.head), track: r.track, s: r.s };
   }
   function loop() {
+    // Fit again whenever the view's size changes (it can be 0 x 0 when the page starts).
+    if (window.__w !== window.innerWidth || window.__h !== window.innerHeight) {
+      window.__w = window.innerWidth; window.__h = window.innerHeight;
+      if (window.__fit) window.__fit();
+    }
     let t = stillT !== null ? stillT : (performance.now() - startAt) / 1000;
     if (FROM !== null && TO !== null && TO > FROM) t = FROM + (t % (TO - FROM));
     else if (APP && !doneSent && t >= story.cfg().sheet) {
@@ -1437,6 +1445,7 @@ class Story {
       window.__begin = () => { if (!begun) { begun = true; stillT = null; seek(0); } };
       if (window.__beginAsked) window.__begin();
     }
+    console.log('intro ready ' + window.innerWidth + 'x' + window.innerHeight + ' k=' + window.__fitK);
     try { if (window.UthoApp && window.UthoApp.ready) window.UthoApp.ready(); } catch (e) { /* not in the app */ }
     window.__frame = (t) => { stillT = t; frame(t); return true; };
     window.__ver = (v) => { load(v); stillT = 0; return true; };
