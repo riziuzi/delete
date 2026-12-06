@@ -211,56 +211,63 @@ fun needWhy(n: Need): String = when (n) {
     Need.UNUSED -> tr("So Android never removes Utho's permissions", "Taaki Android Utho ki permissions kabhi na hataye")
 }
 
+/** The state of one "Allow all" walk through Android's windows (see [rememberAllow]). */
+class AllowState(val needs: List<Need>) {
+    var ok by mutableStateOf<Map<Need, Boolean>>(emptyMap())
+    var queue by mutableStateOf(listOf<Need>())
+    var step by mutableIntStateOf(-1)
+    var walked by mutableStateOf(false)
+    internal var start: () -> Unit = {}
+    internal var openOne: (Need) -> Unit = {}
+    val allOk: Boolean get() = needs.all { ok[it] == true }
+    val running: Boolean get() = step >= 0
+}
+
 /**
- * The "Allow all" list: one row per switch with a tick when it's on. The button walks through Android's
- * windows one after another; each row can also be opened on its own. [onDone] after the walk (or when all are on).
+ * Sets up the walk: "Allow all" opens each switch that is still off, one after another (Android's permission
+ * window, then each settings page); coming back moves on to the next. Rows can also be opened one by one.
  */
 @Composable
-fun AllowPanel(needs: List<Need>, doneLabel: String, onDone: () -> Unit, buttonTag: String = "allowAll") {
+fun rememberAllow(needs: List<Need>): AllowState {
     val ctx = LocalContext.current
-    val c = LocalUtho.current
     val prefs = remember { Prefs(ctx) }
+    val st = remember(needs) { AllowState(needs) }
     val resume = rememberResumeTick()
     var visited by remember { mutableStateOf(prefs.visitedNeeds) }
     var tick by remember { mutableIntStateOf(0) }
-    val ok = remember(resume, visited, tick) { needs.associateWith { Needs.shownOk(ctx, it, visited) } }
-    var queue by remember { mutableStateOf(listOf<Need>()) }
-    var step by remember { mutableIntStateOf(-1) }
     var waiting by remember { mutableStateOf<Need?>(null) }
-    var walked by remember { mutableStateOf(false) }
+    LaunchedEffect(st, resume, visited, tick) { st.ok = needs.associateWith { Needs.shownOk(ctx, it, visited) } }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         tick++
-        if (step >= 0) step++
+        if (st.step >= 0) st.step++
     }
-
     fun markVisited(n: Need) {
         if (n == Need.AUTOSTART) {
             visited = visited + n.name
             prefs.visitedNeeds = visited
         }
     }
-
-    // Opens the next switch that is still off; one at a time.
-    LaunchedEffect(step) {
+    LaunchedEffect(st.step) {
+        val step = st.step
         if (step < 0) return@LaunchedEffect
-        if (step >= queue.size) {
-            step = -1
-            walked = true
+        if (step >= st.queue.size) {
+            st.step = -1
+            st.walked = true
             tick++
             return@LaunchedEffect
         }
-        val n = queue[step]
+        val n = st.queue[step]
         if (Needs.shownOk(ctx, n, visited)) {
-            step++
+            st.step = step + 1
             return@LaunchedEffect
         }
         if (n == Need.RUNTIME) {
             val missing = Needs.runtime(ctx).filter { !Needs.granted(ctx, it) }
-            if (missing.isEmpty()) step++ else permLauncher.launch(missing.toTypedArray())
+            if (missing.isEmpty()) st.step = step + 1 else permLauncher.launch(missing.toTypedArray())
         } else if (Needs.open(ctx, n)) {
             waiting = n
         } else {
-            step++
+            st.step = step + 1
         }
     }
     // Back from Android's page: on to the next one.
@@ -268,34 +275,46 @@ fun AllowPanel(needs: List<Need>, doneLabel: String, onDone: () -> Unit, buttonT
         val w = waiting ?: return@LaunchedEffect
         waiting = null
         markVisited(w)
-        if (step >= 0) step++
+        tick++
+        if (st.step >= 0) st.step++
     }
-
-    fun openOne(n: Need) {
+    st.start = {
+        if (st.step < 0) {
+            st.queue = needs.filter { st.ok[it] != true }
+            st.step = 0
+        }
+    }
+    st.openOne = { n ->
         if (n == Need.RUNTIME) {
             val missing = Needs.runtime(ctx).filter { !Needs.granted(ctx, it) }
             // Asked before and refused: only the app's page can change it now.
-            if (missing.isNotEmpty() && walked) Needs.open(ctx, Need.RUNTIME) else if (missing.isNotEmpty()) permLauncher.launch(missing.toTypedArray())
+            if (missing.isNotEmpty() && st.walked) Needs.open(ctx, Need.RUNTIME) else if (missing.isNotEmpty()) permLauncher.launch(missing.toTypedArray())
         } else if (Needs.open(ctx, n)) {
             waiting = n
         }
     }
+    return st
+}
 
-    val allOk = needs.all { ok[it] == true }
+/** One row per switch, with a tick when it's on. */
+@Composable
+fun AllowRows(st: AllowState) {
+    val ctx = LocalContext.current
+    val c = LocalUtho.current
     UGroup {
-        needs.forEachIndexed { i, n ->
-            val on = ok[n] == true
-            val current = step >= 0 && queue.getOrNull(step) == n
+        st.needs.forEachIndexed { i, n ->
+            val on = st.ok[n] == true
+            val current = st.running && st.queue.getOrNull(st.step) == n
             URow(
-                needTitle(n), sub = needWhy(n), first = i == 0, minHeight = 68.dp,
+                needTitle(n), sub = needWhy(n), first = i == 0, minHeight = 64.dp,
                 lead = { UIconTile(needIcon(n), on = on, size = 40.dp) },
-                onClick = if (on || step >= 0) null else ({ openOne(n) }),
+                onClick = if (on || st.running) null else ({ st.openOne(n) }),
                 modifier = Modifier.testTag("need-" + n.name.lowercase()),
                 trailing = {
                     when {
                         on -> UDone()
                         current -> CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp, color = c.atext)
-                        walked -> Box(
+                        st.walked -> Box(
                             Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(c.secfill).padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center,
                         ) { Text(tr("Allow", "Allow"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White) }
@@ -304,25 +323,30 @@ fun AllowPanel(needs: List<Need>, doneLabel: String, onDone: () -> Unit, buttonT
                 },
             )
             // Android 13+ locks "Display over other apps" for apps installed from a downloaded file.
-            if (n == Need.OVERLAY && walked && !on && Build.VERSION.SDK_INT >= 33) {
+            if (n == Need.OVERLAY && st.walked && !on && Build.VERSION.SDK_INT >= 33) {
                 Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) { RestrictedHelp { Needs.open(ctx, Need.RUNTIME) } }
             }
         }
     }
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (!allOk && !walked) {
-            BigButton(
-                if (step >= 0) tr("Allowing…", "Allow ho raha hai…") else tr("Allow all", "Sab allow karein"),
-                {
-                    if (step < 0) {
-                        queue = needs.filter { ok[it] != true }
-                        step = 0
-                    }
-                },
-                Modifier.testTag(buttonTag), pill = true,
-            )
-        } else {
-            BigButton(doneLabel, onDone, Modifier.testTag(buttonTag + "Done"), pill = true)
-        }
+}
+
+/** "Allow all" until the walk is done (or all are on), then [doneLabel]. */
+@Composable
+fun AllowButton(st: AllowState, doneLabel: String, onDone: () -> Unit, buttonTag: String = "allowAll") {
+    if (!st.allOk && !st.walked) {
+        BigButton(
+            if (st.running) tr("Allowing…", "Allow ho raha hai…") else tr("Allow all", "Sab allow karein"),
+            { st.start() }, Modifier.testTag(buttonTag), pill = true,
+        )
+    } else {
+        BigButton(doneLabel, onDone, Modifier.testTag(buttonTag + "Done"), pill = true)
     }
+}
+
+/** Rows and button together (a feature turned on later, Testing & diagnostics). */
+@Composable
+fun AllowPanel(needs: List<Need>, doneLabel: String, onDone: () -> Unit, buttonTag: String = "allowAll") {
+    val st = rememberAllow(needs)
+    AllowRows(st)
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) { AllowButton(st, doneLabel, onDone, buttonTag) }
 }

@@ -195,6 +195,9 @@ fun SetupScreen(onDone: () -> Unit) {
     }
 
     val noteLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { step = Step.READY }
+    // What "Allow all" walks through; worked out once the day's choices are saved.
+    val needs = remember(step == Step.ALLOW) { Needs.all(ctx) }
+    val allow = rememberAllow(needs)
 
     Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         // Four dashes for the steps; the language switch on the first one.
@@ -320,8 +323,7 @@ fun SetupScreen(onDone: () -> Unit) {
                         tr("Allow what Utho needs", "Utho ko jo chahiye, allow karein"),
                         tr("One tap. Android opens a few pages: turn Utho on in each and come back. Asked only now, once.", "Ek tap. Android kuch page kholega: har page par Utho on karke wapas aaiye. Sirf abhi, ek baar."),
                     )
-                    val needs = remember { Needs.all(ctx) }
-                    AllowPanel(needs, tr("Next", "Aage"), { step = Step.TRY; tryFrom = System.currentTimeMillis() }, buttonTag = "allowAll")
+                    AllowRows(allow)
                     Text(
                         tr("Everything stays on this phone.", "Sab kuch isi phone par rehta hai."),
                         fontSize = 13.sp, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp),
@@ -415,8 +417,14 @@ fun SetupScreen(onDone: () -> Unit) {
                         step = Step.ALLOW
                     }, Modifier.weight(2f).testTag("setupNext"), pill = true)
                 }
-                Step.ALLOW -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    SmallTextButton(tr("Back", "Peeche")) { step = Step.DAY }
+                Step.ALLOW -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SecondButton(tr("Back", "Peeche"), { step = Step.DAY }, Modifier.weight(1f), pill = true)
+                    Box(Modifier.weight(2f)) {
+                        AllowButton(allow, tr("Next", "Aage"), {
+                            step = Step.TRY
+                            tryFrom = System.currentTimeMillis()
+                        }, buttonTag = "allowAll")
+                    }
                 }
                 Step.TRY -> {
                     BigButton(tr("Tap and speak", "Tap karke boliye"), { noteLauncher.launch(com.riziuzi.utho.ui.CheckInActivity.noteIntent(ctx)) }, Modifier.testTag("setupSpeak"), pill = true, icon = UIcons.mic)
