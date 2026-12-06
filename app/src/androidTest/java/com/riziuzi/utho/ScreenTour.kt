@@ -114,6 +114,23 @@ class ScreenTour {
         Thread.sleep(500)
     }
 
+    /** What the intro's WebView draws by itself (to tell a page problem from a screen problem). */
+    private fun saveWebView(name: String) {
+        rule.runOnUiThread {
+            fun find(v: android.view.View): android.webkit.WebView? {
+                if (v is android.webkit.WebView) return v
+                if (v is android.view.ViewGroup) for (i in 0 until v.childCount) find(v.getChildAt(i))?.let { return it }
+                return null
+            }
+            val wv = find(rule.activity.window.decorView) ?: return@runOnUiThread
+            if (wv.width <= 0 || wv.height <= 0) return@runOnUiThread
+            val bmp = Bitmap.createBitmap(wv.width, wv.height, Bitmap.Config.ARGB_8888)
+            wv.draw(android.graphics.Canvas(bmp))
+            val dir = File(ctx.getExternalFilesDir(null), "screens").apply { mkdirs() }
+            FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
     private fun startActivity(intent: Intent) {
         ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
@@ -133,6 +150,7 @@ class ScreenTour {
             shot("00a-intro-logo", 300)
             rule.waitUntil(15_000) { rule.onAllNodesWithTag("introSkip", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
             shot("00b-intro-playing", 3000)
+            saveWebView("00c-intro-webview-own-drawing")
             tag("introSkip").performClick()
         }
         shot("01-setup-exam")

@@ -53,6 +53,16 @@ window.__P = (window.UthoApp && window.UthoApp.params) ? String(window.UthoApp.p
       window.__fitK = s;
       return;
     }
+    if (/(^|&)app=1/.test(window.__P)) {
+      // The whole story in the app: same placement as one part (absolute, scaled from the top left), centred.
+      var k2 = Math.min(1.25, window.innerWidth / 390, window.innerHeight / 844);
+      var ph2 = document.getElementById('phone'), wr2 = document.getElementById('wrap');
+      wr2.style.display = 'block'; wr2.style.height = window.innerHeight + 'px';
+      ph2.style.position = 'absolute'; ph2.style.transformOrigin = '0 0';
+      ph2.style.transform = 'translate(' + ((window.innerWidth - 390 * k2) / 2) + 'px,0px) scale(' + k2 + ')';
+      window.__fitK = k2;
+      return;
+    }
     var k = Math.min(1.25, window.innerWidth / 398, (window.innerHeight - bar - 10) / 844);
     document.getElementById('phone').style.transform = 'scale(' + k + ')';
     document.getElementById('wrap').style.height = Math.ceil(844 * k) + 'px';

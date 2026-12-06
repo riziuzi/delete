@@ -49,6 +49,16 @@ swap("var bar = document.querySelector('.bar').offsetHeight;", """var bar = 0;
       ph.style.transform = 'translate(' + ((window.innerWidth - 358 * s) / 2 - 16 * s) + 'px,' + ((window.innerHeight - 520 * s) / 2 - 72 * s) + 'px) scale(' + s + ')';
       window.__fitK = s;
       return;
+    }
+    if (/(^|&)app=1/.test(window.__P)) {
+      // The whole story in the app: same placement as one part (absolute, scaled from the top left), centred.
+      var k2 = Math.min(1.25, window.innerWidth / 390, window.innerHeight / 844);
+      var ph2 = document.getElementById('phone'), wr2 = document.getElementById('wrap');
+      wr2.style.display = 'block'; wr2.style.height = window.innerHeight + 'px';
+      ph2.style.position = 'absolute'; ph2.style.transformOrigin = '0 0';
+      ph2.style.transform = 'translate(' + ((window.innerWidth - 390 * k2) / 2) + 'px,0px) scale(' + k2 + ')';
+      window.__fitK = k2;
+      return;
     }""")
 swap("const qs = new URLSearchParams(location.search);", "const qs = new URLSearchParams(window.__P || '');")
 swap("const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;", "const calm = false; // in the app the intro is the content (Skip is always there)")

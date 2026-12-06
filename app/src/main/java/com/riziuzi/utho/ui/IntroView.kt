@@ -158,10 +158,13 @@ fun IntroScreen(onDone: () -> Unit) {
             val w = constraints.maxWidth.coerceAtLeast(1)
             val cap = (android.view.ViewConfiguration.get(ctx).scaledMaximumDrawingCacheSize / 4 / w) - 8
             val h = minOf(constraints.maxHeight, cap).coerceAtLeast(1)
-            IntroWeb(
-                "app=1", Modifier.fillMaxWidth().height(with(density) { h.toDp() }).testTag("introWeb"),
-                onReady = { pageReady = true }, onView = { web = it },
-            ) { finish() }
+            // Set up like the small clip on Today, which draws: a clipped box with the page filling it.
+            Box(Modifier.fillMaxWidth().height(with(density) { h.toDp() }).clip(androidx.compose.ui.graphics.RectangleShape)) {
+                IntroWeb(
+                    "app=1", Modifier.fillMaxSize().testTag("introWeb"),
+                    onReady = { pageReady = true }, onView = { web = it },
+                ) { finish() }
+            }
         }
         // Utho's mark over the drawing, then sliding up and away.
         if (slide < 1f) {
