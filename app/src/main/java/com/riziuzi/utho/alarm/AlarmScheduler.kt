@@ -156,6 +156,9 @@ object AlarmScheduler {
         scheduleWake(ctx)
         scheduleReminders(ctx)
         schedulePlan(ctx)
+        Bedtime.schedule(ctx)
+        com.riziuzi.utho.core.QuestionsAlarm.schedule(ctx)
+        if (Store.get(ctx).activeSession() != null) PhoneWatch.schedule(ctx)
         val next = Prefs(ctx).nextCheckInMs
         if (Store.get(ctx).activeSession() != null && next > System.currentTimeMillis()) {
             scheduleCheckIn(ctx, next)

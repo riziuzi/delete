@@ -108,6 +108,7 @@ fun ProgressScreen(nav: Nav) {
                 Modifier.width(150.dp), height = 36.dp, fontSize = 13,
             )
         }
+        ProgressTip()
 
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Tile(tr("This week", "Is hafte"), hmShort(week.studyMinutes), tr("Mon to today", "Som se aaj tak"), Modifier.weight(1f).fillMaxHeight())

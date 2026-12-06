@@ -55,7 +55,7 @@ object PhoneUse {
     fun isStudyApp(pkg: String): Boolean = STUDY_HINTS.any { pkg.lowercase().contains(it) }
 
     @Suppress("DEPRECATION")
-    private fun label(ctx: Context, pkg: String): String = runCatching {
+    fun label(ctx: Context, pkg: String): String = runCatching {
         val pm = ctx.packageManager
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
     }.getOrDefault(pkg)
@@ -87,7 +87,8 @@ object PhoneUse {
             }
         }
         close(to)
-        val apps = raw.filter { (_, _, p) -> p !in ignore && !isStudyApp(p) }
+        val mine = Prefs(ctx).studyApps
+        val apps = raw.filter { (_, _, p) -> p !in ignore && !isStudyApp(p) && p !in mine }
             .map { (s, e2, p) -> Triple(maxOf(s, from), minOf(e2, to), p) }
             .filter { it.second > it.first }
             .sortedBy { it.first }
@@ -98,7 +99,7 @@ object PhoneUse {
         fun flush() {
             if (cs >= 0 && ce - cs >= MIN_GAP_MS) {
                 val top = perApp.maxByOrNull { it.value }?.key ?: ""
-                out += Gap(cs, ce, "phone", label(ctx, top))
+                out += Gap(cs, ce, "phone", label(ctx, top), pkg = top)
             }
             perApp.clear(); cs = -1; ce = -1
         }

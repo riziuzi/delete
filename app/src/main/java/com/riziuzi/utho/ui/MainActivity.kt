@@ -76,6 +76,15 @@ sealed interface Route {
     data class DeskAim(val subject: String, val reaim: Boolean = false) : Route
     data object DeskLog : Route
     data object Privacy : Route
+    data object Intro : Route
+    data object ExamGoal : Route
+    data object CheckIns : Route
+    data object BedtimeSettings : Route
+    data object DataPrivacy : Route
+    data object Testing : Route
+    data object PhoneTest : Route
+    data object VoiceTest : Route
+    data object Questions : Route
 }
 
 enum class Tab { TODAY, JOURNAL, PROGRESS, YOU }
@@ -125,6 +134,7 @@ class MainActivity : ComponentActivity() {
         const val OPEN_JOURNAL = "journal"
         const val OPEN_SETTINGS = "settings"
         const val OPEN_REVIEW = "review"
+        const val OPEN_QUESTIONS = "questions"
     }
 }
 
@@ -136,15 +146,17 @@ fun AppRoot(open: MutableState<String?>) {
     val lang = remember(tick) { prefs.lang }
     val theme = remember(tick) { prefs.theme }
     val accent = remember(tick) { prefs.accent }
-    val nav = remember { Nav(if (prefs.setupDone) Route.Home() else Route.Setup) }
+    // A phone set up with an older build sees the new one-time setup once (pre-filled).
+    val nav = remember { Nav(if (prefs.setupDone && prefs.setupVersion >= com.riziuzi.utho.data.SETUP_VERSION) Route.Home() else Route.Setup) }
 
     LaunchedEffect(open.value) {
         val req = open.value ?: return@LaunchedEffect
-        if (prefs.setupDone) {
+        if (prefs.setupDone && nav.current != Route.Setup) {
             when (req) {
                 MainActivity.OPEN_STUDY -> if ((nav.current as? Route.Home)?.tab != Tab.TODAY) nav.reset(Route.Home())
                 MainActivity.OPEN_JOURNAL -> nav.go(Route.Journal(LocalDate.now(Summaries.zone).toEpochDay()))
-                MainActivity.OPEN_SETTINGS -> if (nav.current != Route.Settings) nav.go(Route.Settings)
+                MainActivity.OPEN_SETTINGS -> if (nav.current != Route.Testing) nav.go(Route.Testing)
+                MainActivity.OPEN_QUESTIONS -> if (nav.current != Route.Questions) nav.go(Route.Questions)
                 MainActivity.OPEN_REVIEW -> nav.go(Route.NightReview(LocalDate.now(Summaries.zone).toEpochDay()))
             }
         }
@@ -166,16 +178,24 @@ fun AppRoot(open: MutableState<String?>) {
                 is Route.Journal -> JournalScreen(nav, LocalDate.ofEpochDay(r.epochDay))
                 Route.Profile -> ProfileScreen(nav)
                 Route.Look -> LookScreen(nav)
-                Route.Tracking -> TrackingScreen(nav)
+                Route.Tracking -> PhonePlaceScreen(nav)
                 Route.StudyPlan -> StudyPlanScreen(nav)
                 is Route.NightReview -> NightReviewScreen(nav, LocalDate.ofEpochDay(r.epochDay))
                 is Route.StartPlace -> if (remember(tick) { prefs.deskCheckOn }) StartPlaceScreen(nav, r.subject) else StartFaceDownScreen(nav, r.subject)
                 is Route.DeskAim -> DeskAimScreen(nav, r.subject, r.reaim)
                 Route.DeskLog -> DeskLogScreen(nav)
                 Route.Privacy -> PrivacyScreen { nav.back() }
-                Route.Settings -> SettingsScreen(nav)
+                Route.Settings, Route.Testing -> if (Release.dev) TestingScreen(nav) else ProfileScreen(nav)
                 Route.Learned -> LearnedScreen(nav)
-                Route.PopupSetup -> PopupSetupScreen(nav)
+                Route.PopupSetup -> PhonePlaceScreen(nav)
+                Route.Intro -> IntroScreen { nav.back() }
+                Route.ExamGoal -> ExamGoalScreen(nav)
+                Route.CheckIns -> CheckInsScreen(nav)
+                Route.BedtimeSettings -> BedtimeSettingsScreen(nav)
+                Route.DataPrivacy -> DataPrivacyScreen(nav)
+                Route.PhoneTest -> PhoneTestScreen(nav)
+                Route.VoiceTest -> VoiceTestScreen(nav)
+                Route.Questions -> QuestionsScreen(nav)
             }
         }
     }

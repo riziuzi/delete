@@ -298,7 +298,7 @@ class Store private constructor(context: Context) {
                     put("subject", s.subject)
                     put("checkIns", JSONArray().apply { s.checkIns.forEach { put(checkInJson(it)) } })
                     put("gaps", JSONArray().apply {
-                        s.gaps.forEach { g -> put(JSONObject().put("s", g.startMs).put("e", g.endMs).put("r", g.reason).put("l", g.label).put("c", g.counted)) }
+                        s.gaps.forEach { g -> put(JSONObject().put("s", g.startMs).put("e", g.endMs).put("r", g.reason).put("l", g.label).put("c", g.counted).put("k", g.pkg)) }
                     })
                     put("source", s.source)
                     s.unansweredMs?.let { put("unanswered", it) }
@@ -389,7 +389,7 @@ class Store private constructor(context: Context) {
                         gaps = (s.optJSONArray("gaps") ?: JSONArray()).let { ga ->
                             (0 until ga.length()).map { k ->
                                 val g = ga.getJSONObject(k)
-                                com.riziuzi.utho.core.Gap(g.getLong("s"), g.getLong("e"), g.optString("r", "phone"), g.optString("l", ""), g.optBoolean("c", false))
+                                com.riziuzi.utho.core.Gap(g.getLong("s"), g.getLong("e"), g.optString("r", "phone"), g.optString("l", ""), g.optBoolean("c", false), g.optString("k", ""))
                             }
                         },
                         source = s.optString("source", "manual"),

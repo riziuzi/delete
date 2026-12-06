@@ -118,274 +118,6 @@ fun trackingOnCount(ctx: Context): Pair<Int, Int> {
     return on.count { it } to on.size
 }
 
-// ---------------------------------------------------------------- Auto tracking
-
-@Composable
-fun TrackingScreen(nav: Nav) {
-    val ctx = LocalContext.current
-    val tick = rememberTick()
-    val resume = rememberResumeTick()
-    val prefs = remember { Prefs(ctx) }
-    val lang = LocalLang.current
-    val access = remember(tick, resume) { PhoneUse.hasAccess(ctx) }
-    val phone = remember(tick) { prefs.trackPhoneUse }
-    val voice = remember(tick) { prefs.checkInOn }
-    val planOn = remember(tick) { prefs.planAutoStart }
-    val blocks = remember(tick) { Plan.blocks(ctx) }
-    val battery = remember(resume) { ignoresBatteryLimits(ctx) }
-    val (onCount, total) = remember(tick, resume) { trackingOnCount(ctx) }
-    var askUsage by remember { mutableStateOf(false) }
-    var askDesk by remember { mutableStateOf(false) }
-    fun openUsage() {
-        if (prefs.usageConsent) PhoneUse.openSettings(ctx) else askUsage = true
-    }
-
-    ScreenScaffold(
-        title = tr("Auto tracking", "Auto tracking"), onBack = { nav.back() }, sub = tr("Pick what Utho may use", "Chunein Utho kya use kare"),
-        bottom = {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp, top = 8.dp)) {
-                BigButton(tr("Done · $onCount on", "Ho gaya · $onCount on"), { nav.back() }, pill = true)
-            }
-        },
-    ) {
-        BodyText(
-            tr(
-                "Utho counts your study time by itself. Turn on what it may use. You can change this any time. $onCount of $total on.",
-                "Utho padhai ka time apne aap ginta hai. Jo use kar sakta hai woh on karein. Kabhi bhi badal sakte hain. $total mein se $onCount on.",
-            ),
-        )
-        TrackOption(
-            UIcons.lock,
-            tr("Phone use", "Phone ka use"),
-            tr("Phone down counts. Opening Instagram or YouTube for a minute or more isn't counted.", "Phone neeche rakha to count. Instagram ya YouTube ek minute se zyada khula to count nahi."),
-            if (phone && !access) tr("Needs Usage access · tap Allow below", "Usage access chahiye · neeche Allow dabaiye")
-            else tr("No camera · almost no battery", "Camera nahi · battery lagbhag nahi"),
-            on = phone && access,
-            warn = phone && !access,
-            tag = "track-phone",
-        ) {
-            if (!phone || !access) {
-                prefs.trackPhoneUse = true
-                if (!access) openUsage()
-            } else {
-                prefs.trackPhoneUse = false
-            }
-            com.riziuzi.utho.data.Changes.bump()
-        }
-        val still = remember(tick) { prefs.trackStill }
-        TrackOption(
-            UIcons.flip,
-            tr("Phone lying still", "Phone shaant pada"),
-            tr("Starts by itself only when the phone lies still, face down or on a stand. Not in a pocket or a bag.", "Apne aap tabhi shuru jab phone shaant pada ho, ulta ya stand par. Jeb ya bag mein nahi."),
-            tr("Motion sensor · read for a second", "Motion sensor · ek second"),
-            on = still,
-            tag = "track-still",
-        ) { prefs.trackStill = !still }
-        TrackOption(
-            UIcons.mic,
-            tr("Voice check-ins", "Voice check-in"),
-            tr("“Kya padha?” at random times. No answer marks that time not sure.", "Beech beech mein “Kya padha?”. Jawaab nahi to woh time pakka nahi."),
-            tr("Mic opens for ${prefs.listenSeconds} s only", "Mic sirf ${prefs.listenSeconds} second khulta hai"),
-            on = voice,
-            tag = "track-voice",
-        ) {
-            prefs.checkInOn = !voice
-            com.riziuzi.utho.data.Changes.bump()
-        }
-        TrackOption(
-            UIcons.cal,
-            tr("Study plan", "Study plan"),
-            tr("Starts the timer by itself in your study blocks when the phone goes down.", "Aapke study block mein phone neeche rakhte hi timer apne aap shuru."),
-            if (blocks.isEmpty()) tr("No blocks yet · tap to add", "Abhi koi block nahi · jodne ke liye tap")
-            else tr("${blocks.size} blocks set", "${blocks.size} block set"),
-            on = planOn && blocks.isNotEmpty(),
-            tag = "track-plan",
-        ) {
-            if (blocks.isEmpty()) {
-                nav.go(Route.StudyPlan)
-            } else {
-                prefs.planAutoStart = !planOn
-                AlarmScheduler.schedulePlan(ctx)
-                com.riziuzi.utho.data.Changes.bump()
-            }
-        }
-        val desk = remember(tick) { prefs.deskCheckOn }
-        TrackOption(
-            UIcons.camera,
-            tr("Desk check with camera", "Camera se desk check"),
-            tr("Phone on a stand, facing you. A few photos an hour, deleted at once.", "Phone stand par, aapki taraf. Ghante mein kuch photo, turant delete."),
-            if (desk) tr("Offered when you start studying", "Padhai shuru karte waqt milega") else tr("Off unless you turn it on", "Jab tak on na karein, off"),
-            on = desk,
-            tag = "track-desk",
-        ) {
-            when {
-                desk -> prefs.deskCheckOn = false
-                prefs.deskConsent -> prefs.deskCheckOn = true
-                else -> askDesk = true
-            }
-        }
-        CardBox {
-            Box(Modifier.testTag("openStudyPlan")) {
-                NavRow(
-                    tr("Study plan", "Study plan"),
-                    if (blocks.isEmpty()) tr("Add blocks", "Block jodein") else JournalWriter.duration(blocks.sumOf { it.minutes }, lang),
-                    { nav.go(Route.StudyPlan) },
-                )
-            }
-        }
-
-        if (desk) {
-            UCard(tr("Desk check", "Desk check")) {
-                InfoRow(tr("How often", "Kitni baar"), tr("3 to 4 times an hour", "Ghante mein 3 se 4 baar"))
-                Divider()
-                InfoRow(tr("Notice before each photo", "Har photo se pehle notice"), tr("5 s · always on", "5 second · hamesha"))
-                Divider()
-                InfoRow(tr("Photos", "Photo"), tr("Never saved", "Kabhi save nahi"))
-                Divider()
-                NavRow(tr("Desk checks today", "Aaj ke desk check"), null, { nav.go(Route.DeskLog) })
-            }
-        }
-
-        UCard(tr("Allow on this phone", "Is phone par allow karein")) {
-            AllowRow(
-                tr("Usage access", "Usage access"),
-                tr("See which app was open during study", "Padhai ke time kaunsa app khula tha"),
-                access, "allow-usage",
-            ) { openUsage() }
-            Divider()
-            AllowRow(
-                tr("Battery: Don’t optimize", "Battery: Don’t optimize"),
-                tr("So the phone doesn’t close Utho while you study", "Taaki phone padhai ke beech Utho band na kare"),
-                battery, "allow-battery",
-            ) { nav.go(Route.PopupSetup) }
-        }
-        Muted(
-            tr(
-                "Nothing leaves this phone. Utho only reads which app was open, and only for your study time.",
-                "Kuch bhi phone se bahar nahi jaata. Utho sirf padhai ke time kaunsa app khula tha yeh dekhta hai.",
-            ),
-        )
-        UCard(tr("One-tap start", "Ek tap mein shuru")) {
-            Text(tr("Utho button in the pull-down panel", "Pull-down panel mein Utho button"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = LocalUtho.current.ink, modifier = Modifier.padding(top = 8.dp))
-            Muted(
-                tr(
-                    "Swipe down from the top and tap Utho to start or stop studying, even on the lock screen.",
-                    "Upar se neeche swipe karke Utho dabaiye: padhai shuru ya band, lock screen par bhi.",
-                ),
-            )
-            var tileMsg by remember { mutableStateOf<String?>(null) }
-            if (android.os.Build.VERSION.SDK_INT >= 33) {
-                val added = tr("The Utho tile is in Quick Settings.", "Utho tile Quick Settings mein hai.")
-                val notAdded = tr("Not added. You can add it from the pencil in Quick Settings.", "Nahi juda. Quick Settings ke pencil se jod sakte hain.")
-                UOutlineChip(tr("Add the Utho button", "Utho button jodein"), { StudyTileService.askToAdd(ctx) { ok -> tileMsg = if (ok) added else notAdded } }, Modifier.testTag("addTile"), icon = UIcons.plus)
-            } else {
-                Muted(tr("Swipe down twice, tap the pencil, and drag Utho in.", "Do baar swipe karein, pencil dabaiye, aur Utho ko kheench laaiye."))
-            }
-            tileMsg?.let { Muted(it) }
-        }
-
-        SectionLabel(tr("Apps that count as study", "Padhai wale apps"))
-        Muted(
-            tr(
-                "PDF readers, Drive, Docs, Kindle, Anki, Testbook, Unacademy, PW, Drishti and similar exam apps. Other apps open for a minute or more during study aren't counted, and you can say “It was for study” in tonight's check.",
-                "PDF reader, Drive, Docs, Kindle, Anki, Testbook, Unacademy, PW, Drishti jaise exam apps. Baaki koi app padhai ke beech ek minute se zyada khula to count nahi; raat ke check mein “Padhai ke liye tha” bol sakte hain.",
-            ),
-        )
-    }
-
-    if (askUsage) UsageConsentDialog(
-        onAgree = {
-            askUsage = false
-            prefs.usageConsent = true
-            prefs.trackPhoneUse = true
-            PhoneUse.openSettings(ctx)
-        },
-        onCancel = { askUsage = false },
-    )
-    if (askDesk) DeskConsentDialog(
-        onAgree = {
-            askDesk = false
-            prefs.deskConsent = true
-            prefs.deskCheckOn = true
-        },
-        onCancel = { askDesk = false },
-    )
-}
-
-@Composable
-private fun TrackOption(
-    icon: ImageVector,
-    title: String,
-    desc: String,
-    note: String,
-    on: Boolean,
-    tag: String,
-    warn: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val c = LocalUtho.current
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(c.surf)
-            .border(if (on) 2.dp else 1.dp, if (on) c.afill else c.out, shape)
-            .clickable(role = Role.Checkbox, onClick = onClick)
-            .semantics { stateDescription = if (on) "on" else "off" }
-            .padding(horizontal = if (on) 12.dp else 13.dp, vertical = if (on) 10.dp else 11.dp)
-            .testTag(tag),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(
-            Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(if (on) c.acont else c.n2),
-            contentAlignment = Alignment.Center,
-        ) { Icon(icon, contentDescription = null, tint = if (on) c.atext else c.muted, modifier = Modifier.size(20.dp)) }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.ink)
-            Text(desc, fontSize = 13.sp, lineHeight = 17.sp, color = c.muted)
-            Text(note, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (warn) c.sectext else if (on) c.atext else c.muted, modifier = Modifier.padding(top = 2.dp))
-        }
-        Box(
-            Modifier.size(24.dp).clip(RoundedCornerShape(7.dp))
-                .background(if (on) c.afill else Color.Transparent)
-                .then(if (on) Modifier else Modifier.border(2.dp, c.knob, RoundedCornerShape(7.dp))),
-            contentAlignment = Alignment.Center,
-        ) { if (on) Icon(UIcons.check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp)) }
-    }
-}
-
-@Composable
-private fun InfoRow(title: String, value: String) {
-    val c = LocalUtho.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, fontSize = 16.sp, color = c.ink, modifier = Modifier.weight(1f))
-        Text(value, fontSize = 15.sp, color = c.muted)
-    }
-}
-
-@Composable
-private fun AllowRow(title: String, sub: String, done: Boolean, tag: String, onOpen: () -> Unit) {
-    val c = LocalUtho.current
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = !done, onClick = onOpen).testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 16.sp, color = c.ink)
-            Text(sub, fontSize = 13.sp, lineHeight = 18.sp, color = c.muted)
-        }
-        if (done) {
-            UDone()
-        } else {
-            Box(Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(c.secfill).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                Text(tr("Allow", "Allow"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            }
-        }
-    }
-}
-
 // ---------------------------------------------------------------- Study plan
 
 // The day bar runs 6 AM to 10 PM so its five labels (6, 10, 2, 6, 10) sit exactly at 0, 25, 50, 75 and 100%.
@@ -629,6 +361,8 @@ fun NightReviewScreen(nav: Nav, date: LocalDate) {
     var open by remember { mutableStateOf<Review.Row?>(null) }
     val isToday = date == LocalDate.now(Summaries.zone)
     val confirmText = lang.t2("Confirmed at night", "Raat ko confirm kiya")
+    LaunchedEffect(Unit) { if (!prefs.nightCheckSeen) prefs.nightCheckSeen = true }
+    val questions = remember(tick) { com.riziuzi.utho.core.Questions.open(ctx).size }
 
     val c = LocalUtho.current
     ScreenScaffold(
@@ -667,6 +401,14 @@ fun NightReviewScreen(nav: Nav, date: LocalDate) {
             BodyText(tr("Tap a row to see what Utho noticed, or to change it.", "Kisi line par tap karein: Utho ne kya dekha, ya badlein."), Modifier.padding(horizontal = 4.dp))
         }
         Text(tr("Utho keeps only these lines. Photos and sound are never saved.", "Utho sirf yeh lines rakhta hai. Photo aur awaaz kabhi save nahi hoti."), fontSize = 13.sp, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp))
+        if (questions > 0) {
+            UGroup {
+                URow(
+                    tr("Questions", "Sawaal"), first = true, onClick = { nav.go(Route.Questions) }, modifier = Modifier.testTag("nightQuestions"),
+                    trailing = { UPill("$questions", Color.White, QuestionRed) },
+                )
+            }
+        }
     }
 
     open?.let { r -> NoticedDialog(r, confirmText) { open = null } }
@@ -879,10 +621,31 @@ private fun NoticedDialog(r: Review.Row, confirmText: String, onClose: () -> Uni
                                     {
                                         if (g.reason == "said-no") store.countSaidNo(r.sessionId, g.startMs, confirmText)
                                         else store.setGapCounted(r.sessionId, g.startMs, true)
+                                        if (g.reason == "phone") com.riziuzi.utho.core.Questions.offerStudyApp(ctx, g.pkg, g.label)
                                         onClose()
                                     },
                                     Modifier.testTag("noticedCount"), pill = true, height = 48.dp,
                                 )
+                                // Part of it was study: count that many minutes from the start, keep the rest out.
+                                val totalMin = ((g.endMs - g.startMs) / 60_000L).toInt()
+                                if (g.reason == "phone" && totalMin >= 2) {
+                                    var part by remember(g) { mutableStateOf<Int?>(null) }
+                                    val p = part
+                                    if (p == null) {
+                                        SecondButton(tr("Only part of it", "Sirf kuch hissa"), { part = (totalMin / 2).coerceAtLeast(1) }, Modifier.testTag("noticedPart"), pill = true, accentText = true, height = 48.dp)
+                                    } else {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(tr("Study part", "Padhai wala hissa"), fontSize = 16.sp, color = c.ink, modifier = Modifier.weight(1f))
+                                            Stepper(tr("$p min", "$p min"), { part = (p - 1).coerceAtLeast(1) }, { part = (p + 1).coerceAtMost(totalMin - 1) })
+                                        }
+                                        BigButton(tr("Count $p min", "$p min count karein"), {
+                                            val cut = g.startMs + p * 60_000L
+                                            store.setGapCounted(r.sessionId, g.startMs, true)
+                                            store.addGap(r.sessionId, Gap(cut, g.endMs, "said-no"))
+                                            onClose()
+                                        }, Modifier.testTag("noticedPartSave"), pill = true, height = 48.dp)
+                                    }
+                                }
                             }
                             SecondButton(tr("Keep it out", "Bahar hi rakhein"), onClose, pill = true, accentText = true, height = 48.dp)
                         }

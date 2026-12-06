@@ -275,6 +275,9 @@ class TopicClassifier(
                     "समाकलन", "calculus", "derivative", "अवकलन", "average", "औसत", "simple interest", "compound interest",
                     "time and work", "speed", "चाल", "distance", "दूरी", "mensuration", "क्षेत्रफल", "area", "trigonometry",
                     "त्रिकोणमिति", "matrix", "आव्यूह", "questions solve", "number system", "संख्या पद्धति",
+                
+                    // NEET / JEE chapters
+                    "calculus", "integration", "differentiation", "matrices", "determinants", "3d geometry", "coordinate geometry", "conic sections", "parabola", "ellipse", "hyperbola", "complex numbers", "quadratic equations", "sequences and series", "binomial theorem", "permutation", "combination", "trigonometry", "differential equations", "straight lines", "sets and relations",
                 ),
             ),
             Lexicon(
@@ -362,6 +365,9 @@ class TopicClassifier(
                     "force", "बल", "motion", "गति", "newton", "न्यूटन", "electric", "विद्युत", "magnet", "चुंबक", "optics",
                     "प्रकाशिकी", "wave", "तरंग", "thermodynamics", "ऊष्मागतिकी", "momentum", "संवेग", "energy", "ऊर्जा",
                     "kinematics", "gravitation", "गुरुत्वाकर्षण", "current electricity", "circuit", "परिपथ",
+                
+                    // NEET / JEE chapters
+                    "rotational motion", "torque", "simple harmonic motion", "shm", "fluid mechanics", "elasticity", "electrostatics", "capacitor", "electromagnetic induction", "alternating current", "ray optics", "wave optics", "modern physics", "photoelectric effect", "semiconductor", "dual nature", "nuclei", "units and dimensions", "projectile", "laws of motion", "friction", "work power energy", "centre of mass", "kinetic theory", "magnetism", "moving charges",
                 ),
             ),
             Lexicon(
@@ -369,6 +375,9 @@ class TopicClassifier(
                 keywords = listOf(
                     "reaction", "अभिक्रिया", "organic", "कार्बनिक", "mole", "मोल", "bond", "बंध", "acid", "अम्ल", "base", "क्षार",
                     "periodic table", "आवर्त सारणी", "element", "तत्व", "compound", "यौगिक", "electron", "इलेक्ट्रॉन", "equilibrium", "साम्यावस्था",
+                
+                    // NEET / JEE chapters
+                    "mole concept", "atomic structure", "chemical bonding", "thermochemistry", "ionic equilibrium", "electrochemistry", "chemical kinetics", "solid state", "surface chemistry", "p block", "d block", "f block", "s block", "coordination compounds", "hydrocarbons", "haloalkanes", "alcohols", "phenols", "aldehydes", "ketones", "carboxylic acids", "amines", "polymers", "goc", "isomerism", "redox", "stoichiometry", "hybridisation", "named reactions",
                 ),
             ),
             Lexicon(
@@ -377,6 +386,9 @@ class TopicClassifier(
                     "cell", "कोशिका", "genetics", "आनुवंशिकी", "dna", "plant", "पौधा", "पादप", "animal", "जंतु", "human body",
                     "मानव शरीर", "heart", "हृदय", "blood", "रक्त", "photosynthesis", "प्रकाश संश्लेषण", "evolution", "क्रम विकास",
                     "reproduction", "जनन", "enzyme", "एंजाइम",
+                
+                    // NEET / JEE chapters
+                    "human physiology", "plant physiology", "morphology", "plant anatomy", "cell cycle", "mitosis", "meiosis", "neural control", "digestion", "breathing", "excretion", "locomotion", "endocrine", "hormones", "molecular basis of inheritance", "principles of inheritance", "mendel", "biotechnology", "human health and disease", "microbes", "biomolecules", "body fluids", "respiration in plants", "plant growth",
                 ),
             ),
             Lexicon(

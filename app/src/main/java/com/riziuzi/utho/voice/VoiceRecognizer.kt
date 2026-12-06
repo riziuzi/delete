@@ -283,6 +283,9 @@ class VoiceRecognizer(
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
             if (Build.VERSION.SDK_INT >= 33) {
                 putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
+                // Subject and chapter names, so "Polity" or "electrochemistry" aren't heard as other words.
+                val words = VoiceWords.list(context)
+                if (words.isNotEmpty()) putStringArrayListExtra(VoiceWords.EXTRA_BIASING_STRINGS, words)
             }
             if (sessionMs > 0) {
                 // One long session: the mic stays on through pauses (Google's recogniser honours dictation mode;

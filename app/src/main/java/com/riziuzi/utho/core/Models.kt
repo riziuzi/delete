@@ -39,6 +39,8 @@ data class Gap(
     val label: String = "",
     /** The user said this time was study after all (e.g. "It was for study"): it is counted again. */
     val counted: Boolean = false,
+    /** For "phone": the package of the app used longest in it (to remember it as a study app). */
+    val pkg: String = "",
 )
 
 data class StudySession(

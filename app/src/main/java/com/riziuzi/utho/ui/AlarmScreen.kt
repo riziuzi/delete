@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.riziuzi.utho.alarm.AlarmScheduler
+import kotlinx.coroutines.launch
 import com.riziuzi.utho.core.Level
 import com.riziuzi.utho.data.Prefs
 
@@ -55,6 +56,7 @@ fun AlarmScreen(nav: Nav) {
     var showTime by remember { mutableStateOf(false) }
 
     fun reschedule() = AlarmScheduler.scheduleWake(ctx)
+    val ask = rememberAsk()
 
     val c = LocalUtho.current
     val next = remember(tick) { AlarmScheduler.nextWakeMs(ctx) }
@@ -66,7 +68,7 @@ fun AlarmScreen(nav: Nav) {
                 Modifier.toggleable(enabled, role = Role.Switch) {
                     prefs.alarmEnabled = it
                     reschedule()
-                    if (it && needsFullScreenPermission(ctx)) openFullScreenSettings(ctx)
+                    if (it) ask(listOf(Need.RUNTIME, Need.FULL_SCREEN, Need.OVERLAY))
                 }.semantics { contentDescription = "alarmSwitch" },
             ) { USwitch(enabled) }
         },
@@ -167,6 +169,8 @@ fun AlarmScreen(nav: Nav) {
                 awake, first = true, minHeight = 60.dp,
             ) { prefs.awakeCheck = it }
         }
+        UCardLabel(tr("Advanced", "Advanced"))
+        UCard { AlarmAdvanced() }
         SecondButton(tr("Try it now", "Abhi try karein"), {
             ctx.startActivity(WorkoutActivity.workoutIntent(ctx, exercise, target, level, record = false))
         }, Modifier.testTag("tryNow"), icon = UIcons.camera, height = 52.dp)
@@ -181,4 +185,34 @@ fun AlarmScreen(nav: Nav) {
             showTime = false
         }
     }
+}
+
+/** Beep with each rep, and the emergency stop (hold to stop when the camera can't see you). */
+@Composable
+private fun AlarmAdvanced() {
+    val ctx = LocalContext.current
+    val prefs = remember { Prefs(ctx) }
+    val tick = rememberTick()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var beep by remember { androidx.compose.runtime.mutableFloatStateOf(prefs.beepVolume.toFloat()) }
+    val emergency = remember(tick) { prefs.emergencySec }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+        Text(tr("Beep with each rep", "Har rep par beep"), fontSize = 16.sp, modifier = Modifier.weight(1f))
+        Muted(if (beep < 1f) tr("Off", "Off") else "${beep.toInt()}%")
+    }
+    androidx.compose.material3.Slider(
+        value = beep, onValueChange = { beep = it }, valueRange = 0f..100f,
+        onValueChangeFinished = {
+            prefs.beepVolume = beep.toInt()
+            scope.launch {
+                val b = com.riziuzi.utho.alarm.Beeper(beep.toInt())
+                b.beep()
+                kotlinx.coroutines.delay(400)
+                b.release()
+            }
+        },
+    )
+    Divider()
+    Text(tr("Emergency stop: hold for", "Emergency stop: itni der dabayein"), fontSize = 16.sp, modifier = Modifier.padding(top = 6.dp))
+    Segmented(listOf(10 to "10 s", 20 to "20 s", 30 to "30 s", 60 to "60 s"), emergency, { prefs.emergencySec = it }, Modifier.fillMaxWidth().padding(bottom = 10.dp))
 }

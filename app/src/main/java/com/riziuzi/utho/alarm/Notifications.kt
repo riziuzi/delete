@@ -33,6 +33,13 @@ object Notifications {
     const val ID_DESK_NOTE = 52
     const val ID_BREAK = 53
     const val ID_FACE_TIP = 54
+    const val ID_BEDTIME = 55
+    const val ID_BEDTIME_RING = 56
+    const val ID_BACK = 57
+    const val ID_QUESTIONS = 58
+
+    /** No sound, no vibration, no pop-up, not on the lock screen: questions at the end of the day. */
+    const val CH_QUIET = "quiet"
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -54,6 +61,14 @@ object Notifications {
         )
         nm.createNotificationChannel(
             NotificationChannel(CH_SESSION, lang.t("Study timer", "Padhai timer"), NotificationManager.IMPORTANCE_LOW),
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_QUIET, lang.t("Questions", "Sawaal"), NotificationManager.IMPORTANCE_LOW).apply {
+                setSound(null, null)
+                enableVibration(false)
+                lockscreenVisibility = Notification.VISIBILITY_SECRET
+                setShowBadge(true)
+            },
         )
     }
 

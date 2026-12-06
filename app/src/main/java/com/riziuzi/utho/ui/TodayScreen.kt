@@ -80,6 +80,7 @@ fun beginStudy(ctx: Context, subject: String) {
     AlarmScheduler.scheduleNextCheckIn(ctx, s.startMs)
     com.riziuzi.utho.alarm.Breaks.clear(ctx)
     com.riziuzi.utho.alarm.FaceUpTip.schedule(ctx, s.startMs)
+    com.riziuzi.utho.alarm.PhoneWatch.schedule(ctx, s.startMs)
 }
 
 fun endStudy(ctx: Context) {
@@ -92,6 +93,7 @@ fun endStudy(ctx: Context) {
     }
     com.riziuzi.utho.camera.DeskCheck.stop(ctx)
     com.riziuzi.utho.alarm.FaceUpTip.cancel(ctx)
+    com.riziuzi.utho.alarm.PhoneWatch.cancel(ctx)
     AlarmScheduler.cancelCheckIn(ctx)
     AlarmScheduler.cancelDeadline(ctx)
     Notifications.cancel(ctx, Notifications.ID_SESSION)

@@ -31,7 +31,100 @@ class Prefs(context: Context) {
     // ---- profile ----
     var setupDone: Boolean
         get() = p.getBoolean("setupDone", false)
-        set(v) = edit { putBoolean("setupDone", v) }
+        set(v) = edit {
+            putBoolean("setupDone", v)
+            if (v) putInt("setupVersion", SETUP_VERSION)
+        }
+
+    /** The setup last finished on this phone. An older one (from an earlier build) runs the new setup once, pre-filled. */
+    val setupVersion: Int get() = p.getInt("setupVersion", 0)
+
+    /** The intro was seen (or skipped) once; setup then starts at the exam. */
+    var introSeen: Boolean
+        get() = p.getBoolean("introSeen", false)
+        set(v) = edit { putBoolean("introSeen", v) }
+
+    // ---- bedtime ----
+    /** Put the phone down at bedtime: a reminder, then the alarm if the phone is still in use 5 minutes later. */
+    var bedtimeOn: Boolean
+        get() = p.getBoolean("bedtimeOn", true)
+        set(v) = edit { putBoolean("bedtimeOn", v) }
+
+    /** Bedtime, minute of the day. */
+    var sleepMin: Int
+        get() = p.getInt("sleepMin", 23 * 60)
+        set(v) = edit { putInt("sleepMin", v) }
+
+    // ---- what setup turned on (asked again only if turned off later in Android) ----
+    /** Names of the [com.riziuzi.utho.ui.Need]s that were on when setup finished. */
+    var grantedAtSetup: Set<String>
+        get() = p.getStringSet("grantedAtSetup", emptySet()) ?: emptySet()
+        set(v) = edit { putStringSet("grantedAtSetup", v) }
+
+    /** Brand pages that can't be read back (auto-start): opened once in setup. */
+    var visitedNeeds: Set<String>
+        get() = p.getStringSet("visitedNeeds", emptySet()) ?: emptySet()
+        set(v) = edit { putStringSet("visitedNeeds", v) }
+
+    // ---- counting ----
+    /** "later": not-sure time counts until you say no at night; "confirm": only confirmed time counts. */
+    var countMode: String
+        get() = p.getString("countMode", "later") ?: "later"
+        set(v) = edit { putString("countMode", v) }
+
+    /** Apps the user said count as study (package names), on top of the built-in list. */
+    var studyApps: Set<String>
+        get() = p.getStringSet("studyApps", emptySet()) ?: emptySet()
+        set(v) = edit { putStringSet("studyApps", v) }
+
+    /** Names for [studyApps], as JSON {"pkg": "Label"}. */
+    var studyAppNames: String
+        get() = p.getString("studyAppNames", "{}") ?: "{}"
+        set(v) = edit { putString("studyAppNames", v) }
+
+    /** The end of the last phone-use stretch already told about ("Back to Polity"). */
+    var lastGapToldMs: Long
+        get() = p.getLong("lastGapTold", 0L)
+        set(v) = p.edit().putLong("lastGapTold", v).apply()
+
+    // ---- first days ----
+    var getStartedHidden: Boolean
+        get() = p.getBoolean("getStartedHidden", false)
+        set(v) = edit { putBoolean("getStartedHidden", v) }
+
+    /** The night check was opened at least once (ticks "Check your day tonight"). */
+    var nightCheckSeen: Boolean
+        get() = p.getBoolean("nightCheckSeen", false)
+        set(v) = edit { putBoolean("nightCheckSeen", v) }
+
+    /** Tips: JSON {"id": {"done": bool, "closed": n}, "day": epochDay of the last tip shown}. */
+    var tipsJson: String
+        get() = p.getString("tips", "{}") ?: "{}"
+        set(v) = edit { putString("tips", v) }
+
+    /** Questions, as JSON (see Questions). */
+    var questionsJson: String
+        get() = p.getString("questions", "{}") ?: "{}"
+        set(v) = edit { putString("questions", v) }
+
+    /** Times the other phone place was offered (at most twice), and the day of the last offer. */
+    var placeOffers: Int
+        get() = p.getInt("placeOffers", 0)
+        set(v) = edit { putInt("placeOffers", v) }
+    var placeOfferDay: Long
+        get() = p.getLong("placeOfferDay", -1L)
+        set(v) = edit { putLong("placeOfferDay", v) }
+
+    // ---- testing (DEV) ----
+    /** The key server for the cloud voice test (empty = off). */
+    var voiceServerUrl: String
+        get() = p.getString("voiceServerUrl", "") ?: ""
+        set(v) = edit { putString("voiceServerUrl", v.trim().trimEnd('/')) }
+
+    /** The token the key server expects (DEV). */
+    var voiceServerToken: String
+        get() = p.getString("voiceServerToken", "") ?: ""
+        set(v) = edit { putString("voiceServerToken", v.trim()) }
 
     var name: String
         get() = p.getString("name", "") ?: ""
@@ -274,6 +367,9 @@ class Prefs(context: Context) {
 
     fun clearAll() = edit { clear() }
 }
+
+/** Raise when setup changes enough that phones set up with an older build should see it once. */
+const val SETUP_VERSION = 2
 
 /** Exams shown at setup, with their starting subjects. */
 object Exams {

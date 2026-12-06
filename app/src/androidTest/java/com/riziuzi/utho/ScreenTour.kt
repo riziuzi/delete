@@ -96,6 +96,23 @@ class ScreenTour {
         rule.waitForIdle()
     }
 
+    private fun shell(cmd: String) {
+        instr.uiAutomation.executeShellCommand(cmd).use { pfd ->
+            java.io.FileInputStream(pfd.fileDescriptor).use { it.readBytes() }
+        }
+    }
+
+    /** Turns on what setup's "Allow all" opens in Android's settings. */
+    private fun allowFromShell() {
+        val pkg = ctx.packageName
+        shell("appops set $pkg SYSTEM_ALERT_WINDOW allow")
+        shell("appops set $pkg GET_USAGE_STATS allow")
+        shell("appops set $pkg USE_FULL_SCREEN_INTENT allow")
+        shell("appops set $pkg AUTO_REVOKE_PERMISSIONS_IF_UNUSED ignore")
+        shell("dumpsys deviceidle whitelist +$pkg")
+        Thread.sleep(500)
+    }
+
     private fun startActivity(intent: Intent) {
         ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
@@ -109,20 +126,45 @@ class ScreenTour {
     fun tour() {
         // The emulator can't hear: a pretend engine reads Utho's mic and hears nothing, like a quiet room.
         com.riziuzi.utho.voice.FakeVoice.script = emptyList()
-        // ---- setup
-        shot("01-setup-step1")
+        // ---- intro, then setup
+        shot("00-intro", 5000)
+        tag("introSkip").performClick()
+        shot("01-setup-exam")
         tag("nameField").performTextInput("Rishi")
         hideKeyboard()
         click("UPSC CSE")
-        shot("02-setup-step1-filled")
-        click("Next")
-        shot("03-setup-step2")
-        click("Next")
-        shot("04-setup-step3")
-        tag("setupPrivacy").performScrollTo()
-        shot("04b-setup-what-utho-uses")
-        click("Agree and finish")
+        shot("02-setup-exam-filled")
+        tag("setupNext").performClick()
+        shot("03-setup-day")
+        // No study times and no bedtime during the tour, so nothing starts by itself while it runs.
+        tag("slot-1").performClick()
+        tag("slot-3").performClick()
+        tag("setupBedtime").performScrollTo()
+        shot("03b-setup-day-bottom")
+        tag("setupBedtime").performClick()
+        tag("setupNext").performClick()
+        shot("04-setup-allow")
+        // What "Allow all" would open in Android's settings, switched on from the shell (a test can't tap there).
+        allowFromShell()
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        rule.waitForIdle()
+        shot("04b-setup-allowed")
+        tag("allowAllDone").performClick()
+        shot("04c-setup-try")
+        tag("setupType").performClick()
+        Thread.sleep(1500)
+        tag("checkInType").performTextInput("polity ke fundamental rights padhe, mood accha hai")
+        tag("checkInNext").performClick()
+        tag("checkInSave").performClick()
+        Thread.sleep(1200)
+        rule.waitForIdle()
+        shot("04d-setup-ready")
+        tag("setupFinish").performClick()
         rule.waitUntil(10_000) { rule.onAllNodes(hasText("Start studying")).fetchSemanticsNodes().isNotEmpty() }
+        shot("04e-today-get-started")
+        org.junit.Assert.assertTrue(Prefs(ctx).setupDone)
+        org.junit.Assert.assertTrue("setup remembers what was allowed", Prefs(ctx).grantedAtSetup.isNotEmpty())
 
         // ---- sample history so the progress and journal screens have something to show
         DemoData.seed(ctx)
@@ -236,9 +278,12 @@ class ScreenTour {
         org.junit.Assert.assertEquals("teal", Prefs(ctx).accent)
         tag("accent-indigo").performClick()
         back()
-        // Auto tracking and the study plan
+        // Phone place, then the study plan
         tag("openTracking").performScrollTo().performClick()
-        shot("17d-tracking")
+        shot("17d-phone-place")
+        tag("openPhoneTest").performScrollTo()
+        shot("17d2-phone-place-bottom")
+        back()
         tag("openStudyPlan").performScrollTo().performClick()
         shot("17e-plan-empty")
         tag("addBlock").performScrollTo().performClick()
@@ -253,14 +298,10 @@ class ScreenTour {
         Prefs(ctx).planAutoStart = false
         com.riziuzi.utho.alarm.AlarmScheduler.schedulePlan(ctx)
         back()
-        back()
-        tag("openSettings").performScrollTo().performClick()
-        shot("18-settings-top")
+        tag("openCheckIns").performScrollTo().performClick()
+        shot("18-checkins")
         rule.onNodeWithText("I speak in").performScrollTo()
-        shot("19-settings-voice")
-        tag("openPopupSetup").performScrollTo().performClick()
-        shot("19d-popup-setup")
-        back()
+        shot("19-checkins-voice")
         // Interval on the hour / minute / second dials: 1 h 45 min.
         tag("checkInEvery").performScrollTo().performClick()
         shot("19a-dial-open", 500)
@@ -275,22 +316,47 @@ class ScreenTour {
         rule.onNodeWithText("Cancel", useUnmergedTree = true).performClick()
         Prefs(ctx).checkInSec = 30 * 60
         tag("sound-chime").performScrollTo().performClick()
-        shot("19b-settings-sound")
-        rule.onNodeWithText("What Utho has learned").performScrollTo().performClick()
-        shot("19c-learned")
-        back()
+        shot("19b-checkins-sound")
         // Voice without Google sounds: the silent model, backup packs, and the (off) Google voice switch.
         tag("googleVoice").performScrollTo()
-        shot("19e-settings-silent-voice")
-        tag("deleteAll").performScrollTo()
-        shot("20-settings-bottom")
+        shot("19e-checkins-silent-voice")
+        back()
+        // Exam and goal, bedtime, data, questions, testing
+        tag("openExamGoal").performScrollTo().performClick()
+        shot("20a-exam-goal")
+        back()
+        tag("openBedtime").performScrollTo().performClick()
+        shot("20b-bedtime")
+        back()
+        tag("openData").performScrollTo().performClick()
+        shot("20c-data-privacy")
+        back()
+        com.riziuzi.utho.core.Questions.addSamples(ctx)
+        rule.waitForIdle()
+        tag("openQuestions").performScrollTo().performClick()
+        shot("20d-questions")
+        tag("qYes-subject:Sociology").performClick()
+        rule.waitForIdle()
+        org.junit.Assert.assertTrue("Yes adds the subject", "Sociology" in Prefs(ctx).subjects)
+        tag("qNo-every:2700").performClick()
+        rule.waitForIdle()
+        shot("20e-questions-answered")
+        back()
+        tag("openTesting").performScrollTo().performClick()
+        shot("20f-testing")
+        tag("openVoiceTest").performScrollTo()
+        shot("20g-testing-tests")
+        tag("openVoiceTest").performClick()
+        shot("20h-voice-engines")
+        back()
+        back()
 
         // ---- Hinglish app
-        rule.onNodeWithTag("langSetting").performScrollTo()
-        click("Hinglish")
-        shot("23-settings-hinglish")
-        back()
-        back()
+        tag("openLanguage").performScrollTo().performClick()
+        tag("lang-Hinglish").performClick()
+        rule.waitForIdle()
+        shot("23-you-hinglish")
+        tag("tab-today").performClick()
         shot("24-today-hinglish")
         tag("tab-progress").performClick()
         shot("25-progress-hinglish")
@@ -328,11 +394,11 @@ class ScreenTour {
         tag("openLook").performScrollTo().performClick()
         shot("46b-dark-look")
         back()
-        tag("openSettings").performScrollTo().performClick()
-        shot("47-dark-settings")
-        tag("openPopupSetup").performScrollTo().performClick()
-        shot("48-dark-popup-setup")
+        tag("openTesting").performScrollTo().performClick()
+        shot("47-dark-testing")
         back()
+        tag("openCheckIns").performScrollTo().performClick()
+        shot("48-dark-checkins")
         back()
         back()
         Prefs(ctx).theme = "system"
@@ -382,6 +448,14 @@ class ScreenTour {
             org.junit.Assert.assertEquals(com.riziuzi.utho.core.Stats.lastConfirmedMs(sessionBefore), it.endMs)
         }
         passTime(16_000) // the "study stopped" screen closes by itself
+
+        // ---- bedtime: the countdown and the alarm screen
+        startActivity(com.riziuzi.utho.ui.BedtimeActivity.intent(ctx, ring = false))
+        shot("30a-bedtime", 1500)
+        back()
+        startActivity(com.riziuzi.utho.ui.BedtimeActivity.intent(ctx, ring = true))
+        shot("30b-bedtime-ring", 1500)
+        back()
 
         // ---- still awake?
         startActivity(Intent(ctx, AwakeCheckActivity::class.java))

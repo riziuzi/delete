@@ -33,7 +33,7 @@ object Summaries {
         return DaySummary(
             date = date,
             workouts = workoutsOn(ctx, date),
-            studyMinutes = Stats.totalMinutes(sessions, date, zone, now),
+            studyMinutes = Stats.totalMinutes(sessions, date, zone, now) + unsureMinutes(ctx, sessions, date, now),
             byTopic = Stats.minutesByTopic(sessions, date, zone, now),
             longestBlockMin = Stats.longestBlockMinutes(daySessions, date, zone, now),
             sessionCount = daySessions.size,
@@ -44,8 +44,30 @@ object Summaries {
         )
     }
 
-    fun minutesPerDay(ctx: Context, now: Long = System.currentTimeMillis()): Map<LocalDate, Int> =
-        Stats.minutesPerDay(Store.get(ctx).sessions, zone, now)
+    /**
+     * "Count, I fix later" (the default): time whose check-in got no answer counts until the student says no at
+     * night. "Only what I confirm": it counts only after a yes.
+     */
+    fun unsureMinutes(ctx: Context, sessions: List<com.riziuzi.utho.core.StudySession>, date: LocalDate, now: Long): Int {
+        if (Prefs(ctx).countMode == "confirm") return 0
+        val r = com.riziuzi.utho.core.Review.day(sessions, Stats.dayStart(date, zone), Stats.dayEnd(date, zone), now)
+        return (r.unsureMs / 60_000L).toInt()
+    }
+
+    fun minutesPerDay(ctx: Context, now: Long = System.currentTimeMillis()): Map<LocalDate, Int> {
+        val sessions = Store.get(ctx).sessions
+        val base = Stats.minutesPerDay(sessions, zone, now)
+        if (Prefs(ctx).countMode == "confirm") return base
+        val days = sessions.filter { s -> s.unansweredMs != null || s.checkIns.any { it.kind == com.riziuzi.utho.core.CheckInKind.MISSED } }
+            .flatMap { listOf(dateOf(it.startMs), dateOf(it.unansweredMs ?: it.endMs ?: now)) }.toSet()
+        if (days.isEmpty()) return base
+        val out = base.toMutableMap()
+        for (d in days) {
+            val u = unsureMinutes(ctx, sessions, d, now)
+            if (u > 0) out[d] = (out[d] ?: 0) + u
+        }
+        return out
+    }
 
     fun activeDays(ctx: Context, now: Long = System.currentTimeMillis()): Set<LocalDate> {
         val minutes = minutesPerDay(ctx, now)

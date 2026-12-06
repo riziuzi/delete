@@ -112,7 +112,7 @@ fun StartPlaceScreen(nav: Nav, firstSubject: String?) {
         },
     ) {
         UCardLabel(
-            if (block != null) tr("Subject · your ${block.subject} block runs till ${clockOfMin(ctx, block.endMin)}", "Subject · aapka ${block.subject} block ${clockOfMin(ctx, block.endMin)} tak")
+            if (block != null && block.subject.isNotBlank()) tr("Subject · your ${block.subject} block runs till ${clockOfMin(ctx, block.endMin)}", "Subject · aapka ${block.subject} block ${clockOfMin(ctx, block.endMin)} tak")
             else tr("Subject", "Subject"),
         )
         FlowRow(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

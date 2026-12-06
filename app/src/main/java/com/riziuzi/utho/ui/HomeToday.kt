@@ -177,7 +177,10 @@ private fun TodayView(nav: Nav, now: Long) {
                 )
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(8.dp))
+        QuestionsLabel(nav)
+        Spacer(Modifier.height(8.dp))
+        TurnedOffCard()
 
         // The accent card: today so far, and the one main action.
         val frac = if (goal > 0) summary.studyMinutes / goal.toFloat() else 0f
@@ -214,6 +217,11 @@ private fun TodayView(nav: Nav, now: Long) {
             }
         }
         Spacer(Modifier.height(16.dp))
+        val ask = rememberAsk()
+        TodayTip(nav, ask)
+        Spacer(Modifier.height(12.dp))
+        GetStartedCard(nav)
+        Spacer(Modifier.height(16.dp))
         AlarmRow(nav)
         Spacer(Modifier.height(22.dp))
 
@@ -237,7 +245,7 @@ private fun todayRows(ctx: Context, date: LocalDate, now: Long): List<TodayItem>
     Summaries.day(ctx, date, now).workouts.filter { it.completed }.forEach { w ->
         out += TodayItem(
             w.timeMs,
-            lang.t("Morning workout", "Subah ki exercise"),
+            if (w.viaAlarm) lang.t("Morning workout", "Subah ki exercise") else lang.t("Workout", "Exercise"),
             if (w.exercise.isHold) lang.t("${w.done}-second plank", "${w.done} second ka plank")
             else "${w.done} ${JournalWriter.exerciseName(w.exercise, lang)} · ${JournalWriter.seconds(w.durationSec, lang)}",
             done = true,
@@ -582,7 +590,7 @@ fun StartFaceDownScreen(nav: Nav, firstSubject: String?) {
                 Text(tr("Subject", "Subject"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink)
                 Text(
                     when {
-                        block != null -> tr(" · your ${block.subject} block", " · aapka ${block.subject} block")
+                        block != null && block.subject.isNotBlank() -> tr(" · your ${block.subject} block", " · aapka ${block.subject} block")
                         last != null -> tr(" · same as last time", " · pichhli baar wala")
                         else -> ""
                     },

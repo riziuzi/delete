@@ -63,7 +63,7 @@ object AutoStart {
     }
 
     private fun start(ctx: Context, block: PlanBlock, now: Long, faceDown: Boolean = false) {
-        val subject = block.subject.ifBlank { Prefs(ctx).subjects.firstOrNull() ?: "Study" }
+        val subject = block.subject.ifBlank { com.riziuzi.utho.data.Store.get(ctx).sessions.lastOrNull()?.subject ?: Prefs(ctx).subjects.firstOrNull() ?: "Study" }
         beginStudy(ctx, subject)
         val s = Store.get(ctx).activeSession() ?: return
         Store.get(ctx).setSessionSource(s.id, "plan")

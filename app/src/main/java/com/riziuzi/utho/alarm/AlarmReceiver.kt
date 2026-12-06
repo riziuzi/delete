@@ -64,6 +64,11 @@ class AlarmReceiver : BroadcastReceiver() {
                 FaceUpTip.onAlarm(ctx) { runCatching { pending.finish() } }
             }
             AlarmScheduler.ACTION_PLAN_UNDO -> AutoStart.undo(ctx)
+            Bedtime.ACTION_BEDTIME -> Bedtime.onAlarm(ctx)
+            Bedtime.ACTION_BEDTIME_CHECK -> Bedtime.onCheck(ctx)
+            PhoneWatch.ACTION_LOOK -> PhoneWatch.onAlarm(ctx)
+            PhoneWatch.ACTION_FOR_STUDY -> PhoneWatch.forStudy(ctx, intent.getLongExtra(PhoneWatch.EXTRA_SESSION, -1L), intent.getLongExtra(PhoneWatch.EXTRA_GAP, -1L))
+            com.riziuzi.utho.core.QuestionsAlarm.ACTION -> com.riziuzi.utho.core.QuestionsAlarm.onAlarm(ctx)
             // The pop-up never opened (or was never answered): stop studying, no entry for this interval.
             AlarmScheduler.ACTION_CHECK_IN_DEADLINE -> CheckIns.noAnswer(ctx, intent.getLongExtra(AlarmScheduler.EXTRA_TIME, -1L))
             AlarmScheduler.ACTION_TEST_POPUP -> CheckIns.open(
