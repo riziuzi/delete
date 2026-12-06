@@ -43,6 +43,26 @@ jobs:
         run: |
           grep -E "^e: |error:|What went wrong|FAILED|AssertionError|expected:" -A3 build.log | head -80 | while IFS= read -r line; do echo "::error::$line"; done
 
+      - name: Name the APK
+        if: steps.build.outcome == 'success'
+        run: cp app/build/outputs/apk/release/app-arm64-v8a-release.apk Utho.apk
+
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outcome == 'success'
+        with:
+          name: Utho-apk
+          path: Utho.apk
+
+      - name: Publish release
+        if: steps.build.outcome == 'success'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: utho-build-${{ github.run_number }}
+          name: Utho build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          files: Utho.apk
+          body: Install Utho.apk on your phone (64-bit Android 8.1 or newer).
+
       - name: Enable KVM
         if: steps.build.outcome == 'success'
         run: |
@@ -79,23 +99,3 @@ jobs:
           git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "CI output run ${{ github.run_number }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-output
-
-      - name: Name the APK
-        if: steps.build.outcome == 'success'
-        run: cp app/build/outputs/apk/release/app-arm64-v8a-release.apk Utho.apk
-
-      - uses: actions/upload-artifact@v4
-        if: steps.build.outcome == 'success'
-        with:
-          name: Utho-apk
-          path: Utho.apk
-
-      - name: Publish release
-        if: steps.build.outcome == 'success'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: utho-build-${{ github.run_number }}
-          name: Utho build ${{ github.run_number }}
-          target_commitish: ${{ github.sha }}
-          files: Utho.apk
-          body: Install Utho.apk on your phone (64-bit Android 8.1 or newer).

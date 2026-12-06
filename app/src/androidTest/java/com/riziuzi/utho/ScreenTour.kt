@@ -129,8 +129,10 @@ class ScreenTour {
         com.riziuzi.utho.voice.FakeVoice.script = emptyList()
         // ---- intro, then setup
         // An earlier test in the same run may already have played the intro; it is shown again from You below.
-        if (rule.onAllNodesWithTag("introSkip", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
-            shot("00-intro", 5000)
+        if (rule.onAllNodesWithTag("introWeb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
+            shot("00a-intro-logo", 300)
+            rule.waitUntil(15_000) { rule.onAllNodesWithTag("introSkip", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            shot("00b-intro-playing", 1500)
             tag("introSkip").performClick()
         }
         shot("01-setup-exam")
@@ -304,7 +306,9 @@ class ScreenTour {
         back()
         // The intro, replayed from You
         tag("openIntro").performScrollTo().performClick()
-        shot("17h-intro-replay", 6000)
+        shot("17h-intro-logo", 300)
+        rule.waitUntil(15_000) { rule.onAllNodesWithTag("introSkip", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        shot("17i-intro-replay", 2000)
         tag("introSkip").performClick()
         rule.waitForIdle()
         // Phone place, then the study plan

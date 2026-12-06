@@ -24,6 +24,11 @@ def swap(old, new, count=1):
 
 
 swap('<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap" rel="stylesheet">\n', "")
+swap("<script>\n(function () {\n  function fit() {", """<script>
+// Settings from the app (window.UthoApp.params()), else from the address: app=1, or from=..&to=.. for one part.
+window.__P = (window.UthoApp && window.UthoApp.params) ? String(window.UthoApp.params()) : location.search.replace(/^\\?/, '');
+(function () {
+  function fit() {""")
 swap("</style>", """/* in the app: no tabs, no frame, the app's own Skip button */
 .bar { display: none !important; }
 html, body { background: #F6F5F1; overflow: hidden; }
@@ -31,7 +36,7 @@ html, body { background: #F6F5F1; overflow: hidden; }
 #overlay [data-act] { display: none !important; }
 </style>""")
 swap("var bar = document.querySelector('.bar').offsetHeight;", """var bar = 0;
-    if (/[?&]from=/.test(location.search)) {
+    if (/(^|[?&])from=/.test(window.__P)) {
       // One part only: the picture fills the view, the frame and text around it are left out.
       var s = Math.min(window.innerWidth / 358, window.innerHeight / 520);
       var ph = document.getElementById('phone'), wr = document.getElementById('wrap');
@@ -41,7 +46,10 @@ swap("var bar = document.querySelector('.bar').offsetHeight;", """var bar = 0;
       window.__fitK = s;
       return;
     }""")
+swap("const qs = new URLSearchParams(location.search);", "const qs = new URLSearchParams(window.__P || '');")
+swap("const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;", "const calm = false; // in the app the intro is the content (Skip is always there)")
 swap("let VER = fromHash() || qs.get('v') || 'A';", """let VER = 'A';
+  let begun = false;
   const APP = qs.get('app') === '1';
   const FROM = qs.get('from') !== null ? parseFloat(qs.get('from')) : null;
   const TO = qs.get('to') !== null ? parseFloat(qs.get('to')) : null;
@@ -55,6 +63,16 @@ swap("""  function loop() {
       try { window.UthoApp.done(); } catch (e) { /* not in the app */ }
     }
     frame(t);""")
+swap("""    load(VER);
+    if (qs.get('t') !== null) stillT = parseFloat(qs.get('t'));""", """    load(VER);
+    if (qs.get('t') !== null) stillT = parseFloat(qs.get('t'));
+    // The whole story waits on its first frame until the app has shown the logo and calls __begin().
+    if (APP && FROM === null) {
+      stillT = 0;
+      window.__begin = () => { if (!begun) { begun = true; stillT = null; seek(0); } };
+      if (window.__beginAsked) window.__begin();
+    }
+    try { if (window.UthoApp && window.UthoApp.ready) window.UthoApp.ready(); } catch (e) { /* not in the app */ }""")
 swap("try { if (fromHash() !== ver) history.replaceState(null, '', '#intro-' + ver.toLowerCase()); } catch (e) { /* the viewer may not allow it */ }", "")
 
 os.makedirs(os.path.join(out_dir, "lib"), exist_ok=True)
