@@ -174,7 +174,9 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
     val ctx = LocalContext.current
     val app = ctx.applicationContext
     val listenSeconds = (FocusTiming.listenMs(ctx) / 1000).toInt().coerceAtLeast(3)
-    val subjects = remember { Subjects.list(ctx) }
+    // The student's tags (Tags sheet); the starting list until they are loaded.
+    var subjects by remember { mutableStateOf(Subjects.DEFAULT) }
+    val chosenTag = remember { Subjects.chosen(ctx) }
     val key = blockId?.let { CheckIns.key(it, index) }
 
     var stage by remember { mutableStateOf(if (test) Stage.LISTENING else Stage.CHECKING) }
@@ -211,7 +213,10 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
     }
     var micOpen by remember { mutableStateOf(false) }
     var classifier by remember { mutableStateOf<TopicClassifier?>(null) }
-    LaunchedEffect(Unit) { classifier = withContext(Dispatchers.Default) { Subjects.classifier(app) } }
+    LaunchedEffect(Unit) {
+        subjects = withContext(Dispatchers.Default) { Subjects.list(app) }
+        classifier = withContext(Dispatchers.Default) { Subjects.classifier(app) }
+    }
 
     // A timed check-in only opens for the session that is waiting now (it may already be answered or over).
     LaunchedEffect(Unit) {
@@ -241,7 +246,8 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
     fun analyse(original: String, written: String) {
         text = written
         val c = classifier ?: TopicClassifier(subjects)
-        val found = c.classify("$original $written").best
+        // What was said decides; when it names no subject, the tag picked on the grove is the guess.
+        val found = c.classify("$original $written").best ?: chosenTag?.takeIf { it in subjects }
         command = if (test) null else VoiceCommands.parse("$original $written", subjects).takeIf { it == VoiceCommands.StopForToday }
         guessed = found
         topic = found

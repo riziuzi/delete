@@ -51,6 +51,20 @@ data class PlanItem(
     val createdAtUtc: Long,
 )
 
+/**
+ * A subject tag (handbook Ch 18.6). Check-in answers are filed under a tag's [name]; [color] is a palette index.
+ * Archived tags leave the picker but old sessions keep their tag.
+ */
+@Entity(tableName = "tags")
+data class TagRow(
+    @PrimaryKey val id: String,
+    val name: String,
+    val color: Int,
+    val archived: Boolean,
+    val sortOrder: Int,
+    val createdAtUtc: Long,
+)
+
 /** One block that ran (focus or sleep-wake). [clientEventId] is the id made on the phone when it started. */
 @Entity(tableName = "schedule_blocks")
 data class BlockRow(
@@ -276,6 +290,23 @@ abstract class BambooDao {
     @Query("DELETE FROM day_plan WHERE id = :id")
     abstract suspend fun dropPlanItem(id: String)
 
+    // ---- subject tags (Tags sheet) ----
+    @Query("SELECT * FROM tags WHERE archived = 0 ORDER BY sortOrder, createdAtUtc")
+    abstract fun tagsFlow(): Flow<List<TagRow>>
+
+    @Query("SELECT * FROM tags WHERE archived = 0 ORDER BY sortOrder, createdAtUtc")
+    abstract suspend fun activeTags(): List<TagRow>
+
+    @Query("SELECT * FROM tags")
+    abstract suspend fun allTags(): List<TagRow>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun putTag(t: TagRow)
+
+    /** A renamed tag keeps its history: old sessions move to the new name. */
+    @Query("UPDATE focus_sessions SET subjectTag = :newName WHERE subjectTag = :oldName")
+    abstract suspend fun renameSessionsTag(oldName: String, newName: String)
+
     /** One write for a finished session: the session, its coins and both outbox letters, all or nothing. */
     @Transaction
     open suspend fun recordSession(s: SessionRow, coin: CoinRow?, block: BlockRow, letters: List<OutboxRow>): Boolean {
@@ -290,10 +321,10 @@ abstract class BambooDao {
 
 @Database(
     entities = [
-        PlannedBlock::class, PlanItem::class, BlockRow::class, SessionRow::class, ActiveRow::class,
+        PlannedBlock::class, PlanItem::class, TagRow::class, BlockRow::class, SessionRow::class, ActiveRow::class,
         AlarmRow::class, ClimateRow::class, CoinRow::class, OutboxRow::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class BambooDb : RoomDatabase() {
@@ -304,6 +335,16 @@ abstract class BambooDb : RoomDatabase() {
         override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE focus_sessions ADD COLUMN mood INTEGER")
             db.execSQL("ALTER TABLE focus_sessions ADD COLUMN subjectConfirmed INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    /** Build 9: subject tags (Tags sheet). */
+    private object MIGRATION_3_4 : androidx.room.migration.Migration(3, 4) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `tags` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `color` INTEGER NOT NULL, " +
+                    "`archived` INTEGER NOT NULL, `sortOrder` INTEGER NOT NULL, `createdAtUtc` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+            )
         }
     }
 
@@ -323,7 +364,7 @@ abstract class BambooDb : RoomDatabase() {
 
         fun get(ctx: Context): BambooDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, BambooDb::class.java, "bamboo.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build().also { instance = it }
         }
     }

@@ -15,6 +15,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -93,22 +95,6 @@ import kotlinx.coroutines.launch
 
 private fun uiPrefs(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
 
-private fun neededPermissions(): Array<String> = buildList {
-    add(Manifest.permission.RECORD_AUDIO)
-    if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-}.toTypedArray()
-
-private fun sleepPermissions(): Array<String> = buildList {
-    add(Manifest.permission.CAMERA)
-    if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-}.toTypedArray()
-
-private fun hasCamera(ctx: Context) =
-    ctx.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-
-private fun hasMic(ctx: Context) =
-    ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-
 /** "1:59:42" or "24:13". */
 fun clock(ms: Long): String {
     val s = (ms.coerceAtLeast(0) + 999) / 1000
@@ -144,10 +130,15 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> 
     var plan by remember {
         mutableStateOf(SleepPlan(prefs.getBoolean("nap", false), prefs.getInt("wakeMinute", 6 * 60 + 30), prefs.getInt("napMinutes", 30)))
     }
-    var cameraDenied by remember { mutableStateOf(false) }
     var confirmStop by remember { mutableStateOf(false) }
-    var micDenied by remember { mutableStateOf(false) }
     var pendingStart by remember { mutableStateOf<Int?>(null) }
+    // The permission gate (Ch 18.2) opens before a block when something it needs is off.
+    var gate by remember { mutableStateOf<GatePurpose?>(null) }
+    // Tags (Ch 18.6): the tag picked here is the check-in's guess when an answer names no subject.
+    val tags by dao.tagsFlow().collectAsState(initial = emptyList())
+    var chosenTag by remember { mutableStateOf(com.riziuzi.bamboo.text.Subjects.chosen(ctx)) }
+    var showTags by remember { mutableStateOf(false) }
+    val chosenRow = tags.firstOrNull { it.name == chosenTag }
 
     val running = latest?.status == BlockStatus.IN_PROGRESS.name
     val sleeping = running && latest?.blockType == BlockType.SLEEP_WAKE.name
@@ -162,6 +153,7 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> 
         // Day 1 gets the starter plan (Ch 1); the next planned block's alarms are set again.
         com.riziuzi.bamboo.plan.DayPlan.seedIfNew(ctx)
         com.riziuzi.bamboo.plan.DayPlan.reschedule(ctx)
+        com.riziuzi.bamboo.text.Subjects.seedIfNew(ctx)
     }
 
     fun beginSleep(p: SleepPlan) {
@@ -174,17 +166,12 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> 
     }
 
     var pendingSleep by remember { mutableStateOf<SleepPlan?>(null) }
-    val sleepPermissionsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
-        val p = pendingSleep
-        pendingSleep = null
-        if (hasCamera(ctx) && p != null) beginSleep(p) else if (p != null) cameraDenied = true
-    }
 
     fun requestSleep(p: SleepPlan) {
         showSleepSheet = false
-        if (hasCamera(ctx)) beginSleep(p) else {
+        if (gateReady(ctx, GatePurpose.SLEEP)) beginSleep(p) else {
             pendingSleep = p
-            sleepPermissionsLauncher.launch(sleepPermissions())
+            gate = GatePurpose.SLEEP
         }
     }
 
@@ -197,17 +184,11 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> 
         }
     }
 
-    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
-        val m = pendingStart
-        pendingStart = null
-        if (hasMic(ctx) && m != null) begin(m) else if (m != null) micDenied = true
-    }
-
     fun requestStart(m: Int) {
         showSheet = false
-        if (hasMic(ctx)) begin(m) else {
+        if (gateReady(ctx, GatePurpose.FOCUS)) begin(m) else {
             pendingStart = m
-            permissions.launch(neededPermissions())
+            gate = GatePurpose.FOCUS
         }
     }
 
@@ -358,11 +339,14 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> 
                         modifier = Modifier.testTag("length-pill"),
                         onClick = { showSheet = true },
                     )
-                    Spacer(Modifier.height(26.dp))
+                    Spacer(Modifier.height(4.dp))
+                    TagPill(chosenRow?.name, chosenRow?.let { tagColor(it.color) }) { showTags = true }
+                    Spacer(Modifier.height(10.dp))
                     BigButton("Start focus", Bamboo.IdleBottom, Modifier.testTag("start")) { requestStart(minutes) }
                 }
                 NextBlockLine(planItems) { goTo(Tab.SCHEDULE) }
                 Spacer(Modifier.weight(1f))
+                FactCard(Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
             }
         }
 
@@ -398,28 +382,6 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> 
             dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("Keep sleeping") } },
         )
     }
-    if (cameraDenied) {
-        AlertDialog(
-            onDismissRequest = { cameraDenied = false },
-            title = { Text("Bamboo needs the camera") },
-            text = {
-                Text(
-                    "The wake-up alarm stops after ${Rules.WAKE_PUSHUPS} push-ups, which the phone counts with the front camera. " +
-                        "Nothing is recorded or saved.",
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    cameraDenied = false
-                    ctx.startActivity(
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    )
-                }) { Text("Open settings") }
-            },
-            dismissButton = { TextButton(onClick = { cameraDenied = false }) { Text("Not now") } },
-        )
-    }
     if (confirmStop && !sleeping) {
         val b = latest
         AlertDialog(
@@ -439,26 +401,36 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> 
             dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("Keep going") } },
         )
     }
-    if (micDenied) {
-        AlertDialog(
-            onDismissRequest = { micDenied = false },
-            title = { Text("Bamboo needs the microphone") },
-            text = {
-                Text(
-                    "Every 30 minutes Bamboo asks which subject you worked on and listens for your answer, so you never " +
-                        "have to touch the phone. Nothing you say is recorded or uploaded; only the subject name is kept.",
-                )
+    if (showTags) {
+        TagsSheet(
+            chosen = chosenRow?.name,
+            onChoose = { name ->
+                com.riziuzi.bamboo.text.Subjects.choose(ctx, name)
+                chosenTag = name
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    micDenied = false
-                    ctx.startActivity(
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    )
-                }) { Text("Open settings") }
+            onDismiss = { showTags = false },
+        )
+    }
+    AnimatedVisibility(
+        gate != null,
+        enter = slideInHorizontally(tween(300)) { it } + fadeIn(tween(200)),
+        exit = slideOutHorizontally(tween(260)) { it } + fadeOut(tween(200)),
+    ) {
+        val purpose = gate ?: GatePurpose.REVIEW
+        PermissionGate(
+            purpose,
+            onReady = {
+                gate = null
+                pendingStart?.let { begin(it) }
+                pendingSleep?.let { beginSleep(it) }
+                pendingStart = null
+                pendingSleep = null
             },
-            dismissButton = { TextButton(onClick = { micDenied = false }) { Text("Not now") } },
+            onQuit = {
+                gate = null
+                pendingStart = null
+                pendingSleep = null
+            },
         )
     }
 }

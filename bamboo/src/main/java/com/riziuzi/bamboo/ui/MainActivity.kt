@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Landscape
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Public
@@ -123,6 +124,7 @@ fun BambooRoot() {
     val panel = remember { Animatable(0f) } // 0 closed, 1 open
     val scope = rememberCoroutineScope()
     var lastTap by remember { mutableLongStateOf(0L) }
+    var reviewGate by rememberSaveable { mutableStateOf(false) }
 
     fun open() {
         val now = System.currentTimeMillis()
@@ -152,8 +154,11 @@ fun BambooRoot() {
             }
         }
 
+        // "Permissions" from the side panel: the same gate, to look at and change what Bamboo can use.
+        ReviewGateOverlay(reviewGate) { reviewGate = false }
+
         // Left-edge swipe opens the panel (24 dp bezel, below the top bar so the ☰ button stays tappable).
-        if (!running) {
+        if (!running && !reviewGate) {
             Box(
                 Modifier.padding(top = 120.dp).width(24.dp).fillMaxHeight().pointerInput(widthPx) {
                     detectHorizontalDragGestures(
@@ -213,6 +218,11 @@ fun BambooRoot() {
                     close()
                     ctx.startActivity(CheckInActivity.test(ctx))
                 }
+                PanelRow("Permissions", Icons.Rounded.Lock, selected = false, tag = "nav-permissions") {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    close()
+                    reviewGate = true
+                }
                 Spacer(Modifier.height(40.dp))
                 val build = remember {
                     runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName?.substringAfterLast('.') }.getOrNull()
@@ -224,6 +234,17 @@ fun BambooRoot() {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ReviewGateOverlay(visible: Boolean, onClose: () -> Unit) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible,
+        enter = androidx.compose.animation.slideInHorizontally(tween(300)) { it } + androidx.compose.animation.fadeIn(tween(200)),
+        exit = androidx.compose.animation.slideOutHorizontally(tween(260)) { it } + androidx.compose.animation.fadeOut(tween(200)),
+    ) {
+        PermissionGate(GatePurpose.REVIEW, onReady = {}, onQuit = onClose)
     }
 }
 

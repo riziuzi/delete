@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -136,6 +137,7 @@ class BambooTour {
 
     @After
     fun cleanUp() {
+        com.riziuzi.bamboo.text.Subjects.choose(ctx, null)
         FakeVoice.script = null
         FocusTiming.sessionMsOverride = null
         FocusTiming.listenMsOverride = null
@@ -219,6 +221,27 @@ class BambooTour {
         shot("13b-schedule-add")
         tag("plan-save").performClick()
         shot("13c-schedule-after-add")
+
+        // The permission gate, opened from the side panel to look at what Bamboo can use.
+        tag("menu").performClick()
+        tag("nav-permissions").performClick()
+        shot("13d-permissions")
+        tag("gate-done").performClick()
+
+        // Tags: add "Maths" with a colour and choose it from the grove's tag pill.
+        tag("menu").performClick()
+        tag("nav-grove").performClick()
+        tag("tag-pill").performClick()
+        shot("13e-tags")
+        tag("tag-new").performClick()
+        tag("tag-name").performTextInput("Maths")
+        shot("13f-new-tag")
+        tag("tag-save").performClick()
+        waitFor("the new tag to be saved", 5_000) { dao.activeTags().any { it.name == "Maths" } }
+        rule.waitForIdle()
+        tag("tag-Maths").performClick()
+        shot("13g-tag-chosen")
+        assertEquals("Maths", com.riziuzi.bamboo.text.Subjects.chosen(ctx))
 
         // Try the check-in from the side panel: same pop-up, nothing saved.
         FakeVoice.script = listOf(1_200L to "polity padhi fundamental rights, mood accha hai")

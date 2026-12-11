@@ -29,8 +29,8 @@ object MeaningModel {
 }
 
 /**
- * The subject tags a check-in answer is filed under. Until the tag screen is built (handbook Ch 18.6), these
- * are Utho's UPSC starting subjects.
+ * The subject tags a check-in answer is filed under (the Tags sheet, handbook Ch 18.6). The list starts with
+ * Utho's UPSC subjects; the student can add, rename, recolour and archive tags.
  */
 object Subjects {
     val DEFAULT = listOf(
@@ -38,7 +38,32 @@ object Subjects {
         "Ethics", "Essay", "CSAT", "Current affairs",
     )
 
-    fun list(@Suppress("UNUSED_PARAMETER") ctx: Context): List<String> = DEFAULT
+    /** Puts the starting tags in once (also for students who used Bamboo before tags existed). */
+    suspend fun seedIfNew(ctx: Context) {
+        val p = ctx.getSharedPreferences("tags", Context.MODE_PRIVATE)
+        if (p.getBoolean("seeded", false)) return
+        val dao = BambooDb.get(ctx).dao()
+        if (dao.allTags().isEmpty()) {
+            val now = System.currentTimeMillis()
+            DEFAULT.forEachIndexed { i, name ->
+                dao.putTag(com.riziuzi.bamboo.data.TagRow("seed-$i", name, i % 8, archived = false, sortOrder = i, createdAtUtc = now))
+            }
+        }
+        p.edit().putBoolean("seeded", true).apply()
+    }
+
+    /** The active tag names, in the student's order. */
+    suspend fun list(ctx: Context): List<String> {
+        seedIfNew(ctx)
+        return BambooDb.get(ctx).dao().activeTags().map { it.name }.ifEmpty { DEFAULT }
+    }
+
+    /** The tag the student picked on the grove; the check-in's guess when the answer names no subject. */
+    fun chosen(ctx: Context): String? = ctx.getSharedPreferences("tags", Context.MODE_PRIVATE).getString("chosen", null)
+
+    fun choose(ctx: Context, name: String?) {
+        ctx.getSharedPreferences("tags", Context.MODE_PRIVATE).edit().putString("chosen", name).apply()
+    }
 
     /**
      * Utho's classifier: word list + words learned from answers the student confirmed or fixed + the meaning
