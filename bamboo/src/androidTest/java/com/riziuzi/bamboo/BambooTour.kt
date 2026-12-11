@@ -209,7 +209,8 @@ class BambooTour {
 
     @Test
     fun tour() {
-        FocusTiming.sessionMsOverride = 15_000
+        // 25-second sessions: long enough that the second check-in can't pop up while the tour ends the block.
+        FocusTiming.sessionMsOverride = 25_000
         FocusTiming.listenMsOverride = 5_000
         FakeVoice.script = listOf(1_200L to "modern history")
         val coinsBefore = runBlocking { dao.coinBalance().first() }
@@ -226,7 +227,7 @@ class BambooTour {
         waitFor("the block to start") { dao.active() != null }
         shot("03-focus-running")
 
-        // At the 30-minute mark (15 s here) Utho's check-in pop-up opens and listens; the fake voice answers.
+        // At the 30-minute mark (25 s here) Utho's check-in pop-up opens and listens; the fake voice answers.
         pumpUntil("the check-in to open") { dao.active()?.awaitingVoiceReply == true }
         pump(2_000)
         rawShot("04-checkin-listening")
