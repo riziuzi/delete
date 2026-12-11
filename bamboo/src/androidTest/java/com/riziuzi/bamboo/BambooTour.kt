@@ -87,6 +87,16 @@ class BambooTour {
         }
     }
 
+    /** Pumps until the check-in pop-up shows its result (what was heard, subject and mood), if it gets there. */
+    private fun pumpToCheckInResult() {
+        runCatching {
+            rule.waitUntil(15_000) {
+                runCatching { rule.onAllNodesWithTag("checkin-text", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
+            }
+        }
+        pump(300)
+    }
+
     /** A screenshot as it is right now, without waiting for the app to settle. */
     private fun rawShot(name: String) {
         val bmp: Bitmap = instr.uiAutomation.takeScreenshot() ?: return
@@ -140,7 +150,7 @@ class BambooTour {
         pumpUntil("the check-in to open") { dao.active()?.awaitingVoiceReply == true }
         pump(2_000)
         rawShot("04-checkin-listening")
-        pump(2_600)
+        pumpToCheckInResult()
         rawShot("05-checkin-result")
         pumpUntil("the first voice check to be answered") { (latest()?.completedSessions ?: 0) >= 1 }
         pump(1_500)
@@ -188,7 +198,7 @@ class BambooTour {
         tag("nav-try-checkin").performClick()
         pump(2_200)
         rawShot("14-try-checkin-listening")
-        pump(2_600)
+        pumpToCheckInResult()
         rawShot("15-try-checkin-result")
         pump(4_000)
         assertEquals(sessionsBefore, runBlocking { dao.sessionsSince("2000-01-01").first().size })

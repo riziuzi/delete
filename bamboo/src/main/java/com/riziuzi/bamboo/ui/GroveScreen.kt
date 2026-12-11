@@ -615,6 +615,9 @@ private fun BigButton(text: String, textColor: Color, modifier: Modifier = Modif
     }
 }
 
+/** "22 h 50 min" for long waits (so it doesn't look like a clock time), "04:35" under an hour. */
+private fun leftLabel(ms: Long): String = if (ms >= 3_600_000L) lengthLabel((ms / 60_000L).toInt()) else clock(ms)
+
 private fun shortenSleep(ctx: android.content.Context, leftMs: Long) {
     CheckIns.scope.launch {
         SleepEngine.shorten(ctx.applicationContext, leftMs)
@@ -728,7 +731,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.SleepRunning(block: B
                 color = Color.White,
             )
             Text(
-                if (dragging) "Alarm in ${clock(shown)} · let go to set it" else "Phone face-down until then · alarm in ${clock(shown)}",
+                if (dragging) "Alarm in ${leftLabel(shown)} · let go to set it" else "Phone face-down until then · alarm in ${leftLabel(shown)}",
                 style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f),
             )
         }
