@@ -167,7 +167,7 @@ private fun open(ctx: Context, primary: Intent) {
  * Closing it with something missing asks first; quitting never blocks the rest of the app.
  */
 @Composable
-fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit) {
+fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit, onWithoutDesk: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val prefs = remember { ctx.getSharedPreferences("gate", Context.MODE_PRIVATE) }
@@ -314,6 +314,21 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
                     fontSize = 13.5.sp, color = GateTone.Text, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().testTag("gate-left"),
                 )
+                // The desk camera is optional (Ch 18.3 step 10): if only the camera is missing, the block can
+                // still start now, without the desk check.
+                if (purpose == GatePurpose.FOCUS_DESK && missing == setOf(Need.CAMERA) && onWithoutDesk != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Box(
+                        Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(48.dp).clip(RoundedCornerShape(50))
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onWithoutDesk()
+                            }.testTag("gate-without-desk"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("Start without the desk camera", color = GateTone.HeaderTop, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
             }
             Spacer(Modifier.height(24.dp))
             Spacer(Modifier.navigationBarsPadding())

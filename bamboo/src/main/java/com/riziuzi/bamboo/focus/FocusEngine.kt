@@ -19,8 +19,11 @@ import java.time.ZoneId
 object FocusTiming {
     @Volatile var sessionMsOverride: Long? = null
     @Volatile var listenMsOverride: Long? = null
+    @Volatile var graceMsOverride: Long? = null
 
     private fun debuggable(ctx: Context) = (ctx.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
+    fun graceMs(ctx: Context): Long = graceMsOverride?.takeIf { debuggable(ctx) } ?: Rules.CANCEL_GRACE_MS
 
     fun sessionMs(ctx: Context): Long =
         sessionMsOverride?.takeIf { debuggable(ctx) } ?: (Rules.SESSION_MINUTES * 60_000L)
@@ -166,6 +169,33 @@ object FocusEngine {
             Alarms.scheduleBoundary(ctx, nextEnd, blockId, index + 1)
         }
         return Outcome(updated, subject, coins)
+    }
+
+    /**
+     * Seconds left to cancel a block that started at [startedAtUtc] for free ("Cancel (9)", handbook Ch 18.3);
+     * 0 once the grace is over. Rounded up, so the readout never shows 0 while cancelling is still free.
+     */
+    fun graceLeftSeconds(startedAtUtc: Long, now: Long, graceMs: Long): Int {
+        val left = startedAtUtc + graceMs - now
+        return if (left <= 0) 0 else ((left + 999) / 1000).toInt()
+    }
+
+    /**
+     * Cancels a block in its first seconds (handbook Ch 18.3): the block is removed as if it never started, so no
+     * "stopped early" record and no withered plant. Only blocks started by a tap (not planned ones). Returns
+     * false when the grace is over; the caller then ends the block the normal way.
+     */
+    suspend fun cancel(ctx: Context, blockId: String): Boolean {
+        val dao = BambooDb.get(ctx).dao()
+        val block = dao.block(blockId) ?: return false
+        if (block.status != BlockStatus.IN_PROGRESS.name || block.queueId != null) return false
+        val now = System.currentTimeMillis()
+        // Two seconds of slack for the tap travelling to the service.
+        if (now - block.startedAtUtc > FocusTiming.graceMs(ctx) + 2_000L) return false
+        com.riziuzi.bamboo.desk.DeskCheck.stopFor(ctx, blockId)
+        dao.discardBlock(blockId, now)
+        Alarms.cancelBoundary(ctx)
+        return true
     }
 
     /** Ends the block now; sessions already answered are its score. Returns the ended block. */

@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.riziuzi.bamboo.core.Rules
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -64,6 +65,8 @@ fun untilLabel(now: Long, utc: Long): String = lengthLabel(((utc - now) / 60_000
 @Composable
 fun SleepSheet(initial: SleepPlan, onDismiss: () -> Unit, onStart: (SleepPlan) -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var started by remember { mutableStateOf(false) }
     var nap by remember { mutableStateOf(initial.nap) }
     var wakeMinute by remember { mutableIntStateOf(initial.wakeMinuteOfDay) }
     var napMinutes by remember { mutableIntStateOf(initial.napMinutes) }
@@ -111,7 +114,12 @@ fun SleepSheet(initial: SleepPlan, onDismiss: () -> Unit, onStart: (SleepPlan) -
             )
             Spacer(Modifier.height(18.dp))
             Button(
-                onClick = { onStart(plan) },
+                onClick = {
+                    if (started) return@Button
+                    started = true
+                    onStart(plan)
+                    scope.launch { state.hide() }.invokeOnCompletion { onDismiss() }
+                },
                 modifier = Modifier.fillMaxWidth(0.7f).height(50.dp).testTag("sleep-start"),
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(containerColor = Bamboo.NightBottom, contentColor = Color.White),

@@ -48,8 +48,12 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
+/**
+ * A screen opened from the side panel. Its data is read local-first: shown in the first frame when Bamboo has
+ * read it before, otherwise a moment later (a small note appears only if that takes longer than 0.4 s).
+ */
 @Composable
-private fun Page(title: String, tag: String, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+private fun Page(title: String, tag: String, loaded: Boolean, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     Column(Modifier.fillMaxSize().background(Bamboo.Paper).statusBarsPadding().navigationBarsPadding().testTag(tag)) {
         // Top bar: the side-panel button at top-left (handbook Ch 18.7), then the page name.
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -57,12 +61,21 @@ private fun Page(title: String, tag: String, content: androidx.compose.foundatio
             Spacer(Modifier.width(4.dp))
             Text(title, style = MaterialTheme.typography.titleLarge, color = Bamboo.Ink)
         }
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            content = content,
-        )
+        Box(Modifier.fillMaxSize()) {
+            androidx.compose.animation.AnimatedVisibility(
+                loaded,
+                enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)),
+                exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
+            ) {
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    content = content,
+                )
+            }
+            SlowNote(!loaded, Modifier.align(Alignment.TopCenter).padding(top = 8.dp), dark = true)
+        }
     }
 }
 
@@ -105,14 +118,16 @@ fun StatsScreen() {
     val ctx = LocalContext.current
     val dao = remember { BambooDb.get(ctx).dao() }
     val from = remember { today().minusDays(6).toString() }
-    val blocks by dao.blocksSince(from).collectAsState(initial = emptyList())
-    val sessions by dao.sessionsSince(from).collectAsState(initial = emptyList())
+    val blocksL = rememberLocal("blocksSince:$from") { dao.blocksSince(from) }
+    val sessionsL = rememberLocal("sessionsSince:$from") { dao.sessionsSince(from) }
+    val blocks = blocksL?.value ?: emptyList()
+    val sessions = sessionsL?.value ?: emptyList()
     val todayStr = today().toString()
     val todayBlocks = blocks.filter { it.habitDay == todayStr }
     val todayIds = todayBlocks.map { it.clientEventId }.toSet()
     val todaySessions = sessions.filter { it.blockId in todayIds }
 
-    Page("Habit Analytics", "stats") {
+    Page("Habit Analytics", "stats", loaded = blocksL != null && sessionsL != null) {
         item {
             Card {
                 Label("TODAY")
@@ -238,11 +253,12 @@ fun MountainScreen() {
     val ctx = LocalContext.current
     val dao = remember { BambooDb.get(ctx).dao() }
     val from = remember { today().minusDays(6).toString() }
-    val blocks by dao.blocksSince(from).collectAsState(initial = emptyList())
+    val blocksL = rememberLocal("blocksSince:$from") { dao.blocksSince(from) }
+    val blocks = blocksL?.value ?: emptyList()
     val days = (6 downTo 0).map { today().minusDays(it.toLong()) }
     val perDay = days.map { d -> blocks.filter { it.habitDay == d.toString() }.sumOf { it.completedSessions } }
 
-    Page("Terraced Mountain", "mountain") {
+    Page("Terraced Mountain", "mountain", loaded = blocksL != null) {
         item {
             Card {
                 Label("TODAY'S PLOT")
@@ -308,10 +324,12 @@ fun MountainScreen() {
 fun WorldScreen() {
     val ctx = LocalContext.current
     val dao = remember { BambooDb.get(ctx).dao() }
-    val coins by dao.coinBalance().collectAsState(initial = 0)
-    val recent by dao.recentCoins(20).collectAsState(initial = emptyList())
+    val coinsL = rememberLocal("coins", eager = true) { dao.coinBalance() }
+    val recentL = rememberLocal("recentCoins:20") { dao.recentCoins(20) }
+    val coins = coinsL?.value ?: 0
+    val recent = recentL?.value ?: emptyList()
 
-    Page("World & coins", "world") {
+    Page("World & coins", "world", loaded = coinsL != null && recentL != null) {
         item {
             Card {
                 Label("COINS")

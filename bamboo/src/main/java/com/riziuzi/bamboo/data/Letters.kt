@@ -10,6 +10,15 @@ object Letters {
     const val BLOCK_STARTED = "block_started"
     const val SESSION_COMPLETED = "session_completed"
     const val BLOCK_ENDED = "block_ended"
+    const val BLOCK_CANCELLED = "block_cancelled"
+
+    /** Only sent if the block's "started" letter had already left the phone before the block was cancelled. */
+    fun blockCancelled(blockId: String, now: Long) = OutboxRow(
+        clientEventId = "$blockId#cancel",
+        kind = BLOCK_CANCELLED,
+        payloadJson = JSONObject().put("client_event_id", blockId).put("cancelled_at_utc", now).toString(),
+        createdAtUtc = now,
+    )
 
     fun blockStarted(b: BlockRow, now: Long) = OutboxRow(
         clientEventId = b.clientEventId,

@@ -3,6 +3,9 @@ package com.riziuzi.bamboo
 import android.Manifest
 import android.graphics.Bitmap
 import android.os.Build
+import android.view.KeyEvent
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -127,6 +130,49 @@ class BambooTour {
 
     private fun latest(): BlockRow? = runBlocking { dao.latestBlock().first() }
 
+    private fun has(t: String): Boolean =
+        runCatching { rule.onAllNodesWithTag(t, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
+
+    /** The phone's Back button (works for sheets in their own window too). */
+    private fun back() {
+        instr.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        rule.waitForIdle()
+    }
+
+    private fun closeResultIfOpen() {
+        rule.waitForIdle()
+        if (has("result-done")) tag("result-done").performClick()
+        if (has("seg-focus")) tag("seg-focus").performClick()
+        rule.waitForIdle()
+    }
+
+    /** Two background pixels of the grove (top-left and bottom-right corners). */
+    private fun groveColors(): List<Int> {
+        val bmp = rule.onNodeWithTag("grove").captureToImage().asAndroidBitmap()
+        return listOf(bmp.getPixel(2, 2), bmp.getPixel(bmp.width - 3, bmp.height - 3))
+    }
+
+    private fun assertSameColors(what: String, a: List<Int>, b: List<Int>) {
+        a.zip(b).forEach { (x, y) ->
+            val close = listOf(16, 8, 0).all { sh -> kotlin.math.abs(((x shr sh) and 0xFF) - ((y shr sh) and 0xFF)) <= 6 }
+            assertTrue("$what: colour %08x became %08x".format(x, y), close)
+        }
+    }
+
+    /**
+     * Closes and reopens the screen the way Android does when it rebuilds the app's window. The test clock is held
+     * still, so what is checked next is the very first frame after reopening (no time to fill in or flicker).
+     */
+    private fun reopen() {
+        rule.mainClock.autoAdvance = false
+        rule.activityRule.scenario.recreate()
+    }
+
+    private fun settle() {
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+    }
+
     @Before
     fun quietPlan() {
         // The day plan's alarms stay off in tests (a planned block must not start mid-test); the starter plan is
@@ -152,7 +198,9 @@ class BambooTour {
         FakeVoice.script = null
         FocusTiming.sessionMsOverride = null
         FocusTiming.listenMsOverride = null
+        FocusTiming.graceMsOverride = null
         SleepTiming.windDownMsOverride = null
+        rule.mainClock.autoAdvance = true
         runBlocking {
             dao.runningBlockOf("FOCUS")?.let { FocusEngine.end(ctx, it.clientEventId, EndReason.APP_STOPPED) }
             SleepEngine.end(ctx, EndReason.STOPPED_BY_STUDENT)
@@ -308,6 +356,138 @@ class BambooTour {
         assertEquals(EndReason.PUSHUPS_DONE.name, slept.endReason)
         assertTrue(slept.lockBreachCount >= 1)
         shot("22-sleep-result", 2_500)
+    }
+
+    /** Build 13 (handbook Ch 18.3): Start, Cancel (n) in the first seconds, then the calm end sheet. */
+    @Test
+    fun quickFocusLoopCancelsCleanlyAndEndsWithTheCalmSheet() {
+        FocusTiming.sessionMsOverride = 600_000 // no check-in during this test
+        FocusTiming.graceMsOverride = 60_000 // a slow emulator still has time to tap Cancel
+        closeResultIfOpen()
+        tag("length-pill").performClick()
+        tag("sheet-start").performClick()
+        waitFor("the block to start") { dao.active() != null }
+        val id = runBlocking { dao.active()!!.blockId }
+        pumpUntil("the Cancel button", 10_000) { has("cancel-grace") }
+        shot("q1-focus-cancel-grace")
+
+        // Cancel in the grace seconds: the block is gone as if it never started, nothing counted or waiting to send.
+        tag("cancel-grace").performClick()
+        waitFor("the block to be removed", 10_000) { dao.block(id) == null && dao.active() == null }
+        assertTrue(runBlocking { dao.outbox() }.none { it.clientEventId.startsWith(id) })
+        pumpUntil("the idle grove", 10_000) { has("start") && !has("countdown") }
+        rawShot("q2-cancelled")
+        assertTrue("no result card after a cancel", !has("result"))
+
+        // After the grace: End block opens the calm sheet. Back and Keep going both keep the block running.
+        FocusTiming.graceMsOverride = 0
+        tag("start").performClick()
+        waitFor("the second block to start") { dao.active() != null }
+        pumpUntil("End block", 10_000) { has("end-block") }
+        tag("end-block").performClick()
+        pumpUntil("the end sheet", 5_000) { has("end-sheet") }
+        shot("q3-end-sheet")
+        back()
+        pumpUntil("Back to close the end sheet", 5_000) { !has("end-sheet") }
+        assertEquals(BlockStatus.IN_PROGRESS.name, latest()!!.status)
+        tag("end-block").performClick()
+        tag("keep-going").performClick()
+        pumpUntil("Keep going to close the end sheet", 5_000) { !has("end-sheet") }
+        assertEquals(BlockStatus.IN_PROGRESS.name, latest()!!.status)
+
+        // End block: the result, then Back (= Done) brings the grove back, ready to start again.
+        tag("end-block").performClick()
+        tag("confirm-end").performClick()
+        waitFor("the block to end") { latest()?.status != BlockStatus.IN_PROGRESS.name }
+        assertEquals(EndReason.STOPPED_BY_STUDENT.name, latest()!!.endReason)
+        pumpUntil("the result card", 10_000) { has("result") }
+        shot("q4-result")
+        back()
+        pumpUntil("Back to close the result", 5_000) { !has("result") }
+        tag("start").assertExists()
+        shot("q5-ready-again")
+    }
+
+    /** Build 13 (handbook Ch 18.5): Back closes the top layer only — panel, editor, sheet, screen — then the grove. */
+    @Test
+    fun backStepsOneLayerAtATime() {
+        closeResultIfOpen()
+        // The side panel: Back closes it and the grove stays.
+        tag("menu").performClick()
+        pumpUntil("the side panel", 5_000) { has("menu-panel") }
+        back()
+        pumpUntil("Back to close the side panel", 5_000) { !has("menu-panel") }
+        tag("grove").assertExists()
+
+        // A screen from the panel with a sheet on it: Back closes the sheet, then goes back to the grove.
+        tag("menu").performClick()
+        tag("nav-schedule").performClick()
+        tag("plan-add").performClick()
+        pumpUntil("the plan sheet", 5_000) { has("plan-sheet") }
+        shot("b1-plan-sheet")
+        back()
+        pumpUntil("Back to close the plan sheet", 5_000) { !has("plan-sheet") }
+        tag("schedule").assertExists()
+        back()
+        pumpUntil("Back to go to the grove", 5_000) { !has("schedule") && has("grove") }
+
+        // Tags with the new-tag editor open: Back closes the editor (the first press may only hide the
+        // keyboard) and the sheet stays; the next Back closes the sheet.
+        tag("tag-pill").performClick()
+        tag("tag-new").performClick()
+        pumpUntil("the tag editor", 5_000) { has("tag-name") }
+        shot("b2-tag-editor")
+        repeat(2) { if (has("tag-name")) back() }
+        pumpUntil("Back to close the editor", 5_000) { !has("tag-name") }
+        assertTrue("the tags sheet should still be open", has("tags-sheet"))
+        back()
+        pumpUntil("Back to close the tags sheet", 5_000) { !has("tags-sheet") }
+
+        // The permissions page from the panel: Back closes it.
+        tag("menu").performClick()
+        tag("nav-permissions").performClick()
+        pumpUntil("the permissions page", 5_000) { has("gate") }
+        back()
+        pumpUntil("Back to close the permissions page", 5_000) { !has("gate") }
+        tag("grove").assertExists()
+        shot("b3-back-at-the-grove")
+    }
+
+    /** Build 13 (handbook Ch 18.8): reopening shows the same screen and colours from its first frame. */
+    @Test
+    fun reopeningKeepsTheScreenAndItsColours() {
+        closeResultIfOpen()
+        val idle = groveColors()
+        reopen()
+        tag("start").assertExists()
+        rawShot("r1-reopened-idle-first-frame")
+        settle()
+        assertSameColors("idle grove after reopening", idle, groveColors())
+
+        // The side panel stays open across a reopen.
+        tag("menu").performClick()
+        pumpUntil("the side panel", 5_000) { has("menu-panel") }
+        reopen()
+        tag("menu-panel").assertExists()
+        settle()
+        back()
+        pumpUntil("Back to close the side panel", 5_000) { !has("menu-panel") }
+
+        // A running block: the timer is there from the first frame, never the idle Start button.
+        FocusTiming.sessionMsOverride = 600_000
+        FocusTiming.graceMsOverride = 0
+        runBlocking { FocusEngine.start(ctx, 60) }
+        FocusService.start(ctx)
+        pumpUntil("the running timer", 10_000) { has("countdown") }
+        rule.waitForIdle()
+        val focus = groveColors()
+        reopen()
+        tag("countdown").assertExists()
+        tag("start").assertDoesNotExist()
+        rawShot("r2-reopened-running-first-frame")
+        settle()
+        assertSameColors("running grove after reopening", focus, groveColors())
+        tag("countdown").assertExists()
     }
 
     @Test

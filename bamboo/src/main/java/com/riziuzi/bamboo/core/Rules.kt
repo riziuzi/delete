@@ -47,6 +47,12 @@ object Rules {
     /** How long the app listens for the spoken subject after asking. */
     const val LISTEN_MS = 25_000L
 
+    /**
+     * Cancel grace (handbook Ch 18.3 step 23): a focus block cancelled in its first 9 seconds is removed as if it
+     * never started; nothing is counted against the student.
+     */
+    const val CANCEL_GRACE_MS = 9_000L
+
     /** A 2-hour block has 4 sessions. Lengths are whole multiples of 30 minutes. */
     fun sessionsFor(minutes: Int): Int = (minutes.coerceIn(MIN_FOCUS_MINUTES, MAX_FOCUS_MINUTES) / SESSION_MINUTES)
 

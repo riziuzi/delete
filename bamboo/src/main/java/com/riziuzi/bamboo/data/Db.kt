@@ -307,6 +307,23 @@ abstract class BambooDao {
     @Query("UPDATE focus_sessions SET subjectTag = :newName WHERE subjectTag = :oldName")
     abstract suspend fun renameSessionsTag(oldName: String, newName: String)
 
+    @Query("DELETE FROM schedule_blocks WHERE clientEventId = :id")
+    abstract suspend fun deleteBlock(id: String)
+
+    @Query("DELETE FROM outbox_sync_queue WHERE clientEventId = :id AND kind = :kind")
+    abstract suspend fun dropLetter(id: String, kind: String): Int
+
+    /**
+     * A block cancelled in its grace seconds: the block, its running state and its waiting "started" letter go,
+     * all at once. If that letter was already sent, a "cancelled" letter tells the cloud instead.
+     */
+    @Transaction
+    open suspend fun discardBlock(id: String, now: Long) {
+        deleteBlock(id)
+        clearActive()
+        if (dropLetter(id, Letters.BLOCK_STARTED) == 0) enqueue(Letters.blockCancelled(id, now))
+    }
+
     /** One write for a finished session: the session, its coins and both outbox letters, all or nothing. */
     @Transaction
     open suspend fun recordSession(s: SessionRow, coin: CoinRow?, block: BlockRow, letters: List<OutboxRow>): Boolean {

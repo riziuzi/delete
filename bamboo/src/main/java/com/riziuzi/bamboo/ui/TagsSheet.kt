@@ -46,6 +46,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -133,11 +134,23 @@ fun TagsSheet(chosen: String?, onChoose: (String?) -> Unit, onDismiss: () -> Uni
     val dao = remember { BambooDb.get(ctx).dao() }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
-    val tags by dao.tagsFlow().collectAsState(initial = emptyList())
+    val tags = rememberLocal("tags", eager = true) { dao.tagsFlow() }?.value ?: emptyList()
     LaunchedEffect(Unit) { Subjects.seedIfNew(ctx) }
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // null = no editor; "" = a new tag; otherwise the id of the tag being edited.
     var editing by remember { mutableStateOf<String?>(null) }
+    // Back steps one layer at a time (Ch 18.5 step 11): with an editor open, Back (or a swipe down) closes the
+    // editor first and the sheet stays.
+    val state = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { v ->
+            if (v == SheetValue.Hidden && editing != null) {
+                editing = null
+                false
+            } else {
+                true
+            }
+        },
+    )
     BackHandler(enabled = editing != null) { editing = null }
     // A new tag lands at the end of the list: scroll down to it.
     val list = rememberLazyListState()

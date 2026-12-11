@@ -48,6 +48,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +61,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -68,6 +71,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -119,9 +124,14 @@ fun BambooRoot() {
     val ctx = LocalContext.current
     val haptic = LocalHapticFeedback.current
     var tab by rememberSaveable { mutableStateOf(Tab.GROVE) }
-    var running by rememberSaveable { mutableStateOf(false) }
-    var night by rememberSaveable { mutableStateOf(false) }
-    val panel = remember { Animatable(0f) } // 0 closed, 1 open
+    // Started from last time's look, so a reopened Bamboo shows the right screen and colours from the first frame.
+    val lastLook = remember { savedLook(ctx) }
+    var running by rememberSaveable { mutableStateOf(lastLook == Look.FOCUS || lastLook == Look.SLEEP) }
+    var night by rememberSaveable { mutableStateOf(lastLook == Look.NIGHT || lastLook == Look.SLEEP) }
+    // The side panel stays open or closed across a reopen (Ch 18.8 step 24).
+    var panelOpen by rememberSaveable { mutableStateOf(false) }
+    val panel = remember { Animatable(if (panelOpen) 1f else 0f) } // 0 closed, 1 open
+    val panelShown by remember { derivedStateOf { panel.value > 0f } }
     val scope = rememberCoroutineScope()
     var lastTap by remember { mutableLongStateOf(0L) }
     var reviewGate by rememberSaveable { mutableStateOf(false) }
@@ -130,12 +140,32 @@ fun BambooRoot() {
         val now = System.currentTimeMillis()
         if (now - lastTap < 250) return // no double triggers (step 30)
         lastTap = now
+        panelOpen = true
         scope.launch { panel.animateTo(1f, Motion.noBounce()) }
     }
     fun close() {
+        panelOpen = false
+        // From wherever it is now, also mid-slide (Ch 18.8 step 23).
         scope.launch { panel.animateTo(0f, tween(220, easing = FastOutLinearInEasing)) }
     }
-    BackHandler(enabled = panel.targetValue > 0f) { close() }
+
+    // Back steps one layer at a time (Ch 18.5 step 11): a screen from the side panel goes back to the grove.
+    // Composed before the screens, so a sheet or gate open on top of it is closed first.
+    if (!running && tab != Tab.GROVE && !reviewGate) BackHandler { tab = Tab.GROVE }
+
+    // Status bar icons: light over the green grove and the gate, dark over the light panel and pages (step 8).
+    val view = LocalView.current
+    val darkIcons = !reviewGate && (panel.targetValue > 0.5f || (!running && tab != Tab.GROVE))
+    LaunchedEffect(darkIcons) {
+        val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = darkIcons
+            isAppearanceLightNavigationBars = darkIcons
+        }
+    }
+    val build = remember {
+        runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName?.substringAfterLast('.') }.getOrNull()
+    }
 
     val background by animateColorAsState(if (night) Bamboo.NightBottom else Bamboo.IdleBottom, tween(400), label = "root")
     BoxWithConstraints(Modifier.fillMaxSize().background(background)) {
@@ -162,7 +192,10 @@ fun BambooRoot() {
             Box(
                 Modifier.padding(top = 120.dp).width(24.dp).fillMaxHeight().pointerInput(widthPx) {
                     detectHorizontalDragGestures(
-                        onDragEnd = { scope.launch { if (panel.value > 0.35f) panel.animateTo(1f, Motion.noBounce()) else panel.animateTo(0f, tween(220)) } },
+                        onDragEnd = {
+                            panelOpen = panel.value > 0.35f
+                            scope.launch { if (panelOpen) panel.animateTo(1f, Motion.noBounce()) else panel.animateTo(0f, tween(220)) }
+                        },
                     ) { change, dx ->
                         change.consume()
                         scope.launch { panel.snapTo((panel.value + dx / widthPx).coerceIn(0f, 1f)) }
@@ -171,9 +204,10 @@ fun BambooRoot() {
             )
         }
 
-        if (panel.value > 0f) {
+        if (panelShown) {
             Box(
-                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f * panel.value))
+                // The scrim's shade is drawn from the slide position directly, so sliding redraws without recomposing.
+                Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = 0.42f * panel.value) }
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() }
                     .semantics { contentDescription = "Close navigation menu" }
                     .testTag("menu-scrim"),
@@ -185,7 +219,10 @@ fun BambooRoot() {
                     .background(Drawer.Surface)
                     .pointerInput(widthPx) {
                         detectHorizontalDragGestures(
-                            onDragEnd = { scope.launch { if (panel.value < 0.7f) panel.animateTo(0f, tween(220)) else panel.animateTo(1f, Motion.noBounce()) } },
+                            onDragEnd = {
+                                panelOpen = panel.value >= 0.7f
+                                scope.launch { if (!panelOpen) panel.animateTo(0f, tween(220)) else panel.animateTo(1f, Motion.noBounce()) }
+                            },
                         ) { change, dx ->
                             change.consume()
                             scope.launch { panel.snapTo((panel.value + dx / widthPx).coerceIn(0f, 1f)) }
@@ -224,9 +261,6 @@ fun BambooRoot() {
                     reviewGate = true
                 }
                 Spacer(Modifier.height(40.dp))
-                val build = remember {
-                    runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName?.substringAfterLast('.') }.getOrNull()
-                }
                 Text(
                     "Bamboo Sanctuary" + (build?.let { " • build $it" } ?: ""),
                     fontSize = 12.sp, color = Drawer.Footer,
@@ -234,6 +268,8 @@ fun BambooRoot() {
                 )
             }
         }
+        // The open panel is the top layer: Back closes it first. (Composed when it opens, so it is the newest.)
+        if (panel.targetValue > 0f) BackHandler { close() }
     }
 }
 

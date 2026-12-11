@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -72,7 +73,9 @@ fun TimerSheet(
     onDesk: (Boolean) -> Unit = {},
 ) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
     var minutes by remember { mutableIntStateOf(initial) }
+    var started by remember { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = state,
@@ -117,7 +120,14 @@ fun TimerSheet(
             }
             Spacer(Modifier.height(18.dp))
             Button(
-                onClick = { onStart(minutes) },
+                onClick = {
+                    // Once only (no double start, Ch 18.3 step 31). The block starts now while the sheet slides
+                    // away, so the grove turns forest-teal behind it (steps 4, 13, 21).
+                    if (started) return@Button
+                    started = true
+                    onStart(minutes)
+                    scope.launch { state.hide() }.invokeOnCompletion { onDismiss() }
+                },
                 modifier = Modifier.fillMaxWidth(0.7f).height(50.dp).testTag("sheet-start"),
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(containerColor = Bamboo.Emerald, contentColor = androidx.compose.ui.graphics.Color.White),

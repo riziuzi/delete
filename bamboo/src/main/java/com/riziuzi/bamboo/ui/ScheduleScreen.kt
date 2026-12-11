@@ -84,7 +84,8 @@ private fun span(item: PlanItem): String {
 fun ScheduleScreen() {
     val ctx = LocalContext.current
     val dao = remember { BambooDb.get(ctx).dao() }
-    val items by dao.planFlow().collectAsState(initial = emptyList())
+    val itemsL = rememberLocal("plan", eager = true) { dao.planFlow() }
+    val items = itemsL?.value ?: emptyList()
     var editing by remember { mutableStateOf<PlanItem?>(null) }
     var adding by remember { mutableStateOf(false) }
     val now = remember(items) { System.currentTimeMillis() }
@@ -96,7 +97,10 @@ fun ScheduleScreen() {
             Spacer(Modifier.width(4.dp))
             Text("Schedule", style = MaterialTheme.typography.titleLarge, color = Bamboo.Ink)
         }
-        LazyColumn(
+        SlowNote(itemsL == null, Modifier.align(Alignment.CenterHorizontally), dark = true)
+        if (itemsL == null) {
+            Spacer(Modifier.weight(1f))
+        } else LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

@@ -53,6 +53,17 @@ class FocusService : Service() {
                     checkIn = scope.launch { runCheckIn(blockId, index) }
                 }
             }
+            // "Cancel (9)" in the first seconds: the block disappears; past the grace it ends the normal way.
+            ACTION_CANCEL -> scope.launch {
+                checkIn?.cancel()
+                CheckIns.cancel(this@FocusService)
+                val block = BambooDb.get(this@FocusService).dao().runningBlockOf("FOCUS")
+                if (block != null && !FocusEngine.cancel(this@FocusService, block.clientEventId)) {
+                    FocusEngine.end(this@FocusService, block.clientEventId, EndReason.STOPPED_BY_STUDENT)
+                        ?.let { Notifications.showResult(this@FocusService, it) }
+                }
+                finishService()
+            }
             ACTION_STOP -> scope.launch {
                 checkIn?.cancel()
                 CheckIns.cancel(this@FocusService)
@@ -139,6 +150,7 @@ class FocusService : Service() {
         const val ACTION_START = "com.riziuzi.bamboo.FOCUS_START"
         const val ACTION_BOUNDARY = "com.riziuzi.bamboo.FOCUS_BOUNDARY"
         const val ACTION_STOP = "com.riziuzi.bamboo.FOCUS_STOP"
+        const val ACTION_CANCEL = "com.riziuzi.bamboo.FOCUS_CANCEL"
         const val EXTRA_BLOCK = "block"
         const val EXTRA_INDEX = "index"
 
@@ -157,6 +169,10 @@ class FocusService : Service() {
 
         fun stop(ctx: Context) {
             ContextCompat.startForegroundService(ctx, Intent(ctx, FocusService::class.java).setAction(ACTION_STOP))
+        }
+
+        fun cancel(ctx: Context) {
+            ContextCompat.startForegroundService(ctx, Intent(ctx, FocusService::class.java).setAction(ACTION_CANCEL))
         }
     }
 }
