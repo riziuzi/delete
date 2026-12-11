@@ -20,6 +20,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -144,7 +148,12 @@ fun TagsSheet(visible: Boolean, chosen: String?, onChoose: (String?) -> Unit, on
             added = false
         }
     }
-    val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.68f).dp
+    // 68% of the screen; while the keyboard is up the sheet grows upward by the keyboard's height (up to just
+    // under the status bar), so the list and the Add button stay in view above the keyboard.
+    val screen = LocalConfiguration.current.screenHeightDp.dp
+    val keyboard = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val maxHeight = (screen * 0.68f + keyboard).coerceAtMost(screen - statusTop - 32.dp)
 
     // Back steps one layer at a time (Ch 18.5 step 11): an open editor closes first, then the sheet.
     CalmSheet(
