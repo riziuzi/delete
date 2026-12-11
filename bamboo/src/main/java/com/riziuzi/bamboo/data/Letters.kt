@@ -11,6 +11,22 @@ object Letters {
     const val SESSION_COMPLETED = "session_completed"
     const val BLOCK_ENDED = "block_ended"
     const val BLOCK_CANCELLED = "block_cancelled"
+    const val WORLD_CREATED = "world_created"
+
+    /** The world's seed and first day, so the cloud (Phase 4) can draw the same mountain. */
+    fun worldCreated(w: WorldRow, now: Long) = OutboxRow(
+        clientEventId = w.worldId,
+        kind = WORLD_CREATED,
+        payloadJson = JSONObject()
+            .put("world_id", w.worldId)
+            .put("world_seed", w.worldSeed)
+            .put("first_day", w.firstDay)
+            .put("island_tier", w.islandTier)
+            .put("species_tier", w.speciesTier)
+            .put("created_at_utc", w.createdAtUtc)
+            .toString(),
+        createdAtUtc = now,
+    )
 
     /** Only sent if the block's "started" letter had already left the phone before the block was cancelled. */
     fun blockCancelled(blockId: String, now: Long) = OutboxRow(

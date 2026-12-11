@@ -53,7 +53,7 @@ import java.util.Locale
  * read it before, otherwise a moment later (a small note appears only if that takes longer than 0.4 s).
  */
 @Composable
-private fun Page(title: String, tag: String, loaded: Boolean, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+internal fun Page(title: String, tag: String, loaded: Boolean, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     Column(Modifier.fillMaxSize().background(Bamboo.Paper).statusBarsPadding().navigationBarsPadding().testTag(tag)) {
         // Top bar: the side-panel button at top-left (handbook Ch 18.7), then the page name.
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -80,7 +80,7 @@ private fun Page(title: String, tag: String, loaded: Boolean, content: androidx.
 }
 
 @Composable
-private fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Bamboo.Card).padding(18.dp),
         content = content,
@@ -88,7 +88,7 @@ private fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope
 }
 
 @Composable
-private fun Label(text: String) = Text(text, style = MaterialTheme.typography.labelMedium, color = Bamboo.InkSoft)
+internal fun Label(text: String) = Text(text, style = MaterialTheme.typography.labelMedium, color = Bamboo.InkSoft)
 
 private fun today() = LocalDate.now()
 
@@ -241,78 +241,6 @@ private fun WeekCard(blocks: List<BlockRow>, sessions: List<SessionRow>) {
                         color = if (i == days.lastIndex) Bamboo.Ink else Bamboo.InkSoft,
                     )
                 }
-            }
-        }
-    }
-}
-
-// ---------------- Mountain ----------------
-
-@Composable
-fun MountainScreen() {
-    val ctx = LocalContext.current
-    val dao = remember { BambooDb.get(ctx).dao() }
-    val from = remember { today().minusDays(6).toString() }
-    val blocksL = rememberLocal("blocksSince:$from") { dao.blocksSince(from) }
-    val blocks = blocksL?.value ?: emptyList()
-    val days = (6 downTo 0).map { today().minusDays(it.toLong()) }
-    val perDay = days.map { d -> blocks.filter { it.habitDay == d.toString() }.sumOf { it.completedSessions } }
-
-    Page("Terraced Mountain", "mountain", loaded = blocksL != null) {
-        item {
-            Card {
-                Label("TODAY'S PLOT")
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    if (perDay.last() == 0) "Your plot is waiting for its first plant."
-                    else "${perDay.last()} plant${if (perDay.last() == 1) "" else "s"} grew today.",
-                    style = MaterialTheme.typography.bodyLarge, color = Bamboo.Ink,
-                )
-                Spacer(Modifier.height(8.dp))
-                Box(
-                    Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(16.dp))
-                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Bamboo.Selected, Bamboo.Card))),
-                ) {
-                    Canvas(Modifier.fillMaxSize().testTag("today-plot")) {
-                        with(GroveArt) { plot(Offset(size.width / 2, size.height * 0.74f), size.width * 0.72f, perDay.last()) }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "Each finished 30-minute session plants one bamboo. The first one each day is the tall Mother Bamboo.",
-                    style = MaterialTheme.typography.bodyMedium, color = Bamboo.InkSoft,
-                )
-            }
-        }
-        item {
-            Card {
-                Label("THIS WEEK'S TERRACES")
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    days.forEachIndexed { i, d ->
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Canvas(Modifier.fillMaxWidth().height(64.dp)) {
-                                with(GroveArt) { plot(Offset(size.width / 2, size.height * 0.78f), size.width * 0.92f, perDay[i]) }
-                            }
-                            Text(
-                                d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.ENGLISH),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (i == days.lastIndex) Bamboo.Ink else Bamboo.InkSoft,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        item {
-            Card {
-                Label("COMING NEXT")
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "The spiral mountain, villagers, weather and the Chronicle are built in phase 2. Your plots from now on " +
-                        "will move onto the mountain when it arrives.",
-                    style = MaterialTheme.typography.bodyMedium, color = Bamboo.InkSoft,
-                )
             }
         }
     }

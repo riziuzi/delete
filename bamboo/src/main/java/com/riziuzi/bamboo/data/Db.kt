@@ -109,6 +109,35 @@ data class SessionRow(
     val syncState: String = SyncState.PENDING,
 )
 
+/**
+ * The student's world (handbook Ch 4, 6, 8): the seed that draws the same mountain every time, the day of its
+ * first plot, its tiers, and its save point ([checkpoint], the plots of days that can no longer change).
+ * One active world for now; co-op worlds (Ch 12) will add members later.
+ */
+@Entity(tableName = "world")
+data class WorldRow(
+    @PrimaryKey val worldId: String,
+    val worldSeed: Long,
+    /** ACTIVE, or DESTROYED once a new world replaces it (Ch 4). */
+    val status: String,
+    /** The habit day of plot 1. */
+    val firstDay: String,
+    val islandTier: Int,
+    val speciesTier: Int,
+    val checkpoint: String,
+    val checkpointAtUtc: Long,
+    val createdAtUtc: Long,
+)
+
+/** A finished session with its block's habit day: what a plot on the mountain is made from. */
+data class DaySession(
+    val habitDay: String,
+    val blockId: String,
+    val sessionIndex: Int,
+    val completedAtUtc: Long,
+    val cameraVerified: Boolean,
+)
+
 /** The block running right now (one row at most). */
 @Entity(tableName = "local_active_sessions")
 data class ActiveRow(
@@ -324,6 +353,55 @@ abstract class BambooDao {
         if (dropLetter(id, Letters.BLOCK_STARTED) == 0) enqueue(Letters.blockCancelled(id, now))
     }
 
+    // ---- the world (Terraced Mountain) ----
+    @Query("SELECT * FROM world WHERE status = 'ACTIVE' ORDER BY createdAtUtc DESC LIMIT 1")
+    abstract suspend fun activeWorld(): WorldRow?
+
+    @Query("SELECT * FROM world WHERE status = 'ACTIVE' ORDER BY createdAtUtc DESC LIMIT 1")
+    abstract fun activeWorldFlow(): Flow<WorldRow?>
+
+    @Upsert
+    abstract suspend fun putWorld(w: WorldRow)
+
+    @Query("UPDATE world SET status = 'DESTROYED' WHERE status = 'ACTIVE'")
+    abstract suspend fun retireWorlds()
+
+    @Query("SELECT MIN(habitDay) FROM schedule_blocks")
+    abstract suspend fun firstHabitDay(): String?
+
+    @Query(
+        "SELECT b.habitDay AS habitDay, s.blockId AS blockId, s.sessionIndex AS sessionIndex, " +
+            "s.completedAtUtc AS completedAtUtc, s.cameraVerified AS cameraVerified " +
+            "FROM focus_sessions s JOIN schedule_blocks b ON b.clientEventId = s.blockId " +
+            "WHERE b.habitDay >= :fromDay AND b.habitDay <= :toDay ORDER BY s.completedAtUtc"
+    )
+    abstract suspend fun daySessions(fromDay: String, toDay: String): List<DaySession>
+
+    @Query(
+        "SELECT b.habitDay AS habitDay, s.blockId AS blockId, s.sessionIndex AS sessionIndex, " +
+            "s.completedAtUtc AS completedAtUtc, s.cameraVerified AS cameraVerified " +
+            "FROM focus_sessions s JOIN schedule_blocks b ON b.clientEventId = s.blockId " +
+            "WHERE b.habitDay >= :fromDay ORDER BY s.completedAtUtc"
+    )
+    abstract fun daySessionsFlow(fromDay: String): Flow<List<DaySession>>
+
+    /** Puts [w] in place of the active world, in one step (tests, and later a bought new world). */
+    @Transaction
+    open suspend fun replaceWorld(w: WorldRow) {
+        retireWorlds()
+        putWorld(w)
+    }
+
+    @Query("DELETE FROM focus_sessions WHERE blockId = :blockId")
+    abstract suspend fun deleteSessions(blockId: String)
+
+    /** A new world and its outbox letter, together. */
+    @Transaction
+    open suspend fun createWorld(w: WorldRow, letter: OutboxRow) {
+        putWorld(w)
+        enqueue(letter)
+    }
+
     /** One write for a finished session: the session, its coins and both outbox letters, all or nothing. */
     @Transaction
     open suspend fun recordSession(s: SessionRow, coin: CoinRow?, block: BlockRow, letters: List<OutboxRow>): Boolean {
@@ -339,9 +417,9 @@ abstract class BambooDao {
 @Database(
     entities = [
         PlannedBlock::class, PlanItem::class, TagRow::class, BlockRow::class, SessionRow::class, ActiveRow::class,
-        AlarmRow::class, ClimateRow::class, CoinRow::class, OutboxRow::class,
+        AlarmRow::class, ClimateRow::class, CoinRow::class, OutboxRow::class, WorldRow::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class BambooDb : RoomDatabase() {
@@ -376,12 +454,24 @@ abstract class BambooDb : RoomDatabase() {
         }
     }
 
+    /** Build 17: the world (seed, first day, tiers and save point) for the Terraced Mountain. */
+    private object MIGRATION_4_5 : androidx.room.migration.Migration(4, 5) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `world` (`worldId` TEXT NOT NULL, `worldSeed` INTEGER NOT NULL, " +
+                    "`status` TEXT NOT NULL, `firstDay` TEXT NOT NULL, `islandTier` INTEGER NOT NULL, " +
+                    "`speciesTier` INTEGER NOT NULL, `checkpoint` TEXT NOT NULL, `checkpointAtUtc` INTEGER NOT NULL, " +
+                    "`createdAtUtc` INTEGER NOT NULL, PRIMARY KEY(`worldId`))",
+            )
+        }
+    }
+
     companion object {
         @Volatile private var instance: BambooDb? = null
 
         fun get(ctx: Context): BambooDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, BambooDb::class.java, "bamboo.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build().also { instance = it }
         }
     }

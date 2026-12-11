@@ -112,11 +112,18 @@ object GroveArt {
         }
     }
 
-    private fun DrawScope.culm(base: Offset, height: Float, width: Float, sway: Float, leaves: Int) {
+    private fun DrawScope.culm(
+        base: Offset,
+        height: Float,
+        width: Float,
+        sway: Float,
+        leaves: Int,
+        tone: PlantTone = PlantTone.of(com.riziuzi.bamboo.world.WorldRules.EMERALD),
+    ) {
         rotate(sway, pivot = base) {
             val left = base.x - width / 2
             drawRoundRect(
-                brush = Brush.horizontalGradient(listOf(Bamboo.Culm, Bamboo.TurfDark, Bamboo.Culm), startX = left, endX = left + width),
+                brush = Brush.horizontalGradient(listOf(tone.culm, tone.shade, tone.culm), startX = left, endX = left + width),
                 topLeft = Offset(left, base.y - height),
                 size = Size(width, height),
                 cornerRadius = CornerRadius(width / 2, width / 2),
@@ -124,7 +131,7 @@ object GroveArt {
             val nodes = max(2, (height / (width * 4.2f)).toInt())
             for (n in 1 until nodes) {
                 val y = base.y - height * n / nodes
-                drawLine(Bamboo.CulmNode, Offset(left, y), Offset(left + width, y), strokeWidth = width * 0.16f)
+                drawLine(tone.node, Offset(left, y), Offset(left + width, y), strokeWidth = width * 0.16f)
             }
             for (l in 0 until leaves) {
                 val y = base.y - height * (0.55f + 0.4f * l / max(1, leaves))
@@ -137,23 +144,46 @@ object GroveArt {
                     quadraticTo((stem.x + tip.x) / 2, stem.y + width * 0.3f, stem.x, stem.y)
                     close()
                 }
-                drawPath(leaf, Bamboo.Leaf)
+                drawPath(leaf, tone.leaf)
             }
         }
     }
 
-    /** A small terraced plot (Mountain tab): one terrace with one plant per session that day. */
-    fun DrawScope.plot(center: Offset, w: Float, sessions: Int) {
+    /**
+     * One day's terraced plot, close up (Terraced Mountain): the Mother Bamboo in the middle and the day's baby
+     * shoots around it, each in its own variety's colours. An empty plot is bare soil.
+     */
+    fun DrawScope.plot(center: Offset, w: Float, plants: List<com.riziuzi.bamboo.world.Plant>) {
         val h = w * 0.28f
         drawRoundRect(Bamboo.SoilDark, Offset(center.x - w / 2, center.y), Size(w, h * 0.55f), CornerRadius(h * 0.2f))
         drawRoundRect(Bamboo.Soil, Offset(center.x - w / 2, center.y - h * 0.08f), Size(w, h * 0.45f), CornerRadius(h * 0.2f))
-        drawRoundRect(Bamboo.Turf, Offset(center.x - w / 2, center.y - h * 0.18f), Size(w, h * 0.22f), CornerRadius(h * 0.12f))
-        if (sessions <= 0) return
-        val n = min(sessions, 12)
-        for (i in 0 until n) {
-            val x = center.x - w * 0.42f + w * 0.84f * (i + 0.5f) / n
-            val tall = if (i == 0) w * 0.42f else w * (0.16f + 0.05f * (i % 3))
-            culm(Offset(x, center.y - h * 0.1f), tall, w * (if (i == 0) 0.045f else 0.03f), 0f, leaves = if (i == 0) 3 else 1)
+        drawRoundRect(if (plants.isEmpty()) Bamboo.Soil else Bamboo.Turf, Offset(center.x - w / 2, center.y - h * 0.18f), Size(w, h * 0.22f), CornerRadius(h * 0.12f))
+        if (plants.isEmpty()) return
+        val shown = plants.take(12)
+        val mother = shown.firstOrNull { it.mother }
+        val shoots = shown.filter { !it.mother }
+        // Shoots stand left and right of the mother, alternating outwards.
+        shoots.forEachIndexed { i, p ->
+            val side = if (i % 2 == 0) -1f else 1f
+            val step = (i / 2 + 1)
+            val x = center.x + side * w * (0.06f + 0.07f * step).coerceAtMost(0.44f)
+            val tall = w * (0.16f + 0.04f * (i % 3))
+            culm(Offset(x, center.y - h * 0.1f), tall, w * 0.03f, 0f, leaves = 1 + i % 2, tone = PlantTone.of(p.variety))
         }
+        if (mother != null) culm(Offset(center.x, center.y - h * 0.1f), w * 0.46f, w * 0.045f, 0f, leaves = 3, tone = PlantTone.of(mother.variety))
+    }
+}
+
+/** The colours of a bamboo variety (WorldRules: emerald, moso, jade, golden). */
+data class PlantTone(val culm: Color, val shade: Color, val node: Color, val leaf: Color) {
+    companion object {
+        private val tones = listOf(
+            PlantTone(Bamboo.Culm, Bamboo.TurfDark, Bamboo.CulmNode, Bamboo.Leaf),
+            PlantTone(Color(0xFF93B04C), Color(0xFF7C9A3C), Color(0xFF5F7A2A), Color(0xFFC6DD7E)),
+            PlantTone(Color(0xFF3F9A7E), Color(0xFF2F8068), Color(0xFF22604E), Color(0xFF7FCDB0)),
+            PlantTone(Color(0xFFD9AC3E), Color(0xFFC0912C), Color(0xFF94691C), Color(0xFFF2D277)),
+        )
+
+        fun of(variety: Int): PlantTone = tones[variety.coerceIn(0, tones.lastIndex)]
     }
 }

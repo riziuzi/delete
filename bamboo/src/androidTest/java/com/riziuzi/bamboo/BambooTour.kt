@@ -6,8 +6,10 @@ import android.os.Build
 import android.view.KeyEvent
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasTestTag
@@ -37,7 +39,17 @@ import com.riziuzi.bamboo.focus.Heard
 import com.riziuzi.bamboo.sleep.SleepEngine
 import com.riziuzi.bamboo.sleep.SleepService
 import com.riziuzi.bamboo.sleep.SleepTiming
+import com.riziuzi.bamboo.data.SessionRow
+import com.riziuzi.bamboo.data.WorldRow
 import com.riziuzi.bamboo.ui.MainActivity
+import com.riziuzi.bamboo.ui.MountainGeometry
+import com.riziuzi.bamboo.world.Checkpoint
+import com.riziuzi.bamboo.world.WorldEngine
+import com.riziuzi.bamboo.world.WorldRules
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlinx.coroutines.withTimeout
 import com.riziuzi.bamboo.voice.FakeVoice
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -202,6 +214,11 @@ class BambooTour {
         SleepTiming.windDownMsOverride = null
         rule.mainClock.autoAdvance = true
         runBlocking {
+            for (d in 0..6) {
+                dao.deleteSessions("test-week-$d")
+                dao.deleteBlock("test-week-$d")
+            }
+            if (dao.activeWorld()?.worldId == "test-world") dao.retireWorlds()
             dao.runningBlockOf("FOCUS")?.let { FocusEngine.end(ctx, it.clientEventId, EndReason.APP_STOPPED) }
             SleepEngine.end(ctx, EndReason.STOPPED_BY_STUDENT)
         }
@@ -489,6 +506,96 @@ class BambooTour {
         settle()
         assertSameColors("running grove after reopening", focus, groveColors())
         tag("countdown").assertExists()
+    }
+
+    /**
+     * Build 17 (handbook Ch 4 and 8): a test week fills seven plots on a mountain made from a fixed seed; the save
+     * point gives the same mountain as reading every session again; tapping a plot opens its day; and the
+     * mountain opens again at once.
+     */
+    @Test
+    fun mountainComesFromTheSeedAndItsSavePoint() {
+        closeResultIfOpen()
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val seed = 1234567L
+        // Sessions per day for the last seven days; the fourth day is skipped (a bare plot).
+        val perDay = listOf(1, 2, 3, 0, 2, 3, 1)
+        runBlocking {
+            dao.replaceWorld(
+                WorldRow(
+                    worldId = "test-world", worldSeed = seed, status = "ACTIVE", firstDay = today.minusDays(6).toString(),
+                    islandTier = 1, speciesTier = 1, checkpoint = Checkpoint.encode(Checkpoint.EMPTY),
+                    checkpointAtUtc = 0L, createdAtUtc = System.currentTimeMillis(),
+                ),
+            )
+            perDay.forEachIndexed { d, n ->
+                if (n == 0) return@forEachIndexed
+                val day = today.minusDays(6L - d)
+                val start = day.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
+                val id = "test-week-$d"
+                dao.insertBlock(
+                    BlockRow(
+                        clientEventId = id, queueId = null, blockType = "FOCUS", habitDay = day.toString(), slotBucket = "MORNING",
+                        plannedMinutes = n * 30, targetSessions = n, completedSessions = n, status = BlockStatus.COMPLETED.name,
+                        endReason = EndReason.ALL_SESSIONS_DONE.name, startedAtUtc = start, endedAtUtc = start + n * 1_800_000L,
+                        timezone = zone.id, sessionMs = 1_800_000L, schemaVersion = 1, ruleVersion = 1,
+                    ),
+                )
+                for (k in 0 until n) {
+                    dao.insertSession(
+                        SessionRow(
+                            blockId = id, sessionIndex = k, subjectTag = null, heardText = null, cameraVerified = d == 5 && k == 0,
+                            responseLatencyMs = null, coinsAwarded = 0, completedAtUtc = start + (k + 1) * 1_800_000L,
+                            schemaVersion = 1, ruleVersion = 1,
+                        ),
+                    )
+                }
+            }
+        }
+        val world = runBlocking { withTimeout(20_000) { WorldEngine.flow(ctx).first { it.worldId == "test-world" && it.plots.size == 7 } } }
+        assertEquals(perDay, world.plots.map { it.plants.size })
+        assertEquals(6, world.today)
+        assertTrue(world.plots.all { it.plants.isEmpty() || (it.plants.first().mother && it.plants.drop(1).none { p -> p.mother }) })
+        assertEquals(WorldRules.GOLDEN, world.plots[5].plants.first().variety) // camera-verified grows golden
+
+        // Settled days (up to two days ago) are in the save point now.
+        val row = runBlocking { dao.activeWorld()!! }
+        val saved = Checkpoint.decode(row.checkpoint)
+        assertEquals(today.minusDays(2).toString(), saved.throughDay)
+        assertEquals(setOf(0, 1, 2, 4), saved.plots.keys)
+        // The save point gives the same mountain as reading every session again; the same seed, the same mountain.
+        val fromLog = runBlocking { WorldEngine.build(row, Checkpoint.EMPTY, dao.daySessions(row.firstDay, today.toString()), today) }
+        assertEquals(world, fromLog)
+        assertEquals(world, runBlocking { withTimeout(20_000) { WorldEngine.flow(ctx).first { it.worldId == "test-world" } } })
+
+        // The Terraced Mountain: tap a plot from earlier this week and its day opens below.
+        tag("menu").performClick()
+        tag("nav-mountain").performClick()
+        pumpUntil("the mountain", 10_000) { has("mountain-canvas") }
+        val node = rule.onNodeWithTag("mountain-canvas").fetchSemanticsNode()
+        val g = MountainGeometry(node.size.width.toFloat(), node.size.height.toFloat())
+        val spots = WorldRules.layout(seed, world.capacity)
+        val pick = (0..5).first { !g.hidden(spots[it]) }
+        rule.onNodeWithTag("mountain-canvas").performTouchInput { click(g.point(spots[pick])) }
+        val label = LocalDate.parse(world.plots[pick].day).format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)).uppercase(Locale.ENGLISH)
+        pumpUntil("plot ${pick + 1} to open ($label)", 5_000) { rule.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+        shot("m1-mountain-plot-${pick + 1}")
+        tag("menu").performClick()
+        pumpUntil("the mountain line in the side panel", 5_000) { has("nav-mountain-sub") }
+        shot("m2-side-panel")
+
+        // Back to the grove, then the mountain again: it is there from the first frames (no waiting).
+        tag("nav-grove").performClick()
+        rule.waitForIdle()
+        tag("menu").performClick()
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        tag("nav-mountain").performClick()
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        assertTrue("the mountain should be there at once", has("mountain-canvas"))
+        settle()
     }
 
     @Test

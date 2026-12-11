@@ -243,8 +243,14 @@ fun BambooRoot() {
                         Text("Study · sleep · grow", style = MaterialTheme.typography.bodyMedium, color = Drawer.IconTone)
                     }
                 }
+                // Under Terraced Mountain: its tier and plots, read from the phone (Ch 18.7 step 42).
+                val world = rememberLocal("world") { com.riziuzi.bamboo.world.WorldEngine.flow(ctx) }?.value
+                val mountainSub = world?.let { "Tier ${it.islandTier} · ${it.planted} plot${if (it.planted == 1) "" else "s"}" }
                 Tab.entries.forEach { t ->
-                    PanelRow(t.label, t.icon, selected = t == tab, tag = "nav-${t.name.lowercase()}") {
+                    PanelRow(
+                        t.label, t.icon, selected = t == tab, tag = "nav-${t.name.lowercase()}",
+                        sub = if (t == Tab.MOUNTAIN) mountainSub else null,
+                    ) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         tab = t
                         close()
@@ -286,7 +292,7 @@ private fun ReviewGateOverlay(visible: Boolean, onClose: () -> Unit) {
 }
 
 @Composable
-private fun PanelRow(label: String, icon: ImageVector, selected: Boolean, tag: String, onClick: () -> Unit) {
+private fun PanelRow(label: String, icon: ImageVector, selected: Boolean, tag: String, sub: String? = null, onClick: () -> Unit) {
     Row(
         Modifier.padding(horizontal = 12.dp, vertical = 2.dp).fillMaxWidth().heightIn(min = 48.dp)
             .clip(RoundedCornerShape(12.dp))
@@ -298,11 +304,10 @@ private fun PanelRow(label: String, icon: ImageVector, selected: Boolean, tag: S
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Icon(icon, contentDescription = null, tint = if (selected) Drawer.ActiveText else Drawer.IconTone, modifier = Modifier.size(22.dp))
-        Text(
-            label, fontSize = 14.5.sp, fontWeight = FontWeight.Medium,
-            color = if (selected) Drawer.ActiveText else Drawer.Text,
-            modifier = Modifier.padding(vertical = 12.dp),
-        )
+        Column(Modifier.padding(vertical = if (sub == null) 12.dp else 8.dp)) {
+            Text(label, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = if (selected) Drawer.ActiveText else Drawer.Text)
+            if (sub != null) Text(sub, fontSize = 12.sp, color = Drawer.Footer, modifier = Modifier.testTag("$tag-sub"))
+        }
     }
 }
 
