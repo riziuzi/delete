@@ -18,6 +18,9 @@ import com.riziuzi.bamboo.data.Letters
 import com.riziuzi.bamboo.focus.FocusEngine
 import com.riziuzi.bamboo.focus.FocusTiming
 import com.riziuzi.bamboo.focus.Heard
+import com.riziuzi.bamboo.sleep.SleepEngine
+import com.riziuzi.bamboo.sleep.SleepService
+import com.riziuzi.bamboo.sleep.SleepTiming
 import com.riziuzi.bamboo.ui.MainActivity
 import com.riziuzi.bamboo.voice.FakeVoice
 import kotlinx.coroutines.flow.first
@@ -42,9 +45,9 @@ class BambooTour {
 
     @get:Rule
     val permissions: GrantPermissionRule = if (Build.VERSION.SDK_INT >= 33) {
-        GrantPermissionRule.grant(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+        GrantPermissionRule.grant(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA, Manifest.permission.POST_NOTIFICATIONS)
     } else {
-        GrantPermissionRule.grant(Manifest.permission.RECORD_AUDIO)
+        GrantPermissionRule.grant(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
     }
 
     @get:Rule
@@ -80,7 +83,11 @@ class BambooTour {
         FakeVoice.script = null
         FocusTiming.sessionMsOverride = null
         FocusTiming.listenMsOverride = null
-        runBlocking { dao.runningBlock()?.let { FocusEngine.end(ctx, it.clientEventId, EndReason.APP_STOPPED) } }
+        SleepTiming.windDownMsOverride = null
+        runBlocking {
+            dao.runningBlockOf("FOCUS")?.let { FocusEngine.end(ctx, it.clientEventId, EndReason.APP_STOPPED) }
+            SleepEngine.end(ctx, EndReason.STOPPED_BY_STUDENT)
+        }
     }
 
     @Test
@@ -133,6 +140,48 @@ class BambooTour {
         shot("09-mountain")
         tag("tab-world").performClick()
         shot("10-world")
+
+        // Sleep: choose a night, wind down, lie face-down, then the push-up gate at the wake-up time.
+        SleepTiming.windDownMsOverride = 4_000
+        tag("tab-grove").performClick()
+        tag("seg-sleep").performClick()
+        shot("11-sleep-idle")
+        tag("sleep-pill").performClick()
+        shot("12-sleep-sheet")
+        tag("sleep-start").performClick()
+        waitFor("the sleep block to start") { SleepEngine.state(ctx) != null }
+        shot("13-sleep-wind-down")
+        Thread.sleep(4_500)
+        shot("14-sleep-face-down")
+        SleepService.wake(ctx)
+        waitFor("the alarm to ring") { SleepEngine.state(ctx)?.ringing == true }
+        shot("15-pushup-gate", 2_500)
+        SleepService.firstRep(ctx)
+        SleepService.done(ctx)
+        waitFor("the sleep block to end") { latest()?.let { it.blockType == "SLEEP_WAKE" && it.status != BlockStatus.IN_PROGRESS.name } == true }
+        val slept = latest()!!
+        assertEquals(BlockStatus.COMPLETED.name, slept.status)
+        assertEquals(EndReason.PUSHUPS_DONE.name, slept.endReason)
+        shot("16-sleep-result", 2_500)
+    }
+
+    @Test
+    fun sleepCountsPickUpsOnlyAfterWindDownAndBeforeTheAlarm() = runBlocking {
+        SleepTiming.windDownMsOverride = 60_000
+        SleepEngine.start(ctx, System.currentTimeMillis() + 3_600_000, nap = false)
+        assertNull(SleepEngine.breach(ctx)) // still winding down
+        SleepEngine.end(ctx, EndReason.STOPPED_BY_STUDENT)
+
+        SleepTiming.windDownMsOverride = 0
+        val id = SleepEngine.start(ctx, System.currentTimeMillis() + 3_600_000, nap = true)
+        assertEquals(1, SleepEngine.breach(ctx))
+        SleepEngine.markRinging(ctx)
+        assertNull(SleepEngine.breach(ctx)) // not while the alarm rings
+        val done = SleepEngine.complete(ctx)!!
+        assertEquals(id, done.clientEventId)
+        assertEquals(BlockStatus.COMPLETED.name, done.status)
+        assertEquals(1, done.lockBreachCount)
+        assertNull(SleepEngine.state(ctx))
     }
 
     @Test

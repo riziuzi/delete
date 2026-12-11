@@ -81,6 +81,15 @@ object Notifications {
     }
 
     fun resultText(block: BlockRow): Pair<String, String> {
+        if (block.blockType == "SLEEP_WAKE") {
+            val breaches = block.lockBreachCount
+            val picked = if (breaches == 0) "The phone stayed down all night." else "The phone was picked up $breaches time${if (breaches == 1) "" else "s"}."
+            return when (block.endReason) {
+                "PUSHUPS_DONE" -> "Good morning" to "Up ${delayText(block.wakeDelaySeconds ?: 0)} after the alarm. $picked"
+                "ALARM_TIMEOUT" -> "The alarm went unanswered" to "It rang for ${Rules.RING_LIMIT_MINUTES} minutes without the push-ups."
+                else -> "Sleep ended early" to "The wake-up alarm was cancelled. $picked"
+            }
+        }
         val done = block.completedSessions
         val target = block.targetSessions
         val coins = done * Rules.COINS_PER_SESSION
@@ -96,6 +105,12 @@ object Notifications {
             else -> "Well done. +$coins coins."
         }
         return title to text
+    }
+
+    fun delayText(seconds: Int): String = when {
+        seconds < 60 -> "$seconds s"
+        seconds < 3600 -> "${seconds / 60} min ${seconds % 60} s"
+        else -> "${seconds / 3600} h ${(seconds % 3600) / 60} min"
     }
 
     fun showResult(ctx: Context, block: BlockRow) {

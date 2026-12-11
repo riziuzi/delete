@@ -54,7 +54,7 @@ class FocusService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!goForeground()) {
             scope.launch {
-                BambooDb.get(this@FocusService).dao().runningBlock()?.let {
+                BambooDb.get(this@FocusService).dao().runningBlockOf("FOCUS")?.let {
                     FocusEngine.end(this@FocusService, it.clientEventId, EndReason.APP_STOPPED)
                 }
                 stopSelf()
@@ -72,7 +72,7 @@ class FocusService : Service() {
             ACTION_STOP -> scope.launch {
                 checkIn?.cancel()
                 voice?.destroy()
-                val block = BambooDb.get(this@FocusService).dao().runningBlock()
+                val block = BambooDb.get(this@FocusService).dao().runningBlockOf("FOCUS")
                 val ended = block?.let { FocusEngine.end(this@FocusService, it.clientEventId, EndReason.STOPPED_BY_STUDENT) }
                 if (ended != null) Notifications.showResult(this@FocusService, ended)
                 finishService()
@@ -98,7 +98,7 @@ class FocusService : Service() {
 
     private suspend fun refresh(listening: Boolean = false) {
         val dao = BambooDb.get(this).dao()
-        val block = dao.runningBlock() ?: return
+        val block = dao.runningBlockOf("FOCUS") ?: return
         Notifications.update(this, Notifications.focus(this, block, dao.active(), listening))
     }
 

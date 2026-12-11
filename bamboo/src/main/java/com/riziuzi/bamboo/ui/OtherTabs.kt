@@ -78,7 +78,12 @@ private fun hm(minutes: Int): String = when {
     else -> "${minutes / 60} h ${minutes % 60} min"
 }
 
-private fun statusWord(b: BlockRow) = when (b.status) {
+private fun statusWord(b: BlockRow) = if (b.blockType == "SLEEP_WAKE") when (b.endReason) {
+    "PUSHUPS_DONE" -> "Sleep · woke with push-ups"
+    "ALARM_TIMEOUT" -> "Sleep · alarm unanswered"
+    null -> "Sleep · running"
+    else -> "Sleep · ended early"
+} else when (b.status) {
     BlockStatus.COMPLETED.name -> "Complete"
     BlockStatus.PARTIAL.name -> "Stopped early"
     BlockStatus.MISSED.name -> "No session done"
@@ -177,7 +182,7 @@ private fun BlockLine(b: BlockRow, sessions: List<SessionRow>) {
             )
         }
         Text(
-            "${b.completedSessions}/${b.targetSessions}",
+            if (b.blockType == "SLEEP_WAKE") (b.wakeDelaySeconds?.let { "+${it / 60} min" } ?: "—") else "${b.completedSessions}/${b.targetSessions}",
             style = TabularDigits.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium),
             color = if (b.status == BlockStatus.COMPLETED.name) Bamboo.Emerald else Bamboo.InkSoft,
         )

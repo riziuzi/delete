@@ -37,6 +37,13 @@ object GroveArt {
         }
     }
 
+    /** A soft crescent moon for sleep blocks. */
+    fun DrawScope.moon(center: Offset, r: Float, sky: Color) {
+        drawCircle(Bamboo.Moon.copy(alpha = 0.18f), r * 2.2f, center)
+        drawCircle(Bamboo.Moon, r, center)
+        drawCircle(sky, r * 0.86f, Offset(center.x + r * 0.42f, center.y - r * 0.22f))
+    }
+
     /** The soft glow on the ground under the sprout while focusing. */
     fun DrawScope.spotlight(center: Offset, radius: Float, alpha: Float) {
         drawOval(

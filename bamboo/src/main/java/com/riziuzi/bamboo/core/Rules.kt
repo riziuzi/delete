@@ -15,7 +15,7 @@ enum class BlockStatus { IN_PROGRESS, COMPLETED, PARTIAL, MISSED }
 enum class SlotBucket { MORNING, AFTERNOON, EVENING, NIGHT }
 
 /** Why a block ended. */
-enum class EndReason { ALL_SESSIONS_DONE, NO_VOICE_REPLY, STOPPED_BY_STUDENT, APP_STOPPED }
+enum class EndReason { ALL_SESSIONS_DONE, NO_VOICE_REPLY, STOPPED_BY_STUDENT, APP_STOPPED, PUSHUPS_DONE, ALARM_TIMEOUT }
 
 /**
  * Every game rule in one place, so the cloud can later run exactly the same rules (one judge).
@@ -34,6 +34,15 @@ object Rules {
 
     /** Coins for one completed 30-minute session (rule version 1). */
     const val COINS_PER_SESSION = 10
+
+    /** Sleep-wake: quiet time before the face-down lock starts (Ch 2). */
+    const val WIND_DOWN_MINUTES = 5
+
+    /** Push-ups that stop the wake-up alarm (Ch 2). */
+    const val WAKE_PUSHUPS = 10
+
+    /** Safety stop: an alarm nobody answers stops ringing after this long. */
+    const val RING_LIMIT_MINUTES = 20
 
     /** How long the app listens for the spoken subject after asking. */
     const val LISTEN_MS = 25_000L

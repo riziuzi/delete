@@ -156,6 +156,9 @@ abstract class BambooDao {
     @Query("SELECT * FROM schedule_blocks WHERE status = 'IN_PROGRESS' ORDER BY startedAtUtc DESC LIMIT 1")
     abstract suspend fun runningBlock(): BlockRow?
 
+    @Query("SELECT * FROM schedule_blocks WHERE status = 'IN_PROGRESS' AND blockType = :type ORDER BY startedAtUtc DESC LIMIT 1")
+    abstract suspend fun runningBlockOf(type: String): BlockRow?
+
     @Query("SELECT * FROM schedule_blocks WHERE habitDay = :day ORDER BY startedAtUtc")
     abstract fun blocksOn(day: String): Flow<List<BlockRow>>
 

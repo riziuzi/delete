@@ -102,15 +102,20 @@ fun TimerSheet(initial: Int, onDismiss: () -> Unit, onStart: (Int) -> Unit) {
 /** A horizontal ruler with a tick every 30 minutes; drag or tap to pick, with a light haptic at each step. */
 @Composable
 fun LengthRuler(value: Int, onChange: (Int) -> Unit) {
+    val steps = (Rules.MIN_FOCUS_MINUTES..Rules.MAX_FOCUS_MINUTES step Rules.SESSION_MINUTES).toList()
+    StepRuler(steps, Rules.snapMinutes(value), { lengthLabel(it).replace(" min", "m").replace(" h", "h") }, onChange)
+}
+
+/** A horizontal ruler over [steps]; the value under the centre line is chosen. Drag or tap, with a haptic tick. */
+@Composable
+fun StepRuler(steps: List<Int>, value: Int, label: (Int) -> String, onChange: (Int) -> Unit, minorTicks: Int = 2) {
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val stepPx = with(density) { 64.dp.toPx() }
-    val steps = (Rules.MIN_FOCUS_MINUTES..Rules.MAX_FOCUS_MINUTES step Rules.SESSION_MINUTES).toList()
-    val indexOf = { m: Int -> steps.indexOf(Rules.snapMinutes(m)).coerceAtLeast(0) }
-    // offset = how far the ruler is shifted left; the value under the centre line is chosen.
-    val offset = remember { Animatable(indexOf(value) * stepPx) }
-    LaunchedEffect(value) {
+    val indexOf = { m: Int -> steps.indexOf(m).let { if (it >= 0) it else steps.indexOfFirst { s -> s >= m }.coerceAtLeast(0) } }
+    val offset = remember(steps.first(), steps.size) { Animatable(indexOf(value) * stepPx) }
+    LaunchedEffect(value, steps.first()) {
         val target = indexOf(value) * stepPx
         if (!offset.isRunning && kotlin.math.abs(offset.value - target) > 1f) offset.snapTo(target)
     }
@@ -122,7 +127,7 @@ fun LengthRuler(value: Int, onChange: (Int) -> Unit) {
     Box(Modifier.fillMaxWidth().height(72.dp).testTag("length-ruler"), contentAlignment = Alignment.Center) {
         Canvas(
             Modifier.fillMaxWidth().height(72.dp)
-                .pointerInput(Unit) {
+                .pointerInput(steps.first(), steps.size) {
                     detectHorizontalDragGestures(
                         onDragEnd = {
                             val i = (offset.value / stepPx).roundToInt()
@@ -138,7 +143,7 @@ fun LengthRuler(value: Int, onChange: (Int) -> Unit) {
                         }
                     }
                 }
-                .pointerInput(Unit) {
+                .pointerInput(steps.first(), steps.size) {
                     detectTapGestures { pos ->
                         val i = ((offset.value + pos.x - size.width / 2f) / stepPx).roundToInt().coerceIn(0, steps.lastIndex)
                         scope.launch { offset.animateTo(i * stepPx, Motion.noBounce()) }
@@ -150,7 +155,7 @@ fun LengthRuler(value: Int, onChange: (Int) -> Unit) {
             val paint = android.graphics.Paint().apply {
                 isAntiAlias = true
                 textAlign = android.graphics.Paint.Align.CENTER
-                textSize = with(density) { 12.sp.toPx() }
+                textSize = 12.sp.toPx()
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             }
             steps.forEachIndexed { i, m ->
@@ -161,17 +166,16 @@ fun LengthRuler(value: Int, onChange: (Int) -> Unit) {
                     color = if (near) Bamboo.Emerald else Bamboo.Track,
                     start = Offset(x, size.height * 0.18f),
                     end = Offset(x, size.height * 0.52f),
-                    strokeWidth = with(density) { (if (near) 3.dp else 2.dp).toPx() },
+                    strokeWidth = (if (near) 3.dp else 2.dp).toPx(),
                 )
-                // small ticks every 10 minutes between steps
-                for (k in 1..2) {
-                    val xm = x + stepPx * k / 3f
-                    if (i < steps.lastIndex) drawLine(Bamboo.Track, Offset(xm, size.height * 0.26f), Offset(xm, size.height * 0.44f), strokeWidth = with(density) { 1.dp.toPx() })
+                if (i < steps.lastIndex) for (k in 1..minorTicks) {
+                    val xm = x + stepPx * k / (minorTicks + 1f)
+                    drawLine(Bamboo.Track, Offset(xm, size.height * 0.26f), Offset(xm, size.height * 0.44f), strokeWidth = 1.dp.toPx())
                 }
                 paint.color = if (near) android.graphics.Color.parseColor("#1E2B26") else android.graphics.Color.parseColor("#8A9690")
-                drawIntoCanvas { it.nativeCanvas.drawText(lengthLabel(m).replace(" min", "m").replace(" h", "h"), x, size.height * 0.86f, paint) }
+                drawIntoCanvas { it.nativeCanvas.drawText(label(m), x, size.height * 0.86f, paint) }
             }
-            drawLine(Bamboo.Emerald.copy(alpha = 0.35f), Offset(mid, 0f), Offset(mid, size.height * 0.6f), strokeWidth = with(density) { 1.dp.toPx() })
+            drawLine(Bamboo.Emerald.copy(alpha = 0.35f), Offset(mid, 0f), Offset(mid, size.height * 0.6f), strokeWidth = 1.dp.toPx())
         }
     }
 }

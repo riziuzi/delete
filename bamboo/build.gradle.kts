@@ -91,6 +91,14 @@ dependencies {
     implementation("androidx.room:room-ktx:$room")
     ksp("androidx.room:room-compiler:$room")
 
+    // Camera push-up gate: the pose model runs on the phone (bundled, works offline).
+    val camerax = "1.4.1"
+    implementation("androidx.camera:camera-core:$camerax")
+    implementation("androidx.camera:camera-camera2:$camerax")
+    implementation("androidx.camera:camera-lifecycle:$camerax")
+    implementation("androidx.camera:camera-view:$camerax")
+    implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
+
     // On-device speech to text for the 30-minute check-ins (same engine set as Utho).
     implementation("com.google.mlkit:genai-speech-recognition:1.0.0-alpha2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")

@@ -73,6 +73,9 @@ import com.riziuzi.bamboo.data.SessionRow
 import com.riziuzi.bamboo.focus.FocusEngine
 import com.riziuzi.bamboo.focus.FocusService
 import com.riziuzi.bamboo.focus.Notifications
+import com.riziuzi.bamboo.sleep.SleepEngine
+import com.riziuzi.bamboo.sleep.SleepService
+import com.riziuzi.bamboo.core.BlockType
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -83,6 +86,14 @@ private fun neededPermissions(): Array<String> = buildList {
     add(Manifest.permission.RECORD_AUDIO)
     if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
 }.toTypedArray()
+
+private fun sleepPermissions(): Array<String> = buildList {
+    add(Manifest.permission.CAMERA)
+    if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+}.toTypedArray()
+
+private fun hasCamera(ctx: Context) =
+    ctx.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
 private fun hasMic(ctx: Context) =
     ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -115,15 +126,50 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit) {
     var minutes by remember { mutableIntStateOf(Rules.snapMinutes(prefs.getInt("minutes", 60))) }
     var dismissed by remember { mutableStateOf(prefs.getString("dismissedResult", null)) }
     var showSheet by remember { mutableStateOf(false) }
+    var showSleepSheet by remember { mutableStateOf(false) }
+    var mode by remember { mutableStateOf(prefs.getString("mode", BlockType.FOCUS.name) ?: BlockType.FOCUS.name) }
+    var plan by remember {
+        mutableStateOf(SleepPlan(prefs.getBoolean("nap", false), prefs.getInt("wakeMinute", 6 * 60 + 30), prefs.getInt("napMinutes", 30)))
+    }
+    var cameraDenied by remember { mutableStateOf(false) }
     var confirmStop by remember { mutableStateOf(false) }
     var micDenied by remember { mutableStateOf(false) }
     var pendingStart by remember { mutableStateOf<Int?>(null) }
 
     val running = latest?.status == BlockStatus.IN_PROGRESS.name
+    val sleeping = running && latest?.blockType == BlockType.SLEEP_WAKE.name
+    val night = sleeping || (!running && mode == BlockType.SLEEP_WAKE.name)
     LaunchedEffect(running) { onRunningChange(running) }
 
     // Put a running block back on track when the app opens (the phone may have stopped the service).
-    LaunchedEffect(Unit) { if (FocusEngine.recover(ctx) != null) FocusService.start(ctx) }
+    LaunchedEffect(Unit) {
+        if (FocusEngine.recover(ctx) != null) FocusService.start(ctx)
+        if (SleepEngine.recover(ctx) != null) SleepService.start(ctx)
+    }
+
+    fun beginSleep(p: SleepPlan) {
+        plan = p
+        prefs.edit().putBoolean("nap", p.nap).putInt("wakeMinute", p.wakeMinuteOfDay).putInt("napMinutes", p.napMinutes).apply()
+        scope.launch {
+            SleepEngine.start(ctx, p.wakeAt(System.currentTimeMillis()), p.nap)
+            SleepService.start(ctx)
+        }
+    }
+
+    var pendingSleep by remember { mutableStateOf<SleepPlan?>(null) }
+    val sleepPermissionsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
+        val p = pendingSleep
+        pendingSleep = null
+        if (hasCamera(ctx) && p != null) beginSleep(p) else if (p != null) cameraDenied = true
+    }
+
+    fun requestSleep(p: SleepPlan) {
+        showSleepSheet = false
+        if (hasCamera(ctx)) beginSleep(p) else {
+            pendingSleep = p
+            sleepPermissionsLauncher.launch(sleepPermissions())
+        }
+    }
 
     fun begin(m: Int) {
         minutes = m
@@ -158,9 +204,14 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit) {
     }
 
     // ----- look -----
-    val top by animateColorAsState(if (running) Bamboo.ActiveTop else Bamboo.IdleTop, tween(400), label = "top")
-    val bottom by animateColorAsState(if (running) Bamboo.ActiveBottom else Bamboo.IdleBottom, tween(400), label = "bottom")
-    val beamAlpha by animateFloatAsState(if (running) 1f else 0.35f, tween(400), label = "beams")
+    val top by animateColorAsState(
+        when { night -> Bamboo.NightTop; running -> Bamboo.ActiveTop; else -> Bamboo.IdleTop }, tween(400), label = "top",
+    )
+    val bottom by animateColorAsState(
+        when { night -> Bamboo.NightBottom; running -> Bamboo.ActiveBottom; else -> Bamboo.IdleBottom }, tween(400), label = "bottom",
+    )
+    val beamAlpha by animateFloatAsState(if (night) 0f else if (running) 0.7f else 0.35f, tween(400), label = "beams")
+    val moonAlpha by animateFloatAsState(if (night) 1f else 0f, tween(400), label = "moon")
     val bubbleAlpha by animateFloatAsState(if (running) 0f else 1f, tween(360), label = "bubble")
     val spot by animateFloatAsState(if (running) 0.55f else 0f, tween(400), label = "spot")
     val growScale by animateFloatAsState(if (running) 1.18f else 1f, Motion.noBounce(), label = "grow")
@@ -173,7 +224,16 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit) {
     Box(
         Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(top, bottom))).testTag("grove"),
     ) {
-        Canvas(Modifier.fillMaxSize()) { with(GroveArt) { beams(0.10f * beamAlpha * breath) } }
+        Canvas(Modifier.fillMaxSize()) {
+            with(GroveArt) {
+                beams(0.10f * beamAlpha * breath)
+                if (moonAlpha > 0.01f) {
+                    drawContext.canvas.save()
+                    moon(Offset(size.width * 0.8f, size.height * 0.17f), size.width * 0.06f * moonAlpha, top)
+                    drawContext.canvas.restore()
+                }
+            }
+        }
 
         Column(Modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             TopRow(coins = coins, faded = running)
@@ -197,7 +257,9 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit) {
 
             Spacer(Modifier.height(28.dp))
 
-            if (running) {
+            if (sleeping) {
+                SleepRunning(latest!!, now, onEnd = { confirmStop = true })
+            } else if (running) {
                 val b = latest!!
                 val a = active
                 val listening = a?.awaitingVoiceReply == true
@@ -232,30 +294,59 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit) {
                 }
                 Spacer(Modifier.height(24.dp))
             } else {
-                Text(
-                    clock(minutes * 60_000L),
-                    style = MaterialTheme.typography.displayLarge,
-                    color = Color.White,
-                    modifier = Modifier.testTag("planned-length"),
-                )
-                Text(
-                    sessionsLabel(minutes),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.75f),
-                )
-                Spacer(Modifier.height(20.dp))
-                Pill(
-                    text = lengthLabel(minutes),
-                    modifier = Modifier.testTag("length-pill"),
-                    onClick = { showSheet = true },
-                )
-                Spacer(Modifier.height(26.dp))
-                Box(
-                    Modifier.fillMaxWidth(0.6f).height(50.dp).clip(RoundedCornerShape(50))
-                        .background(Color.White).clickable { requestStart(minutes) }.testTag("start"),
-                    contentAlignment = Alignment.Center,
+                Segmented(
+                    listOf("Focus", "Sleep"),
+                    if (mode == BlockType.SLEEP_WAKE.name) 1 else 0,
+                    light = false,
                 ) {
-                    Text("Start focus", color = Bamboo.IdleBottom, style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp))
+                    mode = if (it == 1) BlockType.SLEEP_WAKE.name else BlockType.FOCUS.name
+                    prefs.edit().putString("mode", mode).apply()
+                }
+                Spacer(Modifier.height(18.dp))
+                if (mode == BlockType.SLEEP_WAKE.name) {
+                    val wakeAt = plan.wakeAt(System.currentTimeMillis())
+                    Text(
+                        clockTime(wakeAt),
+                        style = MaterialTheme.typography.displayLarge,
+                        color = Color.White,
+                        modifier = Modifier.testTag("wake-time"),
+                    )
+                    Text(
+                        if (plan.nap) "${lengthLabel(plan.napMinutes)} nap · wake with ${Rules.WAKE_PUSHUPS} push-ups"
+                        else "${untilLabel(System.currentTimeMillis(), wakeAt)} of sleep · wake with ${Rules.WAKE_PUSHUPS} push-ups",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.75f),
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Pill(
+                        text = if (plan.nap) "Nap · ${lengthLabel(plan.napMinutes)}" else "Night · wake ${clockTime(wakeAt)}",
+                        modifier = Modifier.testTag("sleep-pill"),
+                        onClick = { showSleepSheet = true },
+                    )
+                    Spacer(Modifier.height(26.dp))
+                    BigButton(if (plan.nap) "Start nap" else "Start sleep", Bamboo.NightBottom, Modifier.testTag("start-sleep")) {
+                        requestSleep(plan)
+                    }
+                } else {
+                    Text(
+                        clock(minutes * 60_000L),
+                        style = MaterialTheme.typography.displayLarge,
+                        color = Color.White,
+                        modifier = Modifier.testTag("planned-length"),
+                    )
+                    Text(
+                        sessionsLabel(minutes),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.75f),
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Pill(
+                        text = lengthLabel(minutes),
+                        modifier = Modifier.testTag("length-pill"),
+                        onClick = { showSheet = true },
+                    )
+                    Spacer(Modifier.height(26.dp))
+                    BigButton("Start focus", Bamboo.IdleBottom, Modifier.testTag("start")) { requestStart(minutes) }
                 }
                 Spacer(Modifier.weight(1f))
             }
@@ -277,7 +368,45 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit) {
     if (showSheet) {
         TimerSheet(minutes, onDismiss = { showSheet = false }, onStart = { requestStart(it) })
     }
-    if (confirmStop) {
+    if (showSleepSheet) {
+        SleepSheet(plan, onDismiss = { showSleepSheet = false }, onStart = { requestSleep(it) })
+    }
+    if (confirmStop && sleeping) {
+        AlertDialog(
+            onDismissRequest = { confirmStop = false },
+            title = { Text("End sleep now?") },
+            text = { Text("The wake-up alarm will be cancelled and this sleep block ends without the push-ups.") },
+            confirmButton = {
+                TextButton(onClick = { confirmStop = false; SleepService.stop(ctx) }, modifier = Modifier.testTag("confirm-end")) {
+                    Text("End sleep", color = Bamboo.Terracotta)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("Keep sleeping") } },
+        )
+    }
+    if (cameraDenied) {
+        AlertDialog(
+            onDismissRequest = { cameraDenied = false },
+            title = { Text("Bamboo needs the camera") },
+            text = {
+                Text(
+                    "The wake-up alarm stops after ${Rules.WAKE_PUSHUPS} push-ups, which the phone counts with the front camera. " +
+                        "Nothing is recorded or saved.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    cameraDenied = false
+                    ctx.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }) { Text("Open settings") }
+            },
+            dismissButton = { TextButton(onClick = { cameraDenied = false }) { Text("Not now") } },
+        )
+    }
+    if (confirmStop && !sleeping) {
         val b = latest
         AlertDialog(
             onDismissRequest = { confirmStop = false },
@@ -464,4 +593,71 @@ private fun ResultCard(block: BlockRow, sessions: List<SessionRow>, onDone: () -
             }
         }
     }
+}
+
+@Composable
+private fun BigButton(text: String, textColor: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.fillMaxWidth(0.6f).height(50.dp).clip(RoundedCornerShape(50)).background(Color.White).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = textColor, style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp))
+    }
+}
+
+/** The sleep block while it runs: wind-down countdown, then the wake time; pick-ups are shown gently. */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.SleepRunning(block: BlockRow, now: Long, onEnd: () -> Unit) {
+    val ctx = LocalContext.current
+    val s = SleepEngine.state(ctx)
+    if (s == null) {
+        Spacer(Modifier.weight(1f)); return
+    }
+    when {
+        s.ringing -> {
+            Text("Time to wake up", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+            Spacer(Modifier.height(16.dp))
+            BigButton("Do the push-ups", Bamboo.NightBottom, Modifier.testTag("open-gate")) {
+                ctx.startActivity(PushupGateActivity.intent(ctx).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+        s.windingDown(now) -> {
+            Text(
+                clock(s.windDownEndsAtUtc - now),
+                style = TabularDigits.copy(fontSize = 38.sp, fontWeight = FontWeight.Light),
+                color = Color.White,
+                modifier = Modifier.testTag("wind-down"),
+            )
+            Text("to wind down, then put the phone face-down", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f))
+        }
+        else -> {
+            Text(
+                clockTime(s.wakeAtUtc),
+                style = TabularDigits.copy(fontSize = 38.sp, fontWeight = FontWeight.Light),
+                color = Color.White,
+                modifier = Modifier.testTag("sleep-wake-at"),
+            )
+            Text("Phone face-down until then", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f))
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+    Text(
+        (if (s.nap) "Nap" else "Sleep") + " · wake with ${Rules.WAKE_PUSHUPS} push-ups",
+        style = MaterialTheme.typography.labelLarge,
+        color = Color.White.copy(alpha = 0.85f),
+    )
+    if (block.lockBreachCount > 0) {
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Phone picked up ${block.lockBreachCount} time${if (block.lockBreachCount == 1) "" else "s"}",
+            style = MaterialTheme.typography.labelMedium,
+            color = Bamboo.Moon,
+            modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 6.dp),
+        )
+    }
+    Spacer(Modifier.weight(1f))
+    TextButton(onClick = onEnd, modifier = Modifier.testTag("end-block")) {
+        Text("End sleep", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelLarge)
+    }
+    Spacer(Modifier.height(24.dp))
 }

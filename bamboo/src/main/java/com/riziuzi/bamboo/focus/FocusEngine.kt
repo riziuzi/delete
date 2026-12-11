@@ -47,7 +47,7 @@ object FocusEngine {
     /** Starts a focus block of [minutes] now. Returns the block id (or the one already running). */
     suspend fun start(ctx: Context, minutes: Int): String {
         val dao = BambooDb.get(ctx).dao()
-        dao.runningBlock()?.let { return it.clientEventId }
+        dao.runningBlockOf(BlockType.FOCUS.name)?.let { return it.clientEventId }
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
         val sessionMs = FocusTiming.sessionMs(ctx)
@@ -178,7 +178,7 @@ object FocusEngine {
      */
     suspend fun recover(ctx: Context): String? {
         val dao = BambooDb.get(ctx).dao()
-        val block = dao.runningBlock() ?: return null
+        val block = dao.runningBlockOf(BlockType.FOCUS.name) ?: return null
         val active = dao.active()
         val now = System.currentTimeMillis()
         val listen = FocusTiming.listenMs(ctx)
