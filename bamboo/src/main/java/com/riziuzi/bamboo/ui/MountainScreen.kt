@@ -142,7 +142,7 @@ private fun PlotCard(w: World, index: Int) {
         Label(if (isToday) "TODAY'S PLOT" else LocalDate.parse(plot.day).format(dayFmt).uppercase(Locale.ENGLISH))
         Spacer(Modifier.height(8.dp))
         Box(
-            Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(16.dp))
+            Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(16.dp))
                 .background(Brush.verticalGradient(listOf(Bamboo.Selected, Bamboo.Card))),
         ) {
             Canvas(Modifier.fillMaxSize().testTag("today-plot")) {

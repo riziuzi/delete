@@ -160,6 +160,8 @@ object GroveArt {
         drawRoundRect(if (plants.isEmpty()) Bamboo.Soil else Bamboo.Turf, Offset(center.x - w / 2, center.y - h * 0.18f), Size(w, h * 0.22f), CornerRadius(h * 0.12f))
         if (plants.isEmpty()) return
         val shown = plants.take(12)
+        // Everything scales down together if the box is too short for a full-height Mother Bamboo.
+        val k = min(1f, center.y * 0.78f / (w * 0.46f))
         val mother = shown.firstOrNull { it.mother }
         val shoots = shown.filter { !it.mother }
         // Shoots stand left and right of the mother, alternating outwards.
@@ -167,10 +169,10 @@ object GroveArt {
             val side = if (i % 2 == 0) -1f else 1f
             val step = (i / 2 + 1)
             val x = center.x + side * w * (0.06f + 0.07f * step).coerceAtMost(0.44f)
-            val tall = w * (0.16f + 0.04f * (i % 3))
-            culm(Offset(x, center.y - h * 0.1f), tall, w * 0.03f, 0f, leaves = 1 + i % 2, tone = PlantTone.of(p.variety))
+            val tall = w * (0.16f + 0.04f * (i % 3)) * k
+            culm(Offset(x, center.y - h * 0.1f), tall, w * 0.03f * k, 0f, leaves = 1 + i % 2, tone = PlantTone.of(p.variety))
         }
-        if (mother != null) culm(Offset(center.x, center.y - h * 0.1f), w * 0.46f, w * 0.045f, 0f, leaves = 3, tone = PlantTone.of(mother.variety))
+        if (mother != null) culm(Offset(center.x, center.y - h * 0.1f), w * 0.46f * k, w * 0.045f * k, 0f, leaves = 3, tone = PlantTone.of(mother.variety))
     }
 }
 
