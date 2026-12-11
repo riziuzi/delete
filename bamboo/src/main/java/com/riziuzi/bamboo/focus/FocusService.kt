@@ -72,7 +72,8 @@ class FocusService : Service() {
 
     private fun goForeground(): Boolean = try {
         val n = Notifications.focus(this, null, null, listening = false)
-        val type = if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
+        // The mic belongs to the check-in pop-up on screen, not this service, so a planned block can start it from the background.
+        val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         ServiceCompat.startForeground(this, Notifications.FOCUS_ID, n, type)
         true
     } catch (e: Exception) {

@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Mic
@@ -81,10 +82,14 @@ enum class Tab(val label: String, val icon: ImageVector) {
     MOUNTAIN("Terraced Mountain", Icons.Rounded.Landscape),
     STATS("Habit Analytics", Icons.Rounded.BarChart),
     WORLD("World & coins", Icons.Rounded.Public),
+    SCHEDULE("Schedule", Icons.Rounded.CalendarMonth),
 }
 
 /** Opens the side panel; each screen's top-left menu button calls it. */
 val LocalOpenMenu = staticCompositionLocalOf<() -> Unit> { {} }
+
+/** Switches to another screen (for example from the grove's next-block line to the Schedule). */
+val LocalGoTo = staticCompositionLocalOf<(Tab) -> Unit> { {} }
 
 private object Drawer {
     val Surface = Color(0xFFF7FAF8)
@@ -135,13 +140,14 @@ fun BambooRoot() {
         val width = min(300.dp, maxWidth * 0.8f)
         val widthPx = with(LocalDensity.current) { width.toPx() }
 
-        CompositionLocalProvider(LocalOpenMenu provides { open() }) {
+        CompositionLocalProvider(LocalOpenMenu provides { open() }, LocalGoTo provides { t -> tab = t }) {
             Crossfade(targetState = if (running) Tab.GROVE else tab, animationSpec = tween(200), label = "screen") { t ->
                 when (t) {
                     Tab.GROVE -> GroveScreen(onRunningChange = { running = it }, onNightChange = { night = it })
                     Tab.MOUNTAIN -> MountainScreen()
                     Tab.STATS -> StatsScreen()
                     Tab.WORLD -> WorldScreen()
+                    Tab.SCHEDULE -> ScheduleScreen()
                 }
             }
         }

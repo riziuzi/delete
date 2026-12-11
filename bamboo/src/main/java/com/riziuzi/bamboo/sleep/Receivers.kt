@@ -30,6 +30,7 @@ class BootReceiver : BroadcastReceiver() {
             try {
                 SleepEngine.recover(context)
                 FocusEngine.recover(context)
+                com.riziuzi.bamboo.plan.DayPlan.reschedule(context)
             } finally {
                 pending.finish()
             }

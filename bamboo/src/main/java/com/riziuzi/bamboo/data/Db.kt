@@ -35,6 +35,22 @@ data class PlannedBlock(
     val uploaded: Boolean = false,
 )
 
+/**
+ * One block in the student's daily plan (the Schedule screen, handbook Ch 1 and 2). The plan repeats every day;
+ * each day's copy becomes a [PlannedBlock] when its time comes.
+ */
+@Entity(tableName = "day_plan")
+data class PlanItem(
+    @PrimaryKey val id: String,
+    val blockType: String,
+    /** Start, in minutes after local midnight. */
+    val startMinute: Int,
+    /** Focus: the length. Sleep and naps: the time until the wake-up alarm. */
+    val minutes: Int,
+    val nap: Boolean,
+    val createdAtUtc: Long,
+)
+
 /** One block that ran (focus or sleep-wake). [clientEventId] is the id made on the phone when it started. */
 @Entity(tableName = "schedule_blocks")
 data class BlockRow(
@@ -170,7 +186,8 @@ abstract class BambooDao {
     @Query("SELECT * FROM schedule_blocks WHERE habitDay >= :fromDay ORDER BY startedAtUtc")
     abstract fun blocksSince(fromDay: String): Flow<List<BlockRow>>
 
-    @Query("SELECT * FROM schedule_blocks ORDER BY startedAtUtc DESC LIMIT 1")
+    /** The running block if there is one, else the one that ended last. */
+    @Query("SELECT * FROM schedule_blocks ORDER BY (status = 'IN_PROGRESS') DESC, COALESCE(endedAtUtc, startedAtUtc) DESC LIMIT 1")
     abstract fun latestBlock(): Flow<BlockRow?>
 
     // Sessions
@@ -240,6 +257,25 @@ abstract class BambooDao {
     @Query("SELECT * FROM local_schedule_queue WHERE habitDay = :day ORDER BY plannedStartUtc")
     abstract fun plannedOn(day: String): Flow<List<PlannedBlock>>
 
+    @Query("SELECT * FROM local_schedule_queue WHERE id = :id")
+    abstract suspend fun planned(id: String): PlannedBlock?
+
+    // ---- the daily plan (Schedule screen) ----
+    @Query("SELECT * FROM day_plan ORDER BY startMinute")
+    abstract fun planFlow(): Flow<List<PlanItem>>
+
+    @Query("SELECT * FROM day_plan ORDER BY startMinute")
+    abstract suspend fun plan(): List<PlanItem>
+
+    @Query("SELECT * FROM day_plan WHERE id = :id")
+    abstract suspend fun planItem(id: String): PlanItem?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun putPlanItem(p: PlanItem)
+
+    @Query("DELETE FROM day_plan WHERE id = :id")
+    abstract suspend fun dropPlanItem(id: String)
+
     /** One write for a finished session: the session, its coins and both outbox letters, all or nothing. */
     @Transaction
     open suspend fun recordSession(s: SessionRow, coin: CoinRow?, block: BlockRow, letters: List<OutboxRow>): Boolean {
@@ -254,10 +290,10 @@ abstract class BambooDao {
 
 @Database(
     entities = [
-        PlannedBlock::class, BlockRow::class, SessionRow::class, ActiveRow::class,
+        PlannedBlock::class, PlanItem::class, BlockRow::class, SessionRow::class, ActiveRow::class,
         AlarmRow::class, ClimateRow::class, CoinRow::class, OutboxRow::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class BambooDb : RoomDatabase() {
@@ -271,12 +307,23 @@ abstract class BambooDb : RoomDatabase() {
         }
     }
 
+    /** Build 8: the daily plan behind the Schedule screen. */
+    private object MIGRATION_2_3 : androidx.room.migration.Migration(2, 3) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `day_plan` (`id` TEXT NOT NULL, `blockType` TEXT NOT NULL, " +
+                    "`startMinute` INTEGER NOT NULL, `minutes` INTEGER NOT NULL, `nap` INTEGER NOT NULL, " +
+                    "`createdAtUtc` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+            )
+        }
+    }
+
     companion object {
         @Volatile private var instance: BambooDb? = null
 
         fun get(ctx: Context): BambooDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, BambooDb::class.java, "bamboo.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build().also { instance = it }
         }
     }

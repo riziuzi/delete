@@ -55,7 +55,7 @@ sealed interface Heard {
 object FocusEngine {
 
     /** Starts a focus block of [minutes] now. Returns the block id (or the one already running). */
-    suspend fun start(ctx: Context, minutes: Int): String {
+    suspend fun start(ctx: Context, minutes: Int, queueId: String? = null): String {
         val dao = BambooDb.get(ctx).dao()
         dao.runningBlockOf(BlockType.FOCUS.name)?.let { return it.clientEventId }
         val now = System.currentTimeMillis()
@@ -64,7 +64,7 @@ object FocusEngine {
         val target = Rules.sessionsFor(minutes)
         val block = BlockRow(
             clientEventId = Ids.new(),
-            queueId = null,
+            queueId = queueId,
             blockType = BlockType.FOCUS.name,
             habitDay = Rules.habitDay(now, zone).toString(),
             slotBucket = Rules.slotAt(now, zone).name,

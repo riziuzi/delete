@@ -128,6 +128,8 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> 
     val latest by dao.latestBlock().collectAsState(initial = null)
     val active by dao.activeFlow().collectAsState(initial = null)
     val coins by dao.coinBalance().collectAsState(initial = 0)
+    val planItems by dao.planFlow().collectAsState(initial = emptyList())
+    val goTo = LocalGoTo.current
     val sessionsFlow = remember(latest?.clientEventId) {
         latest?.let { dao.sessionsOfFlow(it.clientEventId) } ?: flowOf(emptyList())
     }
@@ -157,6 +159,9 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> 
     LaunchedEffect(Unit) {
         if (FocusEngine.recover(ctx) != null) FocusService.start(ctx)
         if (SleepEngine.recover(ctx) != null) SleepService.start(ctx)
+        // Day 1 gets the starter plan (Ch 1); the next planned block's alarms are set again.
+        com.riziuzi.bamboo.plan.DayPlan.seedIfNew(ctx)
+        com.riziuzi.bamboo.plan.DayPlan.reschedule(ctx)
     }
 
     fun beginSleep(p: SleepPlan) {
@@ -356,6 +361,7 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> 
                     Spacer(Modifier.height(26.dp))
                     BigButton("Start focus", Bamboo.IdleBottom, Modifier.testTag("start")) { requestStart(minutes) }
                 }
+                NextBlockLine(planItems) { goTo(Tab.SCHEDULE) }
                 Spacer(Modifier.weight(1f))
             }
         }
@@ -617,6 +623,22 @@ private fun BigButton(text: String, textColor: Color, modifier: Modifier = Modif
 
 /** "22 h 50 min" for long waits (so it doesn't look like a clock time), "04:35" under an hour. */
 private fun leftLabel(ms: Long): String = if (ms >= 3_600_000L) lengthLabel((ms / 60_000L).toInt()) else clock(ms)
+
+/** "Next: Focus at 9:00 AM today" under the Start button; opens the Schedule. */
+@Composable
+private fun NextBlockLine(items: List<com.riziuzi.bamboo.data.PlanItem>, onOpen: () -> Unit) {
+    val now = remember(items) { System.currentTimeMillis() }
+    val next = com.riziuzi.bamboo.plan.DayPlan.next(items, now) ?: return
+    Spacer(Modifier.height(18.dp))
+    Text(
+        "Next: ${com.riziuzi.bamboo.plan.DayPlan.title(next.item)} at ${clockTime(next.startUtc)} " +
+            com.riziuzi.bamboo.plan.DayPlan.dayWord(next.startUtc, now),
+        style = MaterialTheme.typography.labelLarge,
+        color = Color.White.copy(alpha = 0.85f),
+        modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onOpen)
+            .padding(horizontal = 14.dp, vertical = 8.dp).testTag("next-block"),
+    )
+}
 
 private fun shortenSleep(ctx: android.content.Context, leftMs: Long) {
     CheckIns.scope.launch {

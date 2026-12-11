@@ -88,9 +88,10 @@ private fun hm(minutes: Int): String = when {
 private fun statusWord(b: BlockRow) = if (b.blockType == "SLEEP_WAKE") when (b.endReason) {
     "PUSHUPS_DONE" -> "Sleep · woke with push-ups"
     "ALARM_TIMEOUT" -> "Sleep · alarm unanswered"
+    "BLOCK_RUNNING" -> "Sleep · skipped, another block was running"
     null -> "Sleep · running"
     else -> "Sleep · ended early"
-} else when (b.status) {
+} else if (b.endReason == "BLOCK_RUNNING") "Skipped · another block was running" else when (b.status) {
     BlockStatus.COMPLETED.name -> "Complete"
     BlockStatus.PARTIAL.name -> "Stopped early"
     BlockStatus.MISSED.name -> "No session done"

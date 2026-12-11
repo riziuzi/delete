@@ -51,7 +51,17 @@
         <service
             android:name=".focus.FocusService"
             android:exported="false"
-            android:foregroundServiceType="microphone" />
+            android:foregroundServiceType="specialUse">
+            <!-- The mic is used only by the check-in pop-up on screen, so the block can also start by itself from the plan. -->
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Focus block timer: keeps the 30-minute session countdown and opens the voice check-in screen at each session end." />
+        </service>
+
+        <!-- The daily plan: a reminder five minutes before a planned block, and the block's start. -->
+        <receiver
+            android:name=".plan.PlanReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".focus.BoundaryReceiver"

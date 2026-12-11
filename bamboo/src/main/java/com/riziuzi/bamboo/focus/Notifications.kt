@@ -91,12 +91,14 @@ object Notifications {
             return when (block.endReason) {
                 "PUSHUPS_DONE" -> "Good morning" to "Up ${delayText(block.wakeDelaySeconds ?: 0)} after the alarm. $picked"
                 "ALARM_TIMEOUT" -> "The alarm went unanswered" to "It rang for ${Rules.RING_LIMIT_MINUTES} minutes without the push-ups."
+                "BLOCK_RUNNING" -> "Planned sleep skipped" to "Another block was still running at its time."
                 else -> "Sleep ended early" to "The wake-up alarm was cancelled. $picked"
             }
         }
         val done = block.completedSessions
         val target = block.targetSessions
         val coins = done * Rules.COINS_PER_SESSION
+        if (block.endReason == "BLOCK_RUNNING") return "Planned focus skipped" to "Another block was still running at its time."
         val title = when (block.status) {
             BlockStatus.COMPLETED.name -> "Block complete · $done of $target sessions"
             BlockStatus.PARTIAL.name -> "Block stopped at $done of $target sessions"

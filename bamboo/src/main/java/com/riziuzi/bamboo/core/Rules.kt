@@ -15,7 +15,7 @@ enum class BlockStatus { IN_PROGRESS, COMPLETED, PARTIAL, MISSED }
 enum class SlotBucket { MORNING, AFTERNOON, EVENING, NIGHT }
 
 /** Why a block ended. */
-enum class EndReason { ALL_SESSIONS_DONE, NO_VOICE_REPLY, STOPPED_BY_STUDENT, APP_STOPPED, PUSHUPS_DONE, ALARM_TIMEOUT }
+enum class EndReason { ALL_SESSIONS_DONE, NO_VOICE_REPLY, STOPPED_BY_STUDENT, APP_STOPPED, PUSHUPS_DONE, ALARM_TIMEOUT, BLOCK_RUNNING }
 
 /**
  * Every game rule in one place, so the cloud can later run exactly the same rules (one judge).

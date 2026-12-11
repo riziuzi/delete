@@ -77,14 +77,14 @@ object SleepEngine {
     private fun clearState(ctx: Context) = prefs(ctx).edit().clear().apply()
 
     /** Starts a sleep block now that ends with the alarm at [wakeAtUtc]. Returns the block id. */
-    suspend fun start(ctx: Context, wakeAtUtc: Long, nap: Boolean): String {
+    suspend fun start(ctx: Context, wakeAtUtc: Long, nap: Boolean, queueId: String? = null): String {
         val dao = BambooDb.get(ctx).dao()
         dao.runningBlockOf(BlockType.SLEEP_WAKE.name)?.let { return it.clientEventId }
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
         val block = BlockRow(
             clientEventId = Ids.new(),
-            queueId = null,
+            queueId = queueId,
             blockType = BlockType.SLEEP_WAKE.name,
             habitDay = Rules.habitDay(now, zone).toString(),
             slotBucket = Rules.slotAt(now, zone).name,

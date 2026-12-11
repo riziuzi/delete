@@ -13,6 +13,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import com.riziuzi.bamboo.core.BlockStatus
+import com.riziuzi.bamboo.core.BlockType
+import com.riziuzi.bamboo.data.PlanItem
+import com.riziuzi.bamboo.plan.DayPlan
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import com.riziuzi.bamboo.core.EndReason
 import com.riziuzi.bamboo.data.BambooDb
 import com.riziuzi.bamboo.data.BlockRow
@@ -28,6 +33,7 @@ import com.riziuzi.bamboo.voice.FakeVoice
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -115,6 +121,19 @@ class BambooTour {
 
     private fun latest(): BlockRow? = runBlocking { dao.latestBlock().first() }
 
+    @Before
+    fun quietPlan() {
+        // The day plan's alarms stay off in tests (a planned block must not start mid-test); the starter plan is
+        // put back so the Schedule screenshots show Day 1.
+        DayPlan.alarmsOff = true
+        runBlocking {
+            dao.plan().forEach { dao.dropPlanItem(it.id) }
+            ctx.getSharedPreferences("plan", android.content.Context.MODE_PRIVATE).edit().putBoolean("seeded", false).commit()
+            DayPlan.seedIfNew(ctx)
+            DayPlan.reschedule(ctx)
+        }
+    }
+
     @After
     fun cleanUp() {
         FakeVoice.script = null
@@ -191,6 +210,16 @@ class BambooTour {
         tag("nav-world").performClick()
         shot("13-world")
 
+        // The day planner: Day 1 starts with the starter plan (night sleep with the wake-up, and one focus block).
+        tag("menu").performClick()
+        tag("nav-schedule").performClick()
+        shot("13a-schedule")
+        assertEquals(2, runBlocking { dao.plan().size })
+        tag("plan-add").performClick()
+        shot("13b-schedule-add")
+        tag("plan-save").performClick()
+        shot("13c-schedule-after-add")
+
         // Try the check-in from the side panel: same pop-up, nothing saved.
         FakeVoice.script = listOf(1_200L to "polity padhi fundamental rights, mood accha hai")
         val sessionsBefore = runBlocking { dao.sessionsSince("2000-01-01").first().size }
@@ -244,6 +273,25 @@ class BambooTour {
         assertEquals(EndReason.PUSHUPS_DONE.name, slept.endReason)
         assertTrue(slept.lockBreachCount >= 1)
         shot("22-sleep-result", 2_500)
+    }
+
+    @Test
+    fun plannedBlockStartsByItself() = runBlocking {
+        FocusTiming.sessionMsOverride = 600_000 // long, so no check-in comes during this test
+        dao.plan().forEach { dao.dropPlanItem(it.id) }
+        // A 30-minute focus block at the next whole minute at least 20 seconds away.
+        val at = ZonedDateTime.now(ZoneId.systemDefault()).plusSeconds(20).withSecond(0).withNano(0).plusMinutes(1)
+        dao.putPlanItem(PlanItem("test-plan", BlockType.FOCUS.name, at.hour * 60 + at.minute, 30, false, System.currentTimeMillis()))
+        DayPlan.alarmsOff = false
+        DayPlan.reschedule(ctx)
+        waitFor("the planned block to start by itself", 150_000) {
+            dao.runningBlockOf("FOCUS")?.queueId?.startsWith("test-plan@") == true
+        }
+        val b = dao.runningBlockOf("FOCUS")!!
+        assertEquals(1, b.targetSessions)
+        assertNotNull(dao.planned(b.queueId!!))
+        DayPlan.alarmsOff = true
+        dao.dropPlanItem("test-plan")
     }
 
     @Test
