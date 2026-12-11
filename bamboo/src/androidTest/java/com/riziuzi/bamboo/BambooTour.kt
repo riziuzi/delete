@@ -19,6 +19,8 @@ import com.riziuzi.bamboo.core.BlockStatus
 import com.riziuzi.bamboo.core.BlockType
 import com.riziuzi.bamboo.data.PlanItem
 import com.riziuzi.bamboo.plan.DayPlan
+import com.riziuzi.bamboo.desk.DeskCheck
+import com.riziuzi.bamboo.desk.DeskTiming
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import com.riziuzi.bamboo.core.EndReason
@@ -26,6 +28,7 @@ import com.riziuzi.bamboo.data.BambooDb
 import com.riziuzi.bamboo.data.BlockRow
 import com.riziuzi.bamboo.data.Letters
 import com.riziuzi.bamboo.focus.FocusEngine
+import com.riziuzi.bamboo.focus.FocusService
 import com.riziuzi.bamboo.focus.FocusTiming
 import com.riziuzi.bamboo.focus.Heard
 import com.riziuzi.bamboo.sleep.SleepEngine
@@ -140,6 +143,12 @@ class BambooTour {
     @After
     fun cleanUp() {
         com.riziuzi.bamboo.text.Subjects.choose(ctx, null)
+        DeskCheck.setWanted(ctx, false)
+        DeskCheck.stop(ctx)
+        DeskTiming.firstCheckMsOverride = null
+        DeskTiming.gapMsOverride = null
+        DeskTiming.noticeMsOverride = null
+        DeskTiming.fakeSeen = null
         FakeVoice.script = null
         FocusTiming.sessionMsOverride = null
         FocusTiming.listenMsOverride = null
@@ -299,6 +308,35 @@ class BambooTour {
         assertEquals(EndReason.PUSHUPS_DONE.name, slept.endReason)
         assertTrue(slept.lockBreachCount >= 1)
         shot("22-sleep-result", 2_500)
+    }
+
+    @Test
+    fun deskCheckMarksSessionsCameraVerified() = runBlocking {
+        FocusTiming.sessionMsOverride = 25_000
+        FocusTiming.listenMsOverride = 5_000
+        FakeVoice.script = listOf(1_200L to "polity")
+        DeskTiming.firstCheckMsOverride = 2_000
+        DeskTiming.noticeMsOverride = 500
+        DeskTiming.gapMsOverride = 4_000
+        DeskTiming.fakeSeen = null // the first check uses the emulator's real front camera
+        // Started while Bamboo is on screen, as the Start button does (Android's rule for the camera).
+        val id = FocusEngine.start(ctx, 30)
+        FocusService.start(ctx)
+        assertTrue(DeskCheck.start(ctx, id))
+        pumpUntil("the first desk check (real camera) to finish", 30_000) { DeskCheck.log(ctx).isNotEmpty() }
+        val first = DeskCheck.log(ctx).first().result
+        assertTrue("first check result was $first", first in listOf("yes", "no", "dark", "error"))
+        // From now on the student is "seen", so this session counts as camera-verified.
+        DeskTiming.fakeSeen = true
+        pumpUntil("a desk check that sees the student", 20_000) { DeskCheck.log(ctx).any { it.result == "yes" } }
+        rawShot("desk-01-running")
+        pumpUntil("the first session to be answered", 60_000) { (dao.block(id)?.completedSessions ?: 0) >= 1 }
+        val s = dao.sessionsOf(id)
+        assertEquals(1, s.size)
+        assertTrue("session should be camera-verified", s[0].cameraVerified)
+        assertEquals(id, DeskCheck.blockId(ctx))
+        FocusEngine.end(ctx, id, EndReason.STOPPED_BY_STUDENT)
+        assertNull(DeskCheck.blockId(ctx))
     }
 
     @Test

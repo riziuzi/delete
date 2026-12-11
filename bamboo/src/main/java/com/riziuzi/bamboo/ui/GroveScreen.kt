@@ -138,6 +138,7 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> 
     val tags by dao.tagsFlow().collectAsState(initial = emptyList())
     var chosenTag by remember { mutableStateOf(com.riziuzi.bamboo.text.Subjects.chosen(ctx)) }
     var showTags by remember { mutableStateOf(false) }
+    var deskWanted by remember { mutableStateOf(com.riziuzi.bamboo.desk.DeskCheck.wanted(ctx)) }
     val chosenRow = tags.firstOrNull { it.name == chosenTag }
 
     val running = latest?.status == BlockStatus.IN_PROGRESS.name
@@ -179,16 +180,19 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> 
         minutes = m
         prefs.edit().putInt("minutes", m).apply()
         scope.launch {
-            FocusEngine.start(ctx, m)
+            val id = FocusEngine.start(ctx, m)
             FocusService.start(ctx)
+            // The desk camera has to start now, while Bamboo is on screen (Android's rule for the camera).
+            if (com.riziuzi.bamboo.desk.DeskCheck.wanted(ctx)) com.riziuzi.bamboo.desk.DeskCheck.start(ctx, id)
         }
     }
 
     fun requestStart(m: Int) {
         showSheet = false
-        if (gateReady(ctx, GatePurpose.FOCUS)) begin(m) else {
+        val purpose = if (com.riziuzi.bamboo.desk.DeskCheck.wanted(ctx)) GatePurpose.FOCUS_DESK else GatePurpose.FOCUS
+        if (gateReady(ctx, purpose)) begin(m) else {
             pendingStart = m
-            gate = GatePurpose.FOCUS
+            gate = purpose
         }
     }
 
@@ -281,6 +285,14 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> 
                     color = Color.White.copy(alpha = 0.85f),
                     modifier = Modifier.testTag("session-label"),
                 )
+                // The desk camera line (Utho's): last check, photo deleted, next around.
+                com.riziuzi.bamboo.desk.DeskCheck.line(ctx, b.clientEventId)?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        it, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.72f),
+                        textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp).testTag("desk-line"),
+                    )
+                }
                 SubjectsRow(sessions.filter { it.blockId == b.clientEventId })
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { confirmStop = true }, modifier = Modifier.testTag("end-block")) {
@@ -364,7 +376,14 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> 
     }
 
     if (showSheet) {
-        TimerSheet(minutes, onDismiss = { showSheet = false }, onStart = { requestStart(it) })
+        TimerSheet(
+            minutes, onDismiss = { showSheet = false }, onStart = { requestStart(it) },
+            desk = deskWanted,
+            onDesk = {
+                deskWanted = it
+                com.riziuzi.bamboo.desk.DeskCheck.setWanted(ctx, it)
+            },
+        )
     }
     if (showSleepSheet) {
         SleepSheet(plan, onDismiss = { showSleepSheet = false }, onStart = { requestSleep(it) })
@@ -537,7 +556,13 @@ private fun ListeningNote(onOpen: () -> Unit) {
 
 @Composable
 private fun ResultCard(block: BlockRow, sessions: List<SessionRow>, onDone: () -> Unit) {
-    val (title, text) = Notifications.resultText(block)
+    val (title, base) = Notifications.resultText(block)
+    val ctx = LocalContext.current
+    val text = if (com.riziuzi.bamboo.desk.DeskCheck.wasOn(ctx, block.clientEventId) && sessions.isNotEmpty()) {
+        "$base\nCamera-verified: ${sessions.count { it.cameraVerified }} of ${sessions.size} sessions."
+    } else {
+        base
+    }
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable(enabled = false) {},
         contentAlignment = Alignment.Center,

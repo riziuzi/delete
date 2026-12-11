@@ -133,6 +133,7 @@ object FocusEngine {
             subjectTag = subject,
             heardText = words,
             responseLatencyMs = answer?.latencyMs,
+            cameraVerified = com.riziuzi.bamboo.desk.DeskCheck.sessionVerdict(ctx, blockId),
             mood = answer?.mood,
             subjectConfirmed = answer?.confirmed == true,
             coinsAwarded = coins,
@@ -156,6 +157,7 @@ object FocusEngine {
         if (!dao.recordSession(session, coin, updated, letters)) return null
 
         if (complete) {
+            com.riziuzi.bamboo.desk.DeskCheck.stopFor(ctx, blockId)
             dao.clearActive()
             Alarms.cancelBoundary(ctx)
         } else {
@@ -169,6 +171,7 @@ object FocusEngine {
     /** Ends the block now; sessions already answered are its score. Returns the ended block. */
     suspend fun end(ctx: Context, blockId: String, reason: EndReason): BlockRow? {
         val dao = BambooDb.get(ctx).dao()
+        com.riziuzi.bamboo.desk.DeskCheck.stopFor(ctx, blockId)
         val block = dao.block(blockId) ?: return null
         if (block.status != BlockStatus.IN_PROGRESS.name) return null
         val now = System.currentTimeMillis()

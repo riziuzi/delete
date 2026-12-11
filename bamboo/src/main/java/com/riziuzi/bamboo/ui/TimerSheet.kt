@@ -27,6 +27,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -61,7 +64,13 @@ fun sessionsLabel(minutes: Int): String {
 /** Bottom sheet to choose the focus length on a ruler (30-minute steps). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TimerSheet(initial: Int, onDismiss: () -> Unit, onStart: (Int) -> Unit) {
+fun TimerSheet(
+    initial: Int,
+    onDismiss: () -> Unit,
+    onStart: (Int) -> Unit,
+    desk: Boolean = false,
+    onDesk: (Boolean) -> Unit = {},
+) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var minutes by remember { mutableIntStateOf(initial) }
     ModalBottomSheet(
@@ -85,7 +94,28 @@ fun TimerSheet(initial: Int, onDismiss: () -> Unit, onStart: (Int) -> Unit) {
             Text(sessionsLabel(minutes), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = Bamboo.InkSoft)
             Spacer(Modifier.height(18.dp))
             LengthRuler(minutes) { minutes = it }
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(18.dp))
+            // The optional desk-camera check (Ch 2 and 8, from Utho).
+            androidx.compose.foundation.layout.Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Bamboo.Paper)
+                    .clickable { onDesk(!desk) }.padding(horizontal = 16.dp, vertical = 12.dp).testTag("desk-toggle"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text("Desk camera check", style = androidx.compose.material3.MaterialTheme.typography.titleSmall, color = Bamboo.Ink)
+                    Text(
+                        "Prop the phone facing you. A photo 3–4 times an hour checks you're at the desk; it is checked on the phone and deleted at once. Verified sessions grow rarer plants.",
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = Bamboo.InkSoft,
+                    )
+                }
+                androidx.compose.material3.Switch(
+                    checked = desk, onCheckedChange = { onDesk(it) },
+                    colors = androidx.compose.material3.SwitchDefaults.colors(
+                        checkedTrackColor = Bamboo.Emerald, checkedThumbColor = androidx.compose.ui.graphics.Color.White,
+                    ),
+                )
+            }
+            Spacer(Modifier.height(18.dp))
             Button(
                 onClick = { onStart(minutes) },
                 modifier = Modifier.fillMaxWidth(0.7f).height(50.dp).testTag("sheet-start"),

@@ -97,7 +97,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.delay
 
 /** Why the gate is open: before a focus block, before a sleep block, or to look at the settings (side panel). */
-enum class GatePurpose { FOCUS, SLEEP, REVIEW }
+enum class GatePurpose { FOCUS, FOCUS_DESK, SLEEP, REVIEW }
 
 /** One thing Bamboo needs from Android. */
 private enum class Need(val title: String, val why: String, val icon: ImageVector, val tag: String) {
@@ -119,6 +119,7 @@ private fun has(ctx: Context, n: Need): Boolean = when (n) {
 /** What must be on before each kind of block can start. The battery card is recommended, never required. */
 private fun required(purpose: GatePurpose): Set<Need> = when (purpose) {
     GatePurpose.FOCUS -> setOf(Need.MIC, Need.NOTIFICATIONS, Need.LOCK_SCREEN)
+    GatePurpose.FOCUS_DESK -> setOf(Need.MIC, Need.CAMERA, Need.NOTIFICATIONS, Need.LOCK_SCREEN)
     GatePurpose.SLEEP -> setOf(Need.CAMERA, Need.NOTIFICATIONS, Need.LOCK_SCREEN)
     GatePurpose.REVIEW -> emptySet()
 }
@@ -275,7 +276,7 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
                 Text(
                     when {
                         ready -> "All set"
-                        purpose == GatePurpose.FOCUS -> "Before your focus block"
+                        purpose == GatePurpose.FOCUS || purpose == GatePurpose.FOCUS_DESK -> "Before your focus block"
                         purpose == GatePurpose.SLEEP -> "Before you sleep"
                         else -> "Set up Bamboo"
                     },
@@ -285,6 +286,7 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
                 Text(
                     when (purpose) {
                         GatePurpose.FOCUS -> "Bamboo runs your block by itself, also on a locked phone. Turn these on once; tap a card to open its setting."
+                        GatePurpose.FOCUS_DESK -> "Bamboo runs your block by itself, and the desk camera needs the camera. Turn these on once; tap a card to open its setting."
                         GatePurpose.SLEEP -> "Bamboo watches your sleep and wakes you with push-ups. Turn these on once; tap a card to open its setting."
                         GatePurpose.REVIEW -> "What Bamboo can use on this phone. Tap a card that is off to turn it on."
                     },
