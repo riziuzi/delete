@@ -320,7 +320,7 @@ class BambooTour {
         DeskTiming.gapMsOverride = 4_000
         DeskTiming.fakeSeen = null // the first check uses the emulator's real front camera
         // Started while Bamboo is on screen, as the Start button does (Android's rule for the camera).
-        val id = FocusEngine.start(ctx, 30)
+        val id = FocusEngine.start(ctx, 60) // two sessions, so the block is still running after the first
         FocusService.start(ctx)
         assertTrue(DeskCheck.start(ctx, id))
         pumpUntil("the first desk check (real camera) to finish", 30_000) { DeskCheck.log(ctx).isNotEmpty() }
