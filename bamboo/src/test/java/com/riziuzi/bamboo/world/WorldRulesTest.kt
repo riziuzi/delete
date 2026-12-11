@@ -62,9 +62,9 @@ class WorldRulesTest {
 
     @Test
     fun savePointRoundTrip() {
-        val saved = Checkpoint.Saved("2026-12-09", mapOf(0 to listOf(Plant(true, 0), Plant(false, 2)), 4 to listOf(Plant(true, 3))))
+        val saved = Checkpoint.Saved("2026-12-09", 3, mapOf(0 to listOf(Plant(true, 0), Plant(false, 2)), 4 to listOf(Plant(true, 3))))
         val text = Checkpoint.encode(saved)
-        assertEquals("v1;2026-12-09;0=M0s2,4=M3", text)
+        assertEquals("v1;2026-12-09;3;0=M0s2,4=M3", text)
         assertEquals(saved, Checkpoint.decode(text))
         assertEquals(Checkpoint.EMPTY, Checkpoint.decode(Checkpoint.encode(Checkpoint.EMPTY)))
     }
@@ -73,7 +73,9 @@ class WorldRulesTest {
     fun unreadableSavePointIsIgnored() {
         assertEquals(Checkpoint.EMPTY, Checkpoint.decode(null))
         assertEquals(Checkpoint.EMPTY, Checkpoint.decode("garbage"))
-        assertEquals(Checkpoint.EMPTY, Checkpoint.decode("v1;2026-12-09;0=X9"))
-        assertEquals(Checkpoint.EMPTY, Checkpoint.decode("v2;2026-12-09;0=M0"))
+        assertEquals(Checkpoint.EMPTY, Checkpoint.decode("v1;2026-12-09;1;0=X9"))
+        assertEquals(Checkpoint.EMPTY, Checkpoint.decode("v1;2026-12-09;x;0=M0"))
+        assertEquals(Checkpoint.EMPTY, Checkpoint.decode("v1;2026-12-09;0=M0"))
+        assertEquals(Checkpoint.EMPTY, Checkpoint.decode("v2;2026-12-09;1;0=M0"))
     }
 }

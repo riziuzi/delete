@@ -72,13 +72,18 @@ object WorldEngine {
     /** Saves the plants of every settled day not yet in the save point. Returns the world and its save point. */
     suspend fun settle(ctx: Context, w: WorldRow, today: LocalDate = LocalDate.now()): Pair<WorldRow, Checkpoint.Saved> = lock.withLock {
         val dao = BambooDb.get(ctx).dao()
-        val saved = Checkpoint.decode(w.checkpoint)
+        val stored = Checkpoint.decode(w.checkpoint)
+        // The save point checks itself: if the saved days now hold a different number of sessions, read them again.
+        val saved = stored.throughDay?.let { through ->
+            if (dao.daySessionCount(w.firstDay, through) == stored.sessions) stored else Checkpoint.EMPTY
+        } ?: stored
         val first = LocalDate.parse(w.firstDay)
         val from = saved.throughDay?.let { LocalDate.parse(it).plusDays(1) } ?: first
         val to = today.minusDays(SETTLED_DAYS)
-        if (from > to) return@withLock w to saved
-        val added = plotsFrom(w, dao.daySessions(from.toString(), to.toString()))
-        val next = Checkpoint.Saved(to.toString(), saved.plots + added)
+        if (from > to && saved === stored) return@withLock w to saved
+        val sessions = if (from > to) emptyList() else dao.daySessions(from.toString(), to.toString())
+        val through = if (from > to) saved.throughDay else to.toString()
+        val next = Checkpoint.Saved(through, saved.sessions + sessions.size, saved.plots + plotsFrom(w, sessions))
         val row = w.copy(checkpoint = Checkpoint.encode(next), checkpointAtUtc = System.currentTimeMillis())
         dao.putWorld(row)
         row to next

@@ -135,15 +135,17 @@ object WorldRules {
 /**
  * The world's save point (Ch 8: checkpoint plus the newer log). It holds the plants of days that can no longer
  * change, so the mountain opens at once however old the world is; only newer days are read from the sessions.
- * Stored as short text: "v1;<last saved day>;<plot>=<plants>,…" where each plant is M (mother) or s (shoot)
- * followed by its variety, for example "v1;2026-12-09;0=M0s1s2,3=M3".
+ * [sessions] is how many sessions the saved days held, so a change to them (for example sessions restored from
+ * the cloud later) is noticed and those days are read again.
+ * Stored as short text: "v1;<last saved day>;<sessions>;<plot>=<plants>,…" where each plant is M (mother) or
+ * s (shoot) followed by its variety, for example "v1;2026-12-09;4;0=M0s1s2,3=M3".
  */
 object Checkpoint {
-    data class Saved(val throughDay: String?, val plots: Map<Int, List<Plant>>)
+    data class Saved(val throughDay: String?, val sessions: Int, val plots: Map<Int, List<Plant>>)
 
-    val EMPTY = Saved(null, emptyMap())
+    val EMPTY = Saved(null, 0, emptyMap())
 
-    fun encode(s: Saved): String = "v1;" + (s.throughDay ?: "") + ";" +
+    fun encode(s: Saved): String = "v1;" + (s.throughDay ?: "") + ";" + s.sessions + ";" +
         s.plots.entries.filter { it.value.isNotEmpty() }.sortedBy { it.key }.joinToString(",") { (i, plants) ->
             "$i=" + plants.joinToString("") { (if (it.mother) "M" else "s") + it.variety }
         }
@@ -151,11 +153,11 @@ object Checkpoint {
     /** Reads a save point; anything it can't read counts as no save point (the days are then read again). */
     fun decode(text: String?): Saved {
         val parts = text?.split(";") ?: return EMPTY
-        if (parts.size != 3 || parts[0] != "v1") return EMPTY
+        if (parts.size != 4 || parts[0] != "v1") return EMPTY
         return runCatching {
             val plots = HashMap<Int, List<Plant>>()
-            if (parts[2].isNotEmpty()) {
-                for (entry in parts[2].split(",")) {
+            if (parts[3].isNotEmpty()) {
+                for (entry in parts[3].split(",")) {
                     val (idx, code) = entry.split("=")
                     require(code.length % 2 == 0)
                     plots[idx.toInt()] = code.chunked(2).map { p ->
@@ -164,7 +166,7 @@ object Checkpoint {
                     }
                 }
             }
-            Saved(parts[1].ifEmpty { null }, plots)
+            Saved(parts[1].ifEmpty { null }, parts[2].toInt(), plots)
         }.getOrDefault(EMPTY)
     }
 }

@@ -522,13 +522,6 @@ class BambooTour {
         // Sessions per day for the last seven days; the fourth day is skipped (a bare plot).
         val perDay = listOf(1, 2, 3, 0, 2, 3, 1)
         runBlocking {
-            dao.replaceWorld(
-                WorldRow(
-                    worldId = "test-world", worldSeed = seed, status = "ACTIVE", firstDay = today.minusDays(6).toString(),
-                    islandTier = 1, speciesTier = 1, checkpoint = Checkpoint.encode(Checkpoint.EMPTY),
-                    checkpointAtUtc = 0L, createdAtUtc = System.currentTimeMillis(),
-                ),
-            )
             perDay.forEachIndexed { d, n ->
                 if (n == 0) return@forEachIndexed
                 val day = today.minusDays(6L - d)
@@ -552,6 +545,14 @@ class BambooTour {
                     )
                 }
             }
+            // The world goes in last, so the whole week is there when it is first read.
+            dao.replaceWorld(
+                WorldRow(
+                    worldId = "test-world", worldSeed = seed, status = "ACTIVE", firstDay = today.minusDays(6).toString(),
+                    islandTier = 1, speciesTier = 1, checkpoint = Checkpoint.encode(Checkpoint.EMPTY),
+                    checkpointAtUtc = 0L, createdAtUtc = System.currentTimeMillis(),
+                ),
+            )
         }
         val world = runBlocking { withTimeout(20_000) { WorldEngine.flow(ctx).first { it.worldId == "test-world" && it.plots.size == 7 } } }
         assertEquals(perDay, world.plots.map { it.plants.size })
@@ -564,6 +565,7 @@ class BambooTour {
         val saved = Checkpoint.decode(row.checkpoint)
         assertEquals(today.minusDays(2).toString(), saved.throughDay)
         assertEquals(setOf(0, 1, 2, 4), saved.plots.keys)
+        assertEquals(8, saved.sessions) // 1 + 2 + 3 + 0 + 2: the save point knows what it holds
         // The save point gives the same mountain as reading every session again; the same seed, the same mountain.
         val fromLog = runBlocking { WorldEngine.build(row, Checkpoint.EMPTY, dao.daySessions(row.firstDay, today.toString()), today) }
         assertEquals(world, fromLog)

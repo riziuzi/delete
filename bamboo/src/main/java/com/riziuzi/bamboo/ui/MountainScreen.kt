@@ -96,7 +96,7 @@ private fun MountainCard(w: World, selected: Int, onSelect: (Int) -> Unit) {
         )
         Spacer(Modifier.height(10.dp))
         Box(
-            Modifier.fillMaxWidth().aspectRatio(1f / 0.95f).clip(RoundedCornerShape(16.dp))
+            Modifier.fillMaxWidth().aspectRatio(1f / 0.78f).clip(RoundedCornerShape(16.dp))
                 .background(Brush.verticalGradient(listOf(Bamboo.Selected, Bamboo.Card))),
         ) {
             Canvas(

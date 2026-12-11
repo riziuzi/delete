@@ -378,6 +378,12 @@ abstract class BambooDao {
     abstract suspend fun daySessions(fromDay: String, toDay: String): List<DaySession>
 
     @Query(
+        "SELECT COUNT(*) FROM focus_sessions s JOIN schedule_blocks b ON b.clientEventId = s.blockId " +
+            "WHERE b.habitDay >= :fromDay AND b.habitDay <= :toDay"
+    )
+    abstract suspend fun daySessionCount(fromDay: String, toDay: String): Int
+
+    @Query(
         "SELECT b.habitDay AS habitDay, s.blockId AS blockId, s.sessionIndex AS sessionIndex, " +
             "s.completedAtUtc AS completedAtUtc, s.cameraVerified AS cameraVerified " +
             "FROM focus_sessions s JOIN schedule_blocks b ON b.clientEventId = s.blockId " +

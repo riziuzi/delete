@@ -249,7 +249,8 @@ fun BambooRoot() {
                 Tab.entries.forEach { t ->
                     PanelRow(
                         t.label, t.icon, selected = t == tab, tag = "nav-${t.name.lowercase()}",
-                        sub = if (t == Tab.MOUNTAIN) mountainSub else null,
+                        // The line's space is kept from the start, so the panel never shifts when it arrives (Ch 18.5 step 17).
+                        sub = if (t == Tab.MOUNTAIN) mountainSub ?: " " else null,
                     ) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         tab = t

@@ -26,10 +26,10 @@ class MountainGeometry(val width: Float, val height: Float) {
     val cx = width / 2f
     val baseR = width * 0.45f
     /** How flat the terrace ovals look (we see the mountain a little from above). */
-    val flat = 0.34f
-    val step = width * 0.085f
+    val flat = 0.40f
+    val step = width * 0.052f
     /** Centre of the lowest terrace's wall foot. */
-    val baseY = height * 0.81f
+    val baseY = height * 0.74f
 
     /** Centre of terrace [level]'s flat top. */
     fun topY(level: Int): Float = baseY - step * (level + 1)
@@ -91,7 +91,7 @@ object MountainArt {
             val u = g.unit(s.level)
             val plot = plots.getOrNull(i)
             when {
-                plot == null -> drawCircle(Color.White.copy(alpha = 0.28f), u * 0.18f, p)
+                plot == null -> drawCircle(Color.White.copy(alpha = 0.24f), u * 0.16f, p)
                 else -> {
                     if (i == today) {
                         drawOval(
