@@ -1,0 +1,25 @@
+package com.riziuzi.bamboo
+
+import android.app.Application
+import com.google.mlkit.genai.common.FeatureStatus
+import com.riziuzi.bamboo.focus.Notifications
+import com.riziuzi.bamboo.voice.SilentVoice
+import com.riziuzi.bamboo.voice.VoiceLang
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+
+class BambooApp : Application() {
+    private val scope = MainScope()
+
+    override fun onCreate() {
+        super.onCreate()
+        Notifications.ensureChannels(this)
+        // The silent on-device speech model is fetched once in the background, so voice checks need no sound
+        // from the phone's speech service. Until it is there, the phone's own recogniser is used.
+        scope.launch {
+            if (SilentVoice.mlKitStatus(VoiceLang.MIX) == FeatureStatus.DOWNLOADABLE) {
+                SilentVoice.download(VoiceLang.MIX, scope, progress = {}, done = {})
+            }
+        }
+    }
+}

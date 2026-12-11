@@ -1,0 +1,262 @@
+package com.riziuzi.bamboo.data
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.Transaction
+import androidx.room.Update
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+// The phone database (Room). Table names follow the handbook (Ch 10 Layer A, Ch 12) and the review's phone ER model.
+// Every synced record carries a phone-made UUID, UTC times + the time zone, the habit day, and schema/rule versions,
+// so the cloud can be added later without changing these tables.
+
+/** A planned block for a day (the cloud copy will be expected_schedule_windows). Filled by the day planner. */
+@Entity(tableName = "local_schedule_queue")
+data class PlannedBlock(
+    @PrimaryKey val id: String,
+    val blockType: String,
+    val habitDay: String,
+    val slotBucket: String,
+    val plannedStartUtc: Long,
+    val plannedEndUtc: Long,
+    val targetSessions: Int,
+    val timezone: String,
+    val createdAtUtc: Long,
+    val uploaded: Boolean = false,
+)
+
+/** One block that ran (focus or sleep-wake). [clientEventId] is the id made on the phone when it started. */
+@Entity(tableName = "schedule_blocks")
+data class BlockRow(
+    @PrimaryKey val clientEventId: String,
+    val queueId: String?,
+    val blockType: String,
+    val habitDay: String,
+    val slotBucket: String,
+    val plannedMinutes: Int,
+    val targetSessions: Int,
+    val completedSessions: Int,
+    val status: String,
+    val endReason: String?,
+    val startedAtUtc: Long,
+    val endedAtUtc: Long?,
+    val timezone: String,
+    val sessionMs: Long,
+    val wakeDelaySeconds: Int? = null,
+    val lockBreachCount: Int = 0,
+    val schemaVersion: Int,
+    val ruleVersion: Int,
+    val syncState: String = SyncState.PENDING,
+)
+
+/** One finished 30-minute session; unique by (block, session number) like the cloud table. */
+@Entity(tableName = "focus_sessions", primaryKeys = ["blockId", "sessionIndex"])
+data class SessionRow(
+    val blockId: String,
+    val sessionIndex: Int,
+    val subjectTag: String?,
+    val heardText: String?,
+    val cameraVerified: Boolean = false,
+    val responseLatencyMs: Int?,
+    val coinsAwarded: Int,
+    val completedAtUtc: Long,
+    val schemaVersion: Int,
+    val ruleVersion: Int,
+    val syncState: String = SyncState.PENDING,
+)
+
+/** The block running right now (one row at most). */
+@Entity(tableName = "local_active_sessions")
+data class ActiveRow(
+    @PrimaryKey val slot: Int = 1,
+    val blockId: String,
+    val sessionIndex: Int,
+    val sessionEndsAtUtc: Long,
+    val awaitingVoiceReply: Boolean,
+    val askedAtUtc: Long? = null,
+)
+
+/** Alarms set with Android (so they can be cancelled or restored). */
+@Entity(tableName = "local_alarm_state")
+data class AlarmRow(
+    @PrimaryKey val requestCode: Int,
+    val blockId: String?,
+    val queueId: String?,
+    val fireAtUtc: Long,
+    val kind: String,
+)
+
+/** The day's sun / rain / cool scores, shown as a preview until the server confirms them. */
+@Entity(tableName = "daily_climate_log")
+data class ClimateRow(
+    @PrimaryKey val habitDay: String,
+    val sunVal: Double,
+    val rainVal: Double,
+    val coolVal: Double,
+    val confirmed: Boolean = false,
+)
+
+/** A coin change. [confirmed] becomes true once the server agrees (after the cloud is added). */
+@Entity(tableName = "coin_entries")
+data class CoinRow(
+    @PrimaryKey val id: String,
+    val amount: Int,
+    val reason: String,
+    val refId: String?,
+    val habitDay: String,
+    val createdAtUtc: Long,
+    val ruleVersion: Int,
+    val confirmed: Boolean = false,
+)
+
+/** Changes waiting to be sent to the cloud. Filled from day one; nothing is sent until the cloud exists. */
+@Entity(tableName = "outbox_sync_queue")
+data class OutboxRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val clientEventId: String,
+    val kind: String,
+    val payloadJson: String,
+    val attempts: Int = 0,
+    val nextRetryAtUtc: Long = 0,
+    val createdAtUtc: Long,
+)
+
+object SyncState {
+    const val PENDING = "PENDING"
+    const val SYNCED = "SYNCED"
+}
+
+/** Focus minutes and sessions for one day, for the Stats screen. */
+data class DayTotal(val habitDay: String, val sessions: Int, val blocks: Int)
+
+@Dao
+abstract class BambooDao {
+    // Blocks
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertBlock(b: BlockRow): Long
+
+    @Update
+    abstract suspend fun updateBlock(b: BlockRow)
+
+    @Query("SELECT * FROM schedule_blocks WHERE clientEventId = :id")
+    abstract suspend fun block(id: String): BlockRow?
+
+    @Query("SELECT * FROM schedule_blocks WHERE clientEventId = :id")
+    abstract fun blockFlow(id: String): Flow<BlockRow?>
+
+    @Query("SELECT * FROM schedule_blocks WHERE status = 'IN_PROGRESS' ORDER BY startedAtUtc DESC LIMIT 1")
+    abstract suspend fun runningBlock(): BlockRow?
+
+    @Query("SELECT * FROM schedule_blocks WHERE habitDay = :day ORDER BY startedAtUtc")
+    abstract fun blocksOn(day: String): Flow<List<BlockRow>>
+
+    @Query("SELECT * FROM schedule_blocks WHERE habitDay >= :fromDay ORDER BY startedAtUtc")
+    abstract fun blocksSince(fromDay: String): Flow<List<BlockRow>>
+
+    @Query("SELECT * FROM schedule_blocks ORDER BY startedAtUtc DESC LIMIT 1")
+    abstract fun latestBlock(): Flow<BlockRow?>
+
+    // Sessions
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertSession(s: SessionRow): Long
+
+    @Query("SELECT * FROM focus_sessions WHERE blockId = :blockId ORDER BY sessionIndex")
+    abstract suspend fun sessionsOf(blockId: String): List<SessionRow>
+
+    @Query("SELECT * FROM focus_sessions WHERE blockId = :blockId ORDER BY sessionIndex")
+    abstract fun sessionsOfFlow(blockId: String): Flow<List<SessionRow>>
+
+    @Query(
+        "SELECT s.* FROM focus_sessions s JOIN schedule_blocks b ON b.clientEventId = s.blockId " +
+            "WHERE b.habitDay >= :fromDay ORDER BY s.completedAtUtc"
+    )
+    abstract fun sessionsSince(fromDay: String): Flow<List<SessionRow>>
+
+    // The running block
+    @Upsert
+    abstract suspend fun setActive(a: ActiveRow)
+
+    @Query("SELECT * FROM local_active_sessions WHERE slot = 1")
+    abstract suspend fun active(): ActiveRow?
+
+    @Query("SELECT * FROM local_active_sessions WHERE slot = 1")
+    abstract fun activeFlow(): Flow<ActiveRow?>
+
+    @Query("DELETE FROM local_active_sessions")
+    abstract suspend fun clearActive()
+
+    // Alarms
+    @Upsert
+    abstract suspend fun putAlarm(a: AlarmRow)
+
+    @Query("DELETE FROM local_alarm_state WHERE requestCode = :code")
+    abstract suspend fun dropAlarm(code: Int)
+
+    // Coins
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertCoin(c: CoinRow): Long
+
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM coin_entries")
+    abstract fun coinBalance(): Flow<Int>
+
+    @Query("SELECT * FROM coin_entries ORDER BY createdAtUtc DESC LIMIT :limit")
+    abstract fun recentCoins(limit: Int): Flow<List<CoinRow>>
+
+    // Outbox
+    @Insert
+    abstract suspend fun enqueue(o: OutboxRow): Long
+
+    @Query("SELECT COUNT(*) FROM outbox_sync_queue")
+    abstract suspend fun outboxCount(): Int
+
+    @Query("SELECT * FROM outbox_sync_queue ORDER BY id")
+    abstract suspend fun outbox(): List<OutboxRow>
+
+    // Planner
+    @Upsert
+    abstract suspend fun putPlanned(p: PlannedBlock)
+
+    @Query("SELECT * FROM local_schedule_queue WHERE habitDay = :day ORDER BY plannedStartUtc")
+    abstract fun plannedOn(day: String): Flow<List<PlannedBlock>>
+
+    /** One write for a finished session: the session, its coins and both outbox letters, all or nothing. */
+    @Transaction
+    open suspend fun recordSession(s: SessionRow, coin: CoinRow?, block: BlockRow, letters: List<OutboxRow>): Boolean {
+        val inserted = insertSession(s) != -1L
+        if (!inserted) return false // already recorded (a repeat): change nothing
+        if (coin != null) insertCoin(coin)
+        updateBlock(block)
+        letters.forEach { enqueue(it) }
+        return true
+    }
+}
+
+@Database(
+    entities = [
+        PlannedBlock::class, BlockRow::class, SessionRow::class, ActiveRow::class,
+        AlarmRow::class, ClimateRow::class, CoinRow::class, OutboxRow::class,
+    ],
+    version = 1,
+    exportSchema = false,
+)
+abstract class BambooDb : RoomDatabase() {
+    abstract fun dao(): BambooDao
+
+    companion object {
+        @Volatile private var instance: BambooDb? = null
+
+        fun get(ctx: Context): BambooDb = instance ?: synchronized(this) {
+            instance ?: Room.databaseBuilder(ctx.applicationContext, BambooDb::class.java, "bamboo.db")
+                .build().also { instance = it }
+        }
+    }
+}

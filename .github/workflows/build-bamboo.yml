@@ -1,0 +1,92 @@
+name: Build Bamboo
+
+on:
+  push:
+    branches: [bamboo]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Build and run unit tests
+        id: build
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          for try in 1 2; do
+            if ./gradlew :bamboo:testDebugUnitTest :bamboo:assembleDebug :bamboo:assembleDebugAndroidTest :bamboo:assembleRelease --stacktrace 2>&1 | tee build.log; then break; fi
+            if [ "$try" = 2 ] || ! grep -q "status code 429" build.log; then exit 1; fi
+            echo "Download refused (429), trying again in 60 s"; sleep 60
+          done
+
+      - name: Show errors
+        if: failure() && steps.build.outcome == 'failure'
+        run: |
+          grep -E "^e: |error:|What went wrong|FAILED|AssertionError|expected:" -A3 build.log | head -80 | while IFS= read -r line; do echo "::error::$line"; done
+
+      - name: Name the APK
+        if: steps.build.outcome == 'success'
+        run: cp bamboo/build/outputs/apk/release/bamboo-arm64-v8a-release.apk Bamboo.apk
+
+      # The download link goes out first; the emulator checks run after it.
+      - name: Publish release
+        if: steps.build.outcome == 'success'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: bamboo-build-${{ github.run_number }}
+          name: Bamboo build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          files: Bamboo.apk
+          body: Install Bamboo.apk on your phone (64-bit Android 8.1 or newer). It installs next to Utho and does not replace it.
+
+      - name: Enable KVM
+        if: steps.build.outcome == 'success'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Screen tour on an emulator
+        id: tour
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash ci/bamboo-tour.sh
+
+      - name: Push test output to the ci-output-bamboo branch
+        if: always()
+        run: |
+          mkdir -p ci-out
+          cp build.log ci-out/ 2>/dev/null || true
+          cp -r bamboo/build/reports/tests ci-out/unit-test-report 2>/dev/null || true
+          cp -r bamboo/build/test-results ci-out/unit-test-results 2>/dev/null || true
+          echo "build=${{ steps.build.outcome }} tour=${{ steps.tour.outcome }} run=${{ github.run_number }} sha=${{ github.sha }}" > ci-out/status.txt
+          cd ci-out
+          git init -q
+          git checkout -q -b ci-output-bamboo
+          git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "CI output run ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-output-bamboo

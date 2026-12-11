@@ -1,0 +1,61 @@
+package com.riziuzi.bamboo.data
+
+import org.json.JSONObject
+
+/**
+ * Outbox letters: what each change will look like when it is sent to the cloud. Kept small and flat so the
+ * cloud's server functions can read them as they are.
+ */
+object Letters {
+    const val BLOCK_STARTED = "block_started"
+    const val SESSION_COMPLETED = "session_completed"
+    const val BLOCK_ENDED = "block_ended"
+
+    fun blockStarted(b: BlockRow, now: Long) = OutboxRow(
+        clientEventId = b.clientEventId,
+        kind = BLOCK_STARTED,
+        payloadJson = JSONObject()
+            .put("client_event_id", b.clientEventId)
+            .put("block_type", b.blockType)
+            .put("habit_day_date", b.habitDay)
+            .put("slot_bucket", b.slotBucket)
+            .put("target_sessions", b.targetSessions)
+            .put("started_at_utc", b.startedAtUtc)
+            .put("timezone", b.timezone)
+            .put("schema_version", b.schemaVersion)
+            .put("rule_version", b.ruleVersion)
+            .toString(),
+        createdAtUtc = now,
+    )
+
+    fun sessionCompleted(s: SessionRow, now: Long) = OutboxRow(
+        clientEventId = "${s.blockId}#${s.sessionIndex}",
+        kind = SESSION_COMPLETED,
+        payloadJson = JSONObject()
+            .put("block_client_event_id", s.blockId)
+            .put("session_index", s.sessionIndex)
+            .put("subject_tag", s.subjectTag ?: JSONObject.NULL)
+            .put("camera_verified", s.cameraVerified)
+            .put("response_latency_ms", s.responseLatencyMs ?: JSONObject.NULL)
+            .put("completed_at_utc", s.completedAtUtc)
+            .put("schema_version", s.schemaVersion)
+            .put("rule_version", s.ruleVersion)
+            .toString(),
+        createdAtUtc = now,
+    )
+
+    fun blockEnded(b: BlockRow, now: Long) = OutboxRow(
+        clientEventId = "${b.clientEventId}#end",
+        kind = BLOCK_ENDED,
+        payloadJson = JSONObject()
+            .put("client_event_id", b.clientEventId)
+            .put("status", b.status)
+            .put("end_reason", b.endReason ?: JSONObject.NULL)
+            .put("completed_sessions", b.completedSessions)
+            .put("ended_at_utc", b.endedAtUtc ?: now)
+            .put("wake_delay_seconds", b.wakeDelaySeconds ?: JSONObject.NULL)
+            .put("lock_breach_count", b.lockBreachCount)
+            .toString(),
+        createdAtUtc = now,
+    )
+}
