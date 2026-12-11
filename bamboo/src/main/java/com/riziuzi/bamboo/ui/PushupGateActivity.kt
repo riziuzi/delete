@@ -156,10 +156,12 @@ private fun GateScreen(onClose: () -> Unit) {
         if (hasCamera) {
             CameraWithPose { b, t -> onBody(b, t) }
         }
-        // Soft shade so the words read clearly over the camera picture.
+        // Soft bamboo-green shade so the words read clearly over the camera picture.
         Box(
             Modifier.fillMaxSize().background(
-                Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent, Color.Black.copy(alpha = 0.6f))),
+                Brush.verticalGradient(
+                    listOf(Bamboo.NightTop.copy(alpha = 0.85f), Bamboo.ActiveBottom.copy(alpha = 0.25f), Bamboo.NightBottom.copy(alpha = 0.9f)),
+                ),
             ),
         )
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {

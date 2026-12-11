@@ -37,11 +37,17 @@ object GroveArt {
         }
     }
 
-    /** A soft crescent moon for sleep blocks. */
-    fun DrawScope.moon(center: Offset, r: Float, sky: Color) {
-        drawCircle(Bamboo.Moon.copy(alpha = 0.18f), r * 2.2f, center)
-        drawCircle(Bamboo.Moon, r, center)
-        drawCircle(sky, r * 0.86f, Offset(center.x + r * 0.42f, center.y - r * 0.22f))
+    /** A soft crescent moon for sleep blocks (a circle with a smaller circle cut away). */
+    fun DrawScope.moon(center: Offset, r: Float, alpha: Float) {
+        if (alpha <= 0.01f) return
+        drawCircle(
+            brush = Brush.radialGradient(listOf(Bamboo.Moon.copy(alpha = 0.16f * alpha), Bamboo.Moon.copy(alpha = 0f)), center, r * 2.4f),
+            radius = r * 2.4f, center = center,
+        )
+        val disc = Path().apply { addOval(androidx.compose.ui.geometry.Rect(center, r)) }
+        val bite = Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(center.x + r * 0.45f, center.y - r * 0.28f), r * 0.86f)) }
+        val crescent = Path().apply { op(disc, bite, androidx.compose.ui.graphics.PathOperation.Difference) }
+        drawPath(crescent, Bamboo.Moon.copy(alpha = alpha))
     }
 
     /** The soft glow on the ground under the sprout while focusing. */

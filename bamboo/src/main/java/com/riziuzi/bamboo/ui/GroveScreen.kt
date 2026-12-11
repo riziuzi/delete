@@ -109,7 +109,7 @@ fun clock(ms: Long): String {
 
 /** The home screen: the floating grove, the length, and one Start button (Ch 1 and Ch 17). */
 @Composable
-fun GroveScreen(onRunningChange: (Boolean) -> Unit) {
+fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> Unit = {}) {
     val ctx = LocalContext.current
     val dao = remember { BambooDb.get(ctx).dao() }
     val scope = rememberCoroutineScope()
@@ -140,6 +140,7 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit) {
     val sleeping = running && latest?.blockType == BlockType.SLEEP_WAKE.name
     val night = sleeping || (!running && mode == BlockType.SLEEP_WAKE.name)
     LaunchedEffect(running) { onRunningChange(running) }
+    LaunchedEffect(night) { onNightChange(night) }
 
     // Put a running block back on track when the app opens (the phone may have stopped the service).
     LaunchedEffect(Unit) {
@@ -227,11 +228,7 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit) {
         Canvas(Modifier.fillMaxSize()) {
             with(GroveArt) {
                 beams(0.10f * beamAlpha * breath)
-                if (moonAlpha > 0.01f) {
-                    drawContext.canvas.save()
-                    moon(Offset(size.width * 0.8f, size.height * 0.17f), size.width * 0.06f * moonAlpha, top)
-                    drawContext.canvas.restore()
-                }
+                moon(Offset(size.width * 0.8f, size.height * 0.2f), size.width * 0.045f, moonAlpha)
             }
         }
 

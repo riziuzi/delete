@@ -63,11 +63,12 @@ class MainActivity : ComponentActivity() {
 fun BambooRoot() {
     var tab by rememberSaveable { mutableStateOf(Tab.GROVE) }
     var running by rememberSaveable { mutableStateOf(false) }
+    var night by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Bamboo.IdleBottom)) {
         Box(Modifier.weight(1f)) {
             Crossfade(targetState = if (running) Tab.GROVE else tab, animationSpec = tween(220), label = "tab") { t ->
                 when (t) {
-                    Tab.GROVE -> GroveScreen(onRunningChange = { running = it })
+                    Tab.GROVE -> GroveScreen(onRunningChange = { running = it }, onNightChange = { night = it })
                     Tab.MOUNTAIN -> MountainScreen()
                     Tab.STATS -> StatsScreen()
                     Tab.WORLD -> WorldScreen()
@@ -80,14 +81,16 @@ fun BambooRoot() {
             enter = fadeIn(tween(200)) + slideInVertically(tween(260)) { it },
             exit = fadeOut(tween(200)) + slideOutVertically(tween(200)) { it },
         ) {
-            BottomBar(tab, onGreen = tab == Tab.GROVE) { tab = it }
+            BottomBar(tab, onGreen = tab == Tab.GROVE, night = night && tab == Tab.GROVE) { tab = it }
         }
     }
 }
 
 @Composable
-private fun BottomBar(selected: Tab, onGreen: Boolean, onSelect: (Tab) -> Unit) {
-    val bg = if (onGreen) Bamboo.IdleBottom else Bamboo.Card
+private fun BottomBar(selected: Tab, onGreen: Boolean, night: Boolean, onSelect: (Tab) -> Unit) {
+    val bg by androidx.compose.animation.animateColorAsState(
+        when { night -> Bamboo.NightBottom; onGreen -> Bamboo.IdleBottom; else -> Bamboo.Card }, tween(400), label = "bar",
+    )
     Row(
         Modifier.fillMaxWidth().background(bg).navigationBarsPadding().height(64.dp).testTag("bottom-bar"),
         verticalAlignment = Alignment.CenterVertically,
