@@ -449,13 +449,19 @@ class BambooTour {
         back()
         pumpUntil("Back to go to the grove", 5_000) { !has("schedule") && has("grove") }
 
-        // Tags with the new-tag editor open: Back closes the editor (the first press may only hide the
-        // keyboard) and the sheet stays; the next Back closes the sheet.
+        // Tags with the new-tag editor open: Back closes the editor and the sheet stays; the next Back closes the
+        // sheet. The keyboard is put away first (Android gives the keyboard the first Back, and on a slow
+        // emulator it can still be leaving when the next Back comes).
         tag("tag-pill").performClick()
         tag("tag-new").performClick()
         pumpUntil("the tag editor", 5_000) { has("tag-name") }
         shot("b2-tag-editor")
-        repeat(2) { if (has("tag-name")) back() }
+        rule.activityRule.scenario.onActivity { a ->
+            androidx.core.view.WindowCompat.getInsetsController(a.window, a.window.decorView)
+                .hide(androidx.core.view.WindowInsetsCompat.Type.ime())
+        }
+        pump(1_200)
+        back()
         pumpUntil("Back to close the editor", 5_000) { !has("tag-name") }
         assertTrue("the tags sheet should still be open", has("tags-sheet"))
         back()
