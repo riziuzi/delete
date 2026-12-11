@@ -4,6 +4,7 @@ import android.Manifest
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -89,6 +90,10 @@ class BambooTour {
         FakeVoice.script = listOf(1_200L to "modern history")
         val coinsBefore = runBlocking { dao.coinBalance().first() }
 
+        // Another test may have left a finished block's result card open: close it first.
+        if (rule.onAllNodesWithTag("result-done", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
+            tag("result-done").performClick()
+        }
         shot("01-grove")
         tag("length-pill").performClick()
         shot("02-length-sheet")
