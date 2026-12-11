@@ -5,7 +5,11 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -14,7 +18,16 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,8 +38,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -47,6 +64,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
 /** A value read from the phone's database. [value] can itself be null (for example "no block yet"). */
@@ -187,5 +205,68 @@ object UiSounds {
         mp.setVolume(volume, volume)
         mp.setOnCompletionListener { it.release() }
         runCatching { mp.start() }.onFailure { mp.release() }
+    }
+}
+
+/**
+ * A bottom sheet drawn inside Bamboo's own screen, not in a separate window, so Back closes one layer at a time
+ * (an editor open inside it first, then the sheet; handbook Ch 18.5 step 11). It rises over a soft shade; a tap
+ * on the shade or dragging the handle down closes it. [onBack] is what Back does (by default it closes).
+ */
+@Composable
+fun CalmSheet(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    color: Color = Color(0xFFF7FAF8),
+    scrim: Color = Color(0xFF0E2921).copy(alpha = 0.36f),
+    onBack: () -> Unit = onDismiss,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val dismiss by rememberUpdatedState(onDismiss)
+    Box(Modifier.fillMaxSize()) {
+        AnimatedVisibility(visible, enter = fadeIn(tween(220)), exit = fadeOut(tween(200))) {
+            Box(
+                Modifier.fillMaxSize().background(scrim)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { dismiss() }
+                    .testTag("sheet-scrim"),
+            )
+        }
+        AnimatedVisibility(
+            visible,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it },
+            exit = slideOutVertically(tween(220, easing = FastOutLinearInEasing)) { it },
+        ) {
+            val drag = remember { Animatable(0f) }
+            val scope = rememberCoroutineScope()
+            Column(
+                Modifier.fillMaxWidth()
+                    .graphicsLayer { translationY = drag.value }
+                    .shadow(8.dp, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.08f))
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(color)
+                    // The sheet takes its own taps, so nothing behind it can be pressed through it.
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+            ) {
+                Box(
+                    Modifier.fillMaxWidth().height(28.dp).pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragEnd = {
+                                if (drag.value > 96.dp.toPx()) dismiss() else scope.launch { drag.animateTo(0f, tween(180)) }
+                            },
+                            onDragCancel = { scope.launch { drag.animateTo(0f, tween(180)) } },
+                        ) { change, dy ->
+                            change.consume()
+                            scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) }
+                        }
+                    }.testTag("sheet-handle"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFC9D8D0)))
+                }
+                content()
+            }
+        }
+        // Composed when the sheet opens, so it is the newest Back handler: the sheet is the top layer.
+        if (visible) BackHandler { onBack() }
     }
 }

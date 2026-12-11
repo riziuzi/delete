@@ -147,7 +147,11 @@ private object SheetTone {
 
 /** The home screen: the floating grove, the length, and one Start button (Ch 1, Ch 17 and Ch 18.3). */
 @Composable
-fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> Unit = {}) {
+fun GroveScreen(
+    onRunningChange: (Boolean) -> Unit,
+    onNightChange: (Boolean) -> Unit = {},
+    onOverlayChange: (Boolean) -> Unit = {},
+) {
     val ctx = LocalContext.current
     val dao = remember { BambooDb.get(ctx).dao() }
     val scope = rememberCoroutineScope()
@@ -212,6 +216,9 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> 
         if (!running) endSheet = false // the block ended by itself while the sheet was open
     }
     LaunchedEffect(night) { onNightChange(night) }
+    // A sheet or the gate is over the grove: the side panel's edge swipe steps aside so it can't catch their taps.
+    val overlay = showTags || gate != null
+    LaunchedEffect(overlay) { onOverlayChange(overlay) }
 
     // The running block, kept for the moment its controls fade out after it ends.
     val runningBlock = latest?.takeIf { dbRunning }
@@ -345,7 +352,7 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> 
             // middle of the screen) while a block runs (Ch 18.3 step 13). The gaps never squeeze the controls.
             val islandSize = maxWidth * 0.62f
             val room = maxHeight - 56.dp - islandSize - 28.dp
-            val idleGap = (maxHeight * 0.07f).coerceAtMost((room - 460.dp).coerceAtLeast(0.dp))
+            val idleGap = (maxHeight * 0.07f).coerceAtMost((room - 500.dp).coerceAtLeast(0.dp))
             val runGap = (maxHeight * 0.19f).coerceAtMost((room - 270.dp).coerceAtLeast(0.dp))
             val gap by animateDpAsState(if (running) runGap else idleGap, tween(420, easing = FastOutSlowInEasing), label = "gap")
 
@@ -468,16 +475,15 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> 
     if (showSleepSheet) {
         SleepSheet(plan, onDismiss = { showSleepSheet = false }, onStart = { requestSleep(it) })
     }
-    if (showTags) {
-        TagsSheet(
-            chosen = if (tags != null) chosenRow?.name else chosenTag,
-            onChoose = { name ->
-                Subjects.choose(ctx, name)
-                chosenTag = name
-            },
-            onDismiss = { showTags = false },
-        )
-    }
+    TagsSheet(
+        visible = showTags,
+        chosen = if (tags != null) chosenRow?.name else chosenTag,
+        onChoose = { name ->
+            Subjects.choose(ctx, name)
+            chosenTag = name
+        },
+        onDismiss = { showTags = false },
+    )
     AnimatedVisibility(
         gate != null,
         enter = slideInHorizontally(tween(300)) { it } + fadeIn(tween(200)),

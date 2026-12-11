@@ -38,16 +38,12 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -126,10 +122,10 @@ fun TagPill(name: String?, color: Color?, onClick: () -> Unit) {
 /**
  * The Tags sheet (handbook Ch 18.6): tap a tag to choose it (tap it again to clear), the pencil to rename,
  * recolour or archive it, and "+ New tag" to add one. Edits happen inline, never in a second pop-up.
+ * It is drawn in Bamboo's own screen (build 13), so Back closes an open editor first and the sheet stays.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TagsSheet(chosen: String?, onChoose: (String?) -> Unit, onDismiss: () -> Unit) {
+fun TagsSheet(visible: Boolean, chosen: String?, onChoose: (String?) -> Unit, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val dao = remember { BambooDb.get(ctx).dao() }
     val scope = rememberCoroutineScope()
@@ -138,20 +134,7 @@ fun TagsSheet(chosen: String?, onChoose: (String?) -> Unit, onDismiss: () -> Uni
     LaunchedEffect(Unit) { Subjects.seedIfNew(ctx) }
     // null = no editor; "" = a new tag; otherwise the id of the tag being edited.
     var editing by remember { mutableStateOf<String?>(null) }
-    // Back steps one layer at a time (Ch 18.5 step 11): with an editor open, Back (or a swipe down) closes the
-    // editor first and the sheet stays.
-    val state = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { v ->
-            if (v == SheetValue.Hidden && editing != null) {
-                editing = null
-                false
-            } else {
-                true
-            }
-        },
-    )
-    BackHandler(enabled = editing != null) { editing = null }
+    LaunchedEffect(visible) { if (!visible) editing = null }
     // A new tag lands at the end of the list: scroll down to it.
     val list = rememberLazyListState()
     var added by remember { mutableStateOf(false) }
@@ -163,12 +146,13 @@ fun TagsSheet(chosen: String?, onChoose: (String?) -> Unit, onDismiss: () -> Uni
     }
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.68f).dp
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = state,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = TagTone.Sheet,
-        scrimColor = TagTone.Scrim,
+    // Back steps one layer at a time (Ch 18.5 step 11): an open editor closes first, then the sheet.
+    CalmSheet(
+        visible = visible,
+        onDismiss = onDismiss,
+        color = TagTone.Sheet,
+        scrim = TagTone.Scrim,
+        onBack = { if (editing != null) editing = null else onDismiss() },
     ) {
         Column(Modifier.fillMaxWidth().height(maxHeight).imePadding().navigationBarsPadding().testTag("tags-sheet")) {
             Text("Tags", fontSize = 18.sp, fontWeight = FontWeight.Medium, color = TagTone.Title, modifier = Modifier.padding(start = 24.dp, bottom = 8.dp))

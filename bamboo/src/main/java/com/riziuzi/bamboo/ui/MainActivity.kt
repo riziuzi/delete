@@ -135,6 +135,7 @@ fun BambooRoot() {
     val scope = rememberCoroutineScope()
     var lastTap by remember { mutableLongStateOf(0L) }
     var reviewGate by rememberSaveable { mutableStateOf(false) }
+    var overlay by remember { mutableStateOf(false) }
 
     fun open() {
         val now = System.currentTimeMillis()
@@ -175,7 +176,7 @@ fun BambooRoot() {
         CompositionLocalProvider(LocalOpenMenu provides { open() }, LocalGoTo provides { t -> tab = t }) {
             Crossfade(targetState = if (running) Tab.GROVE else tab, animationSpec = tween(200), label = "screen") { t ->
                 when (t) {
-                    Tab.GROVE -> GroveScreen(onRunningChange = { running = it }, onNightChange = { night = it })
+                    Tab.GROVE -> GroveScreen(onRunningChange = { running = it }, onNightChange = { night = it }, onOverlayChange = { overlay = it })
                     Tab.MOUNTAIN -> MountainScreen()
                     Tab.STATS -> StatsScreen()
                     Tab.WORLD -> WorldScreen()
@@ -188,7 +189,7 @@ fun BambooRoot() {
         ReviewGateOverlay(reviewGate) { reviewGate = false }
 
         // Left-edge swipe opens the panel (24 dp bezel, below the top bar so the ☰ button stays tappable).
-        if (!running && !reviewGate) {
+        if (!running && !reviewGate && !(overlay && tab == Tab.GROVE)) {
             Box(
                 Modifier.padding(top = 120.dp).width(24.dp).fillMaxHeight().pointerInput(widthPx) {
                     detectHorizontalDragGestures(
