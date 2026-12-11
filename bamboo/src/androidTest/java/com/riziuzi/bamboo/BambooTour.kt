@@ -7,6 +7,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -239,6 +241,7 @@ class BambooTour {
         tag("tag-save").performClick()
         waitFor("the new tag to be saved", 5_000) { dao.activeTags().any { it.name == "Maths" } }
         rule.waitForIdle()
+        tag("tags-list").performScrollToNode(hasTestTag("tag-Maths"))
         tag("tag-Maths").performClick()
         shot("13g-tag-chosen")
         assertEquals("Maths", com.riziuzi.bamboo.text.Subjects.chosen(ctx))

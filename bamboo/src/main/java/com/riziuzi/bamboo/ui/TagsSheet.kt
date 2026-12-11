@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -138,6 +139,15 @@ fun TagsSheet(chosen: String?, onChoose: (String?) -> Unit, onDismiss: () -> Uni
     // null = no editor; "" = a new tag; otherwise the id of the tag being edited.
     var editing by remember { mutableStateOf<String?>(null) }
     BackHandler(enabled = editing != null) { editing = null }
+    // A new tag lands at the end of the list: scroll down to it.
+    val list = rememberLazyListState()
+    var added by remember { mutableStateOf(false) }
+    LaunchedEffect(tags.size) {
+        if (added && tags.isNotEmpty()) {
+            list.animateScrollToItem(tags.lastIndex)
+            added = false
+        }
+    }
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.68f).dp
 
     ModalBottomSheet(
@@ -150,7 +160,8 @@ fun TagsSheet(chosen: String?, onChoose: (String?) -> Unit, onDismiss: () -> Uni
         Column(Modifier.fillMaxWidth().height(maxHeight).imePadding().navigationBarsPadding().testTag("tags-sheet")) {
             Text("Tags", fontSize = 18.sp, fontWeight = FontWeight.Medium, color = TagTone.Title, modifier = Modifier.padding(start = 24.dp, bottom = 8.dp))
             LazyColumn(
-                Modifier.weight(1f).fillMaxWidth(),
+                Modifier.weight(1f).fillMaxWidth().testTag("tags-list"),
+                state = list,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -211,6 +222,7 @@ fun TagsSheet(chosen: String?, onChoose: (String?) -> Unit, onDismiss: () -> Uni
                         initialName = "", initialColor = tags.size % TagColors.size, taken = tags.map { it.name.lowercase() },
                         saveLabel = "Add tag",
                         onSave = { name, color ->
+                            added = true
                             scope.launch {
                                 dao.putTag(TagRow(Ids.new(), name, color, archived = false, sortOrder = (tags.maxOfOrNull { it.sortOrder } ?: 0) + 1, createdAtUtc = System.currentTimeMillis()))
                             }
