@@ -1,5 +1,6 @@
 package com.riziuzi.bamboo.sleep
 
+import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -8,26 +9,40 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 
 /**
- * Notices when the face-down phone is picked up, without keeping the phone awake all night:
- *  - the proximity sensor (a "wake-up" sensor on most phones) reports covered -> uncovered, and
- *  - Android reports the phone being unlocked.
- * Each pick-up is reported once; the phone must lie covered again for 10 seconds before the next one counts.
+ * Notices when the phone is in use after the wind-down, without keeping the phone awake all night:
+ *  - still in use when the wind-down ends (screen on and unlocked): the student never put it down,
+ *  - the screen comes on already unlocked, or the phone is unlocked,
+ *  - the proximity sensor (a "wake-up" sensor on most phones) reports covered -> uncovered (lifted, even without
+ *    unlocking).
+ * Each pick-up is reported once: while the screen stays on and unlocked it is the same pick-up; turning the
+ * screen off ends it. Two reports are at least 30 seconds apart.
  */
-class LockWatch(private val ctx: Context, private val onBreach: () -> Unit) : SensorEventListener {
+class LockWatch(private val ctx: Context, private val onBreach: (why: String) -> Unit) : SensorEventListener {
     private val sm = ctx.getSystemService(SensorManager::class.java)
+    private val pm = ctx.getSystemService(PowerManager::class.java)
+    private val km = ctx.getSystemService(KeyguardManager::class.java)
     private val proximity: Sensor? =
         sm?.getDefaultSensor(Sensor.TYPE_PROXIMITY, true) ?: sm?.getDefaultSensor(Sensor.TYPE_PROXIMITY)
     private var coveredSince = 0L
     private var lastBreach = 0L
     private var armed = false
 
-    private val unlock = object : BroadcastReceiver() {
+    /** A pick-up is going on: the screen is on and unlocked. */
+    private var inUse = false
+
+    private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_USER_PRESENT) report()
+            when (intent.action) {
+                Intent.ACTION_USER_PRESENT -> report("unlocked")
+                // No lock screen (or face unlock): the screen coming on already means the phone is in use.
+                Intent.ACTION_SCREEN_ON -> if (km?.isKeyguardLocked == false) report("screen-on")
+                Intent.ACTION_SCREEN_OFF -> inUse = false
+            }
         }
     }
 
@@ -35,15 +50,24 @@ class LockWatch(private val ctx: Context, private val onBreach: () -> Unit) : Se
         if (armed) return
         armed = true
         proximity?.let { sm?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
-        ContextCompat.registerReceiver(ctx, unlock, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_EXPORTED) // only the system sends this one
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        }
+        ContextCompat.registerReceiver(ctx, screen, filter, ContextCompat.RECEIVER_EXPORTED) // only the system sends these
+        // Still using the phone when the wind-down ends: that is the first pick-up.
+        if (inUseNow()) report("in-use")
     }
 
     fun stop() {
         if (!armed) return
         armed = false
         runCatching { sm?.unregisterListener(this) }
-        runCatching { ctx.unregisterReceiver(unlock) }
+        runCatching { ctx.unregisterReceiver(screen) }
     }
+
+    private fun inUseNow(): Boolean = pm?.isInteractive == true && km?.isKeyguardLocked == false
 
     override fun onSensorChanged(event: SensorEvent) {
         val p = proximity ?: return
@@ -54,15 +78,20 @@ class LockWatch(private val ctx: Context, private val onBreach: () -> Unit) : Se
         } else {
             val wasCoveredLongEnough = coveredSince != 0L && now - coveredSince >= 10_000
             coveredSince = 0L
-            if (wasCoveredLongEnough) report()
+            if (wasCoveredLongEnough) report("lifted")
         }
     }
 
-    private fun report() {
+    private fun report(why: String) {
+        if (inUse && why != "lifted") return
         val now = SystemClock.elapsedRealtime()
-        if (now - lastBreach < 30_000) return
+        if (now - lastBreach < 30_000) {
+            if (why != "lifted") inUse = true
+            return
+        }
         lastBreach = now
-        onBreach()
+        if (why != "lifted") inUse = true
+        onBreach(why)
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}

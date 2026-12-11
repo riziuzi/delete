@@ -66,7 +66,18 @@ class SleepService : Service() {
             ACTION_WAKE -> ring()
             ACTION_FIRST_REP -> {
                 SleepEngine.markFirstRep(this)
+                SleepEngine.endQuiet(this)
                 sounds?.stopWake()
+                update(ringing = true)
+            }
+            ACTION_QUIET -> quietMinute()
+            ACTION_SHORTEN -> if (!s.ringing) {
+                // The timer was dragged down: re-time the end of the wind-down (the alarm itself is re-set by the engine).
+                if (s.windingDown(System.currentTimeMillis())) {
+                    main.removeCallbacks(armLock)
+                    main.postDelayed(armLock, (s.windDownEndsAtUtc - System.currentTimeMillis()).coerceAtLeast(0))
+                }
+                update(ringing = false)
             }
             ACTION_DONE -> scope.launch {
                 SleepEngine.complete(this@SleepService)?.let { Notifications.showResult(this@SleepService, it) }
@@ -88,7 +99,8 @@ class SleepService : Service() {
     }
 
     private fun arm() {
-        val w = watch ?: LockWatch(this) {
+        val w = watch ?: LockWatch(this) { why ->
+            VoiceLog.add("sleep:pickup:$why")
             scope.launch {
                 if (SleepEngine.breach(this@SleepService) != null) sounds?.snap()
             }
@@ -103,12 +115,37 @@ class SleepService : Service() {
         val first = SleepEngine.state(this)?.ringing != true
         SleepEngine.markRinging(this)
         update(ringing = true)
-        if (SleepEngine.state(this)?.firstRepAtUtc == null) sounds?.startWake()
+        val s = SleepEngine.state(this)
+        val now = System.currentTimeMillis()
+        if (s?.firstRepAtUtc == null) {
+            // Restarted in the middle of a quiet minute: finish that minute first.
+            if (s != null && s.quiet(now)) sounds?.quietMinute(s.quietUntilUtc!! - now) { quietOver() } else sounds?.startWake()
+        }
         if (first) {
             main.removeCallbacks(ringLimit)
             main.postDelayed(ringLimit, Rules.RING_LIMIT_MINUTES * 60_000L)
         }
         // While the phone is in use Android shows only a banner; open the push-up screen directly where allowed.
+        runCatching { startActivity(PushupGateActivity.intent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+    /** "I'm waking up": one minute with only a growing crackle, then the alarm rings again. Not a snooze. */
+    private fun quietMinute() {
+        val s = SleepEngine.state(this) ?: return
+        val now = System.currentTimeMillis()
+        if (!s.ringing || s.firstRepAtUtc != null || s.quiet(now)) return
+        SleepEngine.startQuiet(this)
+        VoiceLog.add("sleep:quiet-minute")
+        sounds?.quietMinute(SleepEngine.QUIET_MS) { quietOver() }
+        update(ringing = true)
+    }
+
+    private fun quietOver() {
+        SleepEngine.endQuiet(this)
+        val s = SleepEngine.state(this) ?: return
+        if (!s.ringing || s.firstRepAtUtc != null) return
+        sounds?.resumeWake()
+        update(ringing = true)
         runCatching { startActivity(PushupGateActivity.intent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
@@ -152,6 +189,8 @@ class SleepService : Service() {
         const val ACTION_FIRST_REP = "com.riziuzi.bamboo.SLEEP_FIRST_REP"
         const val ACTION_DONE = "com.riziuzi.bamboo.SLEEP_DONE"
         const val ACTION_STOP = "com.riziuzi.bamboo.SLEEP_STOP"
+        const val ACTION_QUIET = "com.riziuzi.bamboo.SLEEP_QUIET"
+        const val ACTION_SHORTEN = "com.riziuzi.bamboo.SLEEP_SHORTEN"
 
         private fun send(ctx: Context, action: String) {
             runCatching { ContextCompat.startForegroundService(ctx, Intent(ctx, SleepService::class.java).setAction(action)) }
@@ -163,6 +202,8 @@ class SleepService : Service() {
         fun firstRep(ctx: Context) = send(ctx, ACTION_FIRST_REP)
         fun done(ctx: Context) = send(ctx, ACTION_DONE)
         fun stop(ctx: Context) = send(ctx, ACTION_STOP)
+        fun quiet(ctx: Context) = send(ctx, ACTION_QUIET)
+        fun shortened(ctx: Context) = send(ctx, ACTION_SHORTEN)
 
         fun ensureChannel(ctx: Context) {
             if (Build.VERSION.SDK_INT < 26) return
@@ -195,10 +236,14 @@ class SleepService : Service() {
                     ctx, 4, PushupGateActivity.intent(ctx),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
+                val quiet = s?.quiet(System.currentTimeMillis()) == true
                 return NotificationCompat.Builder(ctx, CH_WAKE)
                     .setSmallIcon(R.drawable.ic_stat_bamboo)
-                    .setContentTitle("Good morning")
-                    .setContentText("Do ${Rules.WAKE_PUSHUPS} push-ups to stop the alarm")
+                    .setContentTitle(if (quiet) "Quiet minute" else "Good morning")
+                    .setContentText(
+                        if (quiet) "Get into position. The alarm rings again in a minute unless the push-ups start."
+                        else "Do ${Rules.WAKE_PUSHUPS} push-ups to stop the alarm",
+                    )
                     .setCategory(NotificationCompat.CATEGORY_ALARM)
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setOngoing(true)

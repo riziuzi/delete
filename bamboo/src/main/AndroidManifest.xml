@@ -57,6 +57,17 @@
             android:name=".focus.BoundaryReceiver"
             android:exported="false" />
 
+        <!-- Utho's check-in pop-up: opens by itself (also over the lock screen) when a 30-minute session ends. -->
+        <activity
+            android:name=".ui.CheckInActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:taskAffinity="com.riziuzi.bamboo.checkin"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- The push-up screen opens over the lock screen when the wake-up alarm rings. -->
         <activity
             android:name=".ui.PushupGateActivity"

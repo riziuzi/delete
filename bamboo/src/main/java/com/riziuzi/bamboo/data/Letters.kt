@@ -35,6 +35,7 @@ object Letters {
             .put("block_client_event_id", s.blockId)
             .put("session_index", s.sessionIndex)
             .put("subject_tag", s.subjectTag ?: JSONObject.NULL)
+            .put("mood", s.mood ?: JSONObject.NULL)
             .put("camera_verified", s.cameraVerified)
             .put("response_latency_ms", s.responseLatencyMs ?: JSONObject.NULL)
             .put("completed_at_utc", s.completedAtUtc)

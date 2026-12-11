@@ -20,6 +20,7 @@ import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -124,6 +126,18 @@ private fun GateScreen(onClose: () -> Unit) {
     var depth by remember { mutableStateOf(0f) }
     var done by remember { mutableStateOf(false) }
     val target = Rules.WAKE_PUSHUPS
+    // The quiet minute ("I'm waking up") is kept by the sleep engine; read it twice a second.
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        if (Motion.calm) return@LaunchedEffect // tests: the change listener below refreshes it instead
+        while (true) {
+            now = System.currentTimeMillis()
+            kotlinx.coroutines.delay(500)
+        }
+    }
+    val live = remember(now) { SleepEngine.state(ctx) }
+    val ringing = live?.ringing == true
+    val quietLeft = live?.quietUntilUtc?.let { it - now }?.takeIf { it > 0 }
 
     fun onBody(b: Body?, t: Long) {
         if (done) return
@@ -192,6 +206,38 @@ private fun GateScreen(onClose: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f),
                 )
             }
+            if (!done && count == 0 && ringing) {
+                Spacer(Modifier.height(20.dp))
+                if (quietLeft != null) {
+                    Text(
+                        "Quiet minute · ${(quietLeft + 999) / 1000} s",
+                        style = MaterialTheme.typography.titleMedium, color = Color.White, modifier = Modifier.testTag("gate-quiet"),
+                    )
+                    Text(
+                        "Get into position. The alarm rings again unless the push-ups start.",
+                        style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center,
+                    )
+                } else {
+                    Box(
+                        Modifier.fillMaxWidth(0.7f).height(50.dp).clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.14f))
+                            .border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(50))
+                            .clickable {
+                                SleepService.quiet(ctx)
+                                now = System.currentTimeMillis()
+                            }
+                            .testTag("gate-waking"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("I'm waking up", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "One quiet minute to get out of bed and set the phone down. Not a snooze: the alarm rings again after it.",
+                        style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center,
+                    )
+                }
+            }
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -202,6 +248,7 @@ private fun GateScreen(onClose: () -> Unit) {
     DisposableEffect(Unit) {
         val p = ctx.getSharedPreferences("sleep", Context.MODE_PRIVATE)
         val l = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, _ ->
+            now = System.currentTimeMillis()
             if (state != null && sp.getString("blockId", null) == null) closeOnce()
         }
         p.registerOnSharedPreferenceChangeListener(l)

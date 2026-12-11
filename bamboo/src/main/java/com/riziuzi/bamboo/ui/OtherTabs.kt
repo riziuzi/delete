@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -49,13 +50,19 @@ import java.util.Locale
 
 @Composable
 private fun Page(title: String, tag: String, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
-    LazyColumn(
-        Modifier.fillMaxSize().background(Bamboo.Paper).statusBarsPadding().testTag(tag),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item { Text(title, style = MaterialTheme.typography.headlineMedium, color = Bamboo.Ink, modifier = Modifier.padding(vertical = 8.dp)) }
-        content()
+    Column(Modifier.fillMaxSize().background(Bamboo.Paper).statusBarsPadding().navigationBarsPadding().testTag(tag)) {
+        // Top bar: the side-panel button at top-left (handbook Ch 18.7), then the page name.
+        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            MenuButton(tint = Bamboo.Ink)
+            Spacer(Modifier.width(4.dp))
+            Text(title, style = MaterialTheme.typography.titleLarge, color = Bamboo.Ink)
+        }
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            content = content,
+        )
     }
 }
 
@@ -104,7 +111,7 @@ fun StatsScreen() {
     val todayIds = todayBlocks.map { it.clientEventId }.toSet()
     val todaySessions = sessions.filter { it.blockId in todayIds }
 
-    Page("Stats", "stats") {
+    Page("Habit Analytics", "stats") {
         item {
             Card {
                 Label("TODAY")
@@ -234,7 +241,7 @@ fun MountainScreen() {
     val days = (6 downTo 0).map { today().minusDays(it.toLong()) }
     val perDay = days.map { d -> blocks.filter { it.habitDay == d.toString() }.sumOf { it.completedSessions } }
 
-    Page("Mountain", "mountain") {
+    Page("Terraced Mountain", "mountain") {
         item {
             Card {
                 Label("TODAY'S PLOT")
@@ -303,7 +310,7 @@ fun WorldScreen() {
     val coins by dao.coinBalance().collectAsState(initial = 0)
     val recent by dao.recentCoins(20).collectAsState(initial = emptyList())
 
-    Page("World", "world") {
+    Page("World & coins", "world") {
         item {
             Card {
                 Label("COINS")

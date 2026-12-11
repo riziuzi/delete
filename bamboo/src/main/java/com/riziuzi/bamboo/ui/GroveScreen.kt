@@ -19,6 +19,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -47,11 +49,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,7 +64,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -70,6 +80,7 @@ import com.riziuzi.bamboo.core.Rules
 import com.riziuzi.bamboo.data.BambooDb
 import com.riziuzi.bamboo.data.BlockRow
 import com.riziuzi.bamboo.data.SessionRow
+import com.riziuzi.bamboo.focus.CheckIns
 import com.riziuzi.bamboo.focus.FocusEngine
 import com.riziuzi.bamboo.focus.FocusService
 import com.riziuzi.bamboo.focus.Notifications
@@ -232,7 +243,7 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> 
             }
         }
 
-        Column(Modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             TopRow(coins = coins, faded = running)
             Spacer(Modifier.weight(0.8f))
 
@@ -261,7 +272,7 @@ fun GroveScreen(onRunningChange: (Boolean) -> Unit, onNightChange: (Boolean) -> 
                 val a = active
                 val listening = a?.awaitingVoiceReply == true
                 if (listening) {
-                    ListeningNote()
+                    ListeningNote { a?.let { com.riziuzi.bamboo.focus.CheckIns.reopen(ctx, it.blockId, it.sessionIndex) } }
                 } else {
                     Text(
                         clock((a?.sessionEndsAtUtc ?: now) - now),
@@ -456,14 +467,13 @@ private fun sessionsToday(latest: BlockRow?, sessions: List<SessionRow>): Int {
 private fun TopRow(coins: Int, faded: Boolean) {
     val alpha by animateFloatAsState(if (faded) 0.55f else 1f, tween(200), label = "chrome")
     Row(
-        Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 20.dp),
+        Modifier.fillMaxWidth().height(56.dp).padding(start = 4.dp, end = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            "Bamboo",
-            style = MaterialTheme.typography.titleLarge,
-            color = Color.White.copy(alpha = alpha),
-        )
+        // The side-panel button (handbook Ch 18.7). It steps aside while a block runs, so focus stays calm.
+        AnimatedVisibility(!faded, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+            MenuButton(tint = Color.White)
+        }
         Spacer(Modifier.weight(1f))
         Row(
             Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f * alpha))
@@ -524,9 +534,12 @@ private fun SubjectsRow(sessions: List<SessionRow>) {
 }
 
 @Composable
-private fun ListeningNote() {
+private fun ListeningNote(onOpen: () -> Unit) {
     val ring by breathe(0.35f, 1f, 1400, "mic")
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.testTag("listening")) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onOpen).padding(12.dp).testTag("listening"),
+    ) {
         Box(
             Modifier.size(52.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f + 0.12f * ring)),
             contentAlignment = Alignment.Center,
@@ -534,9 +547,9 @@ private fun ListeningNote() {
             Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = Color.White)
         }
         Spacer(Modifier.height(10.dp))
-        Text("Listening…", style = MaterialTheme.typography.titleMedium, color = Color.White)
+        Text("Check-in time", style = MaterialTheme.typography.titleMedium, color = Color.White)
         Text(
-            "Which subject or activity did you work on?",
+            "Which subject or activity did you work on? Tap to answer.",
             style = MaterialTheme.typography.bodyMedium,
             color = Color.White.copy(alpha = 0.8f),
             textAlign = TextAlign.Center,
@@ -602,10 +615,89 @@ private fun BigButton(text: String, textColor: Color, modifier: Modifier = Modif
     }
 }
 
+private fun shortenSleep(ctx: android.content.Context, leftMs: Long) {
+    CheckIns.scope.launch {
+        SleepEngine.shorten(ctx.applicationContext, leftMs)
+        SleepService.shortened(ctx.applicationContext)
+    }
+}
+
+/** Dragging the running timer left shortens it; snapped to 5 s under a minute, 15 s under 10 min, then minutes. */
+internal fun shortenedTo(base: Long, dx: Float, width: Float): Long {
+    val min = SleepEngine.MIN_LEFT_MS
+    if (dx >= 0f || base <= min) return base
+    val f = (-dx / (width * 0.7f)).coerceIn(0f, 1f)
+    val raw = base - ((base - min) * f).toLong()
+    val step = when {
+        raw < 60_000L -> 5_000L
+        raw < 600_000L -> 15_000L
+        raw < 3_600_000L -> 60_000L
+        else -> 5 * 60_000L
+    }
+    return ((raw / step) * step).coerceIn(min, base)
+}
+
+/**
+ * The running sleep timer (wind-down, or time to the alarm): drag it to the left to make it shorter, down to
+ * 5 seconds, so the next step can be tried at once. It never gets longer.
+ */
+@Composable
+private fun DragToShorten(
+    leftMs: Long,
+    tag: String,
+    onCommit: (Long) -> Unit,
+    content: @Composable (shown: Long, dragging: Boolean) -> Unit,
+) {
+    val left by rememberUpdatedState(leftMs)
+    val commit by rememberUpdatedState(onCommit)
+    var dragging by remember { mutableStateOf(false) }
+    var base by remember { mutableLongStateOf(0L) }
+    var dx by remember { mutableFloatStateOf(0f) }
+    var preview by remember { mutableLongStateOf(0L) }
+    val haptic = LocalHapticFeedback.current
+    val widthPx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
+    Column(
+        Modifier.fillMaxWidth().pointerInput(widthPx) {
+            detectHorizontalDragGestures(
+                onDragStart = {
+                    dragging = true
+                    base = left
+                    dx = 0f
+                    preview = base
+                },
+                onDragEnd = {
+                    dragging = false
+                    if (preview < base) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        commit(preview)
+                    }
+                },
+                onDragCancel = { dragging = false },
+            ) { change, d ->
+                change.consume()
+                dx += d
+                preview = shortenedTo(base, dx, widthPx)
+            }
+        }.padding(vertical = 8.dp).testTag(tag),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        content(if (dragging) preview else leftMs, dragging)
+        Spacer(Modifier.height(10.dp))
+        // A small handle under the time, so it is clear it can be dragged.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("‹", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.titleMedium)
+            Box(Modifier.width(44.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = if (dragging) 0.9f else 0.45f)))
+        }
+        Text("Drag left to shorten", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.6f))
+    }
+}
+
 /** The sleep block while it runs: wind-down countdown, then the wake time; pick-ups are shown gently. */
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.SleepRunning(block: BlockRow, now: Long, onEnd: () -> Unit) {
+private fun androidx.compose.foundation.layout.ColumnScope.SleepRunning(block: BlockRow, tick: Long, onEnd: () -> Unit) {
     val ctx = LocalContext.current
+    // Tests stop the one-second ticker (calm mode); then the time is read whenever the screen redraws.
+    val now = if (Motion.calm) System.currentTimeMillis() else tick
     val s = SleepEngine.state(ctx)
     if (s == null) {
         Spacer(Modifier.weight(1f)); return
@@ -618,23 +710,27 @@ private fun androidx.compose.foundation.layout.ColumnScope.SleepRunning(block: B
                 ctx.startActivity(PushupGateActivity.intent(ctx).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
         }
-        s.windingDown(now) -> {
+        s.windingDown(now) -> DragToShorten(s.windDownEndsAtUtc - now, "wind-down", onCommit = { left -> shortenSleep(ctx, left) }) { shown, dragging ->
             Text(
-                clock(s.windDownEndsAtUtc - now),
+                clock(shown),
                 style = TabularDigits.copy(fontSize = 38.sp, fontWeight = FontWeight.Light),
                 color = Color.White,
-                modifier = Modifier.testTag("wind-down"),
             )
-            Text("to wind down, then put the phone face-down", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f))
+            Text(
+                if (dragging) "Let go to set it" else "to wind down, then put the phone face-down",
+                style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f),
+            )
         }
-        else -> {
+        else -> DragToShorten(s.wakeAtUtc - now, "sleep-wake-at", onCommit = { left -> shortenSleep(ctx, left) }) { shown, dragging ->
             Text(
-                clockTime(s.wakeAtUtc),
+                clockTime(now + shown),
                 style = TabularDigits.copy(fontSize = 38.sp, fontWeight = FontWeight.Light),
                 color = Color.White,
-                modifier = Modifier.testTag("sleep-wake-at"),
             )
-            Text("Phone face-down until then", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f))
+            Text(
+                if (dragging) "Alarm in ${clock(shown)} · let go to set it" else "Phone face-down until then · alarm in ${clock(shown)}",
+                style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f),
+            )
         }
     }
     Spacer(Modifier.height(14.dp))

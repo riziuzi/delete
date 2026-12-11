@@ -36,6 +36,12 @@ object SleepTiming {
 object SleepEngine {
     private const val WAKE_CODE = 4200
 
+    /** "I'm waking up": one quiet minute to get out of bed and set the phone down for the push-ups. */
+    const val QUIET_MS = 60_000L
+
+    /** The running timer can be dragged down to this, so the alarm can be tried in a few seconds. */
+    const val MIN_LEFT_MS = 5_000L
+
     data class State(
         val blockId: String,
         val startedAtUtc: Long,
@@ -44,9 +50,11 @@ object SleepEngine {
         val nap: Boolean,
         val ringingSinceUtc: Long?,
         val firstRepAtUtc: Long?,
+        val quietUntilUtc: Long?,
     ) {
         fun windingDown(now: Long) = now < windDownEndsAtUtc
         val ringing get() = ringingSinceUtc != null
+        fun quiet(now: Long) = quietUntilUtc != null && now < quietUntilUtc
     }
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("sleep", Context.MODE_PRIVATE)
@@ -62,6 +70,7 @@ object SleepEngine {
             nap = p.getBoolean("nap", false),
             ringingSinceUtc = p.getLong("ringingSince", 0).takeIf { it > 0 },
             firstRepAtUtc = p.getLong("firstRep", 0).takeIf { it > 0 },
+            quietUntilUtc = p.getLong("quietUntil", 0).takeIf { it > 0 },
         )
     }
 
@@ -117,6 +126,42 @@ object SleepEngine {
         val updated = b.copy(lockBreachCount = b.lockBreachCount + 1)
         dao.updateBlock(updated)
         return updated.lockBreachCount
+    }
+
+    /**
+     * The student dragged the running timer down to [leftMs] from now. During the wind-down it ends sooner;
+     * after it, the alarm rings sooner. It can only be shortened, and never below [MIN_LEFT_MS].
+     */
+    suspend fun shorten(ctx: Context, leftMs: Long): State? {
+        val s = state(ctx) ?: return null
+        if (s.ringing) return s
+        val now = System.currentTimeMillis()
+        val left = leftMs.coerceAtLeast(MIN_LEFT_MS)
+        if (s.windingDown(now)) {
+            val at = (now + left).coerceAtMost(s.windDownEndsAtUtc)
+            prefs(ctx).edit().putLong("windDownEnds", at).apply()
+        } else {
+            val at = (now + left).coerceAtMost(s.wakeAtUtc)
+            if (at == s.wakeAtUtc) return s
+            prefs(ctx).edit().putLong("wakeAt", at).apply()
+            val dao = BambooDb.get(ctx).dao()
+            dao.block(s.blockId)?.takeIf { it.status == BlockStatus.IN_PROGRESS.name }?.let { b ->
+                dao.updateBlock(b.copy(plannedMinutes = ((at - b.startedAtUtc) / 60_000L).toInt(), sessionMs = at - b.startedAtUtc))
+            }
+            scheduleWake(ctx, at, s.blockId)
+        }
+        return state(ctx)
+    }
+
+    /** Starts the quiet minute; returns when it ends. */
+    fun startQuiet(ctx: Context): Long {
+        val until = System.currentTimeMillis() + QUIET_MS
+        prefs(ctx).edit().putLong("quietUntil", until).apply()
+        return until
+    }
+
+    fun endQuiet(ctx: Context) {
+        prefs(ctx).edit().remove("quietUntil").apply()
     }
 
     fun markRinging(ctx: Context) {

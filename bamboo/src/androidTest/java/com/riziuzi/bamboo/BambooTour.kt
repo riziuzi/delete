@@ -7,6 +7,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
@@ -67,6 +69,31 @@ class BambooTour {
 
     private fun tag(t: String) = rule.onNodeWithTag(t, useUnmergedTree = true)
 
+    /**
+     * Lets the app run for [ms] in step with real time. The check-in pop-up and the push-up screen are separate
+     * screens with their own timers; the test clock only moves while the test advances it, so it is moved here
+     * frame by frame (waiting for "idle" instead would spin a pop-up's timer to its end).
+     */
+    private fun pump(ms: Long) {
+        val end = System.currentTimeMillis() + ms
+        rule.waitUntil(ms + 10_000) { System.currentTimeMillis() >= end }
+    }
+
+    private fun pumpUntil(what: String, timeoutMs: Long = 40_000, check: suspend () -> Boolean) {
+        try {
+            rule.waitUntil(timeoutMs) { runBlocking { check() } }
+        } catch (e: Throwable) {
+            throw AssertionError("Timed out waiting for: $what", e)
+        }
+    }
+
+    /** A screenshot as it is right now, without waiting for the app to settle. */
+    private fun rawShot(name: String) {
+        val bmp: Bitmap = instr.uiAutomation.takeScreenshot() ?: return
+        val dir = File(ctx.getExternalFilesDir(null), "screens").apply { mkdirs() }
+        FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     private fun waitFor(what: String, timeoutMs: Long = 40_000, check: suspend () -> Boolean) {
         val end = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < end) {
@@ -109,18 +136,26 @@ class BambooTour {
         waitFor("the block to start") { dao.active() != null }
         shot("03-focus-running")
 
-        waitFor("the first voice check to be answered") { (latest()?.completedSessions ?: 0) >= 1 }
+        // At the 30-minute mark (15 s here) Utho's check-in pop-up opens and listens; the fake voice answers.
+        pumpUntil("the check-in to open") { dao.active()?.awaitingVoiceReply == true }
+        pump(2_000)
+        rawShot("04-checkin-listening")
+        pump(2_600)
+        rawShot("05-checkin-result")
+        pumpUntil("the first voice check to be answered") { (latest()?.completedSessions ?: 0) >= 1 }
+        pump(1_500)
         val afterFirst = latest()!!
         assertEquals(BlockStatus.IN_PROGRESS.name, afterFirst.status)
         val s = runBlocking { dao.sessionsOf(afterFirst.clientEventId) }
         assertEquals(1, s.size)
-        assertEquals("Modern history", s[0].subjectTag)
-        shot("04-after-first-check")
+        assertEquals("History", s[0].subjectTag)
+        assertTrue(s[0].heardText.orEmpty().lowercase().contains("history"))
+        shot("06-after-first-check", 1_500)
 
         // The student ends the block during session 2: session 1 counts, the block is PARTIAL.
         FakeVoice.script = null
         tag("end-block").performClick()
-        shot("05-end-confirm")
+        shot("07-end-confirm")
         tag("confirm-end").performClick()
         waitFor("the block to end") { latest()?.status != BlockStatus.IN_PROGRESS.name }
         val ended = latest()!!
@@ -130,39 +165,75 @@ class BambooTour {
         assertEquals(coinsBefore + 10, runBlocking { dao.coinBalance().first() })
         val kinds = runBlocking { dao.outbox() }.filter { it.clientEventId.startsWith(ended.clientEventId) }.map { it.kind }
         assertEquals(listOf(Letters.BLOCK_STARTED, Letters.SESSION_COMPLETED, Letters.BLOCK_ENDED), kinds)
-        shot("06-result", 1200)
+        shot("08-result", 1200)
 
+        // No bottom menu: everything else is in the side panel behind the top-left button.
         tag("result-done").performClick()
-        shot("07-grove-after")
-        tag("tab-stats").performClick()
-        shot("08-stats")
-        tag("tab-mountain").performClick()
-        shot("09-mountain")
-        tag("tab-world").performClick()
-        shot("10-world")
+        shot("09-grove-after")
+        tag("menu").performClick()
+        shot("10-side-panel")
+        tag("nav-stats").performClick()
+        shot("11-stats")
+        tag("menu").performClick()
+        tag("nav-mountain").performClick()
+        shot("12-mountain")
+        tag("menu").performClick()
+        tag("nav-world").performClick()
+        shot("13-world")
 
-        // Sleep: choose a night, wind down, lie face-down, then the push-up gate at the wake-up time.
-        SleepTiming.windDownMsOverride = 4_000
-        tag("tab-grove").performClick()
+        // Try the check-in from the side panel: same pop-up, nothing saved.
+        FakeVoice.script = listOf(1_200L to "polity padhi fundamental rights, mood accha hai")
+        val sessionsBefore = runBlocking { dao.sessionsSince("2000-01-01").first().size }
+        tag("menu").performClick()
+        tag("nav-try-checkin").performClick()
+        pump(2_200)
+        rawShot("14-try-checkin-listening")
+        pump(2_600)
+        rawShot("15-try-checkin-result")
+        pump(4_000)
+        assertEquals(sessionsBefore, runBlocking { dao.sessionsSince("2000-01-01").first().size })
+        FakeVoice.script = null
+
+        // Sleep: choose a night, then drag the running wind-down timer down to 5 seconds.
+        SleepTiming.windDownMsOverride = 60_000
+        tag("menu").performClick()
+        tag("nav-grove").performClick()
         tag("seg-sleep").performClick()
-        shot("11-sleep-idle")
+        shot("16-sleep-idle")
         tag("sleep-pill").performClick()
-        shot("12-sleep-sheet")
+        shot("17-sleep-sheet")
         tag("sleep-start").performClick()
         waitFor("the sleep block to start") { SleepEngine.state(ctx) != null }
-        shot("13-sleep-wind-down")
-        Thread.sleep(4_500)
-        shot("14-sleep-face-down")
-        SleepService.wake(ctx)
-        waitFor("the alarm to ring") { SleepEngine.state(ctx)?.ringing == true }
-        shot("15-pushup-gate", 2_500)
+        shot("18-sleep-wind-down")
+        tag("wind-down").performTouchInput { swipeLeft(durationMillis = 600) }
+        waitFor("the wind-down to be shortened", 5_000) {
+            SleepEngine.state(ctx)!!.windDownEndsAtUtc - System.currentTimeMillis() <= SleepEngine.MIN_LEFT_MS + 1_000
+        }
+        // The emulator screen stays on and unlocked: still using the phone after the wind-down is a pick-up (snap).
+        val sleepId = SleepEngine.state(ctx)!!.blockId
+        waitFor("the pick-up to be noticed", 20_000) { (dao.block(sleepId)?.lockBreachCount ?: 0) >= 1 }
+        shot("19-sleep-in-use-noticed")
+
+        // Drag the wake-up time down to 5 seconds: the real alarm rings and opens the push-up screen.
+        tag("sleep-wake-at").performTouchInput { swipeLeft(durationMillis = 600) }
+        pumpUntil("the alarm to ring", 40_000) { SleepEngine.state(ctx)?.ringing == true }
+        pump(2_500)
+        rawShot("20-pushup-gate")
+
+        // "I'm waking up": one quiet minute (crackle only), then it would ring again.
+        SleepService.quiet(ctx)
+        pumpUntil("the quiet minute to start", 5_000) { SleepEngine.state(ctx)?.quiet(System.currentTimeMillis()) == true }
+        pump(2_000)
+        rawShot("21-quiet-minute")
         SleepService.firstRep(ctx)
+        pumpUntil("the first push-up to end the quiet minute", 5_000) { SleepEngine.state(ctx)?.quietUntilUtc == null }
         SleepService.done(ctx)
-        waitFor("the sleep block to end") { latest()?.let { it.blockType == "SLEEP_WAKE" && it.status != BlockStatus.IN_PROGRESS.name } == true }
+        pumpUntil("the sleep block to end") { latest()?.let { it.blockType == "SLEEP_WAKE" && it.status != BlockStatus.IN_PROGRESS.name } == true }
         val slept = latest()!!
         assertEquals(BlockStatus.COMPLETED.name, slept.status)
         assertEquals(EndReason.PUSHUPS_DONE.name, slept.endReason)
-        shot("16-sleep-result", 2_500)
+        assertTrue(slept.lockBreachCount >= 1)
+        shot("22-sleep-result", 2_500)
     }
 
     @Test

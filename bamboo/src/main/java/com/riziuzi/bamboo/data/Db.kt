@@ -1,6 +1,7 @@
 package com.riziuzi.bamboo.data
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -67,6 +68,10 @@ data class SessionRow(
     val heardText: String?,
     val cameraVerified: Boolean = false,
     val responseLatencyMs: Int?,
+    /** Mood heard in the answer (Utho's scale): 0 great, 1 good, 2 okay, 3 tired, 4 bad. Null if none was said. */
+    val mood: Int? = null,
+    /** The student tapped or fixed the subject, so it can teach the subject guesser. */
+    @ColumnInfo(defaultValue = "0") val subjectConfirmed: Boolean = false,
     val coinsAwarded: Int,
     val completedAtUtc: Long,
     val schemaVersion: Int,
@@ -184,6 +189,10 @@ abstract class BambooDao {
     )
     abstract fun sessionsSince(fromDay: String): Flow<List<SessionRow>>
 
+    /** Answers whose subject the student confirmed or fixed, newest first (they teach the subject guesser). */
+    @Query("SELECT * FROM focus_sessions WHERE subjectConfirmed = 1 AND subjectTag IS NOT NULL ORDER BY completedAtUtc DESC LIMIT 600")
+    abstract suspend fun confirmedSessions(): List<SessionRow>
+
     // The running block
     @Upsert
     abstract suspend fun setActive(a: ActiveRow)
@@ -248,17 +257,26 @@ abstract class BambooDao {
         PlannedBlock::class, BlockRow::class, SessionRow::class, ActiveRow::class,
         AlarmRow::class, ClimateRow::class, CoinRow::class, OutboxRow::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class BambooDb : RoomDatabase() {
     abstract fun dao(): BambooDao
+
+    /** Build 6: the check-in keeps the mood it heard and whether the student confirmed the subject. */
+    private object MIGRATION_1_2 : androidx.room.migration.Migration(1, 2) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE focus_sessions ADD COLUMN mood INTEGER")
+            db.execSQL("ALTER TABLE focus_sessions ADD COLUMN subjectConfirmed INTEGER NOT NULL DEFAULT 0")
+        }
+    }
 
     companion object {
         @Volatile private var instance: BambooDb? = null
 
         fun get(ctx: Context): BambooDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, BambooDb::class.java, "bamboo.db")
+                .addMigrations(MIGRATION_1_2)
                 .build().also { instance = it }
         }
     }

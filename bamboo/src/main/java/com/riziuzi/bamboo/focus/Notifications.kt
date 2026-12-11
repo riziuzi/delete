@@ -63,7 +63,11 @@ object Notifications {
         val session = active.sessionIndex + 1
         val title = "Session $session of ${block.targetSessions}"
         if (listening) {
-            b.setContentTitle(title).setContentText("Listening: which subject did you work on?")
+            val pop = PendingIntent.getActivity(
+                ctx, 6, com.riziuzi.bamboo.ui.CheckInActivity.timed(ctx, block.clientEventId, active.sessionIndex),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            b.setContentTitle(title).setContentText("Check-in: tap to answer which subject you worked on").setContentIntent(pop)
         } else {
             b.setContentTitle(title)
                 .setContentText("Voice check when this session ends")

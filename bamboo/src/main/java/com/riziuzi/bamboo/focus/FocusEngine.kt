@@ -30,8 +30,18 @@ object FocusTiming {
 
 /** What a check-in produced. */
 sealed interface Heard {
-    /** The student said something. */
-    data class Words(val text: String, val latencyMs: Int) : Heard
+    /**
+     * The student answered (spoken, or typed in the check-in). [subject] is the tag it was filed under (null when
+     * none matched and none was picked), [mood] what was heard about the mood, [confirmed] whether the student
+     * tapped or fixed the subject.
+     */
+    data class Words(
+        val text: String,
+        val latencyMs: Int,
+        val subject: String? = null,
+        val mood: Int? = null,
+        val confirmed: Boolean = false,
+    ) : Heard
     /** Nothing was said before the listening window closed. */
     data object Silence : Heard
     /** The phone could not listen (no microphone access, no speech engine). Not the student's fault. */
@@ -105,8 +115,9 @@ object FocusEngine {
         }
 
         val now = System.currentTimeMillis()
-        val words = (heard as? Heard.Words)?.text
-        val subject = Rules.cleanSubject(words)
+        val answer = heard as? Heard.Words
+        val words = answer?.text
+        val subject = Rules.cleanSubject(answer?.subject)
         val done = block.completedSessions + 1
         val complete = done >= block.targetSessions
         val coins = Rules.coinsForSession()
@@ -121,7 +132,9 @@ object FocusEngine {
             sessionIndex = index,
             subjectTag = subject,
             heardText = words,
-            responseLatencyMs = (heard as? Heard.Words)?.latencyMs,
+            responseLatencyMs = answer?.latencyMs,
+            mood = answer?.mood,
+            subjectConfirmed = answer?.confirmed == true,
             coinsAwarded = coins,
             completedAtUtc = now,
             schemaVersion = Rules.SCHEMA_VERSION,
@@ -185,7 +198,8 @@ object FocusEngine {
         if (active == null || active.blockId != block.clientEventId) {
             end(ctx, block.clientEventId, EndReason.APP_STOPPED); return null
         }
-        if (active.awaitingVoiceReply && now > (active.askedAtUtc ?: active.sessionEndsAtUtc) + listen + 60_000L) {
+        // The check-in pop-up gets the listening time, time to open, and time to type an answer.
+        if (active.awaitingVoiceReply && now > (active.askedAtUtc ?: active.sessionEndsAtUtc) + listen + 5 * 60_000L) {
             end(ctx, block.clientEventId, EndReason.NO_VOICE_REPLY); return null
         }
         if (!active.awaitingVoiceReply && now > active.sessionEndsAtUtc + 120_000L) {
