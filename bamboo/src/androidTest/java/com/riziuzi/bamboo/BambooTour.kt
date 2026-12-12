@@ -880,8 +880,10 @@ class BambooTour {
         pumpUntil("day 30 of the practice copy", 20_000) {
             runCatching { rule.onNodeWithTag("test-day", useUnmergedTree = true).assertTextEquals("Day 30 of 105") }.isSuccess
         }
+        // A night and a focus block for each of the 29 days before today (written just after the new world, so wait).
+        pumpUntil("the made-up days", 20_000) { dao.blocksBetween("0000-01-01", "9999-12-31").size == 58 }
         val made = runBlocking { dao.blocksBetween("0000-01-01", "9999-12-31") }
-        assertEquals(58, made.size) // a night and a focus block for each of the 29 days before today
+        assertEquals(58, made.size)
         // Every day with a finished session has its plot planted, even though the mountain was already open.
         val planted = made.filter { it.blockType == "FOCUS" && it.completedSessions > 0 }.map { it.habitDay }.distinct().size
         pumpUntil("$planted plots planted", 20_000) {
