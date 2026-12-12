@@ -793,9 +793,33 @@ class BambooTour {
         shot("w4-sun-drought-heat")
     }
 
+    /** Waits for the Test screen to show Test mode [on]; if it does not, says why (the screen's message, a running block). */
+    private fun waitForTestMode(on: Boolean) {
+        val want = if (on) "Test mode is on" else "Test mode is off"
+        try {
+            rule.waitUntil(20_000) { runCatching { rule.onNodeWithTag("test-mode-title", useUnmergedTree = true).assertTextEquals(want) }.isSuccess }
+        } catch (e: Throwable) {
+            val problem = runCatching {
+                rule.onNodeWithTag("test-problem", useUnmergedTree = true).fetchSemanticsNode()
+                    .config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString()
+            }.getOrNull()
+            val running = runBlocking { BambooDb.realDb(ctx).dao().runningBlock() }
+            throw AssertionError(
+                "Test mode did not become ${if (on) "on" else "off"} (isOn=${Sandbox.isOn(ctx)}); message: $problem; " +
+                    "running real block: ${running?.blockType} ${running?.endReason} ${running?.clientEventId}",
+                e,
+            )
+        }
+    }
+
     @Test
     fun testModeUsesAPracticeCopyAndMovesTime() {
         closeResultIfOpen()
+        // Nothing may run while switching: end what an earlier test may have left running.
+        runBlocking {
+            dao.runningBlockOf("FOCUS")?.let { FocusEngine.end(ctx, it.clientEventId, EndReason.APP_STOPPED) }
+            SleepEngine.end(ctx, EndReason.STOPPED_BY_STUDENT)
+        }
         val realBefore = runBlocking { BambooDb.realDb(ctx).dao().let { it.blocksBetween("0000-01-01", "9999-12-31").size to it.coinBalance().first() } }
         tag("menu").performClick()
         tag("nav-test").performClick()
@@ -805,9 +829,7 @@ class BambooTour {
 
         // A new empty practice copy: the screen is rebuilt on the copy, with the TEST tag at the top.
         tag("test-new-empty").performClick()
-        pumpUntil("Test mode to be on", 20_000) {
-            runCatching { rule.onNodeWithTag("test-mode-title", useUnmergedTree = true).assertTextEquals("Test mode is on") }.isSuccess
-        }
+        waitForTestMode(true)
         assertTrue(Sandbox.isOn(ctx))
         assertTrue(has("test-badge"))
         pumpUntil("day 1 of the practice copy", 10_000) {
@@ -874,9 +896,7 @@ class BambooTour {
         pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
         tag("test-list").performScrollToNode(hasTestTag("test-leave"))
         tag("test-leave").performClick()
-        pumpUntil("Test mode to be off", 20_000) {
-            runCatching { rule.onNodeWithTag("test-mode-title", useUnmergedTree = true).assertTextEquals("Test mode is off") }.isSuccess
-        }
+        waitForTestMode(false)
         assertTrue(!Sandbox.isOn(ctx))
         assertTrue(!has("test-badge"))
         val realAfter = runBlocking { dao.let { it.blocksBetween("0000-01-01", "9999-12-31").size to it.coinBalance().first() } }

@@ -94,6 +94,9 @@ fun TestScreen() {
     var pickUps by rememberSaveable { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
+    // Why a switch could not happen (stays on screen until the next try).
+    var problem by remember { mutableStateOf<String?>(null) }
+    val view = androidx.compose.ui.platform.LocalView.current
 
     /** Runs [work] and shows its result; big steps ([exclusive]) run one at a time, small additions never wait. */
     fun act(exclusive: Boolean = true, work: suspend () -> String?) {
@@ -110,11 +113,26 @@ fun TestScreen() {
         }
     }
 
-    fun switchTo(work: suspend () -> Unit) = act {
-        Sandbox.blockedReason(ctx)?.let { return@act it }
-        work()
-        ctx.activity()?.recreate()
-        null
+    fun switchTo(work: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        problem = null
+        scope.launch {
+            try {
+                val blocked = Sandbox.blockedReason(ctx)
+                if (blocked != null) {
+                    problem = blocked
+                } else {
+                    work()
+                    // The whole screen is built again on the other database.
+                    (ctx.activity() ?: view.context.activity())?.recreate()
+                }
+            } catch (e: Exception) {
+                problem = "That didn't work: ${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                busy = false
+            }
+        }
     }
 
     fun set(h: Habits) {
@@ -138,6 +156,9 @@ fun TestScreen() {
                         style = MaterialTheme.typography.bodyMedium, color = Bamboo.InkSoft,
                     )
                     Spacer(Modifier.height(12.dp))
+                    if (problem != null) {
+                        Text(problem!!, style = MaterialTheme.typography.bodyMedium, color = Bamboo.Terracotta, modifier = Modifier.padding(bottom = 10.dp).testTag("test-problem"))
+                    }
                     if (on) {
                         Action("Back to my real data", "test-leave", primary = true, enabled = !busy) { switchTo { Sandbox.leave(ctx) } }
                     } else {

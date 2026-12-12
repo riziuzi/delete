@@ -56,8 +56,11 @@ object Sandbox {
     }
 
     /** Why switching is not possible right now, or null when it is. */
-    suspend fun blockedReason(ctx: Context): String? =
-        if (BambooDb.get(ctx).dao().runningBlock() != null) "End the running block first." else null
+    suspend fun blockedReason(ctx: Context): String? {
+        val b = BambooDb.get(ctx).dao().runningBlock() ?: return null
+        val what = if (b.blockType == "SLEEP_WAKE") "sleep" else "focus block"
+        return "A $what is running. End it first, then switch."
+    }
 
     /** Switches Test mode on or off. Callers rebuild the screen afterwards. */
     private suspend fun setOn(ctx: Context, value: Boolean) {
