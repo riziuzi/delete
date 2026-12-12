@@ -7,6 +7,9 @@ import android.view.KeyEvent
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -630,6 +633,26 @@ class BambooTour {
             runCatching { tag("plot-bubble").assertTextContains(day, substring = true) }.isSuccess
         }
         shot("m1-island-plot-${pick + 1}", 300)
+        // Pinch to zoom in (the sharp picture is painted when the island is still), drag around, double-tap back
+        // out, tap again: the island stays open throughout.
+        rule.onNodeWithTag("mountain-canvas").performTouchInput {
+            pinch(center - Offset(60f, 0f), center - Offset(320f, 0f), center + Offset(60f, 0f), center + Offset(320f, 0f), 400)
+        }
+        pump(1_500)
+        shot("m1b-zoomed-in", 300)
+        rule.onNodeWithTag("mountain-canvas").performTouchInput { swipe(center, center + Offset(-220f, 260f), 300) }
+        pump(1_200)
+        rule.onNodeWithTag("mountain-canvas").performTouchInput {
+            pinch(center - Offset(40f, 0f), center - Offset(260f, 0f), center + Offset(40f, 0f), center + Offset(260f, 0f), 300)
+        }
+        rule.onNodeWithTag("mountain-canvas").performTouchInput { swipe(center, center + Offset(150f, -120f), 200) }
+        pump(2_000)
+        rule.onNodeWithTag("mountain-canvas").performTouchInput { doubleClick(center) }
+        pump(1_000)
+        rule.onNodeWithTag("mountain-canvas").performTouchInput { click(center) }
+        pump(800)
+        assertTrue("the island is still open", has("mountain-canvas"))
+        shot("m1c-back-out", 300)
         tag("details-handle").performClick()
         pumpUntil("the details", 5_000) { has("plot-detail") }
         pumpUntil("plot ${pick + 1} in the details", 5_000) {

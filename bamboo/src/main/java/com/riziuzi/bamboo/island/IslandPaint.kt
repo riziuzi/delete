@@ -210,7 +210,7 @@ object IslandPaint {
      * The island seen through [win], painted into an [outW] by [outH] picture (opaque colours, row by row). It
      * needs no Android: the same seed and window always give the same pixels.
      */
-    fun paint(island: Island, look: IslandLook, win: Window, outW: Int, outH: Int): IntArray {
+    fun paint(island: Island, look: IslandLook, win: Window, outW: Int, outH: Int, keepGoing: () -> Boolean = { true }): IntArray {
         val p = palette(look)
         val g = island.ground
         val px = IntArray(outW * outH)
@@ -227,6 +227,8 @@ object IslandPaint {
         val maxLift = g.lift(Island.LEVELS)
         val rowStep = 1f / s
         for (col in 0 until outW) {
+            // A picture no longer wanted (the view moved on) stops early instead of finishing for nothing.
+            if (col % 32 == 0 && !keepGoing()) return px
             val wx = win.x0 + (col + 0.5f) / s
             if (wx < 0f || wx >= Island.WIDTH) continue
             var ybuf = outH

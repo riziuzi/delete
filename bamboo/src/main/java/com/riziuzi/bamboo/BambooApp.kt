@@ -13,6 +13,8 @@ class BambooApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // First, so a crash anywhere later is written down for Test to show.
+        com.riziuzi.bamboo.core.CrashLog.install(this)
         Notifications.ensureChannels(this)
         // The silent on-device speech model is fetched once in the background, so voice checks need no sound
         // from the phone's speech service. Until it is there, the phone's own recogniser is used.

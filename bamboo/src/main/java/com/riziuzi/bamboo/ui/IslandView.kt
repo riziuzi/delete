@@ -77,8 +77,13 @@ import com.riziuzi.bamboo.island.Pen
 import com.riziuzi.bamboo.island.Tone
 import com.riziuzi.bamboo.island.Window
 import com.riziuzi.bamboo.world.Plot
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -168,13 +173,36 @@ internal object IslandPictures {
     private fun tone(v: Int): Tone = PlantTone.of(v).let { Tone(it.culm.toArgb(), it.shade.toArgb(), it.node.toArgb(), it.leaf.toArgb()) }
 
     /** The ground (painted pixel by pixel) with the trees, temple and bamboo drawn on top, for one window. */
-    fun render(island: Island, look: IslandLook, plots: List<Plot>, today: Int, win: Window, w: Int, h: Int): ImageBitmap {
-        val px = IslandPaint.paint(island, look, win, w, h)
+    fun render(island: Island, look: IslandLook, plots: List<Plot>, today: Int, win: Window, w: Int, h: Int, keepGoing: () -> Boolean = { true }): ImageBitmap {
+        val px = IslandPaint.paint(island, look, win, w, h, keepGoing)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         bmp.setPixels(px, 0, w, 0, 0, w, h)
         IslandDecor.draw(AndroidPen(android.graphics.Canvas(bmp)), island, look, plots, today, win, w.toFloat(), ::tone)
         return bmp.asImageBitmap()
     }
+
+    /** Big pictures are painted one at a time, so quick pinches never pile up work (or memory). */
+    private val oneAtATime = Mutex()
+
+    /**
+     * Paints a picture away from the screen's thread, one at a time; stops early if it is no longer wanted. Any
+     * failure (even running out of memory) only means no new picture: the island never closes the app.
+     */
+    suspend fun safely(island: Island, look: IslandLook, plots: List<Plot>, today: Int, win: Window, w: Int, h: Int): ImageBitmap? =
+        try {
+            oneAtATime.withLock {
+                withContext(Dispatchers.Default) {
+                    val bmp = render(island, look, plots, today, win, w, h) { isActive }
+                    ensureActive()
+                    bmp
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            android.util.Log.w("Bamboo", "Island picture failed", t)
+            null
+        }
 }
 
 /** Where the camera looks: [zoom] 1 shows the whole island; [cx], [cy] is the world point in the middle. */
@@ -189,11 +217,10 @@ internal class IslandCamera {
     fun window(fit: Window): Window = IslandFrame.window(fit, zoom, cx, cy)
 
     fun clamp(fit: Window) {
-        zoom = zoom.coerceIn(1f, MAX_ZOOM)
-        val w = fit.w / zoom
-        val h = fit.h / zoom
-        cx = cx.coerceIn(fit.x0 + w / 2f, fit.x0 + fit.w - w / 2f)
-        cy = cy.coerceIn(fit.y0 + h / 2f, fit.y0 + fit.h - h / 2f)
+        val (z, x, y) = IslandFrame.clamp(fit, zoom, cx, cy, MAX_ZOOM)
+        zoom = z
+        cx = x
+        cy = y
     }
 
     fun home(fit: Window) {
@@ -315,9 +342,9 @@ fun IslandView(
         val w = size.width
         val h = size.height
         if (base == null) {
-            base = "$key#quick" to withContext(Dispatchers.Default) { IslandPictures.render(island, look, plots, today, fit, max(1, w / 3), max(1, h / 3)) }
+            IslandPictures.safely(island, look, plots, today, fit, max(1, w / 3), max(1, h / 3))?.let { base = "$key#quick" to it }
         }
-        val full = withContext(Dispatchers.Default) { IslandPictures.render(island, look, plots, today, fit, w, h) }
+        val full = IslandPictures.safely(island, look, plots, today, fit, w, h) ?: return@LaunchedEffect
         IslandPictures.put(key, full)
         base = key to full
     }
@@ -338,9 +365,9 @@ fun IslandView(
                 sharp = null
                 return@collectLatest
             }
-            delay(220)
+            delay(300)
             val win = IslandFrame.window(fit, z, x, y)
-            val bmp = withContext(Dispatchers.Default) { IslandPictures.render(island, look, plots, today, win, w, h) }
+            val bmp = IslandPictures.safely(island, look, plots, today, win, w, h) ?: return@collectLatest
             sharp = win to bmp
         }
     }
@@ -553,8 +580,11 @@ fun IslandView(
             }
             val t = clock.floatValue
             fun scr(x: Float, y: Float) = Offset((x - win.x0) * sv, (y - win.y0) * sv)
-            sky(scr(770f, -190f), sv, night, t, look, stars, win)
-            weather(look, t, sv, win, cloud, rain, tint, night)
+            // The moving layers are extras: if one ever fails, the island stays up without it.
+            runCatching {
+                sky(scr(770f, -190f), sv, night, t, look, stars, win)
+                weather(look, t, sv, win, cloud, rain, tint, night)
+            }
             // Today's plot glows softly.
             val isl = island
             if (isl != null && today in 0 until isl.capacity) {

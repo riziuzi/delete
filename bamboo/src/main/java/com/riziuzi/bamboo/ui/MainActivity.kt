@@ -114,6 +114,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null && com.riziuzi.bamboo.core.CrashLog.shouldTell(this)) {
+            android.widget.Toast.makeText(this, "Bamboo closed by itself last time. What happened is in Test.", android.widget.Toast.LENGTH_LONG).show()
+        }
         setContent { BambooTheme { BambooRoot() } }
     }
 }
@@ -126,7 +129,11 @@ class MainActivity : ComponentActivity() {
 fun BambooRoot() {
     val ctx = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    var tab by rememberSaveable { mutableStateOf(Tab.GROVE) }
+    // A screen to open straight away can be named when Bamboo is started (the emulator checks open the Mountain).
+    val startTab = remember {
+        (ctx as? android.app.Activity)?.intent?.getStringExtra("open")?.let { n -> Tab.entries.firstOrNull { it.name == n } }
+    }
+    var tab by rememberSaveable { mutableStateOf(startTab ?: Tab.GROVE) }
     // Started from last time's look, so a reopened Bamboo shows the right screen and colours from the first frame.
     val lastLook = remember { savedLook(ctx) }
     var running by rememberSaveable { mutableStateOf(lastLook == Look.FOCUS || lastLook == Look.SLEEP) }

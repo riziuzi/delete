@@ -100,6 +100,26 @@ class IslandGenTest {
     }
 
     @Test
+    fun theCameraNeverFailsOnAnyScreenSizeOrZoom() {
+        // Build 34 closed on a 1216 x 2640 phone: at the full view, rounding made the allowed range empty.
+        val sizes = listOf(1216 to 2640, 1080 to 2400, 1080 to 2412, 1440 to 3168, 1080 to 2340, 720 to 1600, 1440 to 3200, 1260 to 2800) +
+            (0 until 300).map { 600 + it * 3 to 1300 + it * 7 }
+        for ((w, h) in sizes) {
+            val fit = IslandFrame.fit(w.toFloat(), h.toFloat())
+            for (z in listOf(1f, 0.99999994f, 1.0000001f, 1.5f, 2.2f, 3f, 3.5f, Float.NaN)) {
+                for ((x, y) in listOf(500f to 400f, -1e6f to 1e6f, 1e6f to -1e6f, Float.NaN to Float.NaN)) {
+                    val (cz, cx, cy) = IslandFrame.clamp(fit, z, x, y, 3f)
+                    assertTrue("$w x $h zoom $z", cz in 1f..3f && !cx.isNaN() && !cy.isNaN())
+                    val win = IslandFrame.window(fit, cz, cx, cy)
+                    // The view stays inside the frame (to within rounding).
+                    assertTrue("$w x $h zoom $z inside", win.x0 >= fit.x0 - 0.01f && win.x0 + win.w <= fit.x0 + fit.w + 0.01f)
+                    assertTrue("$w x $h zoom $z inside", win.y0 >= fit.y0 - 0.01f && win.y0 + win.h <= fit.y0 + fit.h + 0.01f)
+                }
+            }
+        }
+    }
+
+    @Test
     fun plantedPlotsAreDrawnAndFuturePlotsAreNot() {
         val island = IslandGen.make(seed, 105)
         val drawn = ArrayList<Float>()

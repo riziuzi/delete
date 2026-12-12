@@ -35,6 +35,23 @@ object IslandFrame {
         return Window(cx - w / 2f, cy - h / 2f, w, h)
     }
 
+    /**
+     * The camera kept inside the island's frame: zoom between 1 and [maxZoom], and the centre where the view does
+     * not slide past the frame. Never fails: at the full view the lowest and highest allowed centre are the same
+     * number, and rounding can put "highest" a hair below "lowest" on some screen sizes (1216 x 2640 did), which
+     * must not be an error.
+     */
+    fun clamp(fit: Window, zoom: Float, cx: Float, cy: Float, maxZoom: Float): Triple<Float, Float, Float> {
+        val z = if (zoom.isNaN()) 1f else zoom.coerceIn(1f, maxZoom)
+        val w = fit.w / z
+        val h = fit.h / z
+        val x = within(if (cx.isNaN()) fit.x0 + fit.w / 2f else cx, fit.x0 + w / 2f, fit.x0 + fit.w - w / 2f)
+        val y = within(if (cy.isNaN()) fit.y0 + fit.h / 2f else cy, fit.y0 + h / 2f, fit.y0 + fit.h - h / 2f)
+        return Triple(z, x, y)
+    }
+
+    private fun within(v: Float, lo: Float, hi: Float): Float = if (hi < lo) (lo + hi) / 2f else v.coerceIn(lo, hi)
+
     /** Screen x of a world x in [win] shown [viewW] pixels wide. */
     fun sx(x: Float, win: Window, viewW: Float): Float = (x - win.x0) * viewW / win.w
 

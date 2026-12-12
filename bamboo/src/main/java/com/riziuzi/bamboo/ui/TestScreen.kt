@@ -98,6 +98,8 @@ fun TestScreen() {
     // Why a switch could not happen (stays on screen until the next try).
     var problem by remember { mutableStateOf<String?>(null) }
     val view = androidx.compose.ui.platform.LocalView.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var crash by remember { mutableStateOf(com.riziuzi.bamboo.core.CrashLog.read(ctx)) }
 
     /** Runs [work] and shows its result; big steps ([exclusive]) run one at a time, small additions never wait. */
     fun act(exclusive: Boolean = true, work: suspend () -> String?) {
@@ -143,6 +145,31 @@ fun TestScreen() {
 
     Box(Modifier.fillMaxSize()) {
         Page("Test", "test", loaded = true) {
+            // If Bamboo closed by itself, why: first on the page, to copy and send.
+            crash?.let { text ->
+                item(key = "crash") {
+                    Card(Modifier.testTag("test-crash")) {
+                        Label("LAST TIME BAMBOO CLOSED BY ITSELF")
+                        Spacer(Modifier.height(4.dp))
+                        Text("Copy this and send it to Claude", style = MaterialTheme.typography.titleMedium, color = Bamboo.Ink)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text.lines().take(9).joinToString("\n"),
+                            style = MaterialTheme.typography.bodySmall, color = Bamboo.InkSoft, maxLines = 9,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Action("Copy the details", "test-crash-copy", primary = true, enabled = true) {
+                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(text))
+                            note = "Copied. Paste it in the chat."
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Action("Clear", "test-crash-clear", primary = false, enabled = true) {
+                            com.riziuzi.bamboo.core.CrashLog.clear(ctx)
+                            crash = null
+                        }
+                    }
+                }
+            }
             item(key = "mode") {
                 Card(Modifier.testTag("test-mode")) {
                     Label("TEST MODE")

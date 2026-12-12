@@ -156,7 +156,14 @@ fun MountainScreen() {
     val capacity = world?.capacity
     val island by produceState(if (seed != null && capacity != null) IslandGen.cached(seed, capacity) else null, seed, capacity) {
         if (seed == null || capacity == null) return@produceState
-        value = withContext(Dispatchers.Default) { IslandGen.get(seed, capacity) }
+        value = try {
+            withContext(Dispatchers.Default) { IslandGen.get(seed, capacity) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            android.util.Log.w("Bamboo", "Island could not be made", t)
+            null
+        }
     }
     val awayDays = if (caughtUp || seenAtOpen.isEmpty() || climate == null) emptyList() else climate.days.filter { it.day > seenAtOpen && it.day < climate.today.toString() }
 
