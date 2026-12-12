@@ -533,6 +533,7 @@ private fun TopRow(coins: Int?, faded: Boolean) {
         AnimatedVisibility(!faded, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             MenuButton(tint = Color.White)
         }
+        TestBadge(Modifier.padding(start = 4.dp))
         Spacer(Modifier.weight(1f))
         Row(
             Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f * alpha))

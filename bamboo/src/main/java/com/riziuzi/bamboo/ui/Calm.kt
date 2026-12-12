@@ -58,6 +58,7 @@ import com.riziuzi.bamboo.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -79,8 +80,15 @@ class Loaded<out T>(val value: T)
  * a block that has already ended. Other screens keep their last value and refresh it as they open.
  */
 object LocalFirst {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    @Volatile private var scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val flows = ConcurrentHashMap<String, StateFlow<Loaded<Any?>?>>()
+
+    /** Forgets every kept read (Test mode switched the database); screens built after this read afresh. */
+    fun reset() {
+        scope.cancel()
+        flows.clear()
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    }
 
     @Suppress("UNCHECKED_CAST")
     fun <T> state(key: String, eager: Boolean, read: () -> Flow<T>): StateFlow<Loaded<T>?> =

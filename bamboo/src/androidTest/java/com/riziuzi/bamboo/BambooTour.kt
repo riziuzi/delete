@@ -48,6 +48,7 @@ import com.riziuzi.bamboo.data.PlannedBlock
 import com.riziuzi.bamboo.world.Checkpoint
 import com.riziuzi.bamboo.world.ClimateEngine
 import com.riziuzi.bamboo.world.ClimateSeen
+import com.riziuzi.bamboo.sandbox.Sandbox
 import com.riziuzi.bamboo.world.Weather
 import com.riziuzi.bamboo.world.WorldEngine
 import com.riziuzi.bamboo.world.WorldRules
@@ -211,6 +212,7 @@ class BambooTour {
 
     @After
     fun cleanUp() {
+        if (Sandbox.isOn(ctx)) Sandbox.forceOff(ctx)
         com.riziuzi.bamboo.text.Subjects.choose(ctx, null)
         DeskCheck.setWanted(ctx, false)
         DeskCheck.stop(ctx)
@@ -789,6 +791,98 @@ class BambooTour {
         shot("w3-weather-card-dry")
         tag("mountain-list").performScrollToNode(hasTestTag("mountain-day"))
         shot("w4-sun-drought-heat")
+    }
+
+    @Test
+    fun testModeUsesAPracticeCopyAndMovesTime() {
+        closeResultIfOpen()
+        val realBefore = runBlocking { BambooDb.realDb(ctx).dao().let { it.blocksBetween("0000-01-01", "9999-12-31").size to it.coinBalance().first() } }
+        tag("menu").performClick()
+        tag("nav-test").performClick()
+        pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
+        rule.onNodeWithTag("test-mode-title", useUnmergedTree = true).assertTextEquals("Test mode is off")
+        shot("t0-test-off")
+
+        // A new empty practice copy: the screen is rebuilt on the copy, with the TEST tag at the top.
+        tag("test-new-empty").performClick()
+        pumpUntil("Test mode to be on", 20_000) {
+            runCatching { rule.onNodeWithTag("test-mode-title", useUnmergedTree = true).assertTextEquals("Test mode is on") }.isSuccess
+        }
+        assertTrue(Sandbox.isOn(ctx))
+        assertTrue(has("test-badge"))
+        pumpUntil("day 1 of the practice copy", 10_000) {
+            runCatching { rule.onNodeWithTag("test-day", useUnmergedTree = true).assertTextEquals("Day 1 of 105") }.isSuccess
+        }
+
+        // A month of good habits.
+        tag("test-list").performScrollToNode(hasTestTag("preset-good"))
+        tag("preset-good").performClick()
+        tag("test-list").performScrollToNode(hasTestTag("make-history"))
+        tag("history-30").performClick()
+        tag("make-history").performClick()
+        tag("test-list").performScrollToNode(hasTestTag("test-day"))
+        pumpUntil("day 30 of the practice copy", 20_000) {
+            runCatching { rule.onNodeWithTag("test-day", useUnmergedTree = true).assertTextEquals("Day 30 of 105") }.isSuccess
+        }
+        val made = runBlocking { dao.blocksBetween("0000-01-01", "9999-12-31") }
+        assertEquals(58, made.size) // a night and a focus block for each of the 29 days before today
+        shot("t1-test-month-made")
+
+        // Last night and two sessions today, by hand.
+        tag("test-list").performScrollToNode(hasTestTag("add-night"))
+        tag("pickups-2").performClick()
+        tag("add-night").performClick()
+        pumpUntil("last night to be added", 10_000) { dao.blocksBetween("0000-01-01", "9999-12-31").size == 59 }
+        tag("add-session").performClick()
+        pumpUntil("a session to be added", 10_000) { dao.blocksBetween("0000-01-01", "9999-12-31").size == 60 }
+        tag("add-camera-session").performClick()
+        pumpUntil("today's records", 10_000) { dao.blocksBetween("0000-01-01", "9999-12-31").size == 61 }
+        shot("t2-test-today-added")
+        tag("test-list").performScrollToNode(hasTestTag("look-mountain"))
+        tag("look-mountain").performClick()
+        pumpUntil("the mountain", 10_000) { has("mountain-canvas") }
+        assertTrue(has("test-badge"))
+        shot("t3-test-mountain")
+        tag("mountain-list").performScrollToNode(hasTestTag("weather"))
+        shot("t4-test-weather")
+
+        // A week goes by with poor habits: the mountain moves on 7 days and shows the week it missed.
+        tag("test-badge").performClick()
+        pumpUntil("the Test screen", 10_000) { has("test-time") || has("test-mode") }
+        tag("test-list").performScrollToNode(hasTestTag("preset-struggling"))
+        tag("preset-struggling").performClick()
+        tag("test-list").performScrollToNode(hasTestTag("move-7"))
+        tag("move-7").performClick()
+        tag("test-list").performScrollToNode(hasTestTag("test-day"))
+        pumpUntil("day 37 of the practice copy", 20_000) {
+            runCatching { rule.onNodeWithTag("test-day", useUnmergedTree = true).assertTextEquals("Day 37 of 105") }.isSuccess
+        }
+        tag("look-mountain").performClick()
+        pumpUntil("the catch-up card", 10_000) { has("catch-up") }
+        rule.onNodeWithTag("catch-up-title", useUnmergedTree = true).assertTextEquals("7 days went by")
+        shot("t5-test-week-later")
+        tag("menu").performClick()
+        tag("nav-stats").performClick()
+        pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
+        shot("t6-test-analytics")
+        tag("menu").performClick()
+        pumpUntil("the Test line in the side panel", 5_000) { has("nav-test-sub") }
+        shot("t7-test-side-panel")
+
+        // Back to the real data: nothing in it changed.
+        tag("nav-test").performClick()
+        pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
+        tag("test-list").performScrollToNode(hasTestTag("test-leave"))
+        tag("test-leave").performClick()
+        pumpUntil("Test mode to be off", 20_000) {
+            runCatching { rule.onNodeWithTag("test-mode-title", useUnmergedTree = true).assertTextEquals("Test mode is off") }.isSuccess
+        }
+        assertTrue(!Sandbox.isOn(ctx))
+        assertTrue(!has("test-badge"))
+        val realAfter = runBlocking { dao.let { it.blocksBetween("0000-01-01", "9999-12-31").size to it.coinBalance().first() } }
+        assertEquals(realBefore, realAfter)
+        assertTrue(has("test-resume")) // the practice copy is kept for next time
+        shot("t8-test-back-to-real")
     }
 
     @Test

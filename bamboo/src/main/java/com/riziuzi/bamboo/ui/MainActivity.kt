@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -89,6 +90,8 @@ enum class Tab(val label: String, val icon: ImageVector) {
     STATS("Habit Analytics", Icons.Rounded.BarChart),
     WORLD("World & coins", Icons.Rounded.Public),
     SCHEDULE("Schedule", Icons.Rounded.CalendarMonth),
+    /** A practice copy for trying out future days (listed under the tools at the bottom of the side panel). */
+    TEST("Test", Icons.Rounded.Science),
 }
 
 /** Opens the side panel; each screen's top-left menu button calls it. */
@@ -181,6 +184,7 @@ fun BambooRoot() {
                     Tab.STATS -> StatsScreen()
                     Tab.WORLD -> WorldScreen()
                     Tab.SCHEDULE -> ScheduleScreen()
+                    Tab.TEST -> TestScreen()
                 }
             }
         }
@@ -246,7 +250,7 @@ fun BambooRoot() {
                 // Under Terraced Mountain: its tier and plots, read from the phone (Ch 18.7 step 42).
                 val world = rememberLocal("world") { com.riziuzi.bamboo.world.WorldEngine.flow(ctx) }?.value
                 val mountainSub = world?.let { "Tier ${it.islandTier} · ${it.planted} plot${if (it.planted == 1) "" else "s"}" }
-                Tab.entries.forEach { t ->
+                Tab.entries.filter { it != Tab.TEST }.forEach { t ->
                     PanelRow(
                         t.label, t.icon, selected = t == tab, tag = "nav-${t.name.lowercase()}",
                         // The line's space is kept from the start, so the panel never shifts when it arrives (Ch 18.5 step 17).
@@ -267,6 +271,15 @@ fun BambooRoot() {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     close()
                     reviewGate = true
+                }
+                // Test: the practice copy for trying out future days (its line says when it is on).
+                PanelRow(
+                    Tab.TEST.label, Tab.TEST.icon, selected = tab == Tab.TEST, tag = "nav-test",
+                    sub = if (com.riziuzi.bamboo.sandbox.Sandbox.isOn(ctx)) "On · practice copy" else null,
+                ) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    tab = Tab.TEST
+                    close()
                 }
                 Spacer(Modifier.height(40.dp))
                 Text(

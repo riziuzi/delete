@@ -159,7 +159,10 @@ object ClimateEngine {
  * (the catch-up card, two days or more). Kept on the phone only.
  */
 object ClimateSeen {
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences("climate", Context.MODE_PRIVATE)
+    /** The practice copy of Test mode keeps its own "last seen" day. */
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(
+        if (com.riziuzi.bamboo.sandbox.Sandbox.isOn(ctx)) "climate-test" else "climate", Context.MODE_PRIVATE,
+    )
 
     /** Everything up to yesterday has been seen (never moves back). */
     fun markSeen(ctx: Context, today: LocalDate) {

@@ -59,7 +59,8 @@ internal fun Page(title: String, tag: String, loaded: Boolean, content: androidx
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             MenuButton(tint = Bamboo.Ink)
             Spacer(Modifier.width(4.dp))
-            Text(title, style = MaterialTheme.typography.titleLarge, color = Bamboo.Ink)
+            Text(title, style = MaterialTheme.typography.titleLarge, color = Bamboo.Ink, modifier = Modifier.weight(1f))
+            TestBadge(Modifier.padding(end = 16.dp))
         }
         Box(Modifier.fillMaxSize()) {
             androidx.compose.animation.AnimatedVisibility(

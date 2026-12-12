@@ -95,7 +95,8 @@ fun ScheduleScreen() {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             MenuButton(tint = Bamboo.Ink)
             Spacer(Modifier.width(4.dp))
-            Text("Schedule", style = MaterialTheme.typography.titleLarge, color = Bamboo.Ink)
+            Text("Schedule", style = MaterialTheme.typography.titleLarge, color = Bamboo.Ink, modifier = Modifier.weight(1f))
+            TestBadge(Modifier.padding(end = 16.dp))
         }
         SlowNote(itemsL == null, Modifier.align(Alignment.CenterHorizontally), dark = true)
         if (itemsL == null) {

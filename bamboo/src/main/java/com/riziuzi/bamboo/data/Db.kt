@@ -441,6 +441,67 @@ abstract class BambooDao {
     @Query("DELETE FROM daily_climate_log WHERE worldId = :worldId")
     abstract suspend fun clearClimate(worldId: String)
 
+    // ---- Test mode (the practice copy only) ----
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertBlocks(b: List<BlockRow>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertSessions(s: List<SessionRow>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertCoins(c: List<CoinRow>)
+
+    /** Made-up records, all or nothing. */
+    @Transaction
+    open suspend fun insertMade(blocks: List<BlockRow>, sessions: List<SessionRow>, coins: List<CoinRow>) {
+        insertBlocks(blocks)
+        insertSessions(sessions)
+        insertCoins(coins)
+    }
+
+    @Query("SELECT COUNT(*) FROM focus_sessions")
+    abstract fun sessionCount(): Flow<Int>
+
+    @Query(
+        "UPDATE schedule_blocks SET habitDay = date(habitDay, :offset), startedAtUtc = startedAtUtc - :ms, " +
+            "endedAtUtc = endedAtUtc - :ms"
+    )
+    abstract suspend fun shiftBlocks(offset: String, ms: Long)
+
+    @Query("UPDATE focus_sessions SET completedAtUtc = completedAtUtc - :ms")
+    abstract suspend fun shiftSessions(ms: Long)
+
+    @Query("UPDATE coin_entries SET habitDay = date(habitDay, :offset), createdAtUtc = createdAtUtc - :ms")
+    abstract suspend fun shiftCoins(offset: String, ms: Long)
+
+    @Query(
+        "UPDATE local_schedule_queue SET habitDay = date(habitDay, :offset), plannedStartUtc = plannedStartUtc - :ms, " +
+            "plannedEndUtc = plannedEndUtc - :ms"
+    )
+    abstract suspend fun shiftPlanned(offset: String, ms: Long)
+
+    @Query("UPDATE world SET firstDay = date(firstDay, :offset), checkpoint = :checkpoint")
+    abstract suspend fun shiftWorlds(offset: String, checkpoint: String)
+
+    @Query("DELETE FROM daily_climate_log")
+    abstract suspend fun clearAllClimate()
+
+    /**
+     * Moves every record [days] days into the past, so that [days] days have gone by (Test mode only). The
+     * world's save point and the weather log are worked out again from the moved records.
+     */
+    @Transaction
+    open suspend fun shiftAll(days: Int, emptyCheckpoint: String) {
+        val offset = "-$days days"
+        val ms = days * 86_400_000L
+        shiftBlocks(offset, ms)
+        shiftSessions(ms)
+        shiftCoins(offset, ms)
+        shiftPlanned(offset, ms)
+        shiftWorlds(offset, emptyCheckpoint)
+        clearAllClimate()
+    }
+
     // Tests: clear records so a test day holds only what the test wrote.
     @Query("DELETE FROM schedule_blocks WHERE clientEventId LIKE :prefix || '%'")
     abstract suspend fun deleteBlocksLike(prefix: String)
@@ -560,10 +621,34 @@ abstract class BambooDb : RoomDatabase() {
                 "`facts` TEXT NOT NULL, `basis` TEXT NOT NULL, `ruleVersion` INTEGER NOT NULL, " +
                 "`evaluatedAtUtc` INTEGER NOT NULL, `confirmed` INTEGER NOT NULL, PRIMARY KEY(`worldId`, `habitDay`))"
 
-        fun get(ctx: Context): BambooDb = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(ctx.applicationContext, BambooDb::class.java, "bamboo.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
-                .build().also { instance = it }
+        /** The real database. */
+        const val REAL_FILE = "bamboo.db"
+
+        /** The practice copy used while Test mode is on (the Test screen); the real database is never touched then. */
+        const val TEST_FILE = "bamboo-test.db"
+
+        @Volatile private var test: BambooDb? = null
+
+        /** The database in use: the practice copy while Test mode is on, else the real one. */
+        fun get(ctx: Context): BambooDb = if (com.riziuzi.bamboo.sandbox.Sandbox.isOn(ctx)) testDb(ctx) else realDb(ctx)
+
+        fun realDb(ctx: Context): BambooDb = instance ?: synchronized(this) {
+            instance ?: open(ctx, REAL_FILE).also { instance = it }
         }
+
+        fun testDb(ctx: Context): BambooDb = test ?: synchronized(this) {
+            test ?: open(ctx, TEST_FILE).also { test = it }
+        }
+
+        /** Closes the practice copy (only while Test mode is off), so its file can be replaced. */
+        fun closeTest() = synchronized(this) {
+            test?.close()
+            test = null
+        }
+
+        private fun open(ctx: Context, file: String): BambooDb =
+            Room.databaseBuilder(ctx.applicationContext, BambooDb::class.java, file)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .build()
     }
 }

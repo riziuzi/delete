@@ -147,7 +147,8 @@ object DayPlan {
         am.cancel(pending(ctx, START_CODE, PlanReceiver.ACTION_START, null, 0))
         dao.dropAlarm(REMIND_CODE)
         dao.dropAlarm(START_CODE)
-        if (alarmsOff) return
+        // Test mode (a practice copy) never starts real blocks by itself.
+        if (alarmsOff || com.riziuzi.bamboo.sandbox.Sandbox.isOn(ctx)) return
         val now = System.currentTimeMillis()
         val n = next(dao.plan(), now) ?: return
         setAt(ctx, n.startUtc, pending(ctx, START_CODE, PlanReceiver.ACTION_START, n.item, n.startUtc))
