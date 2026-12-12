@@ -188,7 +188,7 @@ private fun WeatherIcon(w: Weather, size: Dp, modifier: Modifier = Modifier) {
 }
 
 /** A day's weather in a few words: its disasters, or how fair it was. */
-internal fun summary(d: DayClimate): String = when {
+fun summary(d: DayClimate): String = when {
     d.disasters.isNotEmpty() -> d.disasters.joinToString(", ") { it.label }
     d.all.all { it == Weather.CALM } -> "Calm"
     d.all.all { it == Weather.CALM || ClimateRules.band(score(d, it)) == Band.GOOD } -> "Fair weather"
@@ -347,6 +347,7 @@ private fun CatchUpCard(days: List<DayClimate>, onDone: () -> Unit) {
                 Text(
                     summary(d), style = MaterialTheme.typography.bodySmall,
                     color = if (d.disasters.isNotEmpty()) Bamboo.Terracotta else Bamboo.InkSoft, maxLines = 2,
+                    modifier = Modifier.testTag("catch-up-${d.day}"),
                 )
             }
         }

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasTestTag
@@ -848,6 +849,11 @@ class BambooTour {
         }
         val made = runBlocking { dao.blocksBetween("0000-01-01", "9999-12-31") }
         assertEquals(58, made.size) // a night and a focus block for each of the 29 days before today
+        // Every day with a finished session has its plot planted, even though the mountain was already open.
+        val planted = made.filter { it.blockType == "FOCUS" && it.completedSessions > 0 }.map { it.habitDay }.distinct().size
+        pumpUntil("$planted plots planted", 20_000) {
+            runCatching { rule.onNodeWithTag("test-totals", useUnmergedTree = true).assertTextContains("$planted plots planted", substring = true) }.isSuccess
+        }
         shot("t1-test-month-made")
 
         // Last night and two sessions today, by hand.
@@ -882,6 +888,15 @@ class BambooTour {
         tag("look-mountain").performClick()
         pumpUntil("the catch-up card", 10_000) { has("catch-up") }
         rule.onNodeWithTag("catch-up-title", useUnmergedTree = true).assertTextEquals("7 days went by")
+        // Each day's weather in the card is what working the days out from scratch gives (not days read before they were made).
+        val copyWorld = runBlocking { dao.activeWorld()!! }
+        val fromScratch = runBlocking { ClimateEngine.compute(ctx, copyWorld.firstDay, LocalDate.now()) }
+        for (k in 1..7) {
+            val d = fromScratch.first { it.day == LocalDate.now().minusDays(k.toLong()).toString() }
+            pumpUntil("the weather of ${d.day} in the catch-up card", 10_000) {
+                runCatching { rule.onNodeWithTag("catch-up-${d.day}", useUnmergedTree = true).assertTextEquals(com.riziuzi.bamboo.ui.summary(d)) }.isSuccess
+            }
+        }
         shot("t5-test-week-later")
         tag("menu").performClick()
         tag("nav-stats").performClick()

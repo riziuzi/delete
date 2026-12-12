@@ -138,7 +138,10 @@ object Sandbox {
         val first = today.minusDays((days.coerceAtLeast(1) - 1).toLong())
         fresh(ctx, first)
         val made = make(ctx, first, today.minusDays(1), h, salt = 0)
-        BambooDb.testDb(ctx).dao().insertMade(made.blocks, made.sessions, made.coins)
+        val dao = BambooDb.testDb(ctx).dao()
+        dao.insertMade(made.blocks, made.sessions, made.coins)
+        // The mountain and the weather may have read the empty days already: have them read the days again.
+        dao.touchWorlds(Checkpoint.encode(Checkpoint.EMPTY), System.currentTimeMillis())
         made
     }
 
@@ -159,6 +162,7 @@ object Sandbox {
         prefs(ctx).edit().putInt("moves", move).apply()
         val made = make(ctx, today.minusDays(days - 1L), today.minusDays(1), h, salt = move * 7_919L)
         dao.insertMade(made.blocks, made.sessions, made.coins)
+        dao.touchWorlds(Checkpoint.encode(Checkpoint.EMPTY), System.currentTimeMillis())
         made
     }
 

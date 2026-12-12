@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -69,11 +70,11 @@ fun TestBadge(modifier: Modifier = Modifier) {
     }
 }
 
-private fun summary(m: Made, days: Int): String {
-    val wakes = m.blocks.count { it.blockType == "SLEEP_WAKE" && it.status == "COMPLETED" && (it.wakeDelaySeconds ?: 0) <= 300 }
-    return if (m.blocks.isEmpty()) "$days day${if (days == 1) "" else "s"} went by with the phone off"
-    else "$days day${if (days == 1) "" else "s"}: ${m.sessions.size} sessions, $wakes wake-ups on time, ${m.coins.sumOf { it.amount }} coins"
-}
+private fun count(n: Int, one: String) = "$n $one${if (n == 1) "" else "s"}"
+
+private fun summary(m: Made, days: Int): String =
+    if (m.blocks.isEmpty()) "${count(days, "day")}, phone off"
+    else "${count(days, "day")} · ${count(m.sessions.size, "session")} · ${m.coins.sumOf { it.amount }} coins"
 
 /**
  * Test (side panel): a practice copy of the app for trying out the future. Switch it on, choose how the days go
@@ -191,7 +192,7 @@ fun TestScreen() {
                         style = MaterialTheme.typography.titleMedium, color = Bamboo.Ink, modifier = Modifier.testTag("test-day"),
                     )
                     Text(
-                        "${sessions ?: 0} sessions · ${coins ?: 0} coins · ${world?.planted ?: 0} plots planted",
+                        "${count(sessions ?: 0, "session")} · ${coins ?: 0} coins · ${count(world?.planted ?: 0, "plot")} planted",
                         style = MaterialTheme.typography.bodyMedium, color = Bamboo.InkSoft, modifier = Modifier.testTag("test-totals"),
                     )
                     Spacer(Modifier.height(10.dp))
@@ -272,7 +273,7 @@ fun TestScreen() {
                         listOf(1 to "+1 day", 7 to "+1 week", 30 to "+1 month").forEach { (n, label) ->
                             Action(label, "move-$n", primary = n == 1, enabled = !busy, modifier = Modifier.weight(1f)) {
                                 act {
-                                    Sandbox.blockedReason(ctx) ?: ("Moved forward " + summary(Sandbox.moveForward(ctx, n, habits), n))
+                                    Sandbox.blockedReason(ctx) ?: ("+" + summary(Sandbox.moveForward(ctx, n, habits), n))
                                 }
                             }
                         }
@@ -292,7 +293,7 @@ fun TestScreen() {
                     Spacer(Modifier.height(10.dp))
                     Action("Make a new history ($historyDays days)", "make-history", primary = false, enabled = !busy) {
                         act {
-                            Sandbox.blockedReason(ctx) ?: ("Made " + summary(Sandbox.makeHistory(ctx, historyDays, habits), historyDays - 1))
+                            Sandbox.blockedReason(ctx) ?: ("New history: " + summary(Sandbox.makeHistory(ctx, historyDays, habits), historyDays - 1))
                         }
                     }
                 }
@@ -332,7 +333,7 @@ fun TestScreen() {
                 }
             }
         }
-        CalmPill(note, onGone = { note = null }, modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
+        CalmPill(note, onGone = { note = null }, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 60.dp, start = 24.dp, end = 24.dp))
     }
 }
 

@@ -133,7 +133,9 @@ object ClimateEngine {
     @OptIn(ExperimentalCoroutinesApi::class)
     fun flow(ctx: Context): Flow<Climate> {
         val dao = BambooDb.get(ctx).dao()
-        val world = dao.activeWorldFlow().map { it?.let { w -> w.worldId to w.firstDay } }.distinctUntilChanged()
+        // The world's save point being written again (new settled days, or records changed behind it) also starts
+        // the weather over, so its own log checks itself again.
+        val world = dao.activeWorldFlow().map { it?.let { w -> Triple(w.worldId, w.firstDay, w.checkpointAtUtc) } }.distinctUntilChanged()
         return combine(world, Days.flow()) { w, day -> w to day }.flatMapLatest { (w, today) ->
             if (w == null) emptyFlow<Climate>() else flow<Climate> {
                 val (worldId, firstDay) = w

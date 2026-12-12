@@ -542,6 +542,10 @@ abstract class BambooDao {
     @Query("DELETE FROM daily_climate_log")
     abstract suspend fun clearAllClimate()
 
+    /** Marks the world as changed (its save point read again), so the mountain and the weather are worked out afresh. */
+    @Query("UPDATE world SET checkpoint = :checkpoint, checkpointAtUtc = :now")
+    abstract suspend fun touchWorlds(checkpoint: String, now: Long)
+
     /**
      * Moves every record [days] days into the past, so that [days] days have gone by (Test mode only). The
      * world's save point and the weather log are worked out again from the moved records.
