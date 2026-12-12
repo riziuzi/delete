@@ -159,13 +159,29 @@ data class AlarmRow(
     val kind: String,
 )
 
-/** The day's sun / rain / cool scores, shown as a preview until the server confirms them. */
-@Entity(tableName = "daily_climate_log")
+/**
+ * One day of a world's weather (handbook Ch 5 and 14, climate_ledger): the day's sun, rain and cool scores (null
+ * when nothing was planned for that habit), the weather they brought, and how far each disaster had grown after
+ * it. Only settled days are kept here (the save point of the weather); the last two days are worked out live.
+ * Shown as the phone's own view until the server confirms it ([confirmed], after the cloud is added).
+ */
+@Entity(tableName = "daily_climate_log", primaryKeys = ["worldId", "habitDay"])
 data class ClimateRow(
-    @PrimaryKey val habitDay: String,
-    val sunVal: Double,
-    val rainVal: Double,
-    val coolVal: Double,
+    val worldId: String,
+    val habitDay: String,
+    val sunVal: Double?,
+    val rainVal: Double?,
+    val coolVal: Double?,
+    /** The weather for sun, rain and cool, e.g. "SUNNY,DROUGHT,COOL_NIGHT" (climate_outcome). */
+    val outcome: String,
+    /** Disaster levels after this day: cold, dry, heat (0 to 3). */
+    val stress: String,
+    /** What the day was worked out from (wake-ups, sessions, nights), for the notes under the weather. */
+    val facts: String,
+    /** A short sum of the records up to this day; when it changes, the days are worked out again. */
+    val basis: String,
+    val ruleVersion: Int,
+    val evaluatedAtUtc: Long,
     val confirmed: Boolean = false,
 )
 
@@ -391,6 +407,60 @@ abstract class BambooDao {
     )
     abstract fun daySessionsFlow(fromDay: String): Flow<List<DaySession>>
 
+    // ---- the weather (habit-to-climate) ----
+    @Query("SELECT * FROM schedule_blocks WHERE habitDay >= :fromDay AND habitDay <= :toDay")
+    abstract suspend fun blocksBetween(fromDay: String, toDay: String): List<BlockRow>
+
+    @Query("SELECT * FROM schedule_blocks WHERE habitDay >= :fromDay")
+    abstract fun blocksFromFlow(fromDay: String): Flow<List<BlockRow>>
+
+    @Query("SELECT * FROM local_schedule_queue WHERE habitDay >= :fromDay AND habitDay <= :toDay")
+    abstract suspend fun plannedBetween(fromDay: String, toDay: String): List<PlannedBlock>
+
+    @Query("SELECT * FROM local_schedule_queue WHERE habitDay >= :fromDay")
+    abstract fun plannedFromFlow(fromDay: String): Flow<List<PlannedBlock>>
+
+    /** A short sum of the finished blocks and planned blocks between two days: it changes when any of them changes. */
+    @Query(
+        "SELECT (SELECT COUNT(*) || ';' || IFNULL(SUM(completedSessions), 0) || ';' || IFNULL(SUM(lockBreachCount), 0) || ';' || " +
+            "IFNULL(SUM(endedAtUtc), 0) || ';' || IFNULL(SUM(sessionMs), 0) FROM schedule_blocks " +
+            "WHERE habitDay >= :fromDay AND habitDay <= :toDay AND status != 'IN_PROGRESS') || '|' || " +
+            "(SELECT COUNT(*) FROM local_schedule_queue WHERE habitDay >= :fromDay AND habitDay <= :toDay)"
+    )
+    abstract suspend fun climateBasis(fromDay: String, toDay: String): String
+
+    @Query("SELECT * FROM daily_climate_log WHERE worldId = :worldId ORDER BY habitDay")
+    abstract suspend fun climateDays(worldId: String): List<ClimateRow>
+
+    @Query("SELECT * FROM daily_climate_log WHERE worldId = :worldId ORDER BY habitDay")
+    abstract fun climateDaysFlow(worldId: String): Flow<List<ClimateRow>>
+
+    @Upsert
+    abstract suspend fun putClimate(rows: List<ClimateRow>)
+
+    @Query("DELETE FROM daily_climate_log WHERE worldId = :worldId")
+    abstract suspend fun clearClimate(worldId: String)
+
+    // Tests: clear records so a test day holds only what the test wrote.
+    @Query("DELETE FROM schedule_blocks WHERE clientEventId LIKE :prefix || '%'")
+    abstract suspend fun deleteBlocksLike(prefix: String)
+
+    @Query("DELETE FROM local_schedule_queue WHERE id LIKE :prefix || '%'")
+    abstract suspend fun deletePlannedLike(prefix: String)
+
+    @Query("DELETE FROM schedule_blocks WHERE habitDay >= :fromDay AND status != 'IN_PROGRESS'")
+    abstract suspend fun deleteFinishedBlocksFrom(fromDay: String)
+
+    @Query("DELETE FROM local_schedule_queue WHERE habitDay >= :fromDay")
+    abstract suspend fun deletePlannedFrom(fromDay: String)
+
+    /** Puts [rows] in place of all of a world's weather days, in one step. */
+    @Transaction
+    open suspend fun replaceClimate(worldId: String, rows: List<ClimateRow>) {
+        clearClimate(worldId)
+        putClimate(rows)
+    }
+
     /** Puts [w] in place of the active world, in one step (tests, and later a bought new world). */
     @Transaction
     open suspend fun replaceWorld(w: WorldRow) {
@@ -425,7 +495,7 @@ abstract class BambooDao {
         PlannedBlock::class, PlanItem::class, TagRow::class, BlockRow::class, SessionRow::class, ActiveRow::class,
         AlarmRow::class, ClimateRow::class, CoinRow::class, OutboxRow::class, WorldRow::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class BambooDb : RoomDatabase() {
@@ -472,12 +542,27 @@ abstract class BambooDb : RoomDatabase() {
         }
     }
 
+    /** Build 21: the weather log, made again with its world, outcome and save-point columns (it was never written before). */
+    private object MIGRATION_5_6 : androidx.room.migration.Migration(5, 6) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL("DROP TABLE IF EXISTS `daily_climate_log`")
+            db.execSQL(CLIMATE_TABLE_SQL)
+        }
+    }
+
     companion object {
         @Volatile private var instance: BambooDb? = null
 
+        /** The weather table as Room makes it (a test checks the two stay the same). */
+        const val CLIMATE_TABLE_SQL =
+            "CREATE TABLE IF NOT EXISTS `daily_climate_log` (`worldId` TEXT NOT NULL, `habitDay` TEXT NOT NULL, " +
+                "`sunVal` REAL, `rainVal` REAL, `coolVal` REAL, `outcome` TEXT NOT NULL, `stress` TEXT NOT NULL, " +
+                "`facts` TEXT NOT NULL, `basis` TEXT NOT NULL, `ruleVersion` INTEGER NOT NULL, " +
+                "`evaluatedAtUtc` INTEGER NOT NULL, `confirmed` INTEGER NOT NULL, PRIMARY KEY(`worldId`, `habitDay`))"
+
         fun get(ctx: Context): BambooDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, BambooDb::class.java, "bamboo.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build().also { instance = it }
         }
     }

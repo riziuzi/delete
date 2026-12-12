@@ -1,18 +1,24 @@
 package com.riziuzi.bamboo.ui
 
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import com.riziuzi.bamboo.world.DayClimate
 import com.riziuzi.bamboo.world.Plot
 import com.riziuzi.bamboo.world.PlotSpot
+import com.riziuzi.bamboo.world.Weather
 import com.riziuzi.bamboo.world.WorldRules
 import kotlin.math.abs
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -69,18 +75,41 @@ object MountainArt {
     private val TempleRoof = Color(0xFF9C4A3A)
     private val TempleRoofLight = Color(0xFFB85E4A)
 
+    // Weather (handbook Ch 5): fair sun, rain clouds and a cool moon; frost, dry turf and heat haze when habits slip.
+    private val SunCore = Color(0xFFFFD54F)
+    private val SunGlow = Color(0xFFFFF0B0)
+    private val CloudWhite = Color(0xFFFDFEFE)
+    private val CloudGrey = Color(0xFFCAD4DC)
+    private val RainBlue = Color(0xFF6FA8DC)
+    private val FrostSky = Color(0xFFD6E8F5)
+    private val Snow = Color(0xFFF8FBFF)
+    private val DryTurf = Color(0xFFC9A04E)
+    private val Heat = Color(0xFFFFB36B)
+    private val Shimmer = Color(0xFFFF9A4D)
+    private val MoonCool = Color(0xFFFFFFFF)
+    private val MoonWarm = Color(0xFFFFE0A3)
+
     /**
      * Draws the mountain with [plots] reached so far on [spots] (one per plot on the mountain). [today] gets a soft
      * glow and [selected] a ring; plots still to come are faint dots along the path.
      */
-    fun DrawScope.mountain(g: MountainGeometry, spots: List<PlotSpot>, plots: List<Plot>, today: Int, selected: Int) {
+    fun DrawScope.mountain(
+        g: MountainGeometry,
+        spots: List<PlotSpot>,
+        plots: List<Plot>,
+        today: Int,
+        selected: Int,
+        weather: DayClimate? = null,
+        seed: Long = 0L,
+    ) {
+        weather?.let { skyBehind(g, it) }
         // Soft shadow under the mountain.
         drawOval(
             Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.16f), Color.Transparent), Offset(g.cx, g.baseY + g.step * 0.2f), g.baseR * 1.1f),
             topLeft = Offset(g.cx - g.baseR * 1.1f, g.baseY - g.baseR * g.flat * 0.6f),
             size = Size(g.baseR * 2.2f, g.baseR * g.flat * 2.2f),
         )
-        for (level in 0 until WorldRules.LEVELS) terrace(g, level)
+        for (level in 0 until WorldRules.LEVELS) terrace(g, level, weather)
         summit(g)
 
         // Plots, back to front so nearer plants stand in front of farther ones.
@@ -110,10 +139,11 @@ object MountainArt {
                 )
             }
         }
+        weather?.let { skyInFront(g, it, seed) }
     }
 
     /** One step of the mountain: its earth wall, then its grassy top with the path ring. */
-    private fun DrawScope.terrace(g: MountainGeometry, level: Int) {
+    private fun DrawScope.terrace(g: MountainGeometry, level: Int, weather: DayClimate?) {
         val r = g.radius(level)
         val top = g.topY(level)
         val foot = top + g.step
@@ -132,6 +162,16 @@ object MountainArt {
             topLeft = Offset(g.cx - r, top - ry), size = Size(r * 2, ry * 2),
         )
         drawOval(Lip.copy(alpha = 0.55f), topLeft = Offset(g.cx - r, top - ry), size = Size(r * 2, ry * 2), style = Stroke(width = g.width * 0.004f))
+        if (weather != null) {
+            // Drought dries the grass a little more for each missed day; frost lies on the back of every terrace.
+            if (weather.rain.disaster) {
+                drawOval(DryTurf.copy(alpha = 0.16f + 0.09f * (weather.stress.dry - 1)), topLeft = Offset(g.cx - r, top - ry), size = Size(r * 2, ry * 2))
+            }
+            if (weather.sun.disaster) {
+                val a = 0.42f + 0.16f * (weather.stress.cold - 1)
+                drawOval(Snow.copy(alpha = a), topLeft = Offset(g.cx - r * 0.96f, top - ry), size = Size(r * 1.92f, ry * 1.55f))
+            }
+        }
         // The path ring where this terrace's plots sit.
         val ring = g.baseR * WorldRules.ringRadius(level)
         drawOval(
@@ -209,6 +249,110 @@ object MountainArt {
         }
     }
 
+    /** The sky behind the mountain: heat haze, a frosty sky, the sun (or grey cloud), the moon and the rain cloud. */
+    private fun DrawScope.skyBehind(g: MountainGeometry, c: DayClimate) {
+        val w = g.width
+        val h = g.height
+        if (c.cool.disaster) {
+            val a = 0.30f + 0.10f * (c.stress.heat - 1)
+            drawRect(Brush.radialGradient(listOf(Heat.copy(alpha = a), Color.Transparent), Offset(w * 0.5f, 0f), w * 0.9f))
+        }
+        if (c.sun.disaster) {
+            val a = 0.55f + 0.10f * (c.stress.cold - 1)
+            drawRect(Brush.verticalGradient(listOf(FrostSky.copy(alpha = a), Color.Transparent), startY = 0f, endY = h * 0.6f))
+        }
+        val sun = Offset(w * 0.84f, h * 0.15f)
+        val sr = w * 0.05f
+        when {
+            c.sun == Weather.SUNNY || c.sun == Weather.CLOUDY -> {
+                drawCircle(Brush.radialGradient(listOf(SunGlow.copy(alpha = 0.75f), Color.Transparent), sun, w * 0.30f), w * 0.30f, sun)
+                drawCircle(SunCore, sr, sun)
+                if (c.sun == Weather.SUNNY) {
+                    for (k in 0 until 8) {
+                        val a = (k * PI / 4 + PI / 8).toFloat()
+                        drawLine(
+                            SunCore.copy(alpha = 0.85f),
+                            Offset(sun.x + cos(a) * sr * 1.35f, sun.y + sin(a) * sr * 1.35f),
+                            Offset(sun.x + cos(a) * sr * 1.85f, sun.y + sin(a) * sr * 1.85f),
+                            strokeWidth = w * 0.008f, cap = StrokeCap.Round,
+                        )
+                    }
+                } else {
+                    cloud(Offset(sun.x - w * 0.03f, sun.y + w * 0.012f), w * 0.055f, CloudWhite)
+                }
+            }
+            c.sun.disaster -> cloud(sun, w * 0.06f, CloudGrey)
+        }
+        when (c.cool) {
+            Weather.COOL_NIGHT -> moon(Offset(w * 0.08f, h * 0.11f), w * 0.03f, MoonCool)
+            Weather.WARM_NIGHT -> moon(Offset(w * 0.08f, h * 0.11f), w * 0.03f, MoonWarm)
+            else -> Unit
+        }
+        when (c.rain) {
+            Weather.RAIN -> cloud(Offset(w * 0.25f, h * 0.12f), w * 0.07f, CloudWhite)
+            Weather.DRIZZLE -> cloud(Offset(w * 0.25f, h * 0.11f), w * 0.055f, CloudWhite)
+            else -> Unit
+        }
+    }
+
+    /** In front of the mountain: rain falling from its cloud, snowflakes, and heat shimmer. Same places every time for a world. */
+    private fun DrawScope.skyInFront(g: MountainGeometry, c: DayClimate, seed: Long) {
+        val w = g.width
+        val h = g.height
+        val rnd = kotlin.random.Random(seed xor 0x5EEDL)
+        if (c.rain == Weather.RAIN || c.rain == Weather.DRIZZLE) {
+            val heavy = c.rain == Weather.RAIN
+            val s = if (heavy) w * 0.07f else w * 0.055f
+            val len = w * (if (heavy) 0.045f else 0.03f)
+            val cx = w * 0.25f
+            val top = h * 0.12f + 0.6f * s
+            repeat(if (heavy) 18 else 7) {
+                val x = cx + (rnd.nextFloat() * 1.8f - 0.9f) * s
+                val y = top + rnd.nextFloat() * (h * 0.44f - top)
+                drawLine(
+                    RainBlue.copy(alpha = if (heavy) 0.6f else 0.45f), Offset(x, y), Offset(x - len * 0.25f, y + len),
+                    strokeWidth = w * 0.005f, cap = StrokeCap.Round,
+                )
+            }
+        }
+        if (c.sun.disaster) {
+            repeat(8 + 8 * c.stress.cold.coerceIn(1, 3)) {
+                val x = rnd.nextFloat() * w
+                val y = rnd.nextFloat() * h * 0.85f
+                drawCircle(Color.White.copy(alpha = 0.88f), w * (0.004f + 0.004f * rnd.nextFloat()), Offset(x, y))
+            }
+        }
+        if (c.cool.disaster) {
+            val lines = c.stress.heat.coerceIn(1, 3)
+            for ((hx, hy) in listOf(0.17f to 0.40f, 0.83f to 0.42f, 0.5f to 0.05f)) {
+                for (j in 0 until lines) {
+                    val p = Path()
+                    for (t in 0..20) {
+                        val x = w * hx - w * 0.05f + t * w * 0.1f / 20f
+                        val y = h * hy + j * w * 0.014f + sin(t / 20f * 2f * PI.toFloat() * 1.5f) * w * 0.006f
+                        if (t == 0) p.moveTo(x, y) else p.lineTo(x, y)
+                    }
+                    drawPath(p, Shimmer.copy(alpha = 0.5f), style = Stroke(width = w * 0.005f, cap = StrokeCap.Round))
+                }
+            }
+        }
+    }
+
+    /** A soft round cloud centred on [c], [s] wide on each side. */
+    private fun DrawScope.cloud(c: Offset, s: Float, color: Color) {
+        drawCircle(color, s * 0.45f, Offset(c.x - s * 0.6f, c.y + s * 0.1f))
+        drawCircle(color, s * 0.6f, Offset(c.x, c.y - s * 0.15f))
+        drawCircle(color, s * 0.42f, Offset(c.x + s * 0.6f, c.y + s * 0.1f))
+        drawRoundRect(color, topLeft = Offset(c.x - s, c.y), size = Size(2 * s, 0.5f * s), cornerRadius = CornerRadius(0.25f * s))
+    }
+
+    /** A crescent moon: a circle with a bite taken out of its right side. */
+    private fun DrawScope.moon(c: Offset, r: Float, color: Color) {
+        val outer = Path().apply { addOval(Rect(c, r)) }
+        val bite = Path().apply { addOval(Rect(Offset(c.x + r * 0.55f, c.y - r * 0.2f), r)) }
+        drawPath(Path().apply { op(outer, bite, PathOperation.Difference) }, color)
+    }
+
     private fun lerp(a: Color, b: Color, t: Float): Color = androidx.compose.ui.graphics.lerp(a, b, t.coerceIn(0f, 1f))
 
     /** The plot nearest to a tap, among plots reached so far and not hidden; null if none is close enough. */
@@ -216,4 +360,85 @@ object MountainArt {
         spots.indices.filter { it <= reached && !g.hidden(spots[it]) }
             .minByOrNull { (g.point(spots[it]) - tap).getDistance() }
             ?.takeIf { (g.point(spots[it]) - tap).getDistance() <= maxDistance }
+}
+
+/** Small weather icons for the cards: one look per weather, drawn to fit a square. */
+object WeatherGlyph {
+    private val Sun = Color(0xFFF2B83A)
+    private val CloudLine = Color(0xFFB7C3CC)
+    private val Rain = Color(0xFF4A90D9)
+    private val Drizzle = Color(0xFF9CC3EA)
+    private val NightCool = Color(0xFF5A7FB0)
+    private val NightWarm = Color(0xFFE0A84B)
+    private val Calm = Color(0xFFC8CFCB)
+    private val Frost = listOf(Color(0xFF8DB7D9), Color(0xFF5E93C2), Color(0xFF2F6CA8))
+    private val Dry = listOf(Color(0xFFC9A04E), Color(0xFFA8772F), Color(0xFF7E5622))
+    private val Hot = listOf(Color(0xFFF2A541), Color(0xFFE8743B), Color(0xFFD2453C))
+
+    fun DrawScope.glyph(w: Weather) {
+        val s = size.minDimension
+        val c = center
+        when (w) {
+            Weather.SUNNY -> sun(c, s, Sun)
+            Weather.CLOUDY -> {
+                drawCircle(Sun, s * 0.17f, Offset(c.x + s * 0.12f, c.y - s * 0.1f))
+                puff(Offset(c.x - s * 0.04f, c.y + s * 0.1f), s * 0.26f, CloudLine)
+            }
+            Weather.FROST, Weather.HARD_FROST, Weather.DEEP_FREEZE -> {
+                val col = Frost[w.ordinal - Weather.FROST.ordinal]
+                for (k in 0 until 3) {
+                    val a = (k * PI / 3 + PI / 2).toFloat()
+                    val d = Offset(cos(a) * s * 0.36f, sin(a) * s * 0.36f)
+                    drawLine(col, c - d, c + d, strokeWidth = s * 0.09f, cap = StrokeCap.Round)
+                }
+            }
+            Weather.RAIN -> drop(c, s, Rain, filled = true)
+            Weather.DRIZZLE -> drop(c, s * 0.8f, Drizzle, filled = true)
+            Weather.DROUGHT, Weather.FAMINE, Weather.DISEASE -> {
+                val col = Dry[w.ordinal - Weather.DROUGHT.ordinal]
+                drop(c, s, col, filled = false)
+                drawLine(col, Offset(c.x - s * 0.08f, c.y - s * 0.02f), Offset(c.x + s * 0.06f, c.y + s * 0.14f), strokeWidth = s * 0.07f, cap = StrokeCap.Round)
+            }
+            Weather.COOL_NIGHT -> crescent(c, s * 0.34f, NightCool)
+            Weather.WARM_NIGHT -> crescent(c, s * 0.34f, NightWarm)
+            Weather.ENDLESS_SUN, Weather.HEATWAVE, Weather.SEVERE_HEAT -> sun(c, s, Hot[w.ordinal - Weather.ENDLESS_SUN.ordinal])
+            Weather.CALM -> drawCircle(Calm, s * 0.16f, c, style = Stroke(width = s * 0.08f))
+        }
+    }
+
+    private fun DrawScope.sun(c: Offset, s: Float, col: Color) {
+        val r = s * 0.2f
+        drawCircle(col, r, c)
+        for (k in 0 until 8) {
+            val a = (k * PI / 4).toFloat()
+            drawLine(col, Offset(c.x + cos(a) * r * 1.45f, c.y + sin(a) * r * 1.45f), Offset(c.x + cos(a) * r * 2.1f, c.y + sin(a) * r * 2.1f), strokeWidth = s * 0.07f, cap = StrokeCap.Round)
+        }
+    }
+
+    private fun DrawScope.puff(c: Offset, s: Float, col: Color) {
+        drawCircle(col, s * 0.42f, Offset(c.x - s * 0.5f, c.y + s * 0.12f))
+        drawCircle(col, s * 0.58f, Offset(c.x + s * 0.05f, c.y - s * 0.1f))
+        drawCircle(col, s * 0.4f, Offset(c.x + s * 0.6f, c.y + s * 0.14f))
+        drawRoundRect(col, topLeft = Offset(c.x - s * 0.9f, c.y + s * 0.05f), size = Size(s * 1.9f, s * 0.48f), cornerRadius = CornerRadius(s * 0.24f))
+    }
+
+    private fun DrawScope.drop(c: Offset, s: Float, col: Color, filled: Boolean) {
+        val tip = Offset(c.x, c.y - s * 0.38f)
+        val r = s * 0.22f
+        val b = Offset(c.x, c.y + s * 0.12f)
+        val p = Path().apply {
+            moveTo(tip.x, tip.y)
+            cubicTo(c.x + s * 0.05f, tip.y + s * 0.16f, b.x + r, b.y - r * 0.9f, b.x + r, b.y)
+            arcTo(Rect(b, r), 0f, 180f, false)
+            cubicTo(b.x - r, b.y - r * 0.9f, c.x - s * 0.05f, tip.y + s * 0.16f, tip.x, tip.y)
+            close()
+        }
+        if (filled) drawPath(p, col) else drawPath(p, col, style = Stroke(width = s * 0.08f))
+    }
+
+    private fun DrawScope.crescent(c: Offset, r: Float, col: Color) {
+        val outer = Path().apply { addOval(Rect(c, r)) }
+        val bite = Path().apply { addOval(Rect(Offset(c.x + r * 0.6f, c.y - r * 0.25f), r * 0.95f)) }
+        drawPath(Path().apply { op(outer, bite, PathOperation.Difference) }, col)
+    }
 }

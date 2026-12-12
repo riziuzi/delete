@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performScrollToNode
@@ -43,7 +44,11 @@ import com.riziuzi.bamboo.data.SessionRow
 import com.riziuzi.bamboo.data.WorldRow
 import com.riziuzi.bamboo.ui.MainActivity
 import com.riziuzi.bamboo.ui.MountainGeometry
+import com.riziuzi.bamboo.data.PlannedBlock
 import com.riziuzi.bamboo.world.Checkpoint
+import com.riziuzi.bamboo.world.ClimateEngine
+import com.riziuzi.bamboo.world.ClimateSeen
+import com.riziuzi.bamboo.world.Weather
 import com.riziuzi.bamboo.world.WorldEngine
 import com.riziuzi.bamboo.world.WorldRules
 import java.time.LocalDate
@@ -218,6 +223,11 @@ class BambooTour {
                 dao.deleteSessions("test-week-$d")
                 dao.deleteBlock("test-week-$d")
             }
+            listOf("f0", "f1", "f7", "f8").forEach { dao.deleteSessions("test-wx-$it") }
+            dao.deleteBlocksLike("test-wx-")
+            dao.deletePlannedLike("test-wx-")
+            dao.clearClimate("test-world")
+            ClimateSeen.setSeenThrough(ctx, LocalDate.now().minusDays(1).toString())
             if (dao.activeWorld()?.worldId == "test-world") dao.retireWorlds()
             dao.runningBlockOf("FOCUS")?.let { FocusEngine.end(ctx, it.clientEventId, EndReason.APP_STOPPED) }
             SleepEngine.end(ctx, EndReason.STOPPED_BY_STUDENT)
@@ -604,6 +614,171 @@ class BambooTour {
         rule.mainClock.advanceTimeByFrame()
         assertTrue("the mountain should be there at once", has("mountain-canvas"))
         settle()
+    }
+
+    @Test
+    fun weatherFollowsTheHabitsAndCatchesUpTheSameWay() {
+        closeResultIfOpen()
+        // The weather table the app makes is the same as the one the update from build 20 makes.
+        fun columns(c: android.database.Cursor) = c.use {
+            buildList { while (it.moveToNext()) add("${it.getString(1)} ${it.getString(2)} ${it.getInt(3)} ${it.getInt(5)}") }.sorted()
+        }
+        val real = columns(BambooDb.get(ctx).openHelper.readableDatabase.query("PRAGMA table_info(`daily_climate_log`)"))
+        val scratch = android.database.sqlite.SQLiteDatabase.create(null).let { db ->
+            db.execSQL(BambooDb.CLIMATE_TABLE_SQL)
+            columns(db.rawQuery("PRAGMA table_info(`daily_climate_log`)", null)).also { db.close() }
+        }
+        assertEquals(real, scratch)
+
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val first = today.minusDays(8)
+        fun day(i: Int) = first.plusDays(i.toLong())
+        fun at(d: LocalDate, h: Int, m: Int = 0) = d.atTime(h, m).atZone(zone).toInstant().toEpochMilli()
+        fun dayOf(utc: Long) = java.time.Instant.ofEpochMilli(utc).atZone(zone).toLocalDate().toString()
+        val night = 450 * 60_000L
+        fun sleep(
+            id: String, wakeAt: Long, status: BlockStatus, reason: EndReason, delay: Int? = null,
+            pickUps: Int = 0, kept: Double = 1.0, queueId: String? = null,
+        ): BlockRow {
+            val start = wakeAt - night
+            val end = if (kept < 1.0) start + (night * kept).toLong() else wakeAt + (delay ?: 0) * 1000L
+            return BlockRow(
+                clientEventId = "test-wx-$id", queueId = queueId, blockType = "SLEEP_WAKE", habitDay = dayOf(start), slotBucket = "NIGHT",
+                plannedMinutes = 450, targetSessions = 1, completedSessions = if (status == BlockStatus.COMPLETED) 1 else 0,
+                status = status.name, endReason = reason.name, startedAtUtc = start, endedAtUtc = end, timezone = zone.id,
+                sessionMs = night, wakeDelaySeconds = delay, lockBreachCount = pickUps, schemaVersion = 1, ruleVersion = 1,
+            )
+        }
+        fun focus(id: String, d: LocalDate, done: Int, target: Int, status: BlockStatus) = BlockRow(
+            clientEventId = "test-wx-$id", queueId = null, blockType = "FOCUS", habitDay = d.toString(), slotBucket = "MORNING",
+            plannedMinutes = target * 30, targetSessions = target, completedSessions = done, status = status.name,
+            endReason = EndReason.ALL_SESSIONS_DONE.name, startedAtUtc = at(d, 9), endedAtUtc = at(d, 9) + target * 1_800_000L,
+            timezone = zone.id, sessionMs = 1_800_000L, schemaVersion = 1, ruleVersion = 1,
+        )
+        fun planned(id: String, type: String, startUtc: Long, minutes: Int, target: Int) = PlannedBlock(
+            id = id, blockType = type, habitDay = dayOf(startUtc), slotBucket = "MORNING", plannedStartUtc = startUtc,
+            plannedEndUtc = startUtc + minutes * 60_000L, targetSessions = target, timezone = zone.id, createdAtUtc = startUtc,
+        )
+        // This morning's wake-up: halfway between midnight and now, so it is always today and already past.
+        val todayWake = at(today, 0) + (System.currentTimeMillis() - at(today, 0)) / 2
+        val week = listOf(
+            sleep("s0", at(day(0), 6, 30), BlockStatus.COMPLETED, EndReason.PUSHUPS_DONE, delay = 60),
+            focus("f0", day(0), 4, 4, BlockStatus.COMPLETED),
+            sleep("s1", at(day(1), 6, 30), BlockStatus.COMPLETED, EndReason.PUSHUPS_DONE, delay = 720, pickUps = 1),
+            focus("f1", day(1), 2, 4, BlockStatus.PARTIAL),
+            sleep("s2", at(day(2), 6, 30), BlockStatus.MISSED, EndReason.ALARM_TIMEOUT, delay = 1200),
+            focus("f2", day(2), 0, 4, BlockStatus.MISSED),
+            sleep("s5", at(day(5), 6, 30), BlockStatus.MISSED, EndReason.STOPPED_BY_STUDENT, kept = 0.5),
+            focus("f5", day(5), 0, 2, BlockStatus.MISSED),
+            sleep("s6", at(day(6), 6, 30), BlockStatus.MISSED, EndReason.ALARM_TIMEOUT, delay = 1200, pickUps = 4),
+            focus("f6", day(6), 0, 2, BlockStatus.MISSED),
+            sleep("s7", at(day(7), 6, 30), BlockStatus.COMPLETED, EndReason.PUSHUPS_DONE, delay = 30, queueId = "test-wx-plan-sleep@${day(6)}"),
+            focus("f7", day(7), 4, 4, BlockStatus.COMPLETED),
+            // Today: the alarm was not answered (frost), both focus sessions done (rain), a still night (cool).
+            sleep("s8", todayWake, BlockStatus.MISSED, EndReason.ALARM_TIMEOUT, delay = 1200),
+            focus("f8", today, 2, 2, BlockStatus.COMPLETED),
+        )
+        runBlocking {
+            // Only this test's records on these days (other tests leave finished blocks behind today).
+            dao.deleteFinishedBlocksFrom(day(0).minusDays(1).toString())
+            dao.deletePlannedFrom(day(0).minusDays(1).toString())
+            dao.clearClimate("test-world")
+            week.forEach { dao.insertBlock(it) }
+            // Plants on the plots for the sessions done, so the mountain looks lived in.
+            week.filter { it.blockType == "FOCUS" }.forEach { b ->
+                for (k in 0 until b.completedSessions) {
+                    dao.insertSession(
+                        SessionRow(
+                            blockId = b.clientEventId, sessionIndex = k, subjectTag = null, heardText = null, responseLatencyMs = null,
+                            coinsAwarded = 0, completedAtUtc = b.startedAtUtc + (k + 1) * 1_800_000L, schemaVersion = 1, ruleVersion = 1,
+                        ),
+                    )
+                }
+            }
+            dao.putPlanned(planned("test-wx-plan-sleep@${day(2)}", "SLEEP_WAKE", at(day(2), 23), 450, 1))
+            dao.putPlanned(planned("test-wx-plan-focus@${day(3)}", "FOCUS", at(day(3), 9), 120, 4))
+            dao.putPlanned(planned("test-wx-plan-sleep@${day(6)}", "SLEEP_WAKE", at(day(6), 23), 450, 1))
+        }
+        // Today's blocks are new "last blocks": close the grove's result card if it comes up for them.
+        Thread.sleep(500)
+        closeResultIfOpen()
+        val expected = listOf(
+            listOf(Weather.SUNNY, Weather.RAIN, Weather.COOL_NIGHT),
+            listOf(Weather.CLOUDY, Weather.DRIZZLE, Weather.WARM_NIGHT),
+            listOf(Weather.FROST, Weather.DROUGHT, Weather.COOL_NIGHT),
+            listOf(Weather.HARD_FROST, Weather.FAMINE, Weather.ENDLESS_SUN),
+            listOf(Weather.CALM, Weather.CALM, Weather.CALM),
+            listOf(Weather.HARD_FROST, Weather.FAMINE, Weather.WARM_NIGHT),
+            listOf(Weather.DEEP_FREEZE, Weather.DISEASE, Weather.ENDLESS_SUN),
+            listOf(Weather.SUNNY, Weather.RAIN, Weather.COOL_NIGHT),
+            listOf(Weather.DEEP_FREEZE, Weather.RAIN, Weather.COOL_NIGHT),
+        )
+
+        // A week away: opening the app on day 3, day 6 and today steps through the days in order, and gives exactly
+        // what working out every day from scratch gives; so does opening it only today.
+        runBlocking {
+            val full = ClimateEngine.compute(ctx, first.toString(), today.minusDays(2))
+            assertEquals(expected.take(7), full.map { it.all })
+            assertEquals(2, ClimateEngine.settle(ctx, "test-world", first.toString(), day(3)).size)
+            assertEquals(5, ClimateEngine.settle(ctx, "test-world", first.toString(), day(6)).size)
+            val stepped = ClimateEngine.settle(ctx, "test-world", first.toString(), today)
+            assertEquals(full, stepped)
+            dao.clearClimate("test-world")
+            assertEquals(full, ClimateEngine.settle(ctx, "test-world", first.toString(), today))
+            val rows = dao.climateDays("test-world")
+            assertEquals((0..6).map { day(it).toString() }, rows.map { it.habitDay })
+            assertEquals("DEEP_FREEZE,DISEASE,ENDLESS_SUN", rows.last().outcome)
+            assertEquals("3,3,1", rows.last().stress)
+            // The weather log checks itself: a changed record behind a saved day is worked out again, and back.
+            val f2 = dao.block("test-wx-f2")!!
+            dao.updateBlock(f2.copy(completedSessions = 4, status = BlockStatus.COMPLETED.name))
+            assertEquals(Weather.RAIN, ClimateEngine.settle(ctx, "test-world", first.toString(), today)[2].rain)
+            dao.updateBlock(f2)
+            assertEquals(full, ClimateEngine.settle(ctx, "test-world", first.toString(), today))
+
+            // Last seen the day before the week began: the mountain will show the eight days missed.
+            ClimateSeen.setSeenThrough(ctx, first.minusDays(1).toString())
+            dao.replaceWorld(
+                WorldRow(
+                    worldId = "test-world", worldSeed = 1234567L, status = "ACTIVE", firstDay = first.toString(),
+                    islandTier = 1, speciesTier = 1, checkpoint = Checkpoint.encode(Checkpoint.EMPTY),
+                    checkpointAtUtc = 0L, createdAtUtc = System.currentTimeMillis(),
+                ),
+            )
+        }
+        // The live weather (saved days plus the last two worked out live) is the same as from scratch.
+        val live = runBlocking { withTimeout(20_000) { ClimateEngine.flow(ctx).first { it.worldId == "test-world" && it.days.size == 9 } } }
+        assertEquals(expected, live.days.map { it.all })
+        assertEquals(runBlocking { ClimateEngine.compute(ctx, first.toString(), today) }, live.days)
+
+        tag("menu").performClick()
+        tag("nav-mountain").performClick()
+        pumpUntil("the catch-up card", 10_000) { has("catch-up") }
+        rule.onNodeWithTag("catch-up-title", useUnmergedTree = true).assertTextEquals("8 days went by")
+        shot("w0-catch-up")
+        tag("catch-up-done").performClick()
+        pumpUntil("the catch-up card to go", 5_000) { !has("catch-up") }
+        assertEquals(today.minusDays(1).toString(), ClimateSeen.seenThrough(ctx))
+        tag("mountain-list").performScrollToNode(hasTestTag("mountain-day"))
+        shot("w1-frost-rain-cool")
+        tag("mountain-list").performScrollToNode(hasTestTag("weather"))
+        rule.onNodeWithTag("weather-headline", useUnmergedTree = true).assertTextEquals("Deep freeze on your mountain")
+        shot("w2-weather-card")
+
+        // Later today the student wakes on time but keeps picking the phone up, and skips focus: sun, drought, heat.
+        runBlocking {
+            dao.updateBlock(sleep("s8", todayWake, BlockStatus.COMPLETED, EndReason.PUSHUPS_DONE, delay = 40, pickUps = 4))
+            dao.updateBlock(focus("f8", today, 0, 2, BlockStatus.MISSED))
+        }
+        pumpUntil("the weather to change", 10_000) {
+            runCatching {
+                rule.onNodeWithTag("weather-headline", useUnmergedTree = true).assertTextEquals("Disease and endless sun on your mountain")
+            }.isSuccess
+        }
+        shot("w3-weather-card-dry")
+        tag("mountain-list").performScrollToNode(hasTestTag("mountain-day"))
+        shot("w4-sun-drought-heat")
     }
 
     @Test
