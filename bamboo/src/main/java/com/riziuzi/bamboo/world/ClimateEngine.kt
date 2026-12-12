@@ -155,22 +155,11 @@ object ClimateEngine {
 }
 
 /**
- * Which days the student has already seen on the mountain, so that after time away the days missed can be shown
- * once (the catch-up card). Kept on the phone only.
+ * The last day the student has seen on the mountain, so that after time away the days missed can be shown once
+ * (the catch-up card, two days or more). Kept on the phone only.
  */
 object ClimateSeen {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("climate", Context.MODE_PRIVATE)
-
-    /** Finished days after the last visit, oldest first; nothing on the very first visit. */
-    fun unseen(ctx: Context, c: Climate): List<String> {
-        val yesterday = c.today.minusDays(1).toString()
-        val seen = prefs(ctx).getString("seenThrough", null)
-        if (seen == null) {
-            markSeen(ctx, c.today)
-            return emptyList()
-        }
-        return c.days.map { it.day }.filter { it > seen && it <= yesterday }
-    }
 
     /** Everything up to yesterday has been seen (never moves back). */
     fun markSeen(ctx: Context, today: LocalDate) {

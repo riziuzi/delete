@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,30 +74,19 @@ fun MountainScreen() {
     val world = worldL?.value
     val climate = climateL?.value
     var picked by rememberSaveable { mutableStateOf<Int?>(null) }
-    // Days not seen yet (after time away), found once per visit and kept while the card is up.
-    var away by rememberSaveable { mutableStateOf<String?>(null) }
-    var checked by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(climate != null) {
-        val c = climate ?: return@LaunchedEffect
-        if (checked) return@LaunchedEffect
-        checked = true
-        val days = ClimateSeen.unseen(ctx, c)
-        if (days.size >= 2) away = days.joinToString(",")
-    }
-    DisposableEffect(Unit) { onDispose { ClimateSeen.markSeen(ctx, LocalDate.now()) } }
+    // The last day seen before this visit, read once per visit: after time away, the days since then are shown
+    // once, at the top from the very first frame (so the list never opens below it).
+    val seenAtOpen = rememberSaveable { ClimateSeen.seenThrough(ctx) ?: "" }
+    var caughtUp by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { ClimateSeen.markSeen(ctx, LocalDate.now()) }
 
     Page("Terraced Mountain", "mountain", loaded = world != null && climate != null) {
         val w = world ?: return@Page
         val c = climate ?: return@Page
         val selected = picked?.takeIf { it in w.plots.indices } ?: w.plots.lastIndex
-        val awayDays = away?.split(',')?.mapNotNull { c.on(it) }.orEmpty()
+        val awayDays = if (caughtUp || seenAtOpen.isEmpty()) emptyList() else c.days.filter { it.day > seenAtOpen && it.day < c.today.toString() }
         if (awayDays.size >= 2) {
-            item(key = "catch-up") {
-                CatchUpCard(awayDays) {
-                    ClimateSeen.markSeen(ctx, c.today)
-                    away = null
-                }
-            }
+            item(key = "catch-up") { CatchUpCard(awayDays) { caughtUp = true } }
         }
         item(key = "mountain") { MountainCard(w, c.todays, selected) { picked = it } }
         item(key = "plot") { PlotCard(w, c, selected) }

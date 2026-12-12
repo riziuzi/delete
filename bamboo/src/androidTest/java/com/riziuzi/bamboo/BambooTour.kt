@@ -156,6 +156,12 @@ class BambooTour {
         rule.waitForIdle()
     }
 
+    /** Test blocks can become the grove's "last block": wait a moment for its result card, then close it. */
+    private fun closeResultIfItComes(ms: Long = 2_000) {
+        runCatching { rule.waitUntil(ms) { has("result-done") } }
+        closeResultIfOpen()
+    }
+
     private fun closeResultIfOpen() {
         rule.waitForIdle()
         if (has("result-done")) tag("result-done").performClick()
@@ -570,6 +576,8 @@ class BambooTour {
                 ),
             )
         }
+        // Today's test block can be the grove's newest "last block" (its end time is later today): close its result card.
+        closeResultIfItComes()
         val world = runBlocking { withTimeout(20_000) { WorldEngine.flow(ctx).first { it.worldId == "test-world" && it.plots.size == 7 } } }
         assertEquals(perDay, world.plots.map { it.plants.size })
         assertEquals(6, world.today)
@@ -590,6 +598,7 @@ class BambooTour {
         // The Terraced Mountain: tap a plot from earlier this week and its day opens below.
         tag("menu").performClick()
         tag("nav-mountain").performClick()
+        pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
         pumpUntil("the mountain", 10_000) { has("mountain-canvas") }
         val node = rule.onNodeWithTag("mountain-canvas").fetchSemanticsNode()
         val g = MountainGeometry(node.size.width.toFloat(), node.size.height.toFloat())
@@ -701,8 +710,7 @@ class BambooTour {
             dao.putPlanned(planned("test-wx-plan-sleep@${day(6)}", "SLEEP_WAKE", at(day(6), 23), 450, 1))
         }
         // Today's blocks are new "last blocks": close the grove's result card if it comes up for them.
-        Thread.sleep(500)
-        closeResultIfOpen()
+        closeResultIfItComes()
         val expected = listOf(
             listOf(Weather.SUNNY, Weather.RAIN, Weather.COOL_NIGHT),
             listOf(Weather.CLOUDY, Weather.DRIZZLE, Weather.WARM_NIGHT),
@@ -754,6 +762,7 @@ class BambooTour {
 
         tag("menu").performClick()
         tag("nav-mountain").performClick()
+        pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
         pumpUntil("the catch-up card", 10_000) { has("catch-up") }
         rule.onNodeWithTag("catch-up-title", useUnmergedTree = true).assertTextEquals("8 days went by")
         shot("w0-catch-up")
