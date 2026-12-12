@@ -1,5 +1,11 @@
 package com.riziuzi.bamboo.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -85,10 +91,25 @@ fun MountainScreen() {
         val c = climate ?: return@Page
         val selected = picked?.takeIf { it in w.plots.indices } ?: w.plots.lastIndex
         val awayDays = if (caughtUp || seenAtOpen.isEmpty()) emptyList() else c.days.filter { it.day > seenAtOpen && it.day < c.today.toString() }
-        if (awayDays.size >= 2) {
-            item(key = "catch-up") { CatchUpCard(awayDays) { caughtUp = true } }
+        // The catch-up card lives in the first item, above the mountain: if it arrives a moment after the list (its
+        // days are still being worked out), it slides in at the top instead of landing above the screen.
+        item(key = "mountain") {
+            val kept = remember { arrayOf(emptyList<DayClimate>()) }
+            if (awayDays.size >= 2) kept[0] = awayDays
+            Column {
+                AnimatedVisibility(
+                    awayDays.size >= 2,
+                    enter = fadeIn(tween(220)) + expandVertically(tween(260)),
+                    exit = fadeOut(tween(160)) + shrinkVertically(tween(240)),
+                ) {
+                    Column {
+                        CatchUpCard(kept[0]) { caughtUp = true }
+                        Spacer(Modifier.height(14.dp))
+                    }
+                }
+                MountainCard(w, c.todays, selected) { picked = it }
+            }
         }
-        item(key = "mountain") { MountainCard(w, c.todays, selected) { picked = it } }
         item(key = "plot") { PlotCard(w, c, selected) }
         item(key = "weather") { WeatherCard(c) }
         item(key = "next") {

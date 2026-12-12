@@ -766,6 +766,7 @@ class BambooTour {
         pumpUntil("the catch-up card", 10_000) { has("catch-up") }
         rule.onNodeWithTag("catch-up-title", useUnmergedTree = true).assertTextEquals("8 days went by")
         shot("w0-catch-up")
+        tag("mountain-list").performScrollToNode(hasTestTag("catch-up-done"))
         tag("catch-up-done").performClick()
         pumpUntil("the catch-up card to go", 5_000) { !has("catch-up") }
         assertEquals(today.minusDays(1).toString(), ClimateSeen.seenThrough(ctx))
