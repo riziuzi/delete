@@ -559,7 +559,7 @@ fun IslandView(
             val isl = island
             if (isl != null && today in 0 until isl.capacity) {
                 val sp = isl.plots[today]
-                val c = Offset(IslandFrame.sx(sp.x, win, size.width), IslandFrame.sy(isl, sp, win, size.width) - 4f * IslandDecor.K * sv)
+                val c = Offset(IslandFrame.sx(sp.x, win, size.width.toFloat()), IslandFrame.sy(isl, sp, win, size.width.toFloat()) - 4f * IslandDecor.K * sv)
                 val pulse = 0.5f + 0.5f * sin(t * 2.2f)
                 val r = 15f * IslandDecor.K * sv
                 drawCircle(Brush.radialGradient(listOf(Color(0xFFFFD86B).copy(alpha = 0.55f + 0.25f * pulse), Color(0x00FFD86B)), c, r), r, c)
