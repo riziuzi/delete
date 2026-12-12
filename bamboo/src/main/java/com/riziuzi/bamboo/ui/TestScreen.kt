@@ -124,8 +124,8 @@ fun TestScreen() {
                     problem = blocked
                 } else {
                     work()
-                    // The whole screen is built again on the other database.
-                    (ctx.activity() ?: view.context.activity())?.recreate()
+                    // The whole screen is built again on the other database (Android allows this only on the main thread).
+                    (ctx.activity() ?: view.context.activity())?.let { a -> a.runOnUiThread { a.recreate() } }
                 }
             } catch (e: Exception) {
                 problem = "That didn't work: ${e.message ?: e.javaClass.simpleName}"
