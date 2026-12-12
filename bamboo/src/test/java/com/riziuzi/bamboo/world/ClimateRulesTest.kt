@@ -91,6 +91,7 @@ class ClimateRulesTest {
     fun scoresForOneRecord() {
         assertEquals(1.0, ClimateRules.wakeScore(true, 0), 1e-9)
         assertEquals(1.0, ClimateRules.wakeScore(true, 300), 1e-9) // within 5 minutes: on time
+        assertEquals(Band.MID, ClimateRules.band(ClimateRules.wakeScore(true, 301))) // any later: cloudy, not full sun
         assertEquals(ClimateRules.LATE_FLOOR, ClimateRules.wakeScore(true, 1200), 1e-9) // 20 minutes late: still cloudy, not frost
         assertEquals(0.0, ClimateRules.wakeScore(false, 60), 1e-9)
         assertEquals(1.0, ClimateRules.restScore(1.0, 0), 1e-9)

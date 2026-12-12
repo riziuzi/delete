@@ -103,7 +103,7 @@ data class DayClimate(
  * weather, however long the app was closed (the catch-up after time away, Ch 10).
  */
 object ClimateRules {
-    const val VERSION = 1
+    const val VERSION = 2
 
     /** A habit kept: fair weather. */
     const val GOOD_AT = 0.85
@@ -116,7 +116,10 @@ object ClimateRules {
     /** Push-ups within this long after the alarm are on time (full sun). */
     const val ON_TIME_SECONDS = 5 * 60
 
-    /** Push-ups done late still give at least this much sun (cloudy, never a disaster). */
+    /** Push-ups done late give at most this much sun (cloudy: only on-time push-ups bring full sun)... */
+    const val LATE_TOP = 0.8
+
+    /** ...and at least this much (still cloudy, never a disaster). */
     const val LATE_FLOOR = 0.45
 
     /** Each pick-up of the phone during the sleep lock takes this much off that night's cool. */
@@ -131,13 +134,13 @@ object ClimateRules {
         else -> Band.MID
     }
 
-    /** One wake-up's sun: push-ups within 5 minutes of the alarm = 1; later = less, down to 0.45; none = 0. */
+    /** One wake-up's sun: push-ups within 5 minutes of the alarm = 1; later = 0.8 down to 0.45 (cloudy); none = 0. */
     fun wakeScore(pushupsDone: Boolean, delaySeconds: Int?): Double {
         if (!pushupsDone) return 0.0
         val d = (delaySeconds ?: 0).coerceAtLeast(0)
         if (d <= ON_TIME_SECONDS) return 1.0
         val t = ((d - ON_TIME_SECONDS).toDouble() / (LATE_LIMIT_SECONDS - ON_TIME_SECONDS)).coerceIn(0.0, 1.0)
-        return 1.0 - (1.0 - LATE_FLOOR) * t
+        return LATE_TOP - (LATE_TOP - LATE_FLOOR) * t
     }
 
     /** One night's cool: the share of the night kept until the alarm, less 0.25 for each pick-up of the phone. */
