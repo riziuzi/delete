@@ -234,7 +234,7 @@ private fun clouds(look: IslandLook): List<Cloud> = when (look) {
     IslandLook.GOOD -> listOf(Cloud(80f, -340f, 1.4f, 5f, false), Cloud(560f, -250f, 1.1f, 3.5f, false), Cloud(860f, -400f, 0.9f, 6f, false), Cloud(150f, 560f, 1.5f, 4f, true))
     IslandLook.RAIN -> listOf(
         Cloud(0f, -330f, 1.9f, 6f, false), Cloud(420f, -280f, 1.7f, 5f, false), Cloud(820f, -370f, 1.6f, 7f, false),
-        Cloud(250f, 300f, 1.7f, 5f, true), Cloud(700f, 650f, 1.6f, 4.5f, true),
+        Cloud(250f, 300f, 1.5f, 5f, true),
     )
     IslandLook.FROST -> listOf(Cloud(120f, -330f, 1.5f, 3f, false), Cloud(640f, -260f, 1.3f, 2.5f, false), Cloud(400f, 420f, 1.4f, 3f, true))
     IslandLook.DROUGHT -> listOf(Cloud(600f, -380f, 0.8f, 2f, false))
@@ -644,7 +644,7 @@ private fun DrawScope.weather(look: IslandLook, t: Float, sv: Float, win: Window
         }
         drawImage(
             cloud, dstOffset = IntOffset(((x - win.x0) * sv).toInt(), ((c.y - win.y0) * sv).toInt()), dstSize = dst,
-            alpha = if (c.low) 0.78f else 0.95f, colorFilter = ColorFilter.tint(cloudColor, BlendMode.Modulate),
+            alpha = if (c.low) 0.5f else 0.95f, colorFilter = ColorFilter.tint(cloudColor, BlendMode.Modulate),
         )
     }
     val w = size.width

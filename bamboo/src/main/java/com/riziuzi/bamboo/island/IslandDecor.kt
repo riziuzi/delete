@@ -21,7 +21,7 @@ class Tone(val culm: Int, val shade: Int, val node: Int, val leaf: Int)
 /** Where the island sits on screen: the whole island fits, with the sky above and a little sea below. */
 object IslandFrame {
     /** World units across the screen at the normal zoom (a little less than the island, so it fills the width). */
-    const val FIT_W = 860f
+    const val FIT_W = 780f
 
     fun fit(viewW: Float, viewH: Float): Window {
         val h = FIT_W * viewH / viewW
@@ -62,7 +62,7 @@ object IslandDecor {
             items += spot.y to { drawIt(px, py) }
         }
         for (t in island.trees) {
-            val c = treeColor(look, t.spot.level, t.autumn)
+            val c = treeColor(look, t.spot.level, t.autumn, t.kind)
             place(t.spot) { x, y -> if (t.kind == TreeKind.PINE) pine(pen, x, y, k, c) else round(pen, x, y, k, c) }
         }
         place(island.summit) { x, y -> temple(pen, x, y, k) }
@@ -80,10 +80,10 @@ object IslandDecor {
     private fun argb(a: Int, rgb: Int) = (a shl 24) or (rgb and 0xFFFFFF)
     private fun solid(rgb: Int) = argb(255, rgb)
 
-    internal fun treeColor(look: IslandLook, level: Int, autumn: Boolean): Int = when (look) {
+    internal fun treeColor(look: IslandLook, level: Int, autumn: Boolean, kind: TreeKind): Int = when (look) {
         IslandLook.GOOD -> if (autumn) Rgb.of(196, 150, 64) else if (level < 7) Rgb.of(78, 150, 66) else Rgb.of(60, 120, 70)
         IslandLook.RAIN -> if (autumn) Rgb.of(190, 146, 62) else if (level < 7) Rgb.of(64, 142, 60) else Rgb.of(50, 112, 64)
-        IslandLook.FROST -> if (level >= 5) Rgb.of(214, 226, 234) else Rgb.of(116, 152, 124)
+        IslandLook.FROST -> if (kind == TreeKind.PINE && level >= 5) Rgb.of(214, 226, 234) else Rgb.of(122, 156, 132)
         IslandLook.DROUGHT -> if (autumn) Rgb.of(186, 150, 80) else if (level < 7) Rgb.of(150, 150, 80) else Rgb.of(130, 136, 86)
         IslandLook.HEAT -> if (autumn) Rgb.of(200, 150, 70) else if (level < 7) Rgb.of(118, 156, 70) else Rgb.of(98, 128, 72)
     }

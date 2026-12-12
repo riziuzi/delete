@@ -117,9 +117,11 @@ object ClimateEngine {
             return@withLock rows.map { fromRow(it) }
         }
         val start = rows.lastOrNull()?.let { Stress.decode(it.stress) } ?: Stress()
+        // The check sum is read before the records: if records change while the days are worked out, the saved
+        // sum is the older one, so the next check notices and works them out again (never the other way round).
+        val basis = dao.climateBasis(prev, to.toString())
         val added = ClimateRules.run(from, to, start, scores(dao, from, to))
         val now = System.currentTimeMillis()
-        val basis = dao.climateBasis(prev, to.toString())
         // Every new row carries the sum up to the newest day, so the last row always checks the whole log.
         val newRows = added.map { row(worldId, it, basis, now) }
         if (fresh) dao.putClimate(newRows) else dao.replaceClimate(worldId, newRows)
