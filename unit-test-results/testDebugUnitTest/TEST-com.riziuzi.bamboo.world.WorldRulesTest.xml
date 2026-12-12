@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.world.WorldRulesTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-12T08:53:42.510Z" hostname="ip-10-0-143-184" time="0.048">
+  <properties/>
+  <testcase name="savePointRoundTrip" classname="com.riziuzi.bamboo.world.WorldRulesTest" time="0.015"/>
+  <testcase name="sameSeedSameMountain" classname="com.riziuzi.bamboo.world.WorldRulesTest" time="0.011"/>
+  <testcase name="firstFinishedSessionIsTheMother" classname="com.riziuzi.bamboo.world.WorldRulesTest" time="0.001"/>
+  <testcase name="dayIndexCountsFromTheFirstDay" classname="com.riziuzi.bamboo.world.WorldRulesTest" time="0.013"/>
+  <testcase name="unreadableSavePointIsIgnored" classname="com.riziuzi.bamboo.world.WorldRulesTest" time="0.001"/>
+  <testcase name="varietyIsFixedBySeedAndSession" classname="com.riziuzi.bamboo.world.WorldRulesTest" time="0.002"/>
+  <testcase name="plotsClimbTerraceByTerrace" classname="com.riziuzi.bamboo.world.WorldRulesTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

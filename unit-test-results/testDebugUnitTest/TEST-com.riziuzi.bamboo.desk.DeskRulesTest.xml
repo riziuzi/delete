@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.desk.DeskRulesTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-12T08:53:39.550Z" hostname="ip-10-0-143-184" time="0.005">
+  <properties/>
+  <testcase name="darkChangesNothingAndAnHourAwayGivesUp" classname="com.riziuzi.bamboo.desk.DeskRulesTest" time="0.002"/>
+  <testcase name="seenCarriesOnWithTheNormalGap" classname="com.riziuzi.bamboo.desk.DeskRulesTest" time="0.0"/>
+  <testcase name="oneMissLooksAgainTwoMissesMeanAway" classname="com.riziuzi.bamboo.desk.DeskRulesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
