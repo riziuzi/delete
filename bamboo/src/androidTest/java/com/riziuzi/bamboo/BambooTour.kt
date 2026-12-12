@@ -44,7 +44,13 @@ import com.riziuzi.bamboo.sleep.SleepTiming
 import com.riziuzi.bamboo.data.SessionRow
 import com.riziuzi.bamboo.data.WorldRow
 import com.riziuzi.bamboo.ui.MainActivity
-import com.riziuzi.bamboo.ui.MountainGeometry
+import com.riziuzi.bamboo.island.IslandDecor
+import com.riziuzi.bamboo.island.IslandFrame
+import com.riziuzi.bamboo.island.IslandGen
+import com.riziuzi.bamboo.ui.IslandIntro
+import com.riziuzi.bamboo.ui.IslandScene
+import com.riziuzi.bamboo.ui.IslandScenes
+import androidx.compose.ui.geometry.Offset
 import com.riziuzi.bamboo.data.PlannedBlock
 import com.riziuzi.bamboo.world.Checkpoint
 import com.riziuzi.bamboo.world.ClimateEngine
@@ -203,6 +209,8 @@ class BambooTour {
         // The day plan's alarms stay off in tests (a planned block must not start mid-test); the starter plan is
         // put back so the Schedule screenshots show Day 1.
         DayPlan.alarmsOff = true
+        IslandIntro.enabled = false
+        IslandScenes.current = null
         runBlocking {
             dao.plan().forEach { dao.dropPlanItem(it.id) }
             ctx.getSharedPreferences("plan", android.content.Context.MODE_PRIVATE).edit().putBoolean("seeded", false).commit()
@@ -214,6 +222,7 @@ class BambooTour {
     @After
     fun cleanUp() {
         if (Sandbox.isOn(ctx)) Sandbox.forceOff(ctx)
+        IslandScenes.current = null
         com.riziuzi.bamboo.text.Subjects.choose(ctx, null)
         DeskCheck.setWanted(ctx, false)
         DeskCheck.stop(ctx)
@@ -303,6 +312,7 @@ class BambooTour {
         shot("11-stats")
         tag("menu").performClick()
         tag("nav-mountain").performClick()
+        pumpUntil("the island", 30_000) { has("island-ready") }
         shot("12-mountain")
         tag("menu").performClick()
         tag("nav-world").performClick()
@@ -598,22 +608,39 @@ class BambooTour {
         assertEquals(world, fromLog)
         assertEquals(world, runBlocking { withTimeout(20_000) { WorldEngine.flow(ctx).first { it.worldId == "test-world" } } })
 
-        // The Terraced Mountain: tap a plot from earlier this week and its day opens below.
+        // The island, full screen: tap a planted plot from earlier this week and a label names its day; the Details
+        // sheet then shows that plot.
         tag("menu").performClick()
         tag("nav-mountain").performClick()
         pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
-        pumpUntil("the mountain", 10_000) { has("mountain-canvas") }
+        pumpUntil("the island", 30_000) { has("island-ready") }
+        shot("m0-island")
         val node = rule.onNodeWithTag("mountain-canvas").fetchSemanticsNode()
-        val g = MountainGeometry(node.size.width.toFloat(), node.size.height.toFloat())
-        val spots = WorldRules.layout(seed, world.capacity)
-        val pick = (0..5).first { !g.hidden(spots[it]) }
-        rule.onNodeWithTag("mountain-canvas").performTouchInput { click(g.point(spots[pick])) }
-        val label = LocalDate.parse(world.plots[pick].day).format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)).uppercase(Locale.ENGLISH)
-        pumpUntil("plot ${pick + 1} to open ($label)", 5_000) { rule.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
-        shot("m1-mountain-plot-${pick + 1}")
+        val vw = node.size.width.toFloat()
+        val vh = node.size.height.toFloat()
+        val island = IslandGen.get(seed, world.capacity)
+        val win = IslandFrame.fit(vw, vh)
+        val k = IslandDecor.K * vw / win.w
+        fun at(i: Int) = Offset(IslandFrame.sx(island.plots[i].x, win, vw), IslandFrame.sy(island, island.plots[i], win, vw) - 8f * k)
+        // A planted plot well inside the screen (clear of the buttons at the top and the bottom).
+        val pick = listOf(2, 1, 5, 4, 0).first { val p = at(it); p.x in 60f..(vw - 60f) && p.y in 260f..(vh - 320f) }
+        rule.onNodeWithTag("mountain-canvas").performTouchInput { click(at(pick)) }
+        val day = LocalDate.parse(world.plots[pick].day).format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH))
+        pumpUntil("plot ${pick + 1}'s label ($day)", 5_000) {
+            runCatching { tag("plot-bubble").assertTextContains(day, substring = true) }.isSuccess
+        }
+        shot("m1-island-plot-${pick + 1}", 300)
+        tag("details-handle").performClick()
+        pumpUntil("the details", 5_000) { has("plot-detail") }
+        pumpUntil("plot ${pick + 1} in the details", 5_000) {
+            rule.onAllNodesWithText(day.uppercase(Locale.ENGLISH), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        shot("m2-details")
+        back()
+        pumpUntil("the details to close", 5_000) { !has("details") }
         tag("menu").performClick()
         pumpUntil("the mountain line in the side panel", 5_000) { has("nav-mountain-sub") }
-        shot("m2-side-panel")
+        shot("m3-side-panel")
 
         // Back to the grove, then the mountain again: it is there from the first frames (no waiting).
         tag("nav-grove").performClick()
@@ -766,15 +793,19 @@ class BambooTour {
         tag("menu").performClick()
         tag("nav-mountain").performClick()
         pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
+        pumpUntil("the welcome-back line", 10_000) {
+            runCatching { tag("island-line").assertTextContains("You were away", substring = true) }.isSuccess
+        }
+        pumpUntil("the frosty island", 30_000) { has("island-ready") }
+        shot("w0-island-frost")
+        tag("island-line").performClick()
         pumpUntil("the catch-up card", 10_000) { has("catch-up") }
         rule.onNodeWithTag("catch-up-title", useUnmergedTree = true).assertTextEquals("8 days went by")
-        shot("w0-catch-up")
+        shot("w1-catch-up")
         tag("mountain-list").performScrollToNode(hasTestTag("catch-up-done"))
         tag("catch-up-done").performClick()
         pumpUntil("the catch-up card to go", 5_000) { !has("catch-up") }
         assertEquals(today.minusDays(1).toString(), ClimateSeen.seenThrough(ctx))
-        tag("mountain-list").performScrollToNode(hasTestTag("mountain-day"))
-        shot("w1-frost-rain-cool")
         tag("mountain-list").performScrollToNode(hasTestTag("weather"))
         rule.onNodeWithTag("weather-headline", useUnmergedTree = true).assertTextEquals("Deep freeze on your mountain")
         shot("w2-weather-card")
@@ -790,8 +821,10 @@ class BambooTour {
             }.isSuccess
         }
         shot("w3-weather-card-dry")
-        tag("mountain-list").performScrollToNode(hasTestTag("mountain-day"))
-        shot("w4-sun-drought-heat")
+        back()
+        pumpUntil("the details to close", 5_000) { !has("details") }
+        pumpUntil("the dry island", 30_000) { has("island-ready") }
+        shot("w4-island-drought")
     }
 
     /** Waits for the Test screen to show Test mode [on]; if it does not, says why (the screen's message, a running block). */
@@ -870,9 +903,14 @@ class BambooTour {
         tag("look-mountain").performClick()
         pumpUntil("the mountain", 10_000) { has("mountain-canvas") }
         assertTrue(has("test-badge"))
+        pumpUntil("the island", 30_000) { has("island-ready") }
         shot("t3-test-mountain")
+        tag("details-handle").performClick()
+        pumpUntil("the details", 5_000) { has("mountain-list") }
         tag("mountain-list").performScrollToNode(hasTestTag("weather"))
         shot("t4-test-weather")
+        back()
+        pumpUntil("the details to close", 5_000) { !has("details") }
 
         // A week goes by with poor habits: the mountain moves on 7 days and shows the week it missed.
         tag("test-badge").performClick()
@@ -886,6 +924,8 @@ class BambooTour {
             runCatching { rule.onNodeWithTag("test-day", useUnmergedTree = true).assertTextEquals("Day 37 of 105") }.isSuccess
         }
         tag("look-mountain").performClick()
+        pumpUntil("the welcome-back line", 10_000) { has("island-line") }
+        tag("island-line").performClick()
         pumpUntil("the catch-up card", 10_000) { has("catch-up") }
         rule.onNodeWithTag("catch-up-title", useUnmergedTree = true).assertTextEquals("7 days went by")
         // Each day's weather in the card is what working the days out from scratch gives (not days read before they were made).
@@ -898,6 +938,8 @@ class BambooTour {
             }
         }
         shot("t5-test-week-later")
+        back()
+        pumpUntil("the details to close", 5_000) { !has("details") }
         tag("menu").performClick()
         tag("nav-stats").performClick()
         pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
@@ -905,6 +947,25 @@ class BambooTour {
         tag("menu").performClick()
         pumpUntil("the Test line in the side panel", 5_000) { has("nav-test-sub") }
         shot("t7-test-side-panel")
+
+        // Scenes: the island in each weather and time of day, one tap each; the real weather comes back after.
+        tag("nav-test").performClick()
+        pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
+        for (s in IslandScene.entries) {
+            tag("test-list").performScrollToNode(hasTestTag(s.tag))
+            tag(s.tag).performClick()
+            pumpUntil("the ${s.label} scene", 30_000) { has("scene-chip") && has("island-ready") }
+            assertEquals(s, IslandScenes.current)
+            shot("s-${s.ordinal}-${s.name.lowercase()}", 1_500)
+            tag("menu").performClick()
+            tag("nav-test").performClick()
+            pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
+        }
+        tag("test-list").performScrollToNode(hasTestTag("scene-live"))
+        tag("scene-live").performClick()
+        pumpUntil("the real weather", 30_000) { !has("scene-chip") && has("island-ready") }
+        assertEquals(null, IslandScenes.current)
+        tag("menu").performClick()
 
         // Back to the real data: nothing in it changed.
         tag("nav-test").performClick()

@@ -177,6 +177,33 @@ fun TestScreen() {
                     }
                 }
             }
+            // Scenes: the island in any weather or time of day, at a tap. Only the picture changes, so this works
+            // with Test mode on or off.
+            item(key = "scenes") {
+                Card(Modifier.testTag("test-scenes")) {
+                    Label("SCENES")
+                    Spacer(Modifier.height(4.dp))
+                    Text("See the island in any weather", style = MaterialTheme.typography.titleMedium, color = Bamboo.Ink)
+                    Text(
+                        "Tap one to open the Mountain in it. Only the picture changes; your days stay as they are.",
+                        style = MaterialTheme.typography.bodyMedium, color = Bamboo.InkSoft,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    val current = IslandScenes.current
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Choice("Today's real weather", current == null, "scene-live") {
+                            IslandScenes.current = null
+                            goTo(Tab.MOUNTAIN)
+                        }
+                        IslandScene.entries.forEach { s ->
+                            Choice(s.label, current == s, s.tag) {
+                                IslandScenes.current = s
+                                goTo(Tab.MOUNTAIN)
+                            }
+                        }
+                    }
+                }
+            }
             if (!on) return@Page
 
             item(key = "look") {

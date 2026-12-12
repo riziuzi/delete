@@ -1,36 +1,52 @@
 package com.riziuzi.bamboo.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,15 +56,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.riziuzi.bamboo.island.IslandGen
+import com.riziuzi.bamboo.island.IslandLook
 import com.riziuzi.bamboo.world.Band
 import com.riziuzi.bamboo.world.Climate
 import com.riziuzi.bamboo.world.ClimateEngine
@@ -59,18 +77,62 @@ import com.riziuzi.bamboo.world.Weather
 import com.riziuzi.bamboo.world.World
 import com.riziuzi.bamboo.world.WorldEngine
 import com.riziuzi.bamboo.world.WorldRules
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.min
 
 private val dayFmt = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
 
+/** How the island looks from a day's weather: a disaster colours it most; gentle rain makes it lush. */
+fun lookOf(d: DayClimate?): IslandLook {
+    if (d == null) return IslandLook.GOOD
+    val all = d.all
+    return when {
+        all.any { it == Weather.FROST || it == Weather.HARD_FROST || it == Weather.DEEP_FREEZE } -> IslandLook.FROST
+        all.any { it == Weather.DROUGHT || it == Weather.FAMINE || it == Weather.DISEASE } -> IslandLook.DROUGHT
+        all.any { it == Weather.ENDLESS_SUN || it == Weather.HEATWAVE || it == Weather.SEVERE_HEAT } -> IslandLook.HEAT
+        d.rain == Weather.RAIN -> IslandLook.RAIN
+        else -> IslandLook.GOOD
+    }
+}
+
+/** The one sentence the island says when it opens: words, never numbers. */
+internal fun islandLine(d: DayClimate?, look: IslandLook, night: Boolean): String = when {
+    night -> "The island is asleep."
+    look == IslandLook.FROST -> "A frost on the island this morning."
+    look == IslandLook.DROUGHT -> "Dry days. The fields are thirsty."
+    look == IslandLook.HEAT -> "A heatwave over the island."
+    look == IslandLook.RAIN -> "It rained well today."
+    d?.sun == Weather.SUNNY -> "Good morning. A bright day on the island."
+    else -> "A quiet day on the island."
+}
+
+/** What the little label over a tapped plot says: its day and what grew there. */
+private fun bubbleText(w: World, i: Int): String {
+    val plot = w.plots.getOrNull(i) ?: return ""
+    val date = if (i == w.today) "Today" else LocalDate.parse(plot.day).format(dayFmt)
+    val shoots = plot.plants.count { !it.mother }
+    val what = when {
+        plot.plants.isEmpty() && i == w.today -> "waiting for today's first session"
+        plot.plants.isEmpty() -> "no session that day"
+        shoots == 0 -> "the Mother Bamboo"
+        else -> "the Mother Bamboo and $shoots shoot${if (shoots == 1) "" else "s"}"
+    }
+    val golden = if (plot.plants.any { it.variety == WorldRules.GOLDEN }) " · golden" else ""
+    return "$date · $what$golden"
+}
+
 /**
- * The Terraced Mountain (handbook Ch 4, 5, 6 and 8), drawn in 2D for now: the student's mountain made from the
- * world's seed, one terraced plot per day climbing in a spiral towards the summit temple, under the weather the
- * student's habits made today. Tap a plot to see it close up. After days away, a card shows how the weather went
- * on each of those days.
+ * The Mountain (the living mountain, handbook Ch 4, 5 and 6): the student's island fills the whole screen, made
+ * from the world's seed, with one plot of bamboo for each day climbing the terraces towards the summit temple,
+ * under the weather the student's habits made today. No numbers on it: a menu button, the TEST tag in Test mode,
+ * and one short sentence that fades. The numbers (the day, the plot, the weather and the last seven days, and the
+ * days missed while away) wait in a Details sheet pulled up from the bottom.
  */
 @Composable
 fun MountainScreen() {
@@ -80,58 +142,190 @@ fun MountainScreen() {
     val world = worldL?.value
     val climate = climateL?.value
     var picked by rememberSaveable { mutableStateOf<Int?>(null) }
-    // The last day seen before this visit, read once per visit: after time away, the days since then are shown
-    // once, at the top from the very first frame (so the list never opens below it).
+    var bubble by remember { mutableStateOf<Int?>(null) }
+    var details by rememberSaveable { mutableStateOf(false) }
+    // The last day seen before this visit, read once per visit: the days since then are offered once.
     val seenAtOpen = rememberSaveable { ClimateSeen.seenThrough(ctx) ?: "" }
     var caughtUp by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { ClimateSeen.markSeen(ctx, LocalDate.now()) }
 
-    Page("Terraced Mountain", "mountain", loaded = world != null && climate != null) {
-        val w = world ?: return@Page
-        val c = climate ?: return@Page
-        val selected = picked?.takeIf { it in w.plots.indices } ?: w.plots.lastIndex
-        val awayDays = if (caughtUp || seenAtOpen.isEmpty()) emptyList() else c.days.filter { it.day > seenAtOpen && it.day < c.today.toString() }
-        // The catch-up card lives in the first item, above the mountain: if it arrives a moment after the list (its
-        // days are still being worked out), it slides in at the top instead of landing above the screen.
-        item(key = "mountain") {
-            val kept = remember { arrayOf(emptyList<DayClimate>()) }
-            if (awayDays.size >= 2) kept[0] = awayDays
-            Column {
-                AnimatedVisibility(
-                    awayDays.size >= 2,
-                    enter = fadeIn(tween(220)) + expandVertically(tween(260)),
-                    exit = fadeOut(tween(160)) + shrinkVertically(tween(240)),
-                ) {
-                    Column {
-                        CatchUpCard(kept[0]) { caughtUp = true }
-                        Spacer(Modifier.height(14.dp))
-                    }
-                }
-                MountainCard(w, c.todays, selected) { picked = it }
+    val scene = IslandScenes.current
+    val todays = climate?.todays
+    val look = scene?.look ?: lookOf(todays)
+    val seed = world?.seed
+    val capacity = world?.capacity
+    val island by produceState(if (seed != null && capacity != null) IslandGen.cached(seed, capacity) else null, seed, capacity) {
+        if (seed == null || capacity == null) return@produceState
+        value = withContext(Dispatchers.Default) { IslandGen.get(seed, capacity) }
+    }
+    val awayDays = if (caughtUp || seenAtOpen.isEmpty() || climate == null) emptyList() else climate.days.filter { it.day > seenAtOpen && it.day < climate.today.toString() }
+
+    // The top buttons fade to half after a few seconds without a touch.
+    var touches by remember { mutableIntStateOf(0) }
+    var idle by remember { mutableStateOf(false) }
+    LaunchedEffect(touches) {
+        idle = false
+        delay(3_000)
+        idle = true
+    }
+    val topAlpha by animateFloatAsState(if (idle) 0.5f else 1f, tween(400), label = "top")
+    var lineShown by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(4_500)
+        lineShown = false
+    }
+    val minute = scene?.minute ?: java.time.LocalTime.now().let { it.hour * 60 + it.minute }
+    val line = when {
+        awayDays.size >= 2 -> "You were away for a while. Tap to see how the days went."
+        lineShown && climate != null -> islandLine(todays, look, daylight(minute).second > 0.6f)
+        else -> null
+    }
+
+    Box(Modifier.fillMaxSize().background(Bamboo.Paper).testTag("mountain")) {
+        IslandView(
+            island = island,
+            look = look,
+            plots = world?.plots ?: emptyList(),
+            today = world?.today ?: 0,
+            minuteOfDay = scene?.minute,
+            focusPlot = world?.let { min(it.today, it.capacity - 1) },
+            bubble = world?.let { w -> bubble?.let { it to bubbleText(w, it) } },
+            onTap = { i ->
+                if (i != null) picked = i
+                bubble = i
+            },
+            onTouch = { touches++ },
+            modifier = Modifier.fillMaxSize(),
+        )
+        // Bubbles fade by themselves.
+        LaunchedEffect(bubble) {
+            if (bubble != null) {
+                delay(4_000)
+                bubble = null
             }
         }
-        item(key = "plot") { PlotCard(w, c, selected) }
-        item(key = "weather") { WeatherCard(c) }
-        item(key = "next") {
-            Card {
-                Label("COMING NEXT")
-                Spacer(Modifier.height(6.dp))
+
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp).graphicsLayer { alpha = topAlpha },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.6f))) { MenuButton(tint = Bamboo.Ink) }
+            Spacer(Modifier.weight(1f))
+            if (scene != null) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.85f))
+                        .clickable { IslandScenes.current = null }.padding(horizontal = 12.dp, vertical = 6.dp).testTag("scene-chip"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Scene: ${scene.label}", style = MaterialTheme.typography.labelLarge, color = Bamboo.Ink)
+                    Spacer(Modifier.width(6.dp))
+                    Text("✕", style = MaterialTheme.typography.labelLarge, color = Bamboo.InkSoft)
+                }
+                Spacer(Modifier.weight(1f))
+            }
+            TestBadge(Modifier.padding(end = 8.dp))
+        }
+
+        Column(
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 10.dp, start = 24.dp, end = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            AnimatedVisibility(line != null, enter = fadeIn(tween(300)), exit = fadeOut(tween(600))) {
+                val shown = remember { arrayOf("") }
+                if (line != null) shown[0] = line
                 Text(
-                    "Villagers who live by your weather, and the World Chronicle that remembers its good and hard days. " +
-                        "Then the same mountain in 3D.",
-                    style = MaterialTheme.typography.bodyMedium, color = Bamboo.InkSoft,
+                    shown[0], style = MaterialTheme.typography.bodyLarge, color = Bamboo.Ink,
+                    modifier = Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.82f))
+                        .clickable { details = true }.padding(horizontal = 18.dp, vertical = 10.dp).testTag("island-line"),
                 )
+            }
+            Spacer(Modifier.height(10.dp))
+            DetailsHandle { details = true }
+        }
+
+        DetailsSheet(details, onClose = { details = false }) {
+            val w = world ?: return@DetailsSheet
+            val c = climate ?: return@DetailsSheet
+            val selected = picked?.takeIf { it in w.plots.indices } ?: w.plots.lastIndex
+            if (awayDays.size >= 2) item(key = "catch-up") { CatchUpCard(awayDays) { caughtUp = true } }
+            item(key = "mountain") { SummaryCard(w) }
+            item(key = "plot") { PlotCard(w, c, selected) }
+            item(key = "weather") { WeatherCard(c) }
+            item(key = "next") {
+                Card {
+                    Label("COMING NEXT")
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "The island starts moving: waves, the river, clouds and birds. Then the people who live by your day, " +
+                            "and the World Chronicle that remembers its good and hard days.",
+                        style = MaterialTheme.typography.bodyMedium, color = Bamboo.InkSoft,
+                    )
+                }
             }
         }
     }
 }
 
+/** The small pull tab at the bottom: tap it or pull it up to open the Details sheet. */
 @Composable
-private fun MountainCard(w: World, weather: DayClimate?, selected: Int, onSelect: (Int) -> Unit) {
-    val haptic = LocalHapticFeedback.current
-    val spots = remember(w.seed, w.capacity) { WorldRules.layout(w.seed, w.capacity) }
-    val select by rememberUpdatedState(onSelect)
-    val reached by rememberUpdatedState(w.plots.lastIndex)
+private fun DetailsHandle(onOpen: () -> Unit) {
+    val open by rememberUpdatedState(onOpen)
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.7f))
+            .clickable { open() }
+            .pointerInput(Unit) { detectVerticalDragGestures { _, dy -> if (dy < -6f) open() } }
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .semantics { contentDescription = "Open details" }
+            .testTag("details-handle"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = null, tint = Bamboo.Ink, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Details", style = MaterialTheme.typography.labelMedium, color = Bamboo.Ink)
+    }
+}
+
+/** The numbers, out of the way: a sheet that slides up over the island and closes with Back, a tap above it or a pull down. */
+@Composable
+private fun BoxScope.DetailsSheet(open: Boolean, onClose: () -> Unit, content: LazyListScope.() -> Unit) {
+    val close by rememberUpdatedState(onClose)
+    AnimatedVisibility(open, enter = fadeIn(tween(220)), exit = fadeOut(tween(220))) {
+        Box(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() }
+                .testTag("details-scrim"),
+        )
+    }
+    AnimatedVisibility(
+        open,
+        modifier = Modifier.align(Alignment.BottomCenter),
+        enter = slideInVertically(tween(320)) { it } + fadeIn(tween(200)),
+        exit = slideOutVertically(tween(260)) { it } + fadeOut(tween(200)),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().fillMaxHeight(0.86f).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .background(Bamboo.Paper).testTag("details"),
+        ) {
+            Box(
+                Modifier.fillMaxWidth().height(28.dp).pointerInput(Unit) { detectVerticalDragGestures { _, dy -> if (dy > 8f) close() } },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.width(40.dp).height(4.dp).clip(CircleShape).background(Bamboo.Track))
+            }
+            LazyColumn(
+                Modifier.fillMaxSize().testTag("mountain-list"),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 28.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                content = content,
+            )
+        }
+    }
+    if (open) BackHandler { close() }
+}
+
+/** The mountain in numbers: which day of the world it is and how many plots are planted. */
+@Composable
+private fun SummaryCard(w: World) {
     Card {
         Label("YOUR MOUNTAIN")
         Spacer(Modifier.height(4.dp))
@@ -143,28 +337,6 @@ private fun MountainCard(w: World, weather: DayClimate?, selected: Int, onSelect
             "${w.planted} plot${if (w.planted == 1) "" else "s"} planted · one plot for each day, climbing to the temple",
             style = MaterialTheme.typography.bodyMedium, color = Bamboo.InkSoft,
         )
-        Spacer(Modifier.height(10.dp))
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(1f / 0.78f).clip(RoundedCornerShape(16.dp))
-                .background(Brush.verticalGradient(listOf(Bamboo.Selected, Bamboo.Card))),
-        ) {
-            Canvas(
-                Modifier.fillMaxSize().testTag("mountain-canvas")
-                    .semantics { contentDescription = "Your terraced mountain. Tap a plot to see it." }
-                    .pointerInput(spots) {
-                        detectTapGestures { tap ->
-                            val g = MountainGeometry(size.width.toFloat(), size.height.toFloat())
-                            MountainArt.nearest(g, spots, reached, tap, 28.dp.toPx())?.let {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                select(it)
-                            }
-                        }
-                    },
-            ) {
-                val g = MountainGeometry(size.width, size.height)
-                with(MountainArt) { mountain(g, spots, w.plots, w.today, selected, weather, w.seed) }
-            }
-        }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Legend(Bamboo.Gold.copy(alpha = 0.7f), "Today")
