@@ -462,6 +462,62 @@ abstract class BambooDao {
     @Query("SELECT COUNT(*) FROM focus_sessions")
     abstract fun sessionCount(): Flow<Int>
 
+    @Query("DELETE FROM schedule_blocks")
+    abstract suspend fun wipe_schedule_blocks()
+
+    @Query("DELETE FROM focus_sessions")
+    abstract suspend fun wipe_focus_sessions()
+
+    @Query("DELETE FROM local_active_sessions")
+    abstract suspend fun wipe_local_active_sessions()
+
+    @Query("DELETE FROM local_schedule_queue")
+    abstract suspend fun wipe_local_schedule_queue()
+
+    @Query("DELETE FROM day_plan")
+    abstract suspend fun wipe_day_plan()
+
+    @Query("DELETE FROM tags")
+    abstract suspend fun wipe_tags()
+
+    @Query("DELETE FROM local_alarm_state")
+    abstract suspend fun wipe_local_alarm_state()
+
+    @Query("DELETE FROM daily_climate_log")
+    abstract suspend fun wipe_daily_climate_log()
+
+    @Query("DELETE FROM coin_entries")
+    abstract suspend fun wipe_coin_entries()
+
+    @Query("DELETE FROM outbox_sync_queue")
+    abstract suspend fun wipe_outbox_sync_queue()
+
+    @Query("DELETE FROM world")
+    abstract suspend fun wipe_world()
+
+    /**
+     * Empties the practice copy and puts in [world], [plan] and [tags], in one step: screens never see it without
+     * a world (which would make them create a new one).
+     */
+    @Transaction
+    open suspend fun resetCopy(world: WorldRow, plan: List<PlanItem>, tags: List<TagRow>) {
+        wipe_schedule_blocks()
+        wipe_focus_sessions()
+        wipe_local_active_sessions()
+        wipe_local_schedule_queue()
+        wipe_day_plan()
+        wipe_tags()
+        wipe_local_alarm_state()
+        wipe_daily_climate_log()
+        wipe_coin_entries()
+        wipe_outbox_sync_queue()
+        wipe_world()
+        putWorld(world)
+        plan.forEach { putPlanItem(it) }
+        tags.forEach { putTag(it) }
+    }
+
+
     @Query(
         "UPDATE schedule_blocks SET habitDay = date(habitDay, :offset), startedAtUtc = startedAtUtc - :ms, " +
             "endedAtUtc = endedAtUtc - :ms"

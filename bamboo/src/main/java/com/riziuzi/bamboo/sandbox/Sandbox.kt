@@ -103,20 +103,20 @@ object Sandbox {
 
     /** Empties the practice copy and puts in the starter plan, the tags and a world whose day 1 is [firstDay]. */
     private suspend fun fresh(ctx: Context, firstDay: LocalDate) {
-        val db = BambooDb.testDb(ctx)
-        db.clearAllTables()
-        val dao = db.dao()
+        val dao = BambooDb.testDb(ctx).dao()
         val now = System.currentTimeMillis()
         val h = habits(ctx)
-        dao.putPlanItem(PlanItem("starter-focus", BlockType.FOCUS.name, 9 * 60, h.focusSessions * Rules.SESSION_MINUTES, false, now))
-        dao.putPlanItem(PlanItem("starter-sleep", BlockType.SLEEP_WAKE.name, 23 * 60, 450, false, now))
-        Subjects.DEFAULT.forEachIndexed { i, name -> dao.putTag(TagRow("seed-$i", name, i % 8, archived = false, sortOrder = i, createdAtUtc = now)) }
-        dao.putWorld(
-            WorldRow(
+        dao.resetCopy(
+            world = WorldRow(
                 worldId = WORLD_ID, worldSeed = seed(ctx), status = "ACTIVE", firstDay = firstDay.toString(),
                 islandTier = 1, speciesTier = 1, checkpoint = Checkpoint.encode(Checkpoint.EMPTY),
                 checkpointAtUtc = now, createdAtUtc = now,
             ),
+            plan = listOf(
+                PlanItem("starter-focus", BlockType.FOCUS.name, 9 * 60, h.focusSessions * Rules.SESSION_MINUTES, false, now),
+                PlanItem("starter-sleep", BlockType.SLEEP_WAKE.name, 23 * 60, 450, false, now),
+            ),
+            tags = Subjects.DEFAULT.mapIndexed { i, name -> TagRow("seed-$i", name, i % 8, archived = false, sortOrder = i, createdAtUtc = now) },
         )
         ClimateSeen.markSeen(ctx, LocalDate.now())
         prefs(ctx).edit().putInt("moves", 0).apply()
