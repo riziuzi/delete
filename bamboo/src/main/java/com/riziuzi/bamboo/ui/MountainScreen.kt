@@ -177,6 +177,8 @@ fun MountainScreen() {
     val minute = scene?.minute ?: java.time.LocalTime.now().let { it.hour * 60 + it.minute }
     val line = when {
         awayDays.size >= 2 -> "You were away for a while. Tap to see how the days went."
+        lineShown && scene == IslandScene.MORNING -> "Good morning. A bright day on the island."
+        lineShown && scene == IslandScene.EVENING -> "Evening light on the island."
         lineShown && climate != null -> islandLine(todays, look, daylight(minute).second > 0.6f)
         else -> null
     }

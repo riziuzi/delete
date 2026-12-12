@@ -553,7 +553,7 @@ fun IslandView(
             }
             val t = clock.floatValue
             fun scr(x: Float, y: Float) = Offset((x - win.x0) * sv, (y - win.y0) * sv)
-            sky(scr(800f, -300f), sv, night, t, look, stars, win)
+            sky(scr(770f, -190f), sv, night, t, look, stars, win)
             weather(look, t, sv, win, cloud, rain, tint, night)
             // Today's plot glows softly.
             val isl = island
