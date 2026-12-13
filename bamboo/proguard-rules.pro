@@ -1,0 +1,3 @@
+-keep class com.riziuzi.bamboo.** { *; }
+-dontwarn com.google.mlkit.**
+-keep class com.google.mlkit.genai.** { *; }

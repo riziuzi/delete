@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A simple bamboo shoot: one stalk with two nodes and two leaves (placeholder until the logo is chosen). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#E9F8E6" android:pathData="M50,78 L50,34 Q54,30 58,34 L58,78 Q54,82 50,78 Z" />
+    <path android:fillColor="#2BA379" android:pathData="M49,62 L59,62 L59,64.5 L49,64.5 Z" />
+    <path android:fillColor="#2BA379" android:pathData="M49,47 L59,47 L59,49.5 L49,49.5 Z" />
+    <path android:fillColor="#E2F7C3" android:pathData="M58,46 Q70,36 80,40 Q70,48 58,48 Z" />
+    <path android:fillColor="#E2F7C3" android:pathData="M50,58 Q38,50 28,54 Q38,62 50,60 Z" />
+</vector>

@@ -1,0 +1,497 @@
+package com.riziuzi.utho.ui
+
+import android.Manifest
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.LinearProgressIndicator
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.riziuzi.utho.alarm.AlarmScheduler
+import com.riziuzi.utho.alarm.Beeper
+import com.riziuzi.utho.core.JournalWriter
+import com.riziuzi.utho.core.Lang
+import com.riziuzi.utho.core.Punctuator
+import com.riziuzi.utho.core.Stats
+import com.riziuzi.utho.data.Exams
+import com.riziuzi.utho.data.Prefs
+import com.riziuzi.utho.data.Store
+import com.riziuzi.utho.data.Summaries
+import com.riziuzi.utho.data.VoiceLang
+import com.riziuzi.utho.voice.VoiceRecognizer
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+// ---------------------------------------------------------------- Group (phase 2)
+
+@Composable
+fun GroupScreen() {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(tr("Group", "Group"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        CardBox(color = MaterialTheme.colorScheme.secondaryContainer) {
+            Text(tr("Coming in the next version", "Agle version mein aayega"), fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+            Muted(
+                tr(
+                    "Study with a small group of up to 8 friends. Join with a code or a WhatsApp link.",
+                    "8 doston tak ke chhote group ke saath padhein. Code ya WhatsApp link se judein.",
+                ),
+            )
+        }
+        CardBox {
+            listOf(
+                tr("See who is studying right now", "Dekhein abhi kaun padh raha hai"),
+                tr("Today's hours and morning workout for each member", "Har member ke aaj ke ghante aur subah ki exercise"),
+                tr("A gentle nudge button", "Ek halka 'yaad dilao' button"),
+                tr("A weekly goal you reach together", "Saath milkar poora karne wala hafte ka target"),
+                tr("No rankings, just who is showing up", "Koi ranking nahi, bas kaun aa raha hai"),
+            ).forEach { Text("•  $it", fontSize = 15.sp) }
+        }
+        Muted(tr("Everything else works without an account.", "Baaki sab bina account ke chalta hai."))
+    }
+}
+
+@Composable
+private fun StatTile(big: String, small: String, modifier: Modifier) {
+    CardBox(modifier) {
+        Text(big, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Muted(small)
+    }
+}
+
+/** Your subjects: tap one to remove it, or add a new one. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SubjectsDialog(subjects: List<String>, onChange: (List<String>) -> Unit, onDismiss: () -> Unit) {
+    var list by remember { mutableStateOf(subjects) }
+    var adding by remember { mutableStateOf("") }
+    val c = LocalUtho.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("Your subjects", "Aapke subjects")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    list.forEach { s ->
+                        Row(
+                            Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.surf).border(1.dp, c.out, RoundedCornerShape(20.dp))
+                                .clickable { list = list - s; onChange(list) }.padding(start = 14.dp, end = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(s, fontSize = 15.sp, color = c.ink)
+                            Icon(UIcons.close, contentDescription = tr("Remove", "Hatayein"), tint = c.muted, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+                Text(tr("Tap a subject to remove it.", "Hatane ke liye subject par tap karein."), fontSize = 13.sp, color = c.muted)
+                OutlinedTextField(
+                    value = adding, onValueChange = { adding = it }, singleLine = true, shape = RoundedCornerShape(16.dp),
+                    placeholder = { Text(tr("New subject", "Naya subject"), color = c.muted) }, modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (adding.isNotBlank() && adding.trim() !in list) {
+                    list = list + adding.trim()
+                    onChange(list)
+                }
+                adding = ""
+                onDismiss()
+            }) { Text(if (adding.isNotBlank()) tr("Add", "Jodein") else tr("Done", "Ho gaya")) }
+        },
+    )
+}
+
+@Composable
+fun TextDialog(title: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+        confirmButton = { TextButton(onClick = { onSave(text) }) { Text(tr("Save", "Save")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel", "Cancel")) } },
+    )
+}
+
+/**
+ * Voice without Google's sounds: Utho records with its own mic and an on-device model turns it into text,
+ * so the phone's speech service never opens the mic. Shows whether that model is on the phone (with a
+ * one-time download), the offline packs Android's own recogniser can use instead, and the opt-in for
+ * Google voice when neither is there.
+ */
+@Composable
+fun OfflineVoice() {
+    val ctx = LocalContext.current
+    val prefs = remember { Prefs(ctx) }
+    val onDevice = remember { VoiceRecognizer.onDeviceAvailable(ctx) }
+    var google by remember { mutableStateOf(prefs.googleVoice) }
+    Text(tr("Voice without Google sounds", "Google ki awaaz ke bina voice"), fontSize = 16.sp)
+    Muted(
+        tr(
+            "Utho records with its own mic and the phone turns it into text offline, so Google's mic beep never plays.",
+            "Utho apne mic se record karta hai aur phone offline text banata hai, isliye Google ki mic beep kabhi nahi bajti.",
+        ),
+    )
+    if (Build.VERSION.SDK_INT >= 31) {
+        SilentModelRow("Hindi + Hinglish", VoiceLang.HINDI, "silent-hi")
+        SilentModelRow("English", VoiceLang.ENGLISH, "silent-en")
+    }
+    if (Build.VERSION.SDK_INT >= 33 && onDevice) {
+        Muted(tr("Backup: Android's offline packs", "Backup: Android ke offline pack"))
+        PackRow("Hindi", "hi-IN")
+        PackRow("English (India)", "en-IN")
+    }
+    if (Build.VERSION.SDK_INT < 31) {
+        Muted(
+            tr(
+                "This Android version has no silent voice. Turn on Google voice below, or type your check-ins.",
+                "Is Android version mein silent voice nahi hai. Neeche Google voice on karein, ya check-in type karein.",
+            ),
+        )
+    }
+    Box(Modifier.testTag("googleVoice")) {
+        ToggleRow(
+            tr("Use Google voice if silent voice isn't ready", "Silent voice ready na ho to Google voice use karein"),
+            tr("Google plays its mic sound then.", "Tab Google ki mic awaaz bajegi."),
+            google,
+        ) {
+            google = it
+            prefs.googleVoice = it
+        }
+    }
+}
+
+private enum class SilentUi { CHECKING, READY, DOWNLOADABLE, DOWNLOADING, FAILED, UNAVAILABLE }
+
+/** ML Kit's on-device speech model for one language: ✓ Ready, Download (with progress), or not on this phone. */
+@Composable
+private fun SilentModelRow(name: String, lang: VoiceLang, tag: String) {
+    val cs = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    var ui by remember { mutableStateOf(SilentUi.CHECKING) }
+    var percent by remember { mutableStateOf<Int?>(null) }
+    var check by remember { mutableIntStateOf(0) }
+    LaunchedEffect(check) {
+        val st = com.riziuzi.utho.voice.SilentVoice.mlKitStatus(lang)
+        ui = when (st) {
+            com.google.mlkit.genai.common.FeatureStatus.AVAILABLE -> SilentUi.READY
+            com.google.mlkit.genai.common.FeatureStatus.DOWNLOADABLE -> if (ui == SilentUi.DOWNLOADING || ui == SilentUi.FAILED) ui else SilentUi.DOWNLOADABLE
+            com.google.mlkit.genai.common.FeatureStatus.DOWNLOADING -> SilentUi.DOWNLOADING
+            else -> SilentUi.UNAVAILABLE
+        }
+    }
+    LaunchedEffect(ui) {
+        if (ui == SilentUi.DOWNLOADING) {
+            kotlinx.coroutines.delay(4000)
+            check++
+        }
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        when (ui) {
+            SilentUi.CHECKING -> Muted("…")
+            SilentUi.READY -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val green = if (cs.background.luminance() < 0.5f) androidx.compose.ui.graphics.Color(0xFF81C784) else androidx.compose.ui.graphics.Color(0xFF2E7D32)
+                Icon(UIcons.check, contentDescription = null, tint = green, modifier = Modifier.size(20.dp))
+                Text(tr("Ready", "Ready"), color = green, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            }
+            SilentUi.DOWNLOADABLE, SilentUi.FAILED -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (ui == SilentUi.FAILED) Text(tr("Didn't finish", "Poora nahi hua"), color = cs.error, fontSize = 13.sp)
+                OutlinedButton(
+                    onClick = {
+                        ui = SilentUi.DOWNLOADING
+                        percent = null
+                        com.riziuzi.utho.voice.SilentVoice.download(lang, scope, { percent = it }) { ok ->
+                            ui = if (ok) SilentUi.READY else SilentUi.FAILED
+                        }
+                    },
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                    modifier = Modifier.heightIn(min = 36.dp).testTag("$tag-download"),
+                ) {
+                    Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(" " + tr(if (ui == SilentUi.FAILED) "Retry" else "Download", if (ui == SilentUi.FAILED) "Phir try" else "Download"), fontSize = 14.sp)
+                }
+            }
+            SilentUi.DOWNLOADING -> Column(Modifier.width(130.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val p = percent
+                if (p != null) LinearProgressIndicator(progress = { p / 100f }, modifier = Modifier.fillMaxWidth())
+                else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                Muted(if (p != null) "$p%" else tr("Downloading…", "Download ho raha hai…"))
+            }
+            SilentUi.UNAVAILABLE -> Muted(tr("Not on this phone", "Is phone mein nahi"))
+        }
+    }
+}
+
+private enum class PackUi { CHECKING, INSTALLED, NOT_INSTALLED, DOWNLOADING, WAITING, FAILED, UNAVAILABLE }
+
+/** One voice pack: ✓ Installed, a Download button, or a progress bar while it downloads. */
+@androidx.annotation.RequiresApi(33)
+@Composable
+private fun PackRow(name: String, tag: String) {
+    val ctx = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    var ui by remember { mutableStateOf(PackUi.CHECKING) }
+    var percent by remember { mutableStateOf<Int?>(null) }
+    var check by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(check) {
+        VoiceRecognizer.packStatus(ctx, tag) { st ->
+            if (st == VoiceRecognizer.Companion.Pack.INSTALLED) VoiceRecognizer.retryOnDevice(ctx)
+            ui = when (st) {
+                VoiceRecognizer.Companion.Pack.INSTALLED -> PackUi.INSTALLED
+                VoiceRecognizer.Companion.Pack.DOWNLOADING -> if (ui == PackUi.WAITING) PackUi.WAITING else PackUi.DOWNLOADING
+                VoiceRecognizer.Companion.Pack.NOT_INSTALLED -> if (ui == PackUi.DOWNLOADING || ui == PackUi.WAITING || ui == PackUi.FAILED) ui else PackUi.NOT_INSTALLED
+                VoiceRecognizer.Companion.Pack.UNAVAILABLE -> PackUi.UNAVAILABLE
+                null -> if (ui == PackUi.CHECKING) PackUi.UNAVAILABLE else ui
+            }
+        }
+    }
+    // While it downloads, look again every few seconds until it's installed.
+    LaunchedEffect(ui) {
+        if (ui == PackUi.DOWNLOADING || ui == PackUi.WAITING) {
+            kotlinx.coroutines.delay(3000)
+            check++
+        }
+    }
+
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("pack-$tag"), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        when (ui) {
+            PackUi.CHECKING -> Muted("…")
+            PackUi.INSTALLED -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val green = if (cs.background.luminance() < 0.5f) androidx.compose.ui.graphics.Color(0xFF81C784) else androidx.compose.ui.graphics.Color(0xFF2E7D32)
+                Icon(UIcons.check, contentDescription = null, tint = green, modifier = Modifier.size(20.dp))
+                Text(tr("Installed", "Installed"), color = green, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            }
+            PackUi.NOT_INSTALLED, PackUi.FAILED -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (ui == PackUi.FAILED) Text(tr("Didn't finish", "Poora nahi hua"), color = cs.error, fontSize = 13.sp)
+                OutlinedButton(
+                    onClick = {
+                        ui = PackUi.DOWNLOADING
+                        percent = null
+                        VoiceRecognizer.downloadPack(ctx, tag, object : VoiceRecognizer.Companion.DownloadListener {
+                            override fun onProgress(percent: Int) = setPercent(percent)
+                            override fun onScheduled() = setUi(PackUi.WAITING)
+                            override fun onDone() = setUi(PackUi.INSTALLED)
+                            override fun onFailed() = setUi(PackUi.FAILED)
+                            private fun setPercent(p: Int) {
+                                percent = p
+                                if (p >= 100) ui = PackUi.INSTALLED
+                            }
+                            private fun setUi(v: PackUi) {
+                                ui = v
+                            }
+                        })
+                    },
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                    modifier = Modifier.heightIn(min = 36.dp).testTag("download-$tag"),
+                ) {
+                    Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(" " + tr(if (ui == PackUi.FAILED) "Retry" else "Download", if (ui == PackUi.FAILED) "Phir try" else "Download"), fontSize = 14.sp)
+                }
+            }
+            PackUi.DOWNLOADING -> Column(Modifier.width(130.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val p = percent
+                if (p != null) LinearProgressIndicator(progress = { p / 100f }, modifier = Modifier.fillMaxWidth())
+                else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                Muted(if (p != null) "$p%" else tr("Downloading…", "Download ho raha hai…"))
+            }
+            PackUi.WAITING -> Muted(tr("Waiting for Wi-Fi", "Wi-Fi ka intezaar"))
+            PackUi.UNAVAILABLE -> Muted(tr("Not offered offline", "Offline nahi milta"))
+        }
+    }
+}
+
+/** Pick the sound for "mic on" / "mic off"; tapping one plays it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CheckInSound() {
+    val ctx = LocalContext.current
+    val lang = LocalLang.current
+    val prefs = remember { Prefs(ctx) }
+    var chosen by remember { mutableStateOf(prefs.checkInSound) }
+    Text(tr("Sound when the mic opens and closes", "Mic khulne aur band hone ki awaaz"), fontSize = 16.sp)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.riziuzi.utho.voice.Earcons.options.forEach { key ->
+            OptionTile(com.riziuzi.utho.voice.Earcons.label(key, lang), key == chosen, {
+                chosen = key
+                prefs.checkInSound = key
+                com.riziuzi.utho.voice.Earcons.preview(ctx, key)
+            }, minHeight = 40.dp, modifier = Modifier.testTag("sound-$key"))
+        }
+    }
+    Muted(tr("Tap to hear it. Plays once when listening starts and once when it stops.", "Tap karke sunein. Sunna shuru hone par ek baar aur band hone par ek baar bajegi."))
+}
+
+/** The words Utho picked up from your notes, per subject. Tap a word to drop it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun LearnedScreen(nav: Nav) {
+    val ctx = LocalContext.current
+    val tick = rememberTick()
+    val store = remember { Store.get(ctx) }
+    val prefs = remember { Prefs(ctx) }
+    val learned = remember(tick) { com.riziuzi.utho.core.Learning.learnedWords(store.wordCounts) }
+    val examples = remember(tick) { store.examples }
+    ScreenScaffold(title = tr("What Utho has learned", "Utho ne kya seekha"), onBack = { nav.back() }) {
+        Muted(
+            tr(
+                "Subjects are picked in three ways: built-in words for each subject, a small AI on your phone that understands meaning, " +
+                    "and the words below, learned from notes you saved or fixed. A word is added once it shows up at least twice, mostly in one subject.",
+                "Subject teen tarah se chuna jaata hai: har subject ke built-in words, phone par chalne wala chhota AI jo matlab samajhta hai, " +
+                    "aur neeche wale words jo aapke save ya theek kiye notes se seekhe gaye. Koi word do baar, zyada tar ek hi subject mein aaye to jud jaata hai.",
+            ),
+        )
+        prefs.subjects.forEach { subject ->
+            val words = learned[subject] ?: emptyList()
+            val notes = examples[subject]?.size ?: 0
+            CardBox(modifier = Modifier.testTag("learned-$subject")) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(subject, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    Muted(if (notes == 1) "1 note" else "$notes notes")
+                }
+                if (words.isEmpty()) {
+                    Muted(tr("Nothing learned yet.", "Abhi kuch nahi seekha."))
+                } else {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        words.forEach { w ->
+                            InputChip(
+                                selected = false, onClick = { store.forgetWord(subject, w) }, label = { Text(w) },
+                                trailingIcon = { Icon(UIcons.close, contentDescription = tr("Remove", "Hatayein"), Modifier.size(16.dp)) },
+                            )
+                        }
+                    }
+                }
+                if (notes > 0 || words.isNotEmpty()) SmallTextButton(tr("Forget this subject", "Yeh subject bhool jao")) { store.forgetTopic(subject) }
+            }
+        }
+    }
+}
+
+/** How often the check-in pop-up comes while studying (hour/minute/second dial), and how long it listens. */
+@Composable
+fun CheckInTiming(onTurnedOn: () -> Unit = {}) {
+    val ctx = LocalContext.current
+    val lang = LocalLang.current
+    val prefs = remember { Prefs(ctx) }
+    var on by remember { mutableStateOf(prefs.checkInOn) }
+    var every by remember { mutableIntStateOf(prefs.checkInSec) }
+    var listen by remember { mutableIntStateOf(prefs.listenSeconds) }
+    var pickEvery by remember { mutableStateOf(false) }
+    var pickListen by remember { mutableStateOf(false) }
+    ToggleRow(tr("Check-ins while studying", "Padhai ke dauraan check-in"), null, on) {
+        on = it
+        prefs.checkInOn = it
+        AlarmScheduler.scheduleNextCheckIn(ctx)
+        if (it) onTurnedOn()
+    }
+    if (on) {
+        Box(Modifier.testTag("checkInEvery")) {
+            NavRow(tr("Ask me every", "Kitni der mein poochhein"), com.riziuzi.utho.core.JournalWriter.span(every, lang), { pickEvery = true })
+        }
+        Box(Modifier.testTag("checkInListen")) {
+            NavRow(tr("The pop-up listens for", "Pop-up kitni der sunega"), com.riziuzi.utho.core.JournalWriter.span(listen, lang), { pickListen = true })
+        }
+    }
+    Muted(tr("Notes you start yourself (Speak) keep listening until you tap Done.", "Jo note aap khud shuru karte hain (Bolein), woh Done dabane tak sunta rahega."))
+    if (pickEvery) {
+        DurationDialog(
+            tr("Ask me every", "Kitni der mein poochhein"), every, hours = true, minSec = 60, maxSec = 23 * 3600 + 59 * 60 + 59,
+            note = null, onDismiss = { pickEvery = false },
+        ) {
+            every = it
+            prefs.checkInSec = it
+            if (listen > it / 2) {
+                listen = (it / 2).coerceAtLeast(5)
+                prefs.listenSeconds = listen
+            }
+            AlarmScheduler.scheduleNextCheckIn(ctx)
+            pickEvery = false
+        }
+    }
+    if (pickListen) {
+        DurationDialog(
+            tr("The pop-up listens for", "Pop-up kitni der sunega"), listen, hours = false, minSec = 5, maxSec = minOf(5 * 60, every / 2),
+            note = tr("If you stop talking, it finishes early.", "Bolna band karenge to pehle hi ruk jaayega."), onDismiss = { pickListen = false },
+        ) {
+            listen = it
+            prefs.listenSeconds = it
+            pickListen = false
+        }
+    }
+}
