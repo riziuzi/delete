@@ -2,7 +2,16 @@ name: Build Bamboo
 
 on:
   push:
-    branches: [bamboo]
+    branches: [master]
+    paths:
+      - bamboo/**
+      - build.gradle.kts
+      - settings.gradle.kts
+      - gradle.properties
+      - gradle/**
+      - keystore/**
+      - ci/**
+      - .github/workflows/build-bamboo.yml
   workflow_dispatch:
 
 permissions:

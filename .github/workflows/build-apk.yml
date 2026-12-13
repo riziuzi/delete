@@ -2,7 +2,16 @@ name: Build APK
 
 on:
   push:
-    branches: [pushup-alarm]
+    branches: [master]
+    paths:
+      - app/**
+      - build.gradle.kts
+      - settings.gradle.kts
+      - gradle.properties
+      - gradle/**
+      - keystore/**
+      - ci/**
+      - .github/workflows/build-apk.yml
   workflow_dispatch:
 
 permissions:

@@ -4,7 +4,7 @@ name: API dump
 on:
   workflow_dispatch:
   push:
-    branches: [pushup-alarm]
+    branches: [master]
     paths:
       - tools/apidump/**
       - .github/workflows/api-dump.yml
