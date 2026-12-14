@@ -144,7 +144,10 @@ object IslandDecor {
 
     private val shootX = floatArrayOf(-4.5f, 4f, -2.5f, 5.5f, -6f, 2.5f, -3.5f, 4.8f)
 
-    /** A day's bamboo: the tall Mother Bamboo in the middle and the baby shoots around it. */
+    /**
+     * A day's plants: the tall main plant (the Mother Bamboo) in the middle and the smaller shoots around it. Bamboo
+     * keeps its own look; the other species are drawn by [PlantMinis].
+     */
     private fun clump(pen: Pen, x: Float, y: Float, k: Float, plants: List<Plant>, look: IslandLook, tones: (Int) -> Tone) {
         pen.oval(x + 2f * k, y + 0.5f * k, 10f * k, 3.2f * k, argb(80, Rgb.of(20, 40, 25)))
         pen.oval(x, y, 8.5f * k, 2.8f * k, argb(190, Rgb.of(124, 94, 62)))
@@ -152,11 +155,15 @@ object IslandDecor {
         for (p in plants) {
             if (p.mother) continue
             val dx = shootX[j % shootX.size]
-            val h = 12f + (j * 3 % 7)
-            culm(pen, x + dx * k, y + 0.4f * k, h, if (dx < 0) -0.08f else 0.08f, 1.7f, k, tones(p.variety), look, 2)
+            if (p.species == PlantMinis.JADE_BAMBOO) {
+                val h = 12f + (j * 3 % 7)
+                culm(pen, x + dx * k, y + 0.4f * k, h, if (dx < 0) -0.08f else 0.08f, 1.7f, k, tones(p.variety), look, 2)
+            } else {
+                PlantMinis.draw(pen, p, x + dx * k, y + 0.4f * k, k, 0.45f + (j % 3) * 0.06f, look, tones(p.variety), j)
+            }
             j++
         }
-        plants.firstOrNull { it.mother }?.let { m -> culm(pen, x, y, 28f, 0.05f, 2.6f, k, tones(m.variety), look, 5) }
+        plants.firstOrNull { it.mother }?.let { m -> PlantMinis.draw(pen, m, x, y, k, 1f, look, tones(m.variety), 0) }
     }
 
     private fun culm(pen: Pen, bx: Float, by: Float, h: Float, lean: Float, w: Float, k: Float, tone: Tone, look: IslandLook, leaves: Int) {

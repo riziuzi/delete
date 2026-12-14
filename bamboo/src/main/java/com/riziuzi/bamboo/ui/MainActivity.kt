@@ -37,9 +37,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Science
@@ -92,6 +94,10 @@ enum class Tab(val label: String, val icon: ImageVector) {
     SCHEDULE("Schedule", Icons.Rounded.CalendarMonth),
     /** A practice copy for trying out future days (listed under the tools at the bottom of the side panel). */
     TEST("Test", Icons.Rounded.Science),
+    /** The growing tree, to try out its motion (listed under the tools). */
+    TREE_LAB("Tree lab", Icons.Rounded.Park),
+    /** The home screen's look with the new plant species growing on a practice timer (listed under the tools). */
+    TEST_HOME("Test home", Icons.Rounded.Home),
 }
 
 /** Opens the side panel; each screen's top-left menu button calls it. */
@@ -166,7 +172,7 @@ fun BambooRoot() {
 
     // Status bar icons: light over the green grove and the gate, dark over the light panel and pages (step 8).
     val view = LocalView.current
-    val darkIcons = !reviewGate && (panel.targetValue > 0.5f || (!running && tab != Tab.GROVE))
+    val darkIcons = !reviewGate && (panel.targetValue > 0.5f || (!running && tab != Tab.GROVE && tab != Tab.TREE_LAB && tab != Tab.TEST_HOME))
     LaunchedEffect(darkIcons) {
         val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
         WindowCompat.getInsetsController(window, view).apply {
@@ -192,6 +198,8 @@ fun BambooRoot() {
                     Tab.WORLD -> WorldScreen()
                     Tab.SCHEDULE -> ScheduleScreen()
                     Tab.TEST -> TestScreen()
+                    Tab.TREE_LAB -> TreeLabScreen()
+                    Tab.TEST_HOME -> TestHomeScreen()
                 }
             }
         }
@@ -257,7 +265,7 @@ fun BambooRoot() {
                 // Under Terraced Mountain: its tier and plots, read from the phone (Ch 18.7 step 42).
                 val world = rememberLocal("world") { com.riziuzi.bamboo.world.WorldEngine.flow(ctx) }?.value
                 val mountainSub = world?.let { "Tier ${it.islandTier} · ${it.planted} plot${if (it.planted == 1) "" else "s"}" }
-                Tab.entries.filter { it != Tab.TEST }.forEach { t ->
+                Tab.entries.filter { it != Tab.TEST && it != Tab.TREE_LAB && it != Tab.TEST_HOME }.forEach { t ->
                     PanelRow(
                         t.label, t.icon, selected = t == tab, tag = "nav-${t.name.lowercase()}",
                         // The line's space is kept from the start, so the panel never shifts when it arrives (Ch 18.5 step 17).
@@ -273,6 +281,16 @@ fun BambooRoot() {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     close()
                     ctx.startActivity(CheckInActivity.test(ctx))
+                }
+                PanelRow(Tab.TREE_LAB.label, Tab.TREE_LAB.icon, selected = tab == Tab.TREE_LAB, tag = "nav-tree-lab") {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    tab = Tab.TREE_LAB
+                    close()
+                }
+                PanelRow(Tab.TEST_HOME.label, Tab.TEST_HOME.icon, selected = tab == Tab.TEST_HOME, tag = "nav-test-home", sub = "New plants on the home screen") {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    tab = Tab.TEST_HOME
+                    close()
                 }
                 PanelRow("Permissions", Icons.Rounded.Lock, selected = false, tag = "nav-permissions") {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

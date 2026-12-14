@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 380" width="300" height="380">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2e6d6"/><stop offset="1" stop-color="#fbf6ee"/></linearGradient>
+<radialGradient id="shine" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+
+</defs>
+<rect width="300" height="380" rx="26" fill="url(#sky)"/>
+<ellipse cx="150" cy="326" rx="112" ry="20" fill="#a08f6c"/>
+<ellipse cx="150" cy="320" rx="104" ry="16" fill="#bfae8c"/>
+<ellipse cx="156" cy="322" rx="48" ry="7" fill="#000" opacity=".12"/>
+<path d="M108 318 L116 286 L184 286 L192 318Z" fill="#3c5a78"/>
+<rect x="104" y="280" width="92" height="10" rx="4" fill="#4d7194"/>
+<ellipse cx="150" cy="282" rx="40" ry="5" fill="#6a4a30"/>
+<path d="M146 282 C130 250 176 236 160 206 C146 180 108 186 96 168 M158 214 C176 200 198 196 212 176 M150 236 C130 228 118 222 110 210" stroke="#7a5236" stroke-width="12" stroke-linecap="round" fill="none"/>
+<path d="M146 282 C130 250 176 236 160 206" stroke="#a0714c" stroke-width="3" fill="none" opacity=".6"/>
+<ellipse cx="95" cy="163" rx="38" ry="14" fill="#1f5b3e"/>
+<ellipse cx="92" cy="158" rx="38" ry="14" fill="#2f7f55"/>
+<ellipse cx="84.4" cy="153.1" rx="24.7" ry="7.0" fill="#4aa56d"/>
+<ellipse cx="217" cy="171" rx="34" ry="13" fill="#1f5b3e"/>
+<ellipse cx="214" cy="166" rx="34" ry="13" fill="#2f7f55"/>
+<ellipse cx="207.2" cy="161.4" rx="22.1" ry="6.5" fill="#4aa56d"/>
+<ellipse cx="153" cy="133" rx="50" ry="18" fill="#1f5b3e"/>
+<ellipse cx="150" cy="128" rx="50" ry="18" fill="#2f7f55"/>
+<ellipse cx="140.0" cy="121.7" rx="32.5" ry="9.0" fill="#4aa56d"/>
+<ellipse cx="111" cy="207" rx="24" ry="9" fill="#1f5b3e"/>
+<ellipse cx="108" cy="202" rx="24" ry="9" fill="#2f7f55"/>
+<ellipse cx="103.2" cy="198.8" rx="15.6" ry="4.5" fill="#4aa56d"/>
+<ellipse cx="179" cy="109" rx="26" ry="10" fill="#1f5b3e"/>
+<ellipse cx="176" cy="104" rx="26" ry="10" fill="#2f7f55"/>
+<ellipse cx="170.8" cy="100.5" rx="16.9" ry="5.0" fill="#4aa56d"/>
+<text x="22" y="358" font-family="Nunito, Segoe UI, sans-serif" font-weight="800" font-size="19" fill="#1d2b22" opacity=".82">Bonsai Pine</text>
+<text x="278" y="358" text-anchor="end" font-family="Nunito, Segoe UI, sans-serif" font-weight="800" font-size="15" fill="#1d2b22" opacity=".45">#14</text>
+</svg>

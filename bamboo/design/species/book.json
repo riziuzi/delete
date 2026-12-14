@@ -1,0 +1,322 @@
+[
+  {
+    "num": 1,
+    "key": "jade-bamboo",
+    "name": "Jade Bamboo",
+    "inspiredBy": "Bamboo (Bambusoideae)",
+    "idea": "The starter and the tallest: five ringed culms with leaf sprays at every joint and a plume at each top.",
+    "motion": "Culms shoot up one after another; each joint pops a fan of leaves; plumes flutter.",
+    "palette": [
+      "#2f8f5b",
+      "#7ed68f",
+      "#cfeec0"
+    ],
+    "status": "built",
+    "starter": true,
+    "image": "01-jade-bamboo.png"
+  },
+  {
+    "num": 2,
+    "key": "emerald-puff",
+    "name": "Emerald Puff",
+    "inspiredBy": "Broadleaf canopy tree",
+    "idea": "The tree you liked, in green: a curved trunk, branches and soft layered puffs.",
+    "motion": "Branches whip out, puffs pop with a squash and a seed burst; the trunk sways.",
+    "palette": [
+      "#2c9a47",
+      "#6ad35f",
+      "#4a3024"
+    ],
+    "status": "built",
+    "starter": false,
+    "image": "02-emerald-puff.png"
+  },
+  {
+    "num": 3,
+    "key": "moonpetal",
+    "name": "Moonpetal",
+    "inspiredBy": "Paddle cactus (Opuntia) + the Rive \"Magic Plant\"",
+    "idea": "Glowing blue paddles and pink sprigs, slowly breathing in the wind.",
+    "motion": "Each paddle sways on its own slow wave; motes rise from a pool of light.",
+    "palette": [
+      "#5b7cff",
+      "#9fb4ff",
+      "#f2b6e6"
+    ],
+    "status": "built",
+    "starter": false,
+    "image": "03-moonpetal.png"
+  },
+  {
+    "num": 4,
+    "key": "fiddlehead-fern",
+    "name": "Fiddlehead Fern",
+    "inspiredBy": "Ostrich fern crosiers",
+    "idea": "Fronds that grow as tight coils and unroll into feathery leaves.",
+    "motion": "The coil unfurls with a whip at the end; leaflets appear only where it has unrolled.",
+    "palette": [
+      "#4c9a3a",
+      "#a6d86a",
+      "#8a5a34"
+    ],
+    "status": "built",
+    "starter": false,
+    "image": "04-fiddlehead-fern.png"
+  },
+  {
+    "num": 5,
+    "key": "lantern-lily",
+    "name": "Lantern Lily",
+    "inspiredBy": "Chinese lantern / Gloriosa / fireflies",
+    "idea": "Strap leaves and crooked stems that hang buds which light up into lanterns.",
+    "motion": "Buds swing like pendulums, then flash on; fireflies drift at full growth.",
+    "palette": [
+      "#2f7a4a",
+      "#ffb347",
+      "#ffe9a8"
+    ],
+    "status": "built",
+    "starter": false,
+    "image": "05-lantern-lily.png"
+  },
+  {
+    "num": 6,
+    "key": "cherry-blossom",
+    "name": "Cherry Blossom",
+    "inspiredBy": "Prunus serrulata (sakura)",
+    "idea": "The original pink version of the canopy tree.",
+    "motion": "Same as Emerald Puff, with drifting petals.",
+    "palette": [
+      "#f7a3c0",
+      "#ffd6e4",
+      "#5b3a2c"
+    ],
+    "status": "variant",
+    "starter": false,
+    "image": "06-cherry-blossom.png"
+  },
+  {
+    "num": 7,
+    "key": "weeping-willow",
+    "name": "Weeping Willow",
+    "inspiredBy": "Salix babylonica",
+    "idea": "A curtain of long hanging strands that reach almost to the ground.",
+    "motion": "Strands lengthen as it grows and sway like hair, lagging behind the trunk.",
+    "palette": [
+      "#7cbf5b",
+      "#a9dc74",
+      "#6b4a33"
+    ],
+    "status": "planned",
+    "starter": false,
+    "image": "07-weeping-willow.svg"
+  },
+  {
+    "num": 8,
+    "key": "desert-saguaro",
+    "name": "Desert Saguaro",
+    "inspiredBy": "Carnegiea gigantea",
+    "idea": "A ribbed column cactus that sprouts arms, then crowns itself with flowers.",
+    "motion": "Arms bud out and bend upward with a spring; flowers pop open at the top.",
+    "palette": [
+      "#4f9a5c",
+      "#ff8fb0",
+      "#e9c98b"
+    ],
+    "status": "planned",
+    "starter": false,
+    "image": "08-desert-saguaro.svg"
+  },
+  {
+    "num": 9,
+    "key": "sunburst-sunflower",
+    "name": "Sunburst Sunflower",
+    "inspiredBy": "Helianthus annuus",
+    "idea": "A tall stalk with a huge head of petals and a spiral seed disc.",
+    "motion": "The head turns to follow the sun; petals unfold one ring at a time.",
+    "palette": [
+      "#ffcd2e",
+      "#f2a91d",
+      "#6b3f1d"
+    ],
+    "status": "planned",
+    "starter": false,
+    "image": "09-sunburst-sunflower.svg"
+  },
+  {
+    "num": 10,
+    "key": "venus-snapper",
+    "name": "Venus Snapper",
+    "inspiredBy": "Dionaea muscipula (Venus flytrap)",
+    "idea": "A rosette of toothy traps with red insides.",
+    "motion": "Traps slowly open; tap the plant and they snap shut, then reopen.",
+    "palette": [
+      "#7cc254",
+      "#e0465a",
+      "#b9e27c"
+    ],
+    "status": "planned",
+    "starter": false,
+    "image": "10-venus-snapper.svg"
+  },
+  {
+    "num": 11,
+    "key": "pitcher-vine",
+    "name": "Pitcher Vine",
+    "inspiredBy": "Nepenthes (tropical pitcher plant)",
+    "idea": "A climbing vine that hangs striped pitchers with lids.",
+    "motion": "Pitchers swell from tiny tendrils; lids flip open with a bounce.",
+    "palette": [
+      "#c9df6a",
+      "#a33a5c",
+      "#5a9a3e"
+    ],
+    "status": "planned",
+    "starter": false,
+    "image": "11-pitcher-vine.svg"
+  },
+  {
+    "num": 12,
+    "key": "mushroom-ring",
+    "name": "Mushroom Ring",
+    "inspiredBy": "Amanita muscaria fairy ring",
+    "idea": "A night-time fairy ring of red-capped mushrooms around a big one.",
+    "motion": "Mushrooms pop up in a ring one by one; spores glow and drift.",
+    "palette": [
+      "#e5484d",
+      "#fff6ec",
+      "#d6ffb0"
+    ],
+    "status": "planned",
+    "starter": false,
+    "image": "12-mushroom-ring.svg"
+  },
+  {
+    "num": 13,
+    "key": "lotus-pond",
+    "name": "Lotus Pond",
+    "inspiredBy": "Nelumbo nucifera",
+    "idea": "A small pond with lily pads and a pink lotus rising out of it.",
+    "motion": "Pads float and bob; the bud rises and opens petal layer by petal layer.",
+    "palette": [
+      "#ffc1d6",
+      "#6cc3e0",
+      "#4f9a3e"
+    ],
+    "status": "planned",
+    "starter": false,
+    "image": "13-lotus-pond.svg"
+  },
+  {
+    "num": 14,
+    "key": "bonsai-pine",
+    "name": "Bonsai Pine",
+    "inspiredBy": "Pinus parviflora bonsai",
+    "idea": "A twisted little pine with cloud-shaped pads, in a blue pot.",
+    "motion": "The trunk twists as it grows; foliage pads puff out in layers.",
+    "palette": [
+      "#2f7f55",
+      "#7a5236",
+      "#3c5a78"
+    ],
+    "status": "planned",
+    "starter": false,
+    "image": "14-bonsai-pine.svg"
+  },
+  {
+    "num": 15,
+    "key": "baobab",
+    "name": "Baobab",
+    "inspiredBy": "Adansonia digitata",
+    "idea": "A huge bottle trunk with root-like branches, under a sunset.",
+    "motion": "The trunk swells (fills with water); small leaf clumps pop on every branch end.",
+    "palette": [
+      "#a8846a",
+      "#5e9a44",
+      "#ffb47a"
+    ],
+    "status": "planned",
+    "starter": false,
+    "image": "15-baobab.svg"
+  },
+  {
+    "num": 16,
+    "key": "monstera-jungle",
+    "name": "Monstera Jungle",
+    "inspiredBy": "Monstera deliciosa",
+    "idea": "Big glossy leaves that split and get holes as they mature.",
+    "motion": "Leaves unroll from a spike; splits and holes open as they ripen.",
+    "palette": [
+      "#2f8a46",
+      "#3fa457",
+      "#9fd98a"
+    ],
+    "status": "planned",
+    "starter": false,
+    "image": "16-monstera-jungle.svg"
+  },
+  {
+    "num": 17,
+    "key": "bird-of-paradise",
+    "name": "Bird of Paradise",
+    "inspiredBy": "Strelitzia reginae",
+    "idea": "Paddle leaves and a flower shaped like a bird’s head.",
+    "motion": "The beak bract tilts; orange crest petals fan out one at a time.",
+    "palette": [
+      "#ff8a1f",
+      "#3c5fd6",
+      "#3f8a64"
+    ],
+    "status": "planned",
+    "starter": false,
+    "image": "17-bird-of-paradise.svg"
+  },
+  {
+    "num": 18,
+    "key": "dragons-blood-tree",
+    "name": "Dragon's Blood Tree",
+    "inspiredBy": "Dracaena cinnabari",
+    "idea": "A dense umbrella canopy on a trunk that forks again and again.",
+    "motion": "Branches fork in generations; the canopy domes over; a red resin drop on tap.",
+    "palette": [
+      "#4f8a55",
+      "#9a8a78",
+      "#b3202f"
+    ],
+    "status": "planned",
+    "starter": false,
+    "image": "18-dragons-blood-tree.svg"
+  },
+  {
+    "num": 19,
+    "key": "wisteria-arch",
+    "name": "Wisteria Arch",
+    "inspiredBy": "Wisteria sinensis",
+    "idea": "A vine that grows into an arch dripping purple flower chains.",
+    "motion": "The vine climbs and bends over; flower chains lengthen and swing.",
+    "palette": [
+      "#9c7ddf",
+      "#d2bff7",
+      "#6b4f3e"
+    ],
+    "status": "planned",
+    "starter": false,
+    "image": "19-wisteria-arch.svg"
+  },
+  {
+    "num": 20,
+    "key": "crystal-coral-tree",
+    "name": "Crystal Coral Tree",
+    "inspiredBy": "Fantasy: branching coral + quartz",
+    "idea": "A crystal tree that branches like coral and glows at the tips.",
+    "motion": "Facets grow out with a glassy chime; tips sparkle; light ripples up the branches.",
+    "palette": [
+      "#5f8ff0",
+      "#8ff0f0",
+      "#7f5bd6"
+    ],
+    "status": "planned",
+    "starter": false,
+    "image": "20-crystal-coral-tree.svg"
+  }
+]

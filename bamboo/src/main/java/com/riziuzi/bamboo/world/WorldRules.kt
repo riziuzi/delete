@@ -3,8 +3,12 @@ package com.riziuzi.bamboo.world
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-/** One plant on a plot. The day's first session is the tall Mother Bamboo, later ones are baby shoots (Ch 4). */
-data class Plant(val mother: Boolean, val variety: Int)
+/**
+ * One plant on a plot. The day's first session is the tall Mother Bamboo, later ones are baby shoots (Ch 4).
+ * [species] is which plant it is (0 Jade Bamboo; the others are in island.PlantMinis). It is not saved yet: every
+ * real plant is bamboo for now, and Test mode mixes the species in only to show them.
+ */
+data class Plant(val mother: Boolean, val variety: Int, val species: Int = 0)
 
 /** One day's terraced plot. [index] 0 is the world's first day; [day] is its habit day (yyyy-mm-dd). */
 data class Plot(val index: Int, val day: String, val plants: List<Plant>)

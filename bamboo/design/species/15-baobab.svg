@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 380" width="300" height="380">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb47a"/><stop offset="1" stop-color="#ffe3bf"/></linearGradient>
+<radialGradient id="shine" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+
+</defs>
+<rect width="300" height="380" rx="26" fill="url(#sky)"/>
+<ellipse cx="150" cy="326" rx="112" ry="20" fill="#b8945a"/>
+<ellipse cx="150" cy="320" rx="104" ry="16" fill="#d8b77c"/>
+<ellipse cx="156" cy="322" rx="48" ry="7" fill="#000" opacity=".12"/>
+<path d="M112 318 C104 250 118 190 128 150 L172 150 C182 190 196 250 188 318Z" fill="#a8846a"/>
+<path d="M112 318 C104 250 118 190 128 150 L140 150 C132 200 126 260 132 318Z" fill="#c6a386"/>
+<path d="M150 170 L150 300 M166 180 L170 300" stroke="#8d6c54" stroke-width="2" opacity=".5"/>
+<path d="M150 152 Q123 148 96 118" stroke="#a8846a" stroke-width="7" stroke-linecap="round" fill="none"/>
+<ellipse cx="96" cy="114" rx="20" ry="9" fill="#5e9a44"/>
+<ellipse cx="92" cy="111" rx="12" ry="5" fill="#84c060"/>
+<path d="M150 152 Q135 130 120 100" stroke="#a8846a" stroke-width="7" stroke-linecap="round" fill="none"/>
+<ellipse cx="120" cy="96" rx="20" ry="9" fill="#5e9a44"/>
+<ellipse cx="116" cy="93" rx="12" ry="5" fill="#84c060"/>
+<path d="M150 152 Q148 122 146 92" stroke="#a8846a" stroke-width="7" stroke-linecap="round" fill="none"/>
+<ellipse cx="146" cy="88" rx="20" ry="9" fill="#5e9a44"/>
+<ellipse cx="142" cy="85" rx="12" ry="5" fill="#84c060"/>
+<path d="M150 152 Q163 128 176 98" stroke="#a8846a" stroke-width="7" stroke-linecap="round" fill="none"/>
+<ellipse cx="176" cy="94" rx="20" ry="9" fill="#5e9a44"/>
+<ellipse cx="172" cy="91" rx="12" ry="5" fill="#84c060"/>
+<path d="M150 152 Q177 146 204 116" stroke="#a8846a" stroke-width="7" stroke-linecap="round" fill="none"/>
+<ellipse cx="204" cy="112" rx="20" ry="9" fill="#5e9a44"/>
+<ellipse cx="200" cy="109" rx="12" ry="5" fill="#84c060"/>
+<path d="M150 152 Q120 170 90 140" stroke="#a8846a" stroke-width="7" stroke-linecap="round" fill="none"/>
+<ellipse cx="90" cy="136" rx="20" ry="9" fill="#5e9a44"/>
+<ellipse cx="86" cy="133" rx="12" ry="5" fill="#84c060"/>
+<path d="M150 152 Q181 170 212 140" stroke="#a8846a" stroke-width="7" stroke-linecap="round" fill="none"/>
+<ellipse cx="212" cy="136" rx="20" ry="9" fill="#5e9a44"/>
+<ellipse cx="208" cy="133" rx="12" ry="5" fill="#84c060"/>
+<text x="22" y="358" font-family="Nunito, Segoe UI, sans-serif" font-weight="800" font-size="19" fill="#1d2b22" opacity=".82">Baobab</text>
+<text x="278" y="358" text-anchor="end" font-family="Nunito, Segoe UI, sans-serif" font-weight="800" font-size="15" fill="#1d2b22" opacity=".45">#15</text>
+</svg>

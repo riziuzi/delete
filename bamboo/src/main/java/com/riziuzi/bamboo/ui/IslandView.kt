@@ -284,7 +284,7 @@ private fun plotSignature(plots: List<Plot>, today: Int): String = buildString {
     append(today).append('|')
     for (p in plots) {
         append(p.index).append(':')
-        for (pl in p.plants) append(if (pl.mother) 'M' else 's').append(pl.variety)
+        for (pl in p.plants) append(if (pl.mother) 'M' else 's').append(pl.variety).append('/').append(pl.species)
         append(',')
     }
 }

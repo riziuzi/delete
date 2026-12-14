@@ -194,7 +194,8 @@ fun MountainScreen() {
         IslandView(
             island = island,
             look = look,
-            plots = world?.plots ?: emptyList(),
+            // Test mode shows every built species side by side (each day a different one), to see them together.
+            plots = (world?.plots ?: emptyList()).let { if (com.riziuzi.bamboo.sandbox.Sandbox.isOn(ctx)) com.riziuzi.bamboo.island.PlantMinis.mixed(it) else it },
             today = world?.today ?: 0,
             minuteOfDay = scene?.minute,
             focusPlot = world?.let { min(it.today, it.capacity - 1) },
