@@ -65,6 +65,9 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // The *Frames tests only render PNGs for design review (PLANT_FRAMES=<dir>). Without it they'd still boot
+        // Robolectric, whose runtime download from Maven is what makes CI flaky, so leave them out.
+        unitTests.all { if (System.getenv("PLANT_FRAMES").isNullOrBlank()) it.exclude("**/*Frames*") }
     }
     lint {
         checkReleaseBuilds = false
