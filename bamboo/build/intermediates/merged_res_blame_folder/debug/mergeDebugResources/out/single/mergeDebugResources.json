@@ -1,0 +1,78 @@
+[
+    {
+        "merged": "com.riziuzi.bamboo-debug-63:/font_roboto_500.ttf.flat",
+        "source": "com.riziuzi.bamboo-main-65:/font/roboto_500.ttf"
+    },
+    {
+        "merged": "com.riziuzi.bamboo-debug-63:/raw_bamboo_wind.wav.flat",
+        "source": "com.riziuzi.bamboo-main-65:/raw/bamboo_wind.wav"
+    },
+    {
+        "merged": "com.riziuzi.bamboo-debug-63:/raw_snd_bowl_open.ogg.flat",
+        "source": "com.riziuzi.bamboo-main-65:/raw/snd_bowl_open.ogg"
+    },
+    {
+        "merged": "com.riziuzi.bamboo-debug-63:/font_roboto_400.ttf.flat",
+        "source": "com.riziuzi.bamboo-main-65:/font/roboto_400.ttf"
+    },
+    {
+        "merged": "com.riziuzi.bamboo-debug-63:/raw_bamboo_crackle.wav.flat",
+        "source": "com.riziuzi.bamboo-main-65:/raw/bamboo_crackle.wav"
+    },
+    {
+        "merged": "com.riziuzi.bamboo-debug-63:/raw_snd_chime_open.ogg.flat",
+        "source": "com.riziuzi.bamboo-main-65:/raw/snd_chime_open.ogg"
+    },
+    {
+        "merged": "com.riziuzi.bamboo-debug-63:/raw_snd_drop_close.ogg.flat",
+        "source": "com.riziuzi.bamboo-main-65:/raw/snd_drop_close.ogg"
+    },
+    {
+        "merged": "com.riziuzi.bamboo-debug-63:/font_roboto_700.ttf.flat",
+        "source": "com.riziuzi.bamboo-main-65:/font/roboto_700.ttf"
+    },
+    {
+        "merged": "com.riziuzi.bamboo-debug-63:/raw_snd_drop_open.ogg.flat",
+        "source": "com.riziuzi.bamboo-main-65:/raw/snd_drop_open.ogg"
+    },
+    {
+        "merged": "com.riziuzi.bamboo-debug-63:/raw_snd_pad_close.ogg.flat",
+        "source": "com.riziuzi.bamboo-main-65:/raw/snd_pad_close.ogg"
+    },
+    {
+        "merged": "com.riziuzi.bamboo-debug-63:/raw_snd_bowl_close.ogg.flat",
+        "source": "com.riziuzi.bamboo-main-65:/raw/snd_bowl_close.ogg"
+    },
+    {
+        "merged": "com.riziuzi.bamboo-debug-63:/raw_bamboo_knock.wav.flat",
+        "source": "com.riziuzi.bamboo-main-65:/raw/bamboo_knock.wav"
+    },
+    {
+        "merged": "com.riziuzi.bamboo-debug-63:/raw_snd_chime_close.ogg.flat",
+        "source": "com.riziuzi.bamboo-main-65:/raw/snd_chime_close.ogg"
+    },
+    {
+        "merged": "com.riziuzi.bamboo-debug-63:/raw_bamboo_snap.wav.flat",
+        "source": "com.riziuzi.bamboo-main-65:/raw/bamboo_snap.wav"
+    },
+    {
+        "merged": "com.riziuzi.bamboo-debug-63:/drawable_ic_launcher_foreground.xml.flat",
+        "source": "com.riziuzi.bamboo-main-65:/drawable/ic_launcher_foreground.xml"
+    },
+    {
+        "merged": "com.riziuzi.bamboo-debug-63:/font_roboto_300.ttf.flat",
+        "source": "com.riziuzi.bamboo-main-65:/font/roboto_300.ttf"
+    },
+    {
+        "merged": "com.riziuzi.bamboo-debug-63:/drawable_ic_stat_bamboo.xml.flat",
+        "source": "com.riziuzi.bamboo-main-65:/drawable/ic_stat_bamboo.xml"
+    },
+    {
+        "merged": "com.riziuzi.bamboo-debug-63:/mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "com.riziuzi.bamboo-main-65:/mipmap-anydpi-v26/ic_launcher.xml"
+    },
+    {
+        "merged": "com.riziuzi.bamboo-debug-63:/raw_snd_pad_open.ogg.flat",
+        "source": "com.riziuzi.bamboo-main-65:/raw/snd_pad_open.ogg"
+    }
+]
