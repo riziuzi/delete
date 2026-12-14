@@ -37,6 +37,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.Lock
@@ -98,6 +99,8 @@ enum class Tab(val label: String, val icon: ImageVector) {
     TREE_LAB("Tree lab", Icons.Rounded.Park),
     /** The home screen's look with the new plant species growing on a practice timer (listed under the tools). */
     TEST_HOME("Test home", Icons.Rounded.Home),
+    /** Creativity: the day's schedule as lanterns over the island (listed under the tools). */
+    LANTERN_SKY("Lantern sky", Icons.Rounded.AutoAwesome),
 }
 
 /** Opens the side panel; each screen's top-left menu button calls it. */
@@ -172,7 +175,7 @@ fun BambooRoot() {
 
     // Status bar icons: light over the green grove and the gate, dark over the light panel and pages (step 8).
     val view = LocalView.current
-    val darkIcons = !reviewGate && (panel.targetValue > 0.5f || (!running && tab != Tab.GROVE && tab != Tab.TREE_LAB && tab != Tab.TEST_HOME))
+    val darkIcons = !reviewGate && (panel.targetValue > 0.5f || (!running && tab != Tab.GROVE && tab != Tab.TREE_LAB && tab != Tab.TEST_HOME && tab != Tab.LANTERN_SKY))
     LaunchedEffect(darkIcons) {
         val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
         WindowCompat.getInsetsController(window, view).apply {
@@ -200,6 +203,7 @@ fun BambooRoot() {
                     Tab.TEST -> TestScreen()
                     Tab.TREE_LAB -> TreeLabScreen()
                     Tab.TEST_HOME -> TestHomeScreen()
+                    Tab.LANTERN_SKY -> com.riziuzi.bamboo.ui.lanterns.LanternSkyScreen()
                 }
             }
         }
@@ -265,7 +269,7 @@ fun BambooRoot() {
                 // Under Terraced Mountain: its tier and plots, read from the phone (Ch 18.7 step 42).
                 val world = rememberLocal("world") { com.riziuzi.bamboo.world.WorldEngine.flow(ctx) }?.value
                 val mountainSub = world?.let { "Tier ${it.islandTier} · ${it.planted} plot${if (it.planted == 1) "" else "s"}" }
-                Tab.entries.filter { it != Tab.TEST && it != Tab.TREE_LAB && it != Tab.TEST_HOME }.forEach { t ->
+                Tab.entries.filter { it != Tab.TEST && it != Tab.TREE_LAB && it != Tab.TEST_HOME && it != Tab.LANTERN_SKY }.forEach { t ->
                     PanelRow(
                         t.label, t.icon, selected = t == tab, tag = "nav-${t.name.lowercase()}",
                         // The line's space is kept from the start, so the panel never shifts when it arrives (Ch 18.5 step 17).
@@ -290,6 +294,11 @@ fun BambooRoot() {
                 PanelRow(Tab.TEST_HOME.label, Tab.TEST_HOME.icon, selected = tab == Tab.TEST_HOME, tag = "nav-test-home", sub = "New plants on the home screen") {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     tab = Tab.TEST_HOME
+                    close()
+                }
+                PanelRow(Tab.LANTERN_SKY.label, Tab.LANTERN_SKY.icon, selected = tab == Tab.LANTERN_SKY, tag = "nav-lantern-sky", sub = "Creativity · your day as lanterns") {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    tab = Tab.LANTERN_SKY
                     close()
                 }
                 PanelRow("Permissions", Icons.Rounded.Lock, selected = false, tag = "nav-permissions") {

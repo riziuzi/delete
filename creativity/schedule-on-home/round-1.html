@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bamboo · schedule on the home screen</title>
+<style>
+  body{margin:0;background:#E9EEEA;font:15px/1.5 Roboto,Inter,Arial,sans-serif;color:#1d2a25}
+  .wrap{max-width:1180px;margin:auto;padding:20px}
+  h1{margin:0 0 4px;font-size:26px}
+  .sub{color:#5b6b64}
+  .box{background:#fff;border-radius:14px;padding:14px 18px;margin:14px 0;font-size:14px}
+  .box a{color:#2BA379;font-weight:600}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:26px;margin-top:10px}
+  .card img{width:100%;display:block;border-radius:22px;box-shadow:0 6px 24px #0002}
+  .card h3{margin:12px 0 2px;font-size:17px;display:flex;justify-content:space-between;align-items:baseline}
+  .card h3 a{font-size:12px;font-weight:500;color:#2BA379}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:9px;margin-bottom:4px}
+  .new{background:#E3F6EC;color:#1E6F5C}.res{background:#EEF0FF;color:#4b46a5}.gem{background:#FFF3DC;color:#8a5a00}
+  .card p{margin:4px 0;font-size:14px;color:#33433c}
+  .legend span{display:inline-block;margin-right:14px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:5px;vertical-align:-1px}
+</style></head><body><div class="wrap">
+<h1>Your schedule on the home screen</h1>
+<div class="sub">Still mockups on the real home screen (the island and seed are an actual app render). The sample day, at 11:20am:</div>
+<div class="box legend">
+  <span><i class="dot" style="background:#FFD08A"></i>∑ Maths 7–9am (done)</span>
+  <span><i class="dot" style="background:#B4DEFF"></i>§ Polity 10am–12:30 (now, 2 of 5 sessions done)</span>
+  <span><i class="dot" style="background:#D3CCFF"></i>☾ Nap 2pm</span>
+  <span><i class="dot" style="background:#E8FFF4"></i>↻ Revision 3–5pm</span>
+  <span><i class="dot" style="background:#FFD08A"></i>∑ Maths 8–9:30pm</span>
+  <span><i class="dot" style="background:#D3CCFF"></i>☾ Sleep 11pm</span>
+</div>
+<div class="box"><b>Into Figma:</b> download <a href="round-1/board.svg" download>board.svg</a> (all 9) or one concept's <i>.svg</i> below, and drag it onto a Figma canvas.
+  The island comes in as an image layer; every ring, arc, lantern and label is an editable layer.</div>
+<div class="grid" id="g"></div>
+<div class="box" style="margin-top:30px"><b>Research behind B, A and the rest.</b>
+  <a href="https://play.google.com/store/apps/details?id=prox.lab.calclock">Sectograph</a> (events as wedges on a clock face),
+  <a href="https://www.goodreads.com/author_blog_posts/10320547-chronodex">Chronodex</a> (a paper diary drawn as a dial),
+  <a href="https://apps.apple.com/us/app/id6759274049">Sloww</a> and <a href="https://apps.apple.com/app/id6752503669">Solar Arc</a> (the day as the sun's path, read by colour, not numbers),
+  <a href="https://apps.apple.com/app/id535887902">CircleTime</a> (a schedule as a circle tracking the sun),
+  the <a href="https://9to5mac.com/?p=640138">Apple Watch Solar dial</a>,
+  <a href="https://www.tiimoapp.com/product/visual-planning">Tiimo</a> and <a href="https://www.uxsnaps.com/structured-daily-timeline">Structured</a> (icon + colour blocks and one "now" marker),
+  and ambient "calm technology" displays like the <a href="https://augmentedinformationspaces.itn.liu.se/index.php/2018/05/15/ambient-orb/">Ambient Orb</a>
+  (information as light and colour at the edge of attention). Almost everything out there is either a dial or a list; nobody ties the day to the thing you're growing.
+  C to G do.</div>
+</div>
+<script>
+const C=[
+ ["A-orbital-ring","A · Orbital ring","gem","Gemini's idea, drawn as written",
+  "A thin glass ring around the island is the whole 24 hours. Blocks are tinted arcs with a glyph at their start, and the dewdrop at the top is now; the ring turns so upcoming blocks rise toward it.",
+  "Easy to read once learnt, but a flat circle sits on top of the island rather than in its world."],
+ ["B-sun-path","B · Sun path","res","From Sloww, Solar dial, Sectograph",
+  "The dotted arc is the sun's road from 6am (left) to 10pm (right). Your blocks are lit stretches of that road and the sun sits at now, casting a soft beam on the seed. Sleep rests below the horizon as a moon.",
+  "Instantly says 'morning, midday, evening'. Needs the sky empty, so it's best before you plant."],
+ ["C-island-ring","C · Island ring","new","New",
+  "The ring lies around the island in perspective, like a planet's ring. The point nearest you is now. Upcoming blocks come round from the back-right toward you; finished ones slip away to the left and fade.",
+  "Feels like part of the floating world, and it stays low, so the plant keeps all the sky."],
+ ["D-lanterns","D · Hanging lanterns","new","New",
+  "Each block is a glass lantern on a thread, placed left to right by time of day. The nearer a block is, the lower its lantern hangs; the one you're in glows and fills up as sessions finish. Done lanterns are pulled up and dim.",
+  "Very calm and readable; it uses the top of the sky, which a grown plant also uses."],
+ ["E-session-pods","E · Session pods","new","New",
+  "Blocks are seed pods drifting down a breeze toward your seed. Dots around each pod are its 30-minute sessions (filled = done). The pod you're in hovers right above the seed; finished ones drift off to the left.",
+  "Shows how much work is left, not just when, and matches the floating spores of the plants."],
+ ["F-stalk-ruler","F · Bamboo stalk ruler","new","New",
+  "One slim bamboo stalk down the left edge is the day, top 6am to bottom midnight, one node per hour. Blocks colour its segments and grow a leaf; the glowing node is now.",
+  "The quietest one: it never touches the middle of the screen, so it works with a grown plant (see F2)."],
+ ["G-sky-strata","G · Sky strata","new","New",
+  "The sky above the island is the rest of today: blocks are soft bands of tinted mist, later ones higher up. The island's top is now, so the band you're in wraps it, and finished blocks sink below the island.",
+  "No ring, no lines, just light; the sky itself becomes the plan."],
+ ["C2-island-ring-night","C · Island ring at night","new","Night version",
+  "The same ring at 10:40pm: evening Maths has just passed you, and sleep is coming round from the right.",
+  "Shows how a concept could shift with the time of day, as Gemini suggested."],
+ ["F2-stalk-with-plant","F · With a grown plant","new","Grown plant",
+  "The stalk ruler next to a fully grown Jade Bamboo, to check it doesn't fight the plant.",
+  ""],
+];
+const T={gem:"Gemini",res:"From research",new:"New idea"};
+g.innerHTML=C.map(([f,n,k,src,idea,why])=>`<div class="card"><img src="round-1/${f}.svg" alt="${n}">
+<h3>${n}<a href="round-1/${f}.svg" download>.svg</a></h3><span class="tag ${k}">${src}</span><p>${idea}</p>${why?`<p><i>${why}</i></p>`:""}</div>`).join("");
+</script>
+</body></html>

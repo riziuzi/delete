@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bamboo · wireframes</title>
+<style>
+  body{margin:0;background:#e7e9e7;font:15px/1.5 Inter,Roboto,Arial,sans-serif;color:#2b2f2c}
+  header{padding:20px 20px 8px;max-width:1100px;margin:auto}
+  h1{margin:0 0 4px;font-size:24px}
+  .figma{background:#fff;border-radius:12px;padding:12px 16px;margin:12px 0;font-size:14px}
+  .figma a{color:#3f9a5b;font-weight:600}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px;padding:12px 20px 40px;max-width:1100px;margin:auto}
+  figure{margin:0}
+  figure img{width:100%;display:block}
+  figcaption{display:flex;justify-content:space-between;font-weight:600;margin-bottom:6px}
+  figcaption a{font-weight:400;font-size:13px;color:#3f9a5b}
+</style></head><body>
+<header>
+  <h1>Bamboo · plant screens (wireframes)</h1>
+  <div>Still screens, no animation. Grey = placeholder art; green = the one main action on each screen.</div>
+  <div class="figma"><b>Into Figma:</b> download <a href="wireframes/board.svg" download>board.svg</a> (all 8 screens),
+    or a single screen below, then drag the file onto a Figma canvas. Every box, label and plant becomes an editable layer.</div>
+</header>
+<div class="grid" id="g"></div>
+<script>
+const s=[["1-idle","1 · Idle"],["2-growing","2 · Growing"],["3-grown","3 · Fully grown"],["4-gave-up","4 · Gave up"],
+ ["5-all-together","5 · All together"],["6-menu","6 · Menu"],["7-species-book","7 · Species book"],["8-island","8 · Island"]];
+g.innerHTML=s.map(([f,n])=>`<figure><figcaption>${n}<a href="wireframes/${f}.svg" download>.svg</a></figcaption><img src="wireframes/${f}.svg" alt="${n}"></figure>`).join("");
+</script>
+</body></html>
