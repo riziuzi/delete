@@ -108,8 +108,14 @@ object DayPlan {
         }
     }
 
+    /** Today's copy of [item] was started by hand (from Today's slots), so it won't start again by itself today. */
+    fun takeByHand(ctx: Context, item: PlanItem, zone: ZoneId = ZoneId.systemDefault()) {
+        val day = java.time.LocalDate.now(zone)
+        prefs(ctx).edit().putBoolean("taken:${item.id}@$day", true).apply()
+    }
+
     fun title(item: PlanItem): String = when {
-        item.blockType == BlockType.FOCUS.name -> "Focus"
+        item.blockType == BlockType.FOCUS.name -> item.subject?.trim()?.takeIf { it.isNotEmpty() } ?: "Focus"
         item.nap -> "Nap"
         else -> "Night sleep"
     }
@@ -215,6 +221,8 @@ object DayPlan {
             val day = Instant.ofEpochMilli(startUtc).atZone(zone).toLocalDate()
             val queueId = "${item.id}@$day"
             if (dao.planned(queueId) != null) return
+            // Started early by hand from the tag sheet's Today's slots: today's copy is done already.
+            if (prefs(ctx).getBoolean("taken:$queueId", false)) return
             val focus = item.blockType == BlockType.FOCUS.name
             val endUtc = startUtc + item.minutes * 60_000L
             dao.putPlanned(
@@ -238,7 +246,10 @@ object DayPlan {
             }
             VoiceLog.add("plan:start:${item.blockType}")
             if (focus) {
-                FocusEngine.start(ctx, item.minutes, queueId)
+                // The block grows its own plant, and its subject is the check-in's first guess.
+                item.subject?.let { com.riziuzi.bamboo.text.Subjects.choose(ctx, it) }
+                FocusEngine.start(ctx, item.minutes, queueId, plant = item.plant, title = null)
+                com.riziuzi.bamboo.ui.plants.PlantShop.markUsed(ctx, item.plant)
                 FocusService.start(ctx)
             } else {
                 SleepEngine.start(ctx, maxOf(endUtc, now + 10 * 60_000L), item.nap, queueId)

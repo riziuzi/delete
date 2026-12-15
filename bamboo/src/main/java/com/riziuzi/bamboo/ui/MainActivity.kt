@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -93,6 +94,8 @@ enum class Tab(val label: String, val icon: ImageVector) {
     STATS("Habit Analytics", Icons.Rounded.BarChart),
     WORLD("World & coins", Icons.Rounded.Public),
     SCHEDULE("Schedule", Icons.Rounded.CalendarMonth),
+    /** How the home draws the day (lantern arc or Saturn ring), and the focus sound. */
+    SETTINGS("Settings", Icons.Rounded.Settings),
     /** A practice copy for trying out future days (listed under the tools at the bottom of the side panel). */
     TEST("Test", Icons.Rounded.Science),
     /** The growing tree, to try out its motion (listed under the tools). */
@@ -200,6 +203,7 @@ fun BambooRoot() {
                     Tab.STATS -> StatsScreen()
                     Tab.WORLD -> WorldScreen()
                     Tab.SCHEDULE -> ScheduleScreen()
+                    Tab.SETTINGS -> com.riziuzi.bamboo.ui.home.SettingsScreen()
                     Tab.TEST -> TestScreen()
                     Tab.TREE_LAB -> TreeLabScreen()
                     Tab.TEST_HOME -> TestHomeScreen()

@@ -86,17 +86,25 @@ fun TimerSheet(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp).navigationBarsPadding().testTag("timer-sheet"),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("How long will you focus?", style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = Bamboo.InkSoft)
-            Spacer(Modifier.height(10.dp))
+            Text("Timer", style = androidx.compose.material3.MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = Bamboo.Ink)
             Text(
-                lengthLabel(minutes),
+                if (minutes <= 0) "Count up, and stop when you are done" else "Set a duration and count down",
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = Bamboo.InkSoft,
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                if (minutes <= 0) "Stopwatch" else lengthLabel(minutes),
                 style = TabularDigits.copy(fontSize = 34.sp, fontWeight = FontWeight.Light),
                 color = Bamboo.Ink,
                 modifier = Modifier.testTag("timer-readout"),
             )
-            Text(sessionsLabel(minutes), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = Bamboo.InkSoft)
+            Text(
+                if (minutes <= 0) "The plant grows in ${Rules.STOPWATCH_GROW_MINUTES} min · a voice check every 30 min" else sessionsLabel(minutes),
+                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = Bamboo.InkSoft,
+            )
             Spacer(Modifier.height(18.dp))
-            LengthRuler(minutes) { minutes = it }
+            // The stopwatch sits at the left end of the ruler, as on the home's timer.
+            StepRuler(listOf(0) + Rules.FOCUS_STEPS, if (minutes <= 0) 0 else Rules.snapMinutes(minutes), ::rulerLabel, { minutes = it })
             Spacer(Modifier.height(18.dp))
             // The optional desk-camera check (Ch 2 and 8, from Utho).
             androidx.compose.foundation.layout.Row(
@@ -139,11 +147,19 @@ fun TimerSheet(
     }
 }
 
-/** A horizontal ruler with a tick every 30 minutes; drag or tap to pick, with a light haptic at each step. */
+/** "25m", "1h 30m"; the stopwatch is "⏱". */
+private fun rulerLabel(m: Int): String = if (m <= 0) "⏱" else lengthLabel(m).replace(" min", "m").replace(" h", "h")
+
+/** A horizontal ruler over the focus lengths (5 minutes to 4 hours); drag or tap to pick, a light haptic at each step. */
 @Composable
 fun LengthRuler(value: Int, onChange: (Int) -> Unit) {
-    val steps = (Rules.MIN_FOCUS_MINUTES..Rules.MAX_FOCUS_MINUTES step Rules.SESSION_MINUTES).toList()
-    StepRuler(steps, Rules.snapMinutes(value), { lengthLabel(it).replace(" min", "m").replace(" h", "h") }, onChange)
+    StepRuler(Rules.FOCUS_STEPS, Rules.snapMinutes(value), ::rulerLabel, onChange, minorTicks = 0)
+}
+
+@androidx.compose.ui.tooling.preview.Preview(widthDp = 400, heightDp = 90)
+@Composable
+private fun LengthRulerPreview() {
+    Box(Modifier.background(Bamboo.Card)) { LengthRuler(45) {} }
 }
 
 /** A horizontal ruler over [steps]; the value under the centre line is chosen. Drag or tap, with a haptic tick. */

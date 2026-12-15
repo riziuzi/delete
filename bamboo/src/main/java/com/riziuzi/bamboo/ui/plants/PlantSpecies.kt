@@ -9,7 +9,11 @@ object PlantSpecies {
     /** The first (pink) tree, kept as the Cherry Blossom species to come. */
     val CHERRY_BLOSSOM = CanopyTree("cherry-blossom", "Cherry Blossom", CanopyPalette.BLOSSOM)
 
-    val all: List<Species> = listOf(JadeBamboo, EMERALD_PUFF, Moonpetal, FiddleheadFern, LanternLily)
+    /** Every built species. A block stores its plant as a place in this list, so new species only go at the end. */
+    val all: List<Species> = listOf(JadeBamboo, EMERALD_PUFF, Moonpetal, FiddleheadFern, LanternLily, CHERRY_BLOSSOM)
+
+    const val JADE_BAMBOO = 0
+    const val FIDDLEHEAD_FERN = 3
 
     fun of(index: Int): Species = all[index.coerceIn(0, all.lastIndex)]
 

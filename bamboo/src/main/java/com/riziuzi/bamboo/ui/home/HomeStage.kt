@@ -1,0 +1,262 @@
+package com.riziuzi.bamboo.ui.home
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.riziuzi.bamboo.ui.Bamboo
+import com.riziuzi.bamboo.ui.GroveArt
+import com.riziuzi.bamboo.ui.Motion
+import com.riziuzi.bamboo.ui.home.HomeArt.bokeh
+import com.riziuzi.bamboo.ui.home.HomeArt.clouds
+import com.riziuzi.bamboo.ui.home.HomeArt.islandToLand
+import com.riziuzi.bamboo.ui.home.HomeArt.shafts
+import com.riziuzi.bamboo.ui.lanterns.LanternArt.smooth
+import com.riziuzi.bamboo.ui.lanterns.LanternBlock
+import com.riziuzi.bamboo.ui.lanterns.LanternDay
+import com.riziuzi.bamboo.ui.lanterns.LanternPhase
+import com.riziuzi.bamboo.ui.lanterns.skyAt
+import com.riziuzi.bamboo.ui.plants.BOX_H
+import com.riziuzi.bamboo.ui.plants.BOX_W
+import com.riziuzi.bamboo.ui.plants.GROUND_Y
+import com.riziuzi.bamboo.ui.plants.GrowingPlant
+import com.riziuzi.bamboo.ui.plants.PlantSpecies
+import com.riziuzi.bamboo.ui.plants.Species
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/**
+ * Where everything on the home stands for a given [dive] (0 = the island in its bubble, 1 = dived into the land).
+ * The sub-curves follow the measured transition (requirements G1–G3): chrome fades over the first quarter, the zoom
+ * runs through the middle, the forest and the light come in over the last half.
+ */
+internal class StageGeo(val w: Float, val h: Float, dive: Float) {
+    val u = w / 400f
+    /** G1: top bar, arc and buttons. */
+    val chrome = 1f - smooth(0f, 0.25f, dive)
+    /** G2: the dive itself. */
+    val z = smooth(0.25f, 0.73f, dive)
+    /** G3: forest, light, clouds, focus controls. */
+    val f = smooth(0.55f, 1f, dive)
+
+    val r = min(0.30f * w, 0.165f * h)
+    val idleC = Offset(w / 2f, 0.52f * h)
+    val islandR = 0.62f * r
+    private val idleTurf = Offset(w / 2f, idleC.y + 0.33f * r)
+    private val focusTurf = Offset(w / 2f, 0.62f * h)
+    val turf = Offset(w / 2f, idleTurf.y + (focusTurf.y - idleTurf.y) * z)
+    /** The bubble grows past the edges around the island as the view dives in, and fades. */
+    val bubbleScale = 1f + 2.2f * z
+    val bubbleC = Offset(idleC.x, turf.y + (idleC.y - idleTurf.y) * bubbleScale)
+    val bubbleAlpha = 1f - smooth(0.25f, 0.62f, dive)
+    val plantW = 1.0f * r + (0.56f * w - 1.0f * r) * z
+    val landW = 0.86f * w
+    val plantScale = plantW / BOX_W
+    val plantLeft = turf.x - plantW / 2f
+    val plantTop = turf.y - GROUND_Y * plantScale
+
+    /** The focus lantern hangs from the top of the screen above the plant. */
+    val focusLanternTop = Offset(w / 2f, 0.12f * h)
+    val focusLanternK = 0.8f
+}
+
+/**
+ * The home's stage (final home): the sky of the hour with the lantern arc (or the Saturn ring), the island with the
+ * chosen plant in its glass bubble; and, as [dive] goes to 1, the dive into the land: the forest, drifting clouds,
+ * light falling on the ground, and for a scheduled block its lantern hanging over the plant. Pure (no database), so it
+ * can be previewed and rendered in tests.
+ */
+@Composable
+internal fun HomeStage(
+    minute: Float,
+    blocks: List<LanternBlock>,
+    ring: Boolean,
+    dive: Float,
+    nightLook: Float,
+    species: Species,
+    progress: Float,
+    modifier: Modifier = Modifier,
+    withered: Boolean = false,
+    focus: LanternBlock? = null,
+    focusLit: Float = 0f,
+    onPlantTap: (() -> Unit)? = null,
+) {
+    val time = remember { mutableFloatStateOf(0f) }
+    if (!Motion.calm) {
+        LaunchedEffect(Unit) {
+            val start = withFrameNanos { it }
+            while (true) withFrameNanos { time.floatValue = (it - start) / 1e9f }
+        }
+    }
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val arcLabels = remember(measurer, density) {
+        ArcHours.map { measurer.measure(LanternDay.label(it).replace(" ", " "), TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp)) }
+    }
+    val ringLabels = remember(measurer, density) {
+        RingHours.map { measurer.measure(LanternDay.label(it).replace(" ", " "), TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Medium)) }
+    }
+    val marks = remember(blocks, measurer, density) {
+        blocks.associate { b ->
+            b.id to (if (b.mark.isEmpty()) null else measurer.measure(b.mark, TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 15.sp)))
+        }
+    }
+
+    // Lighting and releasing are moments, noticed when a block's phase changes while the home is open.
+    val phases = blocks.map { LanternDay.phase(it, minute, blocks) }
+    val seen = remember(blocks) { HashMap<String, LanternPhase>() }
+    val releasedAt = remember(blocks) { mutableStateMapOf<String, Float>() }
+    val litAt = remember(blocks) { mutableStateMapOf<String, Float>() }
+    LaunchedEffect(phases) {
+        val now = time.floatValue
+        blocks.forEachIndexed { i, b ->
+            val p = phases[i]
+            val before = seen[b.id]
+            if (before != null && before != p) {
+                if (p == LanternPhase.DONE) releasedAt[b.id] = now else releasedAt.remove(b.id)
+                if (p == LanternPhase.NOW) litAt[b.id] = now
+            }
+            seen[b.id] = p
+        }
+    }
+    // The focus lantern lights the moment the focus screen is reached.
+    val focusLitAt = remember(focus?.id) { mutableFloatStateOf(-100f) }
+    LaunchedEffect(focus?.id, dive >= 0.99f) { if (dive >= 0.99f && focus != null) focusLitAt.floatValue = time.floatValue }
+
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val wPx = constraints.maxWidth.toFloat()
+        val hPx = constraints.maxHeight.toFloat()
+        val geo = StageGeo(wPx, hPx, dive)
+        val night = maxOf(LanternDay.nightness(minute), nightLook)
+
+        Canvas(Modifier.fillMaxSize().testTag("home-stage")) {
+            val t = time.floatValue
+            val (skyTop, skyBottom) = skyAt(minute).let { (a, b) -> lerp(a, Bamboo.NightTop, nightLook) to lerp(b, Bamboo.NightBottom, nightLook) }
+            drawRect(Brush.verticalGradient(listOf(skyTop, skyBottom)))
+            if (geo.f > 0.005f) {
+                val ft = lerp(HomeArt.ForestTop, HomeArt.NightForestTop, night)
+                val fb = lerp(HomeArt.ForestBottom, HomeArt.NightForestBottom, night)
+                drawRect(Brush.verticalGradient(listOf(ft, fb)), alpha = geo.f)
+            }
+            with(GroveArt) { beams(0.05f * (1f - night) * (1f - geo.f)) }
+            if (night > 0.01f) stars(t, night, geo.u)
+            bokeh(t, geo.f, night)
+            clouds(t, (0.10f + 0.06f * geo.f) * (1f - 0.55f * night), size.height * (0.10f - 0.02f * geo.f), size.height * (0.30f + 0.06f * geo.f))
+            shafts(geo.turf, geo.f * (1f - 0.55f * night), t, warm = night < 0.5f)
+
+            // The day: ring behind the island, or the arc.
+            val arcAlpha = geo.chrome
+            var spot: LanternSpot? = null
+            if (ring) {
+                saturnRing(RingGeo(geo.idleC, geo.r, geo.u), blocks, minute, t, arcAlpha, front = false, ringLabels)
+            } else {
+                spot = dayArc(
+                    ArcGeo(size.width, size.height), blocks, minute, t, night, arcAlpha, geo.idleC, geo.r,
+                    arcLabels, marks, releasedAt, litAt, skip = focus?.id?.takeIf { dive > 0.001f },
+                )
+            }
+
+            with(GroveArt) { bubble(geo.bubbleC, geo.r * geo.bubbleScale, geo.bubbleAlpha) }
+            val glowLevel = if (focus != null) 1.15f else 1f
+            islandToLand(geo.turf, geo.islandR, geo.landW, geo.z, glowLevel, night)
+
+            // The scheduled block's lantern leaves the arc (or ring) and glides down to hang over the land.
+            if (focus != null && dive > 0.001f) {
+                val from = spot ?: LanternSpot(RingGeo(geo.idleC, geo.r, geo.u).at(focus.start.toFloat()), 0.3f)
+                val k = geo.z
+                val top = Offset(from.top.x + (geo.focusLanternTop.x - from.top.x) * k, from.top.y + (geo.focusLanternTop.y - from.top.y) * k)
+                val sc = from.k + (geo.focusLanternK - from.k) * k
+                val threadFrom = from.top.y - 6f * geo.u + (0f - (from.top.y - 6f * geo.u)) * k
+                focusLantern(
+                    focus, top, sc, focusLit, 0.35f + 0.65f * geo.f, t, geo.u, night, marks[focus.id], threadFrom,
+                    since(focusLitAt.floatValue.takeIf { it > -50f }, t),
+                )
+            }
+        }
+
+        val dp = with(density) { 1.dp.toPx() }
+        GrowingPlant(
+            species, progress,
+            Modifier.offset { IntOffset(geo.plantLeft.roundToInt(), geo.plantTop.roundToInt()) }
+                .size((BOX_W * geo.plantScale / dp).dp, (BOX_H * geo.plantScale / dp).dp)
+                .withered(withered),
+        )
+
+        if (ring) {
+            Canvas(Modifier.fillMaxSize()) {
+                saturnRing(RingGeo(geo.idleC, geo.r, geo.u), blocks, minute, time.floatValue, geo.chrome, front = true, ringLabels)
+            }
+        }
+
+        // Tap the plant to choose the next one (C8): the bubble is the target while idle.
+        if (onPlantTap != null && dive < 0.01f) {
+            val d = geo.r * 2f / dp
+            Box(
+                Modifier.offset { IntOffset((geo.idleC.x - geo.r).roundToInt(), (geo.idleC.y - geo.r).roundToInt()) }
+                    .size(d.dp, d.dp)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onPlantTap)
+                    .testTag("plant-tap"),
+            )
+        }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.stars(t: Float, night: Float, u: Float) {
+    val calm = if (Motion.calm) 0f else 1f
+    for (i in 0 until 46) {
+        val x = ((i * 0.6180339f) % 1f) * size.width
+        val y = ((i * 0.3819f + i * i * 0.0137f) % 1f) * size.height * 0.5f + size.height * 0.06f
+        val tw = 0.65f + 0.35f * sin(t * (0.6f + (i % 5) * 0.21f) + i) * calm
+        drawCircle(Color.White.copy(alpha = night * tw * (0.25f + 0.45f * ((i * 7) % 10) / 10f)), (0.5f + (i % 3) * 0.35f) * u, Offset(x, y))
+    }
+    with(GroveArt) { moon(Offset(size.width * 0.86f, size.height * 0.17f), size.width * 0.03f, night * 0.85f) }
+}
+
+// ---------------------------------------------------------------- previews
+
+@Preview(widthDp = 400, heightDp = 860)
+@Composable
+private fun HomeStagePreview() {
+    HomeStage(680f, LanternDay.sample, ring = false, dive = 0f, nightLook = 0f, species = PlantSpecies.of(0), progress = 100f)
+}
+
+@Preview(widthDp = 400, heightDp = 860)
+@Composable
+private fun HomeStageRingPreview() {
+    HomeStage(980f, LanternDay.sample, ring = true, dive = 0f, nightLook = 0f, species = PlantSpecies.of(3), progress = 100f)
+}
+
+@Preview(widthDp = 400, heightDp = 860)
+@Composable
+private fun HomeStageFocusPreview() {
+    HomeStage(
+        680f, LanternDay.sample, ring = false, dive = 1f, nightLook = 0f, species = PlantSpecies.of(0), progress = 45f,
+        focus = LanternDay.sample[1], focusLit = 2f,
+    )
+}

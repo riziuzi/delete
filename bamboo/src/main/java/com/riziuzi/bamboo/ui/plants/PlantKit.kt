@@ -384,10 +384,14 @@ internal fun lerpC(a: Color, b: Color, t: Float) = lerp(a, b, clamp01(t))
 /**
  * A growing plant. [progress] is 0..100: change it however you like (a slider, a timer, a focus session) and the
  * plant grows (or shrinks) there. [settled] starts it already grown to [progress] (for previews); [idleMotion] is
- * the wind and the twinkles. Tap it to shake it.
+ * the wind and the twinkles. Tap it to shake it, unless [touch] is off (then taps go to whatever holds it, such as
+ * a cell of the plant sheet).
  */
 @Composable
-fun GrowingPlant(species: Species, progress: Float, modifier: Modifier = Modifier, settled: Boolean = false, idleMotion: Boolean = !Motion.calm) {
+fun GrowingPlant(
+    species: Species, progress: Float, modifier: Modifier = Modifier, settled: Boolean = false,
+    idleMotion: Boolean = !Motion.calm, touch: Boolean = true,
+) {
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val anim = remember(species) { PlantAnim(species, scope, progress, settled) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } }
@@ -402,7 +406,8 @@ fun GrowingPlant(species: Species, progress: Float, modifier: Modifier = Modifie
         }
     }
 
-    Canvas(modifier.testTag("growing-plant").pointerInput(anim) { detectTapGestures { anim.poke() } }) {
+    val tap = if (touch) Modifier.pointerInput(anim) { detectTapGestures { anim.poke() } } else Modifier
+    Canvas(modifier.testTag("growing-plant").then(tap)) {
         val sc = min(size.width / BOX_W, size.height / BOX_H)
         val originY = (size.height - BOX_H * sc) / 2f + GROUND_Y * sc
         anim.clock = time

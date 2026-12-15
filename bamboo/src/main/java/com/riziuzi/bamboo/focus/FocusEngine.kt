@@ -57,21 +57,113 @@ sealed interface Heard {
  */
 object FocusEngine {
 
-    /** Starts a focus block of [minutes] now. Returns the block id (or the one already running). */
-    suspend fun start(ctx: Context, minutes: Int, queueId: String? = null): String {
+    /** A paused block: how long its current session still had to run, and when it was paused. */
+    data class Pause(val blockId: String, val leftMs: Long, val pausedAtUtc: Long) {
+        fun overdue(now: Long) = now - pausedAtUtc >= PAUSE_LIMIT_MS
+    }
+
+    /** A pause ends by itself after this long, so a pause can't hide a stopped session. */
+    const val PAUSE_LIMIT_MS = 10 * 60_000L
+
+    private fun focusPrefs(ctx: Context) = ctx.getSharedPreferences("focus", Context.MODE_PRIVATE)
+
+    private val pauseFlow = kotlinx.coroutines.flow.MutableStateFlow<Pause?>(null)
+    @Volatile private var pauseLoaded = false
+
+    /** The pause of the running block, if it is paused (the screen watches this). */
+    fun pauseState(ctx: Context): kotlinx.coroutines.flow.StateFlow<Pause?> {
+        if (!pauseLoaded) {
+            val p = focusPrefs(ctx)
+            val id = p.getString("pauseBlock", null)
+            pauseFlow.value = id?.let { Pause(it, p.getLong("pauseLeft", 0L), p.getLong("pauseAt", 0L)) }
+            pauseLoaded = true
+        }
+        return pauseFlow
+    }
+
+    private fun setPause(ctx: Context, pause: Pause?) {
+        val e = focusPrefs(ctx).edit()
+        if (pause == null) e.remove("pauseBlock").remove("pauseLeft").remove("pauseAt")
+        else e.putString("pauseBlock", pause.blockId).putLong("pauseLeft", pause.leftMs).putLong("pauseAt", pause.pausedAtUtc)
+        e.apply()
+        pauseFlow.value = pause
+        pauseLoaded = true
+    }
+
+    /**
+     * Pauses the running block: the countdown, the plant and the next check-in all wait. Not while a check-in is
+     * listening. Returns false if there is nothing to pause.
+     */
+    suspend fun pause(ctx: Context): Boolean {
+        val dao = BambooDb.get(ctx).dao()
+        val a = dao.active() ?: return false
+        val block = dao.block(a.blockId) ?: return false
+        if (block.status != BlockStatus.IN_PROGRESS.name || a.awaitingVoiceReply) return false
+        if (pauseState(ctx).value?.blockId == a.blockId) return true
+        val now = System.currentTimeMillis()
+        Alarms.cancelBoundary(ctx)
+        setPause(ctx, Pause(a.blockId, (a.sessionEndsAtUtc - now).coerceAtLeast(1_000L), now))
+        return true
+    }
+
+    /** Carries on after a pause: the session's end moves later by the time spent paused. */
+    suspend fun resume(ctx: Context): Boolean {
+        val p = pauseState(ctx).value ?: return false
+        setPause(ctx, null)
+        val dao = BambooDb.get(ctx).dao()
+        val a = dao.active() ?: return false
+        if (a.blockId != p.blockId) return false
+        val end = System.currentTimeMillis() + p.leftMs
+        dao.setActive(a.copy(sessionEndsAtUtc = end))
+        Alarms.scheduleBoundary(ctx, end, a.blockId, a.sessionIndex)
+        return true
+    }
+
+    /** What the block's whole countdown shows: time left in the block (or, for a stopwatch, time focused). */
+    fun shownMs(block: BlockRow, active: ActiveRow?, pause: Pause?, now: Long): Long {
+        val focused = focusedMs(block, active, pause, now)
+        return if (block.plannedMinutes <= 0) focused else (Rules.plannedMs(block.plannedMinutes, block.sessionMs) - focused).coerceAtLeast(0L)
+    }
+
+    /** Time focused so far in [block] (pauses and check-in pauses not counted). */
+    fun focusedMs(block: BlockRow, active: ActiveRow?, pause: Pause?, now: Long): Long {
+        val index = active?.sessionIndex ?: block.completedSessions
+        val before = if (index <= 0) 0L else Rules.focusedUntil(block.plannedMinutes, index - 1, block.sessionMs)
+        val length = Rules.sessionLengthMs(block.plannedMinutes, index, block.sessionMs)
+        val left = when {
+            pause != null && pause.blockId == block.clientEventId -> pause.leftMs
+            active == null -> length
+            active.awaitingVoiceReply -> 0L
+            else -> (active.sessionEndsAtUtc - now)
+        }.coerceIn(0L, length)
+        return before + (length - left)
+    }
+
+    /** How grown the block's plant is now (0..100). */
+    fun growth(block: BlockRow, active: ActiveRow?, pause: Pause?, now: Long): Float =
+        Rules.growth(block.plannedMinutes, focusedMs(block, active, pause, now), block.sessionMs)
+
+    /**
+     * Starts a focus block of [minutes] now (0 = a stopwatch, which counts up until the student stops it), growing
+     * [plant] and titled [title]. Returns the block id (or the one already running).
+     */
+    suspend fun start(ctx: Context, minutes: Int, queueId: String? = null, plant: Int = 0, title: String? = null): String {
         val dao = BambooDb.get(ctx).dao()
         dao.runningBlockOf(BlockType.FOCUS.name)?.let { return it.clientEventId }
+        setPause(ctx, null)
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
         val sessionMs = FocusTiming.sessionMs(ctx)
-        val target = Rules.sessionsFor(minutes)
+        val stopwatch = minutes <= 0
+        val planned = if (stopwatch) 0 else minutes.coerceIn(Rules.MIN_FOCUS_MINUTES, Rules.MAX_FOCUS_MINUTES)
+        val target = if (stopwatch) Rules.STOPWATCH_SESSIONS else Rules.sessionsFor(planned)
         val block = BlockRow(
             clientEventId = Ids.new(),
             queueId = queueId,
             blockType = BlockType.FOCUS.name,
             habitDay = Rules.habitDay(now, zone).toString(),
             slotBucket = Rules.slotAt(now, zone).name,
-            plannedMinutes = target * Rules.SESSION_MINUTES,
+            plannedMinutes = planned,
             targetSessions = target,
             completedSessions = 0,
             status = BlockStatus.IN_PROGRESS.name,
@@ -82,10 +174,12 @@ object FocusEngine {
             sessionMs = sessionMs,
             schemaVersion = Rules.SCHEMA_VERSION,
             ruleVersion = Rules.VERSION,
+            plant = plant,
+            title = title?.trim()?.takeIf { it.isNotEmpty() }?.take(60),
         )
         dao.insertBlock(block)
         dao.enqueue(Letters.blockStarted(block, now))
-        val firstEnd = Rules.boundaryAt(now, 0, sessionMs)
+        val firstEnd = now + Rules.sessionLengthMs(planned, 0, sessionMs)
         dao.setActive(ActiveRow(blockId = block.clientEventId, sessionIndex = 0, sessionEndsAtUtc = firstEnd, awaitingVoiceReply = false))
         Alarms.scheduleBoundary(ctx, firstEnd, block.clientEventId, 0)
         return block.clientEventId
@@ -123,7 +217,10 @@ object FocusEngine {
         val subject = Rules.cleanSubject(answer?.subject)
         val done = block.completedSessions + 1
         val complete = done >= block.targetSessions
-        val coins = Rules.coinsForSession()
+        val sessionMinutes = Math.round(
+            Rules.sessionLengthMs(block.plannedMinutes, index, block.sessionMs).toDouble() * Rules.SESSION_MINUTES / block.sessionMs.coerceAtLeast(1L),
+        ).toInt()
+        val coins = Rules.coinsForSession(minutes = sessionMinutes)
         val updated = block.copy(
             completedSessions = done,
             status = if (complete) BlockStatus.COMPLETED.name else BlockStatus.IN_PROGRESS.name,
@@ -164,7 +261,8 @@ object FocusEngine {
             dao.clearActive()
             Alarms.cancelBoundary(ctx)
         } else {
-            val nextEnd = Rules.boundaryAt(block.startedAtUtc, index + 1, block.sessionMs)
+            // The next session follows on from this one's planned end (so a pause moves everything after it).
+            val nextEnd = active.sessionEndsAtUtc + Rules.sessionLengthMs(block.plannedMinutes, index + 1, block.sessionMs)
             dao.setActive(ActiveRow(blockId = blockId, sessionIndex = index + 1, sessionEndsAtUtc = nextEnd, awaitingVoiceReply = false))
             Alarms.scheduleBoundary(ctx, nextEnd, blockId, index + 1)
         }
@@ -195,18 +293,26 @@ object FocusEngine {
         com.riziuzi.bamboo.desk.DeskCheck.stopFor(ctx, blockId)
         dao.discardBlock(blockId, now)
         Alarms.cancelBoundary(ctx)
+        setPause(ctx, null)
         return true
     }
 
-    /** Ends the block now; sessions already answered are its score. Returns the ended block. */
+    /**
+     * Ends the block now; sessions already answered are its score. Returns the ended block. A stopwatch has no
+     * planned end, so stopping it after at least one full session completes it (its plant is grown).
+     */
     suspend fun end(ctx: Context, blockId: String, reason: EndReason): BlockRow? {
         val dao = BambooDb.get(ctx).dao()
         com.riziuzi.bamboo.desk.DeskCheck.stopFor(ctx, blockId)
+        if (pauseState(ctx).value?.blockId == blockId) setPause(ctx, null)
         val block = dao.block(blockId) ?: return null
         if (block.status != BlockStatus.IN_PROGRESS.name) return null
         val now = System.currentTimeMillis()
+        val stopwatch = block.plannedMinutes <= 0
+        val target = if (stopwatch) block.completedSessions.coerceAtLeast(1) else block.targetSessions
         val ended = block.copy(
-            status = Rules.finalStatus(block.completedSessions, block.targetSessions).name,
+            targetSessions = target,
+            status = Rules.finalStatus(block.completedSessions, target).name,
             endReason = reason.name,
             endedAtUtc = now,
         )
@@ -230,6 +336,12 @@ object FocusEngine {
         val listen = FocusTiming.listenMs(ctx)
         if (active == null || active.blockId != block.clientEventId) {
             end(ctx, block.clientEventId, EndReason.APP_STOPPED); return null
+        }
+        // A paused block waits (no alarm is set); a pause past its limit carries on by itself.
+        val pause = pauseState(ctx).value
+        if (pause != null && pause.blockId == block.clientEventId) {
+            if (pause.overdue(now)) resume(ctx)
+            return block.clientEventId
         }
         // The check-in pop-up gets the listening time, time to open, and time to type an answer.
         if (active.awaitingVoiceReply && now > (active.askedAtUtc ?: active.sessionEndsAtUtc) + listen + 5 * 60_000L) {

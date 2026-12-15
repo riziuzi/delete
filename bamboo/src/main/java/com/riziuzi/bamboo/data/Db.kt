@@ -49,6 +49,10 @@ data class PlanItem(
     val minutes: Int,
     val nap: Boolean,
     val createdAtUtc: Long,
+    /** Focus: the subject (a tag's name) this block is for, if one was picked. */
+    val subject: String? = null,
+    /** Focus: the plant this block grows (a place in PlantSpecies.all), assigned at random when it is added. */
+    @ColumnInfo(defaultValue = "0") val plant: Int = 0,
 )
 
 /**
@@ -87,6 +91,10 @@ data class BlockRow(
     val schemaVersion: Int,
     val ruleVersion: Int,
     val syncState: String = SyncState.PENDING,
+    /** Focus: the plant this block grows (a place in PlantSpecies.all). One block, one plant. */
+    @ColumnInfo(defaultValue = "0") val plant: Int = 0,
+    /** Focus: the session title the student typed ("Chapter 4"), if any. */
+    val title: String? = null,
 )
 
 /** One finished 30-minute session; unique by (block, session number) like the cloud table. */
@@ -295,6 +303,13 @@ abstract class BambooDao {
 
     @Query("SELECT COALESCE(SUM(amount), 0) FROM coin_entries")
     abstract fun coinBalance(): Flow<Int>
+
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM coin_entries")
+    abstract suspend fun coinsNow(): Int
+
+    /** Focus blocks finished in full (the first one earns the Fiddlehead Fern). */
+    @Query("SELECT COUNT(*) FROM schedule_blocks WHERE blockType = 'FOCUS' AND status = 'COMPLETED'")
+    abstract suspend fun completedFocusCount(): Int
 
     @Query("SELECT * FROM coin_entries ORDER BY createdAtUtc DESC LIMIT :limit")
     abstract fun recentCoins(limit: Int): Flow<List<CoinRow>>
@@ -616,7 +631,7 @@ abstract class BambooDao {
         PlannedBlock::class, PlanItem::class, TagRow::class, BlockRow::class, SessionRow::class, ActiveRow::class,
         AlarmRow::class, ClimateRow::class, CoinRow::class, OutboxRow::class, WorldRow::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 abstract class BambooDb : RoomDatabase() {
@@ -671,6 +686,16 @@ abstract class BambooDb : RoomDatabase() {
         }
     }
 
+    /** Final home: a planned focus block has a subject and a plant; a block keeps its plant and title. */
+    private object MIGRATION_6_7 : androidx.room.migration.Migration(6, 7) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE day_plan ADD COLUMN subject TEXT")
+            db.execSQL("ALTER TABLE day_plan ADD COLUMN plant INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE schedule_blocks ADD COLUMN plant INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE schedule_blocks ADD COLUMN title TEXT")
+        }
+    }
+
     companion object {
         @Volatile private var instance: BambooDb? = null
 
@@ -708,7 +733,7 @@ abstract class BambooDb : RoomDatabase() {
 
         private fun open(ctx: Context, file: String): BambooDb =
             Room.databaseBuilder(ctx.applicationContext, BambooDb::class.java, file)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
     }
 }

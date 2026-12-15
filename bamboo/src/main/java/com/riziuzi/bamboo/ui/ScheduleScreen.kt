@@ -1,7 +1,11 @@
 package com.riziuzi.bamboo.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,7 +74,7 @@ private fun span(item: PlanItem): String {
     val to = DayPlan.label(DayPlan.endMinute(item))
     return if (item.blockType == BlockType.FOCUS.name) {
         val n = Rules.sessionsFor(item.minutes)
-        "$from – $to · $n check-in${if (n == 1) "" else "s"}"
+        "$from – $to · $n check-in${if (n == 1) "" else "s"} · ${com.riziuzi.bamboo.ui.plants.PlantSpecies.of(item.plant).name}"
     } else {
         "$from – wake $to with ${Rules.WAKE_PUSHUPS} push-ups"
     }
@@ -234,6 +238,14 @@ private fun PlanSheet(existing: PlanItem?, items: List<PlanItem>, onDismiss: () 
         Kind.NAP -> napMinutes
         Kind.NIGHT -> ((wake - start) + 24 * 60) % (24 * 60)
     }
+    // Each study block has a subject (one of the tags) and grows one plant, given at random from the owned ones
+    // (final home C3); the shuffle gives another.
+    val tags = rememberLocal("tags", eager = true) { dao.tagsFlow() }?.value ?: emptyList()
+    var subject by remember { mutableStateOf(existing?.subject) }
+    val owned = remember { com.riziuzi.bamboo.ui.plants.PlantShop.now(ctx).ownedAt.keys.toList() }
+    var plant by remember {
+        mutableIntStateOf(existing?.takeIf { it.blockType == BlockType.FOCUS.name }?.plant ?: com.riziuzi.bamboo.ui.plants.PlantShop.randomOwned(owned, System.nanoTime()))
+    }
     val candidate = PlanItem(
         id = existing?.id ?: "new",
         blockType = if (kind == Kind.FOCUS) BlockType.FOCUS.name else BlockType.SLEEP_WAKE.name,
@@ -241,6 +253,8 @@ private fun PlanSheet(existing: PlanItem?, items: List<PlanItem>, onDismiss: () 
         minutes = minutes,
         nap = kind == Kind.NAP,
         createdAtUtc = existing?.createdAtUtc ?: System.currentTimeMillis(),
+        subject = if (kind == Kind.FOCUS) subject else null,
+        plant = if (kind == Kind.FOCUS) plant else 0,
     )
     val clash = DayPlan.overlap(items, candidate)
     val tooShort = kind == Kind.NIGHT && minutes < 60
@@ -253,7 +267,7 @@ private fun PlanSheet(existing: PlanItem?, items: List<PlanItem>, onDismiss: () 
         containerColor = Bamboo.Card,
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp).navigationBarsPadding().testTag("plan-sheet"),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).navigationBarsPadding().testTag("plan-sheet"),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Segmented(Kind.entries.map { it.label }, kind.ordinal) { kind = Kind.entries[it] }
@@ -268,6 +282,15 @@ private fun PlanSheet(existing: PlanItem?, items: List<PlanItem>, onDismiss: () 
                     Text(lengthLabel(focusMinutes), style = TabularDigits.copy(fontSize = 26.sp, fontWeight = FontWeight.Light), color = Bamboo.Ink)
                     Text(sessionsLabel(focusMinutes), style = MaterialTheme.typography.bodySmall, color = Bamboo.InkSoft)
                     LengthRuler(focusMinutes) { focusMinutes = it }
+                    Spacer(Modifier.height(6.dp))
+                    SubjectChips(tags.map { it.name to tagColor(it.color) }, subject) { subject = it }
+                    Spacer(Modifier.height(8.dp))
+                    PlantLine(plant, canShuffle = owned.size > 1) {
+                        var next = plant
+                        var seed = System.nanoTime()
+                        while (next == plant && owned.size > 1) next = com.riziuzi.bamboo.ui.plants.PlantShop.randomOwned(owned, seed++)
+                        plant = next
+                    }
                 }
                 Kind.NAP -> {
                     Text("Length", style = MaterialTheme.typography.labelLarge, color = Bamboo.InkSoft)
@@ -331,6 +354,68 @@ private fun PlanSheet(existing: PlanItem?, items: List<PlanItem>, onDismiss: () 
             Spacer(Modifier.height(16.dp))
         }
     }
+}
+
+/** The block's subject: one chip per tag (tap again for none). */
+@Composable
+private fun SubjectChips(tags: List<Pair<String, Color>>, chosen: String?, onChoose: (String?) -> Unit) {
+    if (tags.isEmpty()) return
+    Text("Subject", style = MaterialTheme.typography.labelLarge, color = Bamboo.InkSoft)
+    Spacer(Modifier.height(6.dp))
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        tags.forEach { (name, color) ->
+            val on = name == chosen
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).background(if (on) Bamboo.Selected else Bamboo.Paper)
+                    .border(1.dp, if (on) Bamboo.Emerald else Bamboo.Track, RoundedCornerShape(50))
+                    .clickable { onChoose(if (on) null else name) }.padding(horizontal = 12.dp, vertical = 7.dp)
+                    .testTag("plan-subject-$name"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+                Spacer(Modifier.width(6.dp))
+                Text(name, style = MaterialTheme.typography.labelLarge, color = Bamboo.Ink)
+            }
+        }
+    }
+}
+
+/** The plant the block will grow, with a shuffle for another owned one. */
+@Composable
+private fun PlantLine(plant: Int, canShuffle: Boolean, onShuffle: () -> Unit) {
+    val s = com.riziuzi.bamboo.ui.plants.PlantSpecies.of(plant)
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Bamboo.Paper).padding(horizontal = 10.dp, vertical = 6.dp).testTag("plan-plant"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(44.dp)) {
+            com.riziuzi.bamboo.ui.plants.GrowingPlant(s, 100f, Modifier.fillMaxSize(), settled = true, idleMotion = false, touch = false)
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Grows", style = MaterialTheme.typography.labelMedium, color = Bamboo.InkSoft)
+            Text(s.name, style = MaterialTheme.typography.titleSmall, color = Bamboo.Ink)
+        }
+        if (canShuffle) {
+            TextButton(onClick = onShuffle, modifier = Modifier.testTag("plan-plant-shuffle")) {
+                Text("Shuffle", color = Bamboo.Emerald, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(widthDp = 360, heightDp = 80)
+@Composable
+private fun SubjectChipsPreview() {
+    Column(Modifier.background(Bamboo.Card).padding(8.dp)) {
+        SubjectChips(listOf("Maths" to Color(0xFF5B8FB9), "Polity" to Color(0xFFE29578)), "Maths") {}
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(widthDp = 360, heightDp = 70)
+@Composable
+private fun PlantLinePreview() {
+    Box(Modifier.background(Bamboo.Card).padding(8.dp)) { PlantLine(0, canShuffle = true) {} }
 }
 
 /** Times of day in quarter hours, labelled like a clock ("9:00a"). */

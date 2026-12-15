@@ -129,7 +129,15 @@ fun TagPill(name: String?, color: Color?, onClick: () -> Unit) {
  * It is drawn in Bamboo's own screen (build 13), so Back closes an open editor first and the sheet stays.
  */
 @Composable
-fun TagsSheet(visible: Boolean, chosen: String?, onChoose: (String?) -> Unit, onDismiss: () -> Unit) {
+fun TagsSheet(
+    visible: Boolean,
+    chosen: String?,
+    onChoose: (String?) -> Unit,
+    onDismiss: () -> Unit,
+    slots: List<SlotChoice> = emptyList(),
+    pickedSlot: String? = null,
+    onPickSlot: ((String?) -> Unit)? = null,
+) {
     val ctx = LocalContext.current
     val dao = remember { BambooDb.get(ctx).dao() }
     val scope = rememberCoroutineScope()
@@ -144,7 +152,7 @@ fun TagsSheet(visible: Boolean, chosen: String?, onChoose: (String?) -> Unit, on
     var added by remember { mutableStateOf(false) }
     LaunchedEffect(tags.size) {
         if (added && tags.isNotEmpty()) {
-            list.animateScrollToItem(tags.lastIndex)
+            list.animateScrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
             added = false
         }
     }
@@ -171,6 +179,52 @@ fun TagsSheet(visible: Boolean, chosen: String?, onChoose: (String?) -> Unit, on
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                // New tag first (final home E2): a tag is kept for later; it is not a planned slot.
+                item(key = "new") {
+                    Column {
+                        Row(
+                            Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp))
+                                .clickable { editing = if (editing == "") null else "" }.padding(horizontal = 14.dp).testTag("tag-new"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(28.dp).clip(CircleShape).background(TagTone.NewCircle), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Add, contentDescription = null, tint = TagTone.NewText, modifier = Modifier.size(18.dp))
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Text("New tag", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = TagTone.NewText)
+                        }
+                        AnimatedVisibility(
+                            editing == "",
+                            enter = expandVertically(spring(Spring.DampingRatioNoBouncy)) + fadeIn(tween(180)),
+                            exit = shrinkVertically(tween(160)) + fadeOut(tween(120)),
+                        ) {
+                            TagEditor(
+                                initialName = "", initialColor = tags.size % TagColors.size, taken = tags.map { it.name.lowercase() },
+                                saveLabel = "Add tag",
+                                onSave = { name, color ->
+                                    added = true
+                                    scope.launch {
+                                        dao.putTag(TagRow(Ids.new(), name, color, archived = false, sortOrder = (tags.maxOfOrNull { it.sortOrder } ?: 0) + 1, createdAtUtc = System.currentTimeMillis()))
+                                    }
+                                    editing = null
+                                },
+                                onArchive = null,
+                            )
+                        }
+                    }
+                }
+                // Today's planned focus slots (E3): picking one takes its subject, plant and lantern for this session.
+                if (slots.isNotEmpty() && onPickSlot != null) {
+                    item(key = "slots-head") { SectionHead("Today's slots") }
+                    items(slots, key = { "slot-${it.id}" }) { s ->
+                        SlotRowView(s, selected = s.id == pickedSlot) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onPickSlot(if (s.id == pickedSlot) null else s.id)
+                            onDismiss()
+                        }
+                    }
+                    item(key = "tags-head") { SectionHead("Your tags") }
+                }
                 items(tags, key = { it.id }) { t ->
                     Column {
                         TagRowView(t, selected = t.name == chosen, onPick = {
@@ -206,39 +260,48 @@ fun TagsSheet(visible: Boolean, chosen: String?, onChoose: (String?) -> Unit, on
                     }
                 }
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(TagTone.Hairline))
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp))
-                        .clickable { editing = if (editing == "") null else "" }.padding(horizontal = 14.dp).testTag("tag-new"),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.size(28.dp).clip(CircleShape).background(TagTone.NewCircle), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, tint = TagTone.NewText, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Text("New tag", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = TagTone.NewText)
-                }
-                AnimatedVisibility(
-                    editing == "",
-                    enter = expandVertically(spring(Spring.DampingRatioNoBouncy)) + fadeIn(tween(180)),
-                    exit = shrinkVertically(tween(160)) + fadeOut(tween(120)),
-                ) {
-                    TagEditor(
-                        initialName = "", initialColor = tags.size % TagColors.size, taken = tags.map { it.name.lowercase() },
-                        saveLabel = "Add tag",
-                        onSave = { name, color ->
-                            added = true
-                            scope.launch {
-                                dao.putTag(TagRow(Ids.new(), name, color, archived = false, sortOrder = (tags.maxOfOrNull { it.sortOrder } ?: 0) + 1, createdAtUtc = System.currentTimeMillis()))
-                            }
-                            editing = null
-                        },
-                        onArchive = null,
-                    )
-                }
-            }
         }
+    }
+}
+
+/** A planned focus slot for today, as the tag sheet lists it. */
+data class SlotChoice(val id: String, val name: String, val time: String, val plant: String, val tone: Color)
+
+@Composable
+private fun SectionHead(text: String) {
+    Text(text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TagTone.Pencil, modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 2.dp))
+}
+
+@Composable
+private fun SlotRowView(s: SlotChoice, selected: Boolean, onPick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(12.dp))
+            .background(if (selected) TagTone.Selected else Color.Transparent)
+            .clickable(onClick = onPick).padding(horizontal = 14.dp).testTag("slot-${s.id}"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // A tiny lantern in the slot's colour.
+        Box(Modifier.size(width = 12.dp, height = 16.dp).clip(RoundedCornerShape(6.dp)).background(s.tone))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(s.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = TagTone.Title)
+            Text("${s.time} · ${s.plant}", fontSize = 12.sp, color = TagTone.Pencil)
+        }
+        if (selected) Icon(Icons.Rounded.Check, contentDescription = "Chosen", tint = TagTone.Check, modifier = Modifier.size(20.dp))
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(widthDp = 360, heightDp = 40)
+@Composable
+private fun SectionHeadPreview() {
+    Box(Modifier.background(TagTone.Sheet)) { SectionHead("Today's slots") }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(widthDp = 360, heightDp = 70)
+@Composable
+private fun SlotRowViewPreview() {
+    Box(Modifier.background(TagTone.Sheet)) {
+        SlotRowView(SlotChoice("a", "Maths", "9:00 AM · 2 h", "Jade Bamboo", Color(0xFFF2B35E)), selected = true) {}
     }
 }
 

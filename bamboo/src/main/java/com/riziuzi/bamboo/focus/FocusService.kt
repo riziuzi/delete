@@ -27,6 +27,7 @@ class FocusService : Service() {
 
     private val scope = MainScope()
     private var checkIn: Job? = null
+    private var autoResume: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -49,7 +50,8 @@ class FocusService : Service() {
             ACTION_BOUNDARY -> {
                 val blockId = intent.getStringExtra(EXTRA_BLOCK)
                 val index = intent.getIntExtra(EXTRA_INDEX, -1)
-                if (blockId != null && index >= 0 && checkIn?.isActive != true) {
+                val paused = FocusEngine.pauseState(this).value?.blockId == blockId
+                if (blockId != null && index >= 0 && checkIn?.isActive != true && !paused) {
                     checkIn = scope.launch { runCheckIn(blockId, index) }
                 }
             }
@@ -63,6 +65,22 @@ class FocusService : Service() {
                         ?.let { Notifications.showResult(this@FocusService, it) }
                 }
                 finishService()
+            }
+            // Pause: the countdown and the next check-in wait; after the pause limit it carries on by itself.
+            ACTION_PAUSE -> scope.launch {
+                if (FocusEngine.pause(this@FocusService)) {
+                    refresh()
+                    autoResume?.cancel()
+                    autoResume = scope.launch {
+                        delay(FocusEngine.PAUSE_LIMIT_MS)
+                        if (FocusEngine.resume(this@FocusService)) refresh()
+                    }
+                }
+            }
+            ACTION_RESUME -> scope.launch {
+                autoResume?.cancel()
+                FocusEngine.resume(this@FocusService)
+                refresh()
             }
             ACTION_STOP -> scope.launch {
                 checkIn?.cancel()
@@ -95,7 +113,8 @@ class FocusService : Service() {
     private suspend fun refresh(listening: Boolean = false) {
         val dao = BambooDb.get(this).dao()
         val block = dao.runningBlockOf("FOCUS") ?: return
-        Notifications.update(this, Notifications.focus(this, block, dao.active(), listening))
+        val pause = FocusEngine.pauseState(this).value?.takeIf { it.blockId == block.clientEventId }
+        Notifications.update(this, Notifications.focus(this, block, dao.active(), listening, pause))
     }
 
     /**
@@ -151,6 +170,8 @@ class FocusService : Service() {
         const val ACTION_BOUNDARY = "com.riziuzi.bamboo.FOCUS_BOUNDARY"
         const val ACTION_STOP = "com.riziuzi.bamboo.FOCUS_STOP"
         const val ACTION_CANCEL = "com.riziuzi.bamboo.FOCUS_CANCEL"
+        const val ACTION_PAUSE = "com.riziuzi.bamboo.FOCUS_PAUSE"
+        const val ACTION_RESUME = "com.riziuzi.bamboo.FOCUS_RESUME"
         const val EXTRA_BLOCK = "block"
         const val EXTRA_INDEX = "index"
 
@@ -173,6 +194,14 @@ class FocusService : Service() {
 
         fun cancel(ctx: Context) {
             ContextCompat.startForegroundService(ctx, Intent(ctx, FocusService::class.java).setAction(ACTION_CANCEL))
+        }
+
+        fun pause(ctx: Context) {
+            ContextCompat.startForegroundService(ctx, Intent(ctx, FocusService::class.java).setAction(ACTION_PAUSE))
+        }
+
+        fun resume(ctx: Context) {
+            ContextCompat.startForegroundService(ctx, Intent(ctx, FocusService::class.java).setAction(ACTION_RESUME))
         }
     }
 }

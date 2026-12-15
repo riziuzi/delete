@@ -15,16 +15,48 @@ class RulesTest {
         assertEquals(2, Rules.sessionsFor(60))
         assertEquals(4, Rules.sessionsFor(120))
         assertEquals(8, Rules.sessionsFor(240))
-        // Lengths outside 30..240 are held to the limits.
+        // Short blocks are one session; a part-filled last half hour is a session of its own.
+        assertEquals(1, Rules.sessionsFor(5))
         assertEquals(1, Rules.sessionsFor(10))
+        assertEquals(2, Rules.sessionsFor(45))
         assertEquals(8, Rules.sessionsFor(600))
     }
 
-    @Test fun lengthsSnapToThirtyMinuteSteps() {
-        assertEquals(30, Rules.snapMinutes(20))
-        assertEquals(60, Rules.snapMinutes(50))
-        assertEquals(90, Rules.snapMinutes(95))
+    @Test fun lengthsSnapToTheTimersSteps() {
+        assertEquals(5, Rules.snapMinutes(1))
+        assertEquals(20, Rules.snapMinutes(20))
+        assertEquals(50, Rules.snapMinutes(52))
+        assertEquals(95, Rules.snapMinutes(95))
+        assertEquals(135, Rules.snapMinutes(131))
         assertEquals(240, Rules.snapMinutes(400))
+        assertEquals(5, Rules.FOCUS_STEPS.first())
+        assertEquals(240, Rules.FOCUS_STEPS.last())
+        // 5-minute steps to 2 hours, then quarter hours.
+        assertTrue(Rules.FOCUS_STEPS.zipWithNext().all { (a, b) -> b - a == if (a < 120) 5 else 15 })
+    }
+
+    @Test fun theLastSessionIsOnlyTheMinutesLeft() {
+        val half = 30 * 60_000L
+        assertEquals(half, Rules.sessionLengthMs(45, 0, half))
+        assertEquals(15 * 60_000L, Rules.sessionLengthMs(45, 1, half))
+        assertEquals(5 * 60_000L, Rules.sessionLengthMs(5, 0, half))
+        assertEquals(half, Rules.sessionLengthMs(60, 1, half))
+        assertEquals(45 * 60_000L, Rules.plannedMs(45, half))
+        assertEquals(240 * 60_000L, Rules.plannedMs(240, half))
+        // Debug builds shrink sessions: the last one shrinks in proportion.
+        assertEquals(5_000L, Rules.sessionLengthMs(15, 0, 10_000L))
+        // A stopwatch has whole sessions and no planned end.
+        assertEquals(half, Rules.sessionLengthMs(0, 3, half))
+        assertEquals(0L, Rules.plannedMs(0, half))
+    }
+
+    @Test fun thePlantGrowsOverTheBlockOrHalfAnHourOfStopwatch() {
+        val half = 30 * 60_000L
+        assertEquals(50f, Rules.growth(60, half, half), 0.01f)
+        assertEquals(100f, Rules.growth(60, 3 * half, half), 0.01f)
+        assertEquals(50f, Rules.growth(0, half / 2, half), 0.01f)
+        assertEquals(100f, Rules.growth(0, 5 * half, half), 0.01f)
+        assertEquals(30 * 60_000L + 15 * 60_000L, Rules.focusedUntil(45, 1, half))
     }
 
     @Test fun finalStatusFollowsSessionsDone() {
@@ -62,6 +94,10 @@ class RulesTest {
         assertEquals(10, Rules.coinsForSession(0.5)) // never below 1.0x
         assertEquals(14, Rules.coinsForSession(1.35))
         assertEquals(14, Rules.coinsForSession(3.0)) // never above 1.35x
+        // By the minute for a short session, never 0.
+        assertEquals(5, Rules.coinsForSession(minutes = 15))
+        assertEquals(2, Rules.coinsForSession(minutes = 5))
+        assertEquals(1, Rules.coinsForSession(minutes = 1))
     }
 
     @Test fun spokenSubjectsAreTidied() {

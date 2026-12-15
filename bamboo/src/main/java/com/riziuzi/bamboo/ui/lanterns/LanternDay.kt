@@ -25,6 +25,8 @@ data class LanternBlock(
     val start: Int,
     val end: Int,
     val kind: LanternKind,
+    /** The plant this block grows (a place in PlantSpecies.all). */
+    val plant: Int = 0,
 )
 
 /** The day's lanterns: which ones hang, which is lit, how far each has been lowered, and what has been released. */
@@ -105,15 +107,22 @@ object LanternDay {
                 item.nap -> LanternKind.NAP
                 else -> LanternKind.SLEEP
             }
-            val tone = if (focus) Tones[n++ % Tones.size] else Moon
+            val subject = item.subject?.trim()?.takeIf { focus && it.isNotEmpty() }
+            // The same subject always gets the same colour, so "Maths" in the morning and evening match.
+            val tone = when {
+                !focus -> Moon
+                subject != null -> { n++; Tones[Math.floorMod(subject.lowercase().hashCode(), Tones.size)] }
+                else -> Tones[n++ % Tones.size]
+            }
             LanternBlock(
                 id = item.id,
-                name = if (focus) "Focus" else if (item.nap) "Nap" else "Sleep",
-                mark = if (focus) "${n}" else "",
+                name = subject ?: if (focus) "Focus" else if (item.nap) "Nap" else "Sleep",
+                mark = if (subject != null) subject.take(1).uppercase() else if (focus) "${n}" else "",
                 tone = tone,
                 start = item.startMinute,
                 end = item.startMinute + item.minutes,
                 kind = kind,
+                plant = item.plant,
             )
         }
     }

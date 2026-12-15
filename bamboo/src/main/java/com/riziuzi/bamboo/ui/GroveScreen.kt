@@ -4,23 +4,16 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -28,20 +21,18 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -59,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -73,10 +65,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -87,12 +79,12 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.riziuzi.bamboo.core.BlockStatus
 import com.riziuzi.bamboo.core.BlockType
 import com.riziuzi.bamboo.core.Rules
-import com.riziuzi.bamboo.data.ActiveRow
 import com.riziuzi.bamboo.data.BambooDb
 import com.riziuzi.bamboo.data.BlockRow
 import com.riziuzi.bamboo.data.SessionRow
@@ -102,9 +94,30 @@ import com.riziuzi.bamboo.focus.FocusEngine
 import com.riziuzi.bamboo.focus.FocusService
 import com.riziuzi.bamboo.focus.FocusTiming
 import com.riziuzi.bamboo.focus.Notifications
+import com.riziuzi.bamboo.plan.DayPlan
 import com.riziuzi.bamboo.sleep.SleepEngine
 import com.riziuzi.bamboo.sleep.SleepService
 import com.riziuzi.bamboo.text.Subjects
+import com.riziuzi.bamboo.ui.home.Ambience
+import com.riziuzi.bamboo.ui.home.CoinChip
+import com.riziuzi.bamboo.ui.home.FocusClock
+import com.riziuzi.bamboo.ui.home.GiveUpDialog
+import com.riziuzi.bamboo.ui.home.GraceCancel
+import com.riziuzi.bamboo.ui.home.HomeSettings
+import com.riziuzi.bamboo.ui.home.HomeStage
+import com.riziuzi.bamboo.ui.home.PlantPicker
+import com.riziuzi.bamboo.ui.home.ResultView
+import com.riziuzi.bamboo.ui.home.SoundButton
+import com.riziuzi.bamboo.ui.home.StartPill
+import com.riziuzi.bamboo.ui.home.StopPause
+import com.riziuzi.bamboo.ui.home.TagLine
+import com.riziuzi.bamboo.ui.home.TimerDial
+import com.riziuzi.bamboo.ui.home.TitleField
+import com.riziuzi.bamboo.ui.lanterns.LanternArt.smooth
+import com.riziuzi.bamboo.ui.lanterns.LanternDay
+import com.riziuzi.bamboo.ui.lanterns.minuteOf
+import com.riziuzi.bamboo.ui.plants.PlantShop
+import com.riziuzi.bamboo.ui.plants.PlantSpecies
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -120,7 +133,10 @@ fun clock(ms: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
 }
 
-/** How the grove looks: idle (sunlit), night (sleep chosen), focus (forest-teal) or sleeping. */
+/** A count-up time ("04:13"), rounded down (a stopwatch never shows a second it hasn't reached). */
+private fun elapsed(ms: Long): String = clock((ms.coerceAtLeast(0) / 1000) * 1000 - 999)
+
+/** How the grove looks: idle (sunlit), night (sleep chosen), focus (dived into the land) or sleeping. */
 enum class Look { IDLE, NIGHT, FOCUS, SLEEP }
 
 /**
@@ -138,14 +154,11 @@ private val PendingSleepSaver = Saver<MutableState<SleepPlan?>, List<Int>>(
     restore = { l -> mutableStateOf<SleepPlan?>(SleepPlan(l[0] == 1, l[1], l[2])) },
 )
 
-/** Mint sheet and calm ink (handbook Ch 18.3 step 1, Ch 18.5 step 4). */
-private object SheetTone {
-    val Mint = Color(0xFFE8F4EE)
-    val Handle = Color(0xFFC9D8D0)
-    val Ink = Color(0xFF23302A)
-}
-
-/** The home screen: the floating grove, the length, and one Start button (Ch 1, Ch 17 and Ch 18.3). */
+/**
+ * The home (final home, creativity/final-home/REQUIREMENTS.md): the day as a lantern arc (or a Saturn ring) over
+ * the island with the chosen plant; a timer to slide and one Start button. Starting dives into the land, where only
+ * the plant (and a scheduled block's lantern) stays, with the timer, Stop and Pause.
+ */
 @Composable
 fun GroveScreen(
     onRunningChange: (Boolean) -> Unit,
@@ -156,7 +169,6 @@ fun GroveScreen(
     val dao = remember { BambooDb.get(ctx).dao() }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
-    val goTo = LocalGoTo.current
 
     // Local-first (Ch 18.5): what the phone's database said last is on screen in the first frame.
     val latestL = rememberLocal("latestBlock", eager = true) { dao.latestBlock() }
@@ -171,18 +183,26 @@ fun GroveScreen(
     val sessions = rememberLocal("sessions:$sessionsOf") {
         if (sessionsOf == null) flowOf(emptyList()) else dao.sessionsOfFlow(sessionsOf)
     }?.value ?: emptyList()
+    val shelf = remember { PlantShop.state(ctx) }.collectAsState().value ?: PlantShop.now(ctx)
+    val settings = remember { HomeSettings.state(ctx) }.collectAsState().value ?: HomeSettings.now(ctx)
+    val pause = remember { FocusEngine.pauseState(ctx) }.collectAsState().value
 
     val prefs = remember { uiPrefs(ctx) }
-    var minutes by rememberSaveable { mutableIntStateOf(Rules.snapMinutes(prefs.getInt("minutes", 60))) }
+    var minutes by rememberSaveable { mutableIntStateOf(prefs.getInt("minutes", 60).let { if (it <= 0) 0 else Rules.snapMinutes(it) }) }
+    var title by rememberSaveable { mutableStateOf(prefs.getString("title", "") ?: "") }
+    // A planned slot of today picked from the tag sheet for the next session started by hand (E3).
+    var slotId by rememberSaveable { mutableStateOf(prefs.getString("slot", null)) }
     var dismissed by remember { mutableStateOf(prefs.getString("dismissedResult", null)) }
     var cancelledAt by remember { mutableLongStateOf(prefs.getLong("cancelledAt", 0L)) }
     var showSheet by rememberSaveable { mutableStateOf(false) }
     var showSleepSheet by rememberSaveable { mutableStateOf(false) }
+    var showPlants by rememberSaveable { mutableStateOf(false) }
+    var plantNote by remember { mutableStateOf<String?>(null) }
+    var achievement by remember { mutableStateOf<String?>(null) }
     var mode by rememberSaveable { mutableStateOf(prefs.getString("mode", BlockType.FOCUS.name) ?: BlockType.FOCUS.name) }
     var plan by remember {
         mutableStateOf(SleepPlan(prefs.getBoolean("nap", false), prefs.getInt("wakeMinute", 6 * 60 + 30), prefs.getInt("napMinutes", 30)))
     }
-    // The calm end sheet (replaces Android's plain dialog, Ch 18.3).
     var endSheet by rememberSaveable { mutableStateOf(false) }
     var pendingStart by rememberSaveable { mutableStateOf<Int?>(null) }
     var pendingSleep by rememberSaveable(saver = PendingSleepSaver) { mutableStateOf<SleepPlan?>(null) }
@@ -213,11 +233,11 @@ fun GroveScreen(
     val night = look == Look.NIGHT || look == Look.SLEEP
     LaunchedEffect(running) {
         onRunningChange(running)
-        if (!running) endSheet = false // the block ended by itself while the sheet was open
+        if (!running) endSheet = false // the block ended by itself while the dialog was open
     }
     LaunchedEffect(night) { onNightChange(night) }
     // A sheet or the gate is over the grove: the side panel's edge swipe steps aside so it can't catch their taps.
-    val overlay = showTags || gate != null
+    val overlay = showTags || gate != null || showPlants
     LaunchedEffect(overlay) { onOverlayChange(overlay) }
 
     // The running block, kept for the moment its controls fade out after it ends.
@@ -234,10 +254,15 @@ fun GroveScreen(
         if (FocusEngine.recover(ctx) != null) FocusService.start(ctx)
         if (SleepEngine.recover(ctx) != null) SleepService.start(ctx)
         // Day 1 gets the starter plan (Ch 1); the next planned block's alarms are set again.
-        com.riziuzi.bamboo.plan.DayPlan.seedIfNew(ctx)
-        com.riziuzi.bamboo.plan.DayPlan.reschedule(ctx)
+        DayPlan.seedIfNew(ctx)
+        DayPlan.reschedule(ctx)
         Subjects.seedIfNew(ctx)
     }
+
+    // ----- the day -----
+    val lanterns = remember(planItems) { LanternDay.fromPlan(planItems) }
+    val focusSlots = remember(planItems) { planItems.filter { it.blockType == BlockType.FOCUS.name }.sortedBy { it.startMinute } }
+    val slot = slotId?.let { id -> focusSlots.firstOrNull { it.id == id } }
 
     fun beginSleep(p: SleepPlan) {
         plan = p
@@ -256,15 +281,25 @@ fun GroveScreen(
         }
     }
 
-    // Start focus (Ch 18.3): a firm haptic and a soft chime at the moment of the tap; the grove deepens to
-    // forest-teal while the controls change over.
+    // Start focus (Ch 18.3): a firm haptic and a soft chime at the tap; the view dives into the land (G1–G3).
+    // One block grows one plant: the picked slot's, or the one chosen in the plant sheet (C10).
     fun begin(m: Int, desk: Boolean = DeskCheck.wanted(ctx)) {
         minutes = m
         prefs.edit().putInt("minutes", m).apply()
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         UiSounds.start(ctx)
+        val s = slot
+        val plant = s?.plant ?: shelf.chosen
+        val name = title.trim().ifEmpty { s?.let { DayPlan.title(it) } ?: "" }.ifEmpty { null }
+        slotId = null
+        prefs.edit().remove("slot").apply()
         scope.launch {
-            val id = FocusEngine.start(ctx, m)
+            val id = FocusEngine.start(ctx, m, plant = plant, title = name)
+            if (s != null) {
+                prefs.edit().putString("slot:$id", s.id).apply()
+                DayPlan.takeByHand(ctx, s)
+            }
+            PlantShop.markUsed(ctx, plant)
             FocusService.start(ctx)
             // The desk camera has to start now, while Bamboo is on screen (Android's rule for the camera).
             if (desk) DeskCheck.start(ctx, id)
@@ -294,42 +329,52 @@ fun GroveScreen(
         pill = "Cancelled · nothing was counted"
     }
 
-    // One-second ticker for the running countdown; it rests while Bamboo is in the background (Ch 18.3 step 49).
+    // The clock: every second while a block runs, every 15 s for the arc's bulb otherwise; it rests in the
+    // background (Ch 18.3 step 49).
     val visible = rememberStarted()
     val tick by produceState(System.currentTimeMillis(), running, visible) {
-        if (!running || !visible) return@produceState
+        if (!visible) return@produceState
         while (true) {
             value = System.currentTimeMillis()
             if (Motion.calm) break
-            delay(1000)
+            delay(if (running) 1000 else 15_000)
         }
     }
     // Tests stop the ticker (calm mode); then the time is read whenever the screen redraws.
     val now = if (Motion.calm) System.currentTimeMillis() else tick
 
-    // ----- look -----
-    val top by animateColorAsState(
-        when (look) { Look.NIGHT, Look.SLEEP -> Bamboo.NightTop; Look.FOCUS -> Bamboo.ActiveTop; Look.IDLE -> Bamboo.IdleTop }, tween(420), label = "top",
-    )
-    val bottom by animateColorAsState(
-        when (look) { Look.NIGHT, Look.SLEEP -> Bamboo.NightBottom; Look.FOCUS -> Bamboo.ActiveBottom; Look.IDLE -> Bamboo.IdleBottom }, tween(420), label = "bottom",
-    )
-    val beamAlpha by animateFloatAsState(if (night) 0f else if (running) 0.7f else 0.35f, tween(420), label = "beams")
-    val moonAlpha by animateFloatAsState(if (night) 1f else 0f, tween(420), label = "moon")
-    val bubbleAlpha by animateFloatAsState(if (running) 0f else 1f, tween(360), label = "bubble")
-    // The sprout's ground light blooms a little as focus begins, then settles (Ch 18.3 step 34).
-    val spot by animateFloatAsState(
-        if (running) 0.55f else 0f,
-        if (running) keyframes { durationMillis = 720; 0.61f at 360 } else tween(340),
-        label = "spot",
-    )
-    val growScale by animateFloatAsState(if (running) 1.18f else 1f, Motion.noBounce(), label = "grow")
-    val breath by breathe(0.75f, 1.15f, 8000, "beam-breath")
-    val float by breathe(-4f, 4f, 3600, "float")
-    val sway by breathe(-1.2f, 1.2f, 5200, "sway")
+    // ----- the result of a block that just ended -----
+    val ended = latest?.takeIf {
+        loaded && it.status != BlockStatus.IN_PROGRESS.name && it.clientEventId != dismissed &&
+            (it.endedAtUtc ?: 0L) > maxOf(System.currentTimeMillis() - 12 * 3_600_000L, cancelledAt)
+    }
+    val focusResult = ended?.takeIf { it.blockType == BlockType.FOCUS.name }
+    fun dismissResult(e: BlockRow) {
+        dismissed = e.clientEventId
+        prefs.edit().putString("dismissedResult", e.clientEventId).apply()
+        achievement = null
+    }
+    // The first finished study session earns the Fiddlehead Fern (C5).
+    LaunchedEffect(focusResult?.clientEventId) {
+        if (focusResult != null && PlantShop.checkFirstSession(ctx)) achievement = "New plant · ${PlantSpecies.of(PlantSpecies.FIDDLEHEAD_FERN).name}"
+    }
+
+    // ----- the dive (G1–G5): 1.1 s in, 0.9 s back out; a reopened app starts where it was -----
+    val diveTarget = if (look == Look.FOCUS || focusResult != null) 1f else 0f
+    val dive = remember { Animatable(diveTarget) }
+    LaunchedEffect(diveTarget) {
+        if (dive.value != diveTarget) dive.animateTo(diveTarget, tween(if (diveTarget > 0.5f) 1100 else 900, easing = LinearEasing))
+    }
+    val nightLook by animateFloatAsState(if (night) 1f else 0f, tween(420), label = "night")
 
     val shownBlock = runningBlock ?: lastRunning
-    val shownSessions = if (running) shownBlock?.completedSessions ?: 0 else sessionsToday(latest, sessions)
+    // The block the land shows: the running one, or the one whose result is up, or (fading out) the last one.
+    val landBlock = (if (look == Look.FOCUS) shownBlock else focusResult ?: lastRunning)?.takeIf { it.blockType == BlockType.FOCUS.name }
+    val linkedSlot = remember(landBlock?.clientEventId, landBlock?.queueId) {
+        landBlock?.let { b -> b.queueId?.substringBefore("@") ?: prefs.getString("slot:${b.clientEventId}", null) }
+    }
+    val focusLantern = linkedSlot?.let { id -> lanterns.firstOrNull { it.id == id } }
+    val a = active ?: lastActive
     val part = when {
         !loaded -> Part.WAIT
         look == Look.SLEEP -> Part.SLEEP
@@ -337,104 +382,197 @@ fun GroveScreen(
         else -> Part.IDLE
     }
 
-    Box(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(top, bottom))).testTag("grove"),
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            with(GroveArt) {
-                beams(0.10f * beamAlpha * breath)
-                moon(Offset(size.width * 0.8f, size.height * 0.2f), size.width * 0.045f, moonAlpha)
-            }
-        }
+    // The plant on the stage.
+    val showLand = dive.value > 0.001f && landBlock != null && (look == Look.FOCUS || focusResult != null || dive.targetValue < 0.5f)
+    val species = PlantSpecies.of(
+        when {
+            showLand && (look == Look.FOCUS || focusResult != null) -> landBlock!!.plant
+            else -> slot?.plant ?: shelf.chosen
+        },
+    )
+    val completed = focusResult?.status == BlockStatus.COMPLETED.name
+    val progress = when {
+        look == Look.FOCUS && landBlock != null -> FocusEngine.growth(landBlock, a, pause, now)
+        focusResult != null -> if (completed) 100f else Rules.growth(
+            focusResult.plannedMinutes, (focusResult.endedAtUtc ?: focusResult.startedAtUtc) - focusResult.startedAtUtc, focusResult.sessionMs,
+        )
+        else -> 100f
+    }
 
-        BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            // The island stays where it is while the controls under it change; it glides lower (towards the
-            // middle of the screen) while a block runs (Ch 18.3 step 13). The gaps never squeeze the controls.
-            val islandSize = maxWidth * 0.62f
-            val room = maxHeight - 56.dp - islandSize - 28.dp
-            val idleGap = (maxHeight * 0.07f).coerceAtMost((room - 500.dp).coerceAtLeast(0.dp))
-            val runGap = (maxHeight * 0.19f).coerceAtMost((room - 270.dp).coerceAtLeast(0.dp))
-            val gap by animateDpAsState(if (running) runGap else idleGap, tween(420, easing = FastOutSlowInEasing), label = "gap")
+    // The focus sound (F5): only while a focus block runs and is not paused.
+    val paused = pause != null && pause.blockId == landBlock?.clientEventId
+    LaunchedEffect(look == Look.FOCUS && !paused && settings.soundOn, settings.sound) {
+        if (look == Look.FOCUS && !paused && settings.soundOn) Ambience.play(ctx, settings.sound) else Ambience.stop()
+    }
 
-            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                TopRow(coins = coinsL?.value, faded = running)
-                Spacer(Modifier.height(gap))
+    val chrome = 1f - smooth(0f, 0.25f, dive.value)
+    val forest = smooth(0.55f, 1f, dive.value)
+    val tagName = slot?.let { DayPlan.title(it) } ?: if (tags != null) chosenRow?.name else chosenTag
+    val tagTone = slot?.let { s -> lanterns.firstOrNull { it.id == s.id }?.tone } ?: chosenRow?.let { tagColor(it.color) }
 
-                Box(Modifier.size(islandSize).offset(y = float.dp), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.fillMaxSize().testTag("island")) {
-                        val c = Offset(size.width / 2, size.height / 2)
-                        val r = size.minDimension / 2
-                        with(GroveArt) {
-                            spotlight(Offset(c.x, c.y + r * 0.36f), r * 1.1f, spot)
-                            bubble(c, r, bubbleAlpha)
-                            val base = island(c, r * 0.82f * growScale)
-                            grove(base, r * 0.82f * growScale, shownSessions.coerceAtLeast(1), sway)
-                        }
-                    }
-                }
+    Box(Modifier.fillMaxSize().testTag("grove")) {
+        HomeStage(
+            minute = minuteOf(now),
+            blocks = lanterns,
+            ring = settings.dayView == HomeSettings.DayView.RING,
+            dive = dive.value,
+            nightLook = nightLook,
+            species = species,
+            progress = progress,
+            withered = focusResult != null && !completed,
+            focus = focusLantern?.takeIf { showLand },
+            focusLit = (landBlock?.completedSessions ?: 0).toFloat(),
+            onPlantTap = if (part == Part.IDLE && mode == BlockType.FOCUS.name) ({ showPlants = true }) else null,
+        )
 
-                Spacer(Modifier.height(28.dp))
-
-                // The controls change over softly: the old ones fade, the new ones rise a little into place.
-                AnimatedContent(
-                    targetState = part,
-                    transitionSpec = {
-                        (fadeIn(tween(260, delayMillis = 100)) + slideInVertically(tween(320, delayMillis = 60, easing = FastOutSlowInEasing)) { it / 12 })
-                            .togetherWith(fadeOut(tween(160)))
+        // ----- idle: top bar and the timer (they fade first when a block starts, G1) -----
+        if (chrome > 0.01f && part != Part.SLEEP && part != Part.WAIT) {
+            val interactive = part == Part.IDLE
+            Box(Modifier.fillMaxSize().alpha(chrome)) {
+                IdleTopBar(
+                    tagName = tagName, tagColor = tagTone, onTags = if (interactive) ({ showTags = true }) else null,
+                    title = title, onTitle = { title = it; prefs.edit().putString("title", it).apply() },
+                    coins = coinsL?.value, showTag = mode == BlockType.FOCUS.name,
+                    menu = { MenuButton(tint = Color.White, enabled = interactive) },
+                    badge = { TestBadge(Modifier.padding(top = 14.dp, end = 8.dp)) },
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+                IdleBottom(
+                    mode = mode,
+                    onMode = {
+                        mode = it
+                        prefs.edit().putString("mode", it).apply()
                     },
-                    label = "controls",
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                ) { p ->
-                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        when (p) {
-                            Part.WAIT -> SlowNote(true)
-                            Part.SLEEP -> {
-                                val b = shownBlock
-                                if (b != null) SleepRunning(b, now, onEnd = { endSheet = true }) else Spacer(Modifier.weight(1f))
-                            }
-                            Part.FOCUS -> {
-                                val b = shownBlock
-                                if (b != null) {
-                                    FocusRunning(
-                                        b, active ?: lastActive, sessions.filter { it.blockId == b.clientEventId }, now,
-                                        graceLeft = if (b.queueId == null) FocusEngine.graceLeftSeconds(b.startedAtUtc, now, FocusTiming.graceMs(ctx)) else 0,
-                                        onCancel = { cancelInGrace() },
-                                        onEnd = { endSheet = true },
-                                    )
-                                } else {
-                                    Spacer(Modifier.weight(1f))
-                                }
-                            }
-                            Part.IDLE -> IdleControls(
-                                mode = mode,
-                                onMode = {
-                                    mode = it
-                                    prefs.edit().putString("mode", it).apply()
-                                },
-                                plan = plan,
-                                minutes = minutes,
-                                tagName = if (tags != null) chosenRow?.name else chosenTag,
-                                tagColor = chosenRow?.let { tagColor(it.color) },
-                                planItems = planItems,
-                                onLength = { showSheet = true },
-                                onSleepPlan = { showSleepSheet = true },
-                                onTags = { showTags = true },
-                                onStartFocus = { requestStart(minutes) },
-                                onStartSleep = { requestSleep(plan) },
-                                onNext = { goTo(Tab.SCHEDULE) },
-                            )
-                        }
-                    }
-                }
+                    plan = plan,
+                    now = now,
+                    minutes = minutes,
+                    onMinutes = {
+                        minutes = it
+                        prefs.edit().putInt("minutes", it).apply()
+                    },
+                    onTimerTap = { showSheet = true },
+                    onSleepPlan = { showSleepSheet = true },
+                    onStartFocus = { if (interactive) requestStart(minutes) },
+                    onStartSleep = { if (interactive) requestSleep(plan) },
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp),
+                )
             }
         }
+        if (part == Part.WAIT) SlowNote(true, Modifier.align(Alignment.Center))
 
-        CalmPill(pill, onGone = { pill = null }, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 60.dp))
+        // ----- focus: the land, the timer, Stop and Pause (F1–F12) -----
+        val hud = landBlock?.takeIf { focusResult == null }
+        if (forest > 0.01f && hud != null) {
+            val stopwatch = hud.plannedMinutes <= 0
+            val listening = a?.awaitingVoiceReply == true && look == Look.FOCUS
+            val sessionEnd = a?.sessionEndsAtUtc ?: (hud.startedAtUtc + hud.sessionMs)
+            val shown = FocusEngine.shownMs(hud, a, pause, now)
+            FocusHud(
+                alpha = forest,
+                tagName = Subjects.chosen(ctx) ?: chosenTag,
+                tagColor = chosenRow?.let { tagColor(it.color) },
+                title = hud.title,
+                sub = when {
+                    stopwatch -> "Stopwatch"
+                    hud.targetSessions > 1 -> "Session ${(a?.sessionIndex ?: hud.completedSessions) + 1} of ${hud.targetSessions}"
+                    else -> null
+                },
+                time = if (stopwatch) elapsed(shown) else clock(shown),
+                line = when {
+                    paused -> "Paused · carries on by itself in ${clock(FocusEngine.PAUSE_LIMIT_MS - (now - (pause?.pausedAtUtc ?: now)))}"
+                    !stopwatch && hud.targetSessions <= 1 -> "One voice check at the end"
+                    else -> "Voice check in ${clock(sessionEnd - now)}"
+                },
+                listening = listening,
+                onListen = { a?.let { CheckIns.reopen(ctx, it.blockId, it.sessionIndex) } },
+                deskLine = DeskCheck.line(ctx, hud.clientEventId),
+                graceLeft = if (hud.queueId == null && look == Look.FOCUS) FocusEngine.graceLeftSeconds(hud.startedAtUtc, now, FocusTiming.graceMs(ctx)) else 0,
+                paused = paused,
+                soundOn = settings.soundOn,
+                onCancel = { cancelInGrace() },
+                onStop = { endSheet = true },
+                onPause = {
+                    if (listening) pill = "Answer the check-in first" else {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        FocusService.pause(ctx)
+                    }
+                },
+                onResume = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    FocusService.resume(ctx)
+                },
+                onSound = {
+                    val on = !settings.soundOn
+                    HomeSettings.setSoundOn(ctx, on)
+                    pill = if (on) "Playing: ${settings.sound.label} · long-press to change" else "Sound off"
+                },
+                onSoundChange = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    pill = "Playing: ${HomeSettings.nextSound(ctx).label}"
+                },
+            )
+        }
 
-        EndSheet(
+        // ----- sleep running: the night grove with its own controls -----
+        if (part == Part.SLEEP) {
+            val b = shownBlock
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.40f).navigationBarsPadding(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (b != null) SleepRunning(b, now, onEnd = { endSheet = true }) else Spacer(Modifier.weight(1f))
+            }
+            Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 10.dp)) { CoinChip(coinsL?.value) }
+        }
+
+        // ----- the result over the land (F10, F11) -----
+        if (focusResult != null) {
+            val focusedMs = (focusResult.endedAtUtc ?: focusResult.startedAtUtc) - focusResult.startedAtUtc
+            ResultView(
+                grown = completed,
+                plantName = PlantSpecies.of(focusResult.plant).name,
+                focused = lengthLabel((focusedMs / 60_000L).toInt().coerceAtLeast(0)).let { if (focusedMs < 60_000L) "${focusedMs / 1000} s" else it },
+                coins = sessions.filter { it.blockId == focusResult.clientEventId }.sumOf { it.coinsAwarded },
+                achievement = achievement,
+                onDone = { dismissResult(focusResult) },
+                modifier = Modifier.alpha(forest),
+            )
+            BackHandler { dismissResult(focusResult) }
+        }
+        val sleepResult = ended?.takeIf { it.blockType != BlockType.FOCUS.name }
+        AnimatedVisibility(sleepResult != null, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
+            val e = sleepResult ?: return@AnimatedVisibility
+            SleepResultCard(e) { dismissResult(e) }
+        }
+        if (sleepResult != null) BackHandler { dismissResult(sleepResult) }
+
+        CalmPill(pill, onGone = { pill = null }, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp))
+
+        // Stop asks first (F9). Sleep gets the same small question.
+        val endBlock = shownBlock
+        val sleeping = look == Look.SLEEP
+        val done = endBlock?.completedSessions ?: 0
+        val watch = endBlock?.plannedMinutes?.let { it <= 0 } == true
+        GiveUpDialog(
             visible = endSheet && running,
-            sleeping = look == Look.SLEEP,
-            block = shownBlock,
+            title = when {
+                sleeping -> "End sleep now?"
+                watch && done >= 1 -> "End the stopwatch?"
+                else -> "Give up this session?"
+            },
+            body = when {
+                sleeping -> "The wake-up alarm is turned off and this sleep ends without the push-ups."
+                watch && done >= 1 -> "Your plant is grown. Your $done finished check-in${if (done == 1) "" else "s"} count."
+                watch -> "A stopwatch plant needs ${Rules.STOPWATCH_GROW_MINUTES} minutes to grow. There will be 1 withered plant in your grove."
+                done == 0 -> "There will be 1 withered plant in your grove."
+                else -> "There will be 1 withered plant in your grove. Your $done finished check-in${if (done == 1) "" else "s"} still count."
+            },
+            keep = if (sleeping) "Keep sleeping" else "No",
+            end = when {
+                sleeping -> "End sleep"
+                watch && done >= 1 -> "End"
+                else -> "Give up"
+            },
             onKeep = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 endSheet = false
@@ -442,29 +580,18 @@ fun GroveScreen(
             onEnd = {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 endSheet = false
-                if (look == Look.SLEEP) SleepService.stop(ctx) else FocusService.stop(ctx)
+                if (sleeping) SleepService.stop(ctx) else FocusService.stop(ctx)
             },
         )
-
-        val ended = latest?.takeIf {
-            loaded && it.status != BlockStatus.IN_PROGRESS.name && it.clientEventId != dismissed &&
-                (it.endedAtUtc ?: 0L) > maxOf(System.currentTimeMillis() - 12 * 3_600_000L, cancelledAt)
-        }
-        fun dismissResult(e: BlockRow) {
-            dismissed = e.clientEventId
-            prefs.edit().putString("dismissedResult", e.clientEventId).apply()
-        }
-        AnimatedVisibility(ended != null, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
-            val e = ended ?: return@AnimatedVisibility
-            ResultCard(e, sessions.filter { it.blockId == e.clientEventId }) { dismissResult(e) }
-        }
-        // Back on the result = Done (one layer at a time, Ch 18.5 step 11).
-        if (ended != null) BackHandler { dismissResult(ended) }
     }
 
     if (showSheet) {
         TimerSheet(
-            minutes, onDismiss = { showSheet = false }, onStart = { requestStart(it) },
+            minutes, onDismiss = { showSheet = false },
+            onStart = {
+                minutes = it
+                requestStart(it)
+            },
             desk = deskWanted,
             onDesk = {
                 deskWanted = it
@@ -481,8 +608,54 @@ fun GroveScreen(
         onChoose = { name ->
             Subjects.choose(ctx, name)
             chosenTag = name
+            slotId = null
+            prefs.edit().remove("slot").apply()
         },
         onDismiss = { showTags = false },
+        slots = focusSlots.map { s ->
+            SlotChoice(
+                id = s.id, name = DayPlan.title(s), time = "${DayPlan.label(s.startMinute)} · ${lengthLabel(s.minutes)}",
+                plant = PlantSpecies.of(s.plant).name, tone = lanterns.firstOrNull { it.id == s.id }?.tone ?: Bamboo.Emerald,
+            )
+        },
+        pickedSlot = slotId,
+        onPickSlot = { id ->
+            slotId = id
+            prefs.edit().putString("slot", id).apply()
+            val s = focusSlots.firstOrNull { it.id == id } ?: return@TagsSheet
+            s.subject?.let {
+                Subjects.choose(ctx, it)
+                chosenTag = it
+            }
+            minutes = Rules.snapMinutes(s.minutes)
+        },
+    )
+    PlantPicker(
+        visible = showPlants,
+        shelf = shelf,
+        coins = coinsL?.value ?: 0,
+        onChoose = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            PlantShop.choose(ctx, it)
+            slotId = null
+            prefs.edit().remove("slot").apply()
+            showPlants = false
+        },
+        onSort = { PlantShop.setSort(ctx, it) },
+        onBuy = { i ->
+            scope.launch {
+                plantNote = when (val r = PlantShop.buy(ctx, i)) {
+                    PlantShop.Bought.Done -> "${PlantSpecies.of(i).name} is yours"
+                    is PlantShop.Bought.Short -> "You need ${r.missing} more coins"
+                    PlantShop.Bought.NotForSale -> null
+                }
+            }
+        },
+        onDismiss = {
+            showPlants = false
+            plantNote = null
+        },
+        note = plantNote,
     )
     AnimatedVisibility(
         gate != null,
@@ -512,231 +685,134 @@ fun GroveScreen(
             },
         )
     }
-    // The end sheet is the top layer while it is open: Back closes it and the block keeps going.
+    // The dialog is the top layer while it is open: Back closes it and the block keeps going.
     if (endSheet && running) BackHandler { endSheet = false }
 }
 
-/** Sessions done today across blocks, for the idle grove (the island shows today's growth). */
-private fun sessionsToday(latest: BlockRow?, sessions: List<SessionRow>): Int {
-    if (latest == null) return 1
-    return if (latest.habitDay == java.time.LocalDate.now().toString()) latest.completedSessions else 1
-}
-
+/** The idle top bar (D1, D2): the menu, the tag and the session title at the top left, the coins at the right. */
 @Composable
-private fun TopRow(coins: Int?, faded: Boolean) {
-    val alpha by animateFloatAsState(if (faded) 0.55f else 1f, tween(200), label = "chrome")
-    Row(
-        Modifier.fillMaxWidth().height(56.dp).padding(start = 4.dp, end = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // The side-panel button (handbook Ch 18.7). It steps aside while a block runs, so focus stays calm.
-        AnimatedVisibility(!faded, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
-            MenuButton(tint = Color.White)
+internal fun IdleTopBar(
+    tagName: String?,
+    tagColor: Color?,
+    onTags: (() -> Unit)?,
+    title: String,
+    onTitle: (String) -> Unit,
+    coins: Int?,
+    showTag: Boolean,
+    menu: @Composable () -> Unit,
+    badge: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 14.dp, top = 4.dp), verticalAlignment = Alignment.Top) {
+        menu()
+        Column(Modifier.weight(1f).padding(top = 6.dp)) {
+            if (showTag) {
+                TagLine(tagName, tagColor, onTags ?: {})
+                TitleField(title, onTitle)
+            }
         }
-        TestBadge(Modifier.padding(start = 4.dp))
-        Spacer(Modifier.weight(1f))
-        Row(
-            Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f * alpha))
-                .padding(horizontal = 12.dp, vertical = 6.dp).testTag("coins"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(14.dp).clip(CircleShape).background(Bamboo.Gold))
-            Spacer(Modifier.width(6.dp))
-            Text(coins?.toString() ?: "", style = TabularDigits.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), color = Color.White.copy(alpha = alpha))
-        }
+        badge()
+        CoinChip(coins, Modifier.padding(top = 10.dp))
     }
 }
 
-/** The idle grove's controls: Focus or Sleep, the length or wake-up time, the tag, and one Start button. */
+/** The idle controls at the bottom (D5–D10): the timer (or the wake-up time), Start, and a small Focus · Sleep switch. */
 @Composable
-private fun ColumnScope.IdleControls(
+internal fun IdleBottom(
     mode: String,
     onMode: (String) -> Unit,
     plan: SleepPlan,
+    now: Long,
     minutes: Int,
-    tagName: String?,
-    tagColor: Color?,
-    planItems: List<com.riziuzi.bamboo.data.PlanItem>,
-    onLength: () -> Unit,
+    onMinutes: (Int) -> Unit,
+    onTimerTap: () -> Unit,
     onSleepPlan: () -> Unit,
-    onTags: () -> Unit,
     onStartFocus: () -> Unit,
     onStartSleep: () -> Unit,
-    onNext: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Segmented(listOf("Focus", "Sleep"), if (mode == BlockType.SLEEP_WAKE.name) 1 else 0, light = false) {
-        onMode(if (it == 1) BlockType.SLEEP_WAKE.name else BlockType.FOCUS.name)
-    }
-    Spacer(Modifier.height(18.dp))
-    if (mode == BlockType.SLEEP_WAKE.name) {
-        val wakeAt = plan.wakeAt(System.currentTimeMillis())
-        Text(clockTime(wakeAt), style = MaterialTheme.typography.displayLarge, color = Color.White, modifier = Modifier.testTag("wake-time"))
-        Text(
-            if (plan.nap) "${lengthLabel(plan.napMinutes)} nap · wake with ${Rules.WAKE_PUSHUPS} push-ups"
-            else "${untilLabel(System.currentTimeMillis(), wakeAt)} of sleep · wake with ${Rules.WAKE_PUSHUPS} push-ups",
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color.White.copy(alpha = 0.75f),
-        )
-        Spacer(Modifier.height(20.dp))
-        Pill(
-            text = if (plan.nap) "Nap · ${lengthLabel(plan.napMinutes)}" else "Night · wake ${clockTime(wakeAt)}",
-            modifier = Modifier.testTag("sleep-pill"),
-            onClick = onSleepPlan,
-        )
-        Spacer(Modifier.height(26.dp))
-        BigButton(if (plan.nap) "Start nap" else "Start sleep", Bamboo.NightBottom, Modifier.testTag("start-sleep"), onStartSleep)
-    } else {
-        Text(clock(minutes * 60_000L), style = MaterialTheme.typography.displayLarge, color = Color.White, modifier = Modifier.testTag("planned-length"))
-        Text(sessionsLabel(minutes), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f))
-        Spacer(Modifier.height(20.dp))
-        Pill(text = lengthLabel(minutes), modifier = Modifier.testTag("length-pill"), onClick = onLength)
-        Spacer(Modifier.height(4.dp))
-        TagPill(tagName, tagColor, onTags)
-        Spacer(Modifier.height(10.dp))
-        BigButton("Start focus", Bamboo.IdleBottom, Modifier.testTag("start"), onStartFocus)
-    }
-    NextBlockLine(planItems, onNext)
-    Spacer(Modifier.weight(1f))
-    FactCard(Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
-}
-
-/** A focus block while it runs: time to the voice check, the sessions, and Cancel (first seconds) or End block. */
-@Composable
-private fun ColumnScope.FocusRunning(
-    b: BlockRow,
-    a: ActiveRow?,
-    sessions: List<SessionRow>,
-    now: Long,
-    graceLeft: Int,
-    onCancel: () -> Unit,
-    onEnd: () -> Unit,
-) {
-    val ctx = LocalContext.current
-    val listening = a?.awaitingVoiceReply == true
-    if (listening) {
-        ListeningNote { a?.let { CheckIns.reopen(ctx, it.blockId, it.sessionIndex) } }
-    } else {
-        Text(
-            clock((a?.sessionEndsAtUtc ?: (b.startedAtUtc + b.sessionMs)) - now),
-            style = TabularDigits.copy(fontSize = 38.sp, fontWeight = FontWeight.Light),
-            color = Color.White,
-            modifier = Modifier.testTag("countdown"),
-        )
-        Text("until the voice check", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.72f))
-    }
-    Spacer(Modifier.height(18.dp))
-    SessionDots(done = b.completedSessions, total = b.targetSessions, current = a?.sessionIndex ?: b.completedSessions)
-    Spacer(Modifier.height(10.dp))
-    Text(
-        "Session ${(a?.sessionIndex ?: b.completedSessions) + 1} of ${b.targetSessions}",
-        style = MaterialTheme.typography.labelLarge,
-        color = Color.White.copy(alpha = 0.85f),
-        modifier = Modifier.testTag("session-label"),
-    )
-    // The desk camera line (Utho's): last check, photo deleted, next around.
-    DeskCheck.line(ctx, b.clientEventId)?.let {
-        Spacer(Modifier.height(6.dp))
-        Text(
-            it, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.72f),
-            textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp).testTag("desk-line"),
-        )
-    }
-    SubjectsRow(sessions)
-    Spacer(Modifier.weight(1f))
-    Crossfade(graceLeft > 0, animationSpec = tween(200), label = "grace") { inGrace ->
-        if (inGrace) {
-            GraceCancel(graceLeft, onCancel)
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (mode == BlockType.SLEEP_WAKE.name) {
+            val wakeAt = plan.wakeAt(now)
+            Text(clockTime(wakeAt), style = TabularDigits.copy(fontSize = 52.sp, fontWeight = FontWeight.Light), color = Color.White, modifier = Modifier.testTag("wake-time"))
+            Text(
+                if (plan.nap) "${lengthLabel(plan.napMinutes)} nap · wake with ${Rules.WAKE_PUSHUPS} push-ups"
+                else "${untilLabel(now, wakeAt)} of sleep · wake with ${Rules.WAKE_PUSHUPS} push-ups",
+                fontSize = 13.sp, color = Color.White.copy(alpha = 0.75f),
+            )
+            Spacer(Modifier.height(12.dp))
+            Pill(
+                text = if (plan.nap) "Nap · ${lengthLabel(plan.napMinutes)}" else "Night · wake ${clockTime(wakeAt)}",
+                modifier = Modifier.testTag("sleep-pill"),
+                onClick = onSleepPlan,
+            )
+            Spacer(Modifier.height(14.dp))
+            StartPill(if (plan.nap) "Start nap" else "Start sleep", Bamboo.NightBottom, Modifier.testTag("start-sleep"), onStartSleep)
         } else {
-            TextButton(onClick = onEnd, modifier = Modifier.height(48.dp).testTag("end-block")) {
-                Text("End block", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelLarge)
+            TimerDial(minutes, onMinutes, onTimerTap, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+            StartPill("Start focus", Bamboo.IdleBottom, Modifier.testTag("start"), onStartFocus)
+        }
+        Spacer(Modifier.height(16.dp))
+        Box(Modifier.alpha(0.9f)) {
+            Segmented(listOf("Focus", "Sleep"), if (mode == BlockType.SLEEP_WAKE.name) 1 else 0, light = false) {
+                onMode(if (it == 1) BlockType.SLEEP_WAKE.name else BlockType.FOCUS.name)
             }
         }
     }
-    Spacer(Modifier.height(24.dp))
 }
 
-/**
- * "Cancel (9)" under a block that just started (Ch 18.3 steps 6, 18, 20, 39): soft white, not alarming red; digits
- * of equal width so the count never jitters; a faint highlight while pressed; only a full tap inside counts.
- */
+/** The focus screen's few things (F1–F8): tag and title, the sound, the time, then Cancel or Stop and Pause. */
 @Composable
-private fun GraceCancel(left: Int, onCancel: () -> Unit) {
-    val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    Box(
-        Modifier.height(48.dp).clip(RoundedCornerShape(50))
-            .background(Color.White.copy(alpha = if (pressed) 0.08f else 0f))
-            .clickable(interactionSource = src, indication = null, onClick = onCancel)
-            .padding(horizontal = 22.dp).testTag("cancel-grace"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            "Cancel ($left)",
-            style = TabularDigits.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
-            color = Color.White.copy(alpha = 0.78f),
-        )
-    }
-}
-
-/**
- * The calm end sheet (replaces Android's plain dialog, Ch 18.3): it rises from the bottom over a soft 34% shade.
- * Keep going is the big button; ending is the quieter choice under it. Back or a tap on the shade keeps going.
- */
-@Composable
-private fun BoxScope.EndSheet(visible: Boolean, sleeping: Boolean, block: BlockRow?, onKeep: () -> Unit, onEnd: () -> Unit) {
-    AnimatedVisibility(visible, enter = fadeIn(tween(220)), exit = fadeOut(tween(220))) {
-        Box(
-            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.34f))
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onKeep)
-                .testTag("end-scrim"),
-        )
-    }
-    AnimatedVisibility(
-        visible,
-        modifier = Modifier.align(Alignment.BottomCenter),
-        enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it },
-        exit = slideOutVertically(tween(220, easing = FastOutLinearInEasing)) { it },
-    ) {
-        val done = block?.completedSessions ?: 0
-        val total = block?.targetSessions ?: 0
+internal fun BoxScope.FocusHud(
+    alpha: Float,
+    tagName: String?,
+    tagColor: Color?,
+    title: String?,
+    sub: String?,
+    time: String,
+    line: String?,
+    listening: Boolean,
+    onListen: () -> Unit,
+    deskLine: String?,
+    graceLeft: Int,
+    paused: Boolean,
+    soundOn: Boolean,
+    onCancel: () -> Unit,
+    onStop: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onSound: () -> Unit,
+    onSoundChange: () -> Unit,
+) {
+    Box(Modifier.fillMaxSize().alpha(alpha)) {
+        Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(start = 14.dp, end = 16.dp, top = 10.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                TagLine(tagName ?: "Focus", tagColor, onClick = null)
+                if (!title.isNullOrBlank()) {
+                    Text(title, fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.padding(start = 6.dp).testTag("focus-title"))
+                }
+                if (sub != null) {
+                    Text(sub, fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(start = 6.dp, top = 1.dp).testTag("session-label"))
+                }
+            }
+            SoundButton(soundOn, onSound, onSoundChange)
+        }
         Column(
-            Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(SheetTone.Mint)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                .navigationBarsPadding().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp)
-                .testTag("end-sheet"),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(SheetTone.Handle))
-            Spacer(Modifier.height(18.dp))
-            Text(
-                if (sleeping) "End sleep now?" else "End this block?",
-                style = MaterialTheme.typography.titleLarge, color = SheetTone.Ink,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                when {
-                    sleeping -> "The wake-up alarm is turned off and this sleep ends without the push-ups."
-                    done == 0 -> "No session has finished yet, so nothing from this block will count."
-                    else -> "Your $done finished session${if (done == 1) "" else "s"} (of $total) count. The one you are in now won't."
-                },
-                style = MaterialTheme.typography.bodyMedium, color = Bamboo.InkSoft, textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(22.dp))
-            val src = remember { MutableInteractionSource() }
-            Box(
-                Modifier.fillMaxWidth().height(50.dp).pressScale(src)
-                    .shadow(4.dp, RoundedCornerShape(50), ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.10f))
-                    .clip(RoundedCornerShape(50)).background(if (sleeping) Bamboo.NightBottom else Bamboo.Emerald)
-                    .clickable(interactionSource = src, indication = LocalIndication.current, onClick = onKeep)
-                    .testTag("keep-going"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(if (sleeping) "Keep sleeping" else "Keep going", color = Color.White, style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp))
+            if (listening) ListeningNote(onListen) else FocusClock(time, line, Modifier.fillMaxWidth())
+            if (deskLine != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(deskLine, fontSize = 12.sp, color = Color.White.copy(alpha = 0.65f), textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 28.dp).testTag("desk-line"))
             }
-            Spacer(Modifier.height(6.dp))
-            TextButton(onClick = onEnd, modifier = Modifier.height(48.dp).testTag("confirm-end")) {
-                Text(if (sleeping) "End sleep" else "End block", color = Bamboo.Terracotta, style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.height(22.dp))
+            Box(Modifier.height(80.dp), contentAlignment = Alignment.TopCenter) {
+                Crossfade(graceLeft > 0, animationSpec = tween(200), label = "grace") { inGrace ->
+                    if (inGrace) Box(Modifier.padding(top = 4.dp)) { GraceCancel(graceLeft, onCancel) }
+                    else StopPause(paused, onStop, onPause, onResume)
+                }
             }
         }
     }
@@ -752,39 +828,7 @@ private fun Pill(text: String, modifier: Modifier = Modifier, onClick: () -> Uni
     ) {
         Text(text, color = Color.White, style = MaterialTheme.typography.labelLarge)
         Spacer(Modifier.width(4.dp))
-        Icon(Icons.Rounded.ExpandMore, contentDescription = "Change length", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
-    }
-}
-
-/** The block's sessions as dots: done ones lit, the current one brighter. Still, never pulsing (Ch 18.8 step 3). */
-@Composable
-private fun SessionDots(done: Int, total: Int, current: Int) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("session-dots")) {
-        for (i in 0 until total) {
-            val color = when {
-                i < done -> Bamboo.BeamLight
-                i == current -> Color.White.copy(alpha = 0.9f)
-                else -> Color.White.copy(alpha = 0.22f)
-            }
-            Box(Modifier.size(if (i == current) 12.dp else 10.dp).clip(CircleShape).background(color))
-        }
-    }
-}
-
-@Composable
-private fun SubjectsRow(sessions: List<SessionRow>) {
-    val names = sessions.mapNotNull { it.subjectTag }
-    if (names.isEmpty()) return
-    Spacer(Modifier.height(14.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        names.takeLast(4).forEach {
-            Text(
-                it,
-                color = Color.White,
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 5.dp),
-            )
-        }
+        Icon(Icons.Rounded.ExpandMore, contentDescription = "Change", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
     }
 }
 
@@ -812,15 +856,10 @@ private fun ListeningNote(onOpen: () -> Unit) {
     }
 }
 
+/** A finished sleep: the result card as before (focus blocks end on the land instead). */
 @Composable
-private fun ResultCard(block: BlockRow, sessions: List<SessionRow>, onDone: () -> Unit) {
-    val (title, base) = Notifications.resultText(block)
-    val ctx = LocalContext.current
-    val text = if (com.riziuzi.bamboo.desk.DeskCheck.wasOn(ctx, block.clientEventId) && sessions.isNotEmpty()) {
-        "$base\nCamera-verified: ${sessions.count { it.cameraVerified }} of ${sessions.size} sessions."
-    } else {
-        base
-    }
+private fun SleepResultCard(block: BlockRow, onDone: () -> Unit) {
+    val (title, text) = Notifications.resultText(block)
     // The shade takes every tap while the card is up, so nothing underneath can be pressed by mistake (Ch 18.5 step 19).
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))
@@ -835,8 +874,7 @@ private fun ResultCard(block: BlockRow, sessions: List<SessionRow>, onDone: () -
                 Canvas(Modifier.fillMaxSize()) {
                     val r = size.minDimension / 2
                     with(GroveArt) {
-                        val base = island(Offset(r, r), r * 0.9f)
-                        grove(base, r * 0.9f, block.completedSessions.coerceAtLeast(1), 0f)
+                        moon(Offset(r, r * 0.7f), r * 0.32f, 1f)
                     }
                 }
             }
@@ -844,18 +882,6 @@ private fun ResultCard(block: BlockRow, sessions: List<SessionRow>, onDone: () -
             Text(title, style = MaterialTheme.typography.titleLarge, color = Bamboo.Ink, textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
             Text(text, style = MaterialTheme.typography.bodyMedium, color = Bamboo.InkSoft, textAlign = TextAlign.Center)
-            if (sessions.isNotEmpty()) {
-                Spacer(Modifier.height(14.dp))
-                sessions.forEach { s ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Session ${s.sessionIndex + 1}", style = MaterialTheme.typography.bodyMedium, color = Bamboo.InkSoft)
-                        Spacer(Modifier.weight(1f))
-                        Text(s.subjectTag ?: "—", style = MaterialTheme.typography.labelLarge, color = Bamboo.Ink)
-                        Spacer(Modifier.width(10.dp))
-                        Text("+${s.coinsAwarded}", style = TabularDigits.copy(fontSize = 14.sp), color = Bamboo.Emerald)
-                    }
-                }
-            }
             Spacer(Modifier.height(18.dp))
             val src = remember { MutableInteractionSource() }
             Box(
@@ -869,7 +895,7 @@ private fun ResultCard(block: BlockRow, sessions: List<SessionRow>, onDone: () -
     }
 }
 
-/** The white Start pill: a soft wide shadow, and it gives a little under the thumb (Ch 18.3 steps 3, 37, 40). */
+/** The white pill for the push-up gate while sleep rings. */
 @Composable
 private fun BigButton(text: String, textColor: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
@@ -886,22 +912,6 @@ private fun BigButton(text: String, textColor: Color, modifier: Modifier = Modif
 
 /** "22 h 50 min" for long waits (so it doesn't look like a clock time), "04:35" under an hour. */
 private fun leftLabel(ms: Long): String = if (ms >= 3_600_000L) lengthLabel((ms / 60_000L).toInt()) else clock(ms)
-
-/** "Next: Focus at 9:00 AM today" under the Start button; opens the Schedule. */
-@Composable
-private fun NextBlockLine(items: List<com.riziuzi.bamboo.data.PlanItem>, onOpen: () -> Unit) {
-    val now = remember(items) { System.currentTimeMillis() }
-    val next = com.riziuzi.bamboo.plan.DayPlan.next(items, now) ?: return
-    Spacer(Modifier.height(18.dp))
-    Text(
-        "Next: ${com.riziuzi.bamboo.plan.DayPlan.title(next.item)} at ${clockTime(next.startUtc)} " +
-            com.riziuzi.bamboo.plan.DayPlan.dayWord(next.startUtc, now),
-        style = MaterialTheme.typography.labelLarge,
-        color = Color.White.copy(alpha = 0.85f),
-        modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onOpen)
-            .padding(horizontal = 14.dp, vertical = 8.dp).testTag("next-block"),
-    )
-}
 
 private fun shortenSleep(ctx: android.content.Context, leftMs: Long) {
     CheckIns.scope.launch {
@@ -982,7 +992,7 @@ private fun DragToShorten(
 
 /** The sleep block while it runs: wind-down countdown, then the wake time; pick-ups are shown gently. */
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.SleepRunning(block: BlockRow, tick: Long, onEnd: () -> Unit) {
+private fun ColumnScope.SleepRunning(block: BlockRow, tick: Long, onEnd: () -> Unit) {
     val ctx = LocalContext.current
     // Tests stop the one-second ticker (calm mode); then the time is read whenever the screen redraws.
     val now = if (Motion.calm) System.currentTimeMillis() else tick
@@ -1041,4 +1051,52 @@ private fun androidx.compose.foundation.layout.ColumnScope.SleepRunning(block: B
         Text("End sleep", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelLarge)
     }
     Spacer(Modifier.height(24.dp))
+}
+
+// ---------------------------------------------------------------- previews
+
+@Preview(widthDp = 400, heightDp = 120)
+@Composable
+private fun IdleTopBarPreview() {
+    Box(Modifier.background(Bamboo.IdleTop)) {
+        IdleTopBar("Maths", Color(0xFF5B8FB9), {}, "", {}, 1240, showTag = true, menu = {}, badge = {})
+    }
+}
+
+@Preview(widthDp = 400, heightDp = 300)
+@Composable
+private fun IdleBottomPreview() {
+    Box(Modifier.background(Bamboo.IdleBottom)) {
+        IdleBottom(BlockType.FOCUS.name, {}, SleepPlan(false, 390, 30), 0L, 25, {}, {}, {}, {}, {})
+    }
+}
+
+@Preview(widthDp = 400, heightDp = 860)
+@Composable
+private fun FocusHudPreview() {
+    Box(Modifier.fillMaxSize().background(com.riziuzi.bamboo.ui.home.HomeArt.ForestBottom)) {
+        FocusHud(
+            1f, "Maths", Color(0xFF5B8FB9), "Integration practice", "Session 1 of 2", "52:10", "Voice check in 22:10",
+            listening = false, onListen = {}, deskLine = null, graceLeft = 0, paused = false, soundOn = true,
+            onCancel = {}, onStop = {}, onPause = {}, onResume = {}, onSound = {}, onSoundChange = {},
+        )
+    }
+}
+
+@Preview(widthDp = 400, heightDp = 400)
+@Composable
+private fun SleepResultCardPreview() {
+    SleepResultCard(
+        BlockRow(
+            clientEventId = "p", queueId = null, blockType = BlockType.SLEEP_WAKE.name, habitDay = "2026-12-15", slotBucket = "NIGHT",
+            plannedMinutes = 480, targetSessions = 1, completedSessions = 1, status = BlockStatus.COMPLETED.name, endReason = "PUSHUPS_DONE",
+            startedAtUtc = 0L, endedAtUtc = 1L, timezone = "UTC", sessionMs = 1L, schemaVersion = 1, ruleVersion = 2,
+        ),
+    ) {}
+}
+
+@Preview(widthDp = 200, heightDp = 60)
+@Composable
+private fun PillPreview() {
+    Box(Modifier.background(Bamboo.NightBottom).padding(8.dp)) { Pill("Night · wake 6:30 AM") {} }
 }

@@ -322,7 +322,7 @@ private val SkyKeys = listOf(
     Triple(1440f, Bamboo.NightTop, Bamboo.NightBottom),
 )
 
-private fun skyAt(minute: Float): Pair<Color, Color> {
+internal fun skyAt(minute: Float): Pair<Color, Color> {
     val m = minute.coerceIn(0f, 1440f)
     val i = SkyKeys.indexOfLast { it.first <= m }.coerceIn(0, SkyKeys.size - 2)
     val (m0, t0, b0) = SkyKeys[i]

@@ -21,6 +21,13 @@ Round 3 lives in the app under ☰ → Lantern sky. Its code is in
 Image credits: [inspiration/CREDITS.md](schedule-on-home/inspiration/CREDITS.md) (round 2),
 [inspiration-lanterns/CREDITS.md](schedule-on-home/inspiration-lanterns/CREDITS.md) (round 3).
 
+## Final home
+
+[final-home/index.html](final-home/index.html): the final home screen. The lantern arc (or the Saturn ring) on the
+home, one plant per focus session, the press-and-slide timer, the plant sheet and the one-second dive into the
+ground. [REQUIREMENTS.md](final-home/REQUIREMENTS.md) lists every line of the brief, ticked only when checked. The
+frames are rendered by the `HomeFrames` and `SheetFrames` tests (run them with `PLANT_FRAMES=<dir>`).
+
 ## Plant wireframes
 
 [plant-wireframes/index.html](plant-wireframes/index.html): low-fidelity wireframes of the plant screens.

@@ -61,7 +61,7 @@ class PlantFrames {
         val root = out()
         assumeTrue(root != null)
         val only = System.getenv("PLANT_ONLY")
-        val list = (PlantSpecies.all + PlantSpecies.CHERRY_BLOSSOM).filter { only == null || it.key == only }
+        val list = PlantSpecies.all.filter { only == null || it.key == only }
         var progress by mutableFloatStateOf(0f)
         var which by mutableIntStateOf(0)
         rule.mainClock.autoAdvance = false

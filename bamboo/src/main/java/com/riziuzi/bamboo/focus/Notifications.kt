@@ -48,7 +48,7 @@ object Notifications {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    fun focus(ctx: Context, block: BlockRow?, active: ActiveRow?, listening: Boolean): Notification {
+    fun focus(ctx: Context, block: BlockRow?, active: ActiveRow?, listening: Boolean, paused: FocusEngine.Pause? = null): Notification {
         ensureChannels(ctx)
         val b = NotificationCompat.Builder(ctx, CH_FOCUS)
             .setSmallIcon(R.drawable.ic_stat_bamboo)
@@ -68,6 +68,8 @@ object Notifications {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             b.setContentTitle(title).setContentText("Check-in: tap to answer which subject you worked on").setContentIntent(pop)
+        } else if (paused != null) {
+            b.setContentTitle("Paused · $title").setContentText("Carries on by itself in ${FocusEngine.PAUSE_LIMIT_MS / 60_000} minutes").setShowWhen(false)
         } else {
             b.setContentTitle(title)
                 .setContentText("Voice check when this session ends")
