@@ -308,6 +308,50 @@ internal fun DrawScope.saturnRing(
     }
 }
 
+/**
+ * Unanswered check-ins as red on the day: the stretch of the arc they cover in soft red, and a small red dot at its
+ * end (where the question went unanswered). [missed] holds (from, to) minutes after midnight.
+ */
+internal fun DrawScope.missedOnArc(geo: ArcGeo, missed: List<Pair<Float, Float>>, alpha: Float) {
+    if (alpha <= 0.005f) return
+    val u = geo.u
+    missed.forEach { (from, to) ->
+        if (to < 360f) return@forEach
+        var m = from.coerceAtLeast(360f)
+        while (m < to) {
+            val m2 = min(m + 3f, to)
+            drawLine(MissedRed.copy(alpha = 0.85f * alpha), geo.at(m), geo.at(m2), 2.2f * u, cap = StrokeCap.Round)
+            m = m2
+        }
+        val p = geo.at(to)
+        glow(p, 9f * u, MissedRed.copy(alpha = 0.35f * alpha))
+        drawCircle(MissedRed.copy(alpha = alpha), 2.8f * u, p)
+    }
+}
+
+/** The same red on the Saturn ring, in its back or front half. */
+internal fun DrawScope.missedOnRing(geo: RingGeo, missed: List<Pair<Float, Float>>, alpha: Float, front: Boolean) {
+    if (alpha <= 0.005f) return
+    val u = geo.u
+    fun inHalf(m: Float) = (geo.depth(m) >= 0f) == front
+    missed.forEach { (from, to) ->
+        var m = from
+        while (m < to) {
+            val m2 = min(m + 3f, to)
+            val mid = (m + m2) / 2f
+            if (inHalf(mid)) {
+                val d = (geo.depth(mid) + 1f) / 2f
+                drawLine(MissedRed.copy(alpha = 0.9f * (0.6f + 0.4f * d) * alpha), geo.at(m), geo.at(m2), (3.0f + 2.4f * d) * u, cap = StrokeCap.Round)
+            }
+            m = m2
+        }
+        if (inHalf(to)) {
+            glow(geo.at(to), 10f * u, MissedRed.copy(alpha = 0.35f * alpha))
+            drawCircle(MissedRed.copy(alpha = alpha), 3f * u, geo.at(to))
+        }
+    }
+}
+
 /** A focus lantern drawn on its own (the one that glides down and hangs over the land during focus). */
 internal fun DrawScope.focusLantern(
     b: LanternBlock, top: Offset, k: Float, lit: Float, glowLevel: Float, t: Float, u: Float, night: Float,

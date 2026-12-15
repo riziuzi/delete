@@ -27,8 +27,8 @@ object DeskTiming {
 
 /**
  * The optional desk-camera check (handbook Ch 2 and 8), taken from Utho. With the phone on a stand facing the
- * student, Bamboo takes a photo 3 to 4 times an hour, looks for a person on the phone itself and throws the photo
- * away at once (it is never written to storage). Only "at the desk: yes or no" is kept. A notice shows 5 seconds
+ * student, Bamboo takes a photo 3 to 4 times an hour and looks for a face on the phone itself. The photo is kept in
+ * Bamboo's private folder for a week ([DeskPhotos]) so the student can look back at it. A notice shows 5 seconds
  * before each photo. A 30-minute session counts as camera-verified when the student was seen in it and never
  * missed twice in a row. The voice check-in still decides the block.
  *
@@ -140,15 +140,15 @@ object DeskCheck {
     private val timeFmt = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
     fun clock(ms: Long): String = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(timeFmt)
 
-    /** The line under the timer: "Desk check 10:19 AM · photo deleted · next around 10:31 AM". */
+    /** The desk notification's line: "Seen at 10:19 AM · next around 10:31 AM". */
     fun line(ctx: Context, blockId: String): String? {
         if (blockId(ctx) != blockId) return null
         val last = log(ctx).lastOrNull()
         val next = nextMs(ctx).takeIf { it > System.currentTimeMillis() }?.let { " · next around ${clock(it)}" } ?: ""
         return when (last?.result) {
             null -> "Desk camera on · first check in a minute"
-            "yes" -> "Desk check ${clock(last.timeMs)} · photo deleted$next"
-            "no" -> "Didn't see you at ${clock(last.timeMs)}$next"
+            "yes" -> "Seen at ${clock(last.timeMs)}$next"
+            "no" -> "No face at ${clock(last.timeMs)}$next"
             "dark" -> "Too dark to see at ${clock(last.timeMs)}$next"
             else -> "Desk check couldn't run at ${clock(last.timeMs)}$next"
         }

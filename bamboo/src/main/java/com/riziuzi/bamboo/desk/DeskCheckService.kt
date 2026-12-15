@@ -13,9 +13,10 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
-import androidx.annotation.OptIn
+import android.graphics.Bitmap
+import android.graphics.Matrix
+import android.graphics.RectF
 import androidx.camera.core.CameraSelector
-import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -26,12 +27,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.pose.Pose
-import com.google.mlkit.vision.pose.PoseDetection
-import com.google.mlkit.vision.pose.PoseLandmark
-import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
+import com.google.mlkit.vision.face.FaceDetection
+import com.google.mlkit.vision.face.FaceDetectorOptions
 import com.riziuzi.bamboo.R
-import com.riziuzi.bamboo.pose.Joint
 import com.riziuzi.bamboo.ui.MainActivity
 import com.riziuzi.bamboo.voice.VoiceLog
 import java.util.concurrent.ExecutorService
@@ -41,7 +39,8 @@ import kotlin.random.Random
 /**
  * Utho's desk check camera service, in Bamboo. Idle between checks (no camera, no wake lock); an alarm wakes it
  * 3 to 4 times an hour. Each check: a notice, 5 seconds, the front camera on for about a second, one frame
- * checked for a person by the pose model on the phone, then the frame is dropped. Nothing is written to storage.
+ * checked for a face by the face model on the phone. The photo is kept in Bamboo's private folder for a week
+ * ([DeskPhotos]) so the student can see each one; nothing leaves the phone.
  */
 class DeskCheckService : Service(), LifecycleOwner {
     private val registry = LifecycleRegistry(this)
@@ -53,8 +52,14 @@ class DeskCheckService : Service(), LifecycleOwner {
     private var analysis: ImageAnalysis? = null
     private var executor: ExecutorService? = null
     private val detector by lazy {
-        PoseDetection.getClient(PoseDetectorOptions.Builder().setDetectorMode(PoseDetectorOptions.SINGLE_IMAGE_MODE).build())
+        FaceDetection.getClient(
+            FaceDetectorOptions.Builder()
+                .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
+                .setMinFaceSize(0.08f)
+                .build(),
+        )
     }
+    private var front = true
     private var busy = false
     private var inForeground = false
     private var boundAt = 0L
@@ -121,6 +126,7 @@ class DeskCheckService : Service(), LifecycleOwner {
             .setContentIntent(open)
             .setOngoing(true)
             .setSilent(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .build()
     }
 
@@ -161,7 +167,8 @@ class DeskCheckService : Service(), LifecycleOwner {
             try {
                 val p = future.get()
                 provider = p
-                val selector = if (p.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                front = p.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)
+                val selector = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
                 val ex = Executors.newSingleThreadExecutor().also { executor = it }
                 val a = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
                 a.setAnalyzer(ex) { proxy -> analyze(proxy) }
@@ -175,7 +182,6 @@ class DeskCheckService : Service(), LifecycleOwner {
         }, ContextCompat.getMainExecutor(this))
     }
 
-    @OptIn(ExperimentalGetImage::class)
     private fun analyze(proxy: ImageProxy) {
         // Let exposure settle for a moment; then one frame is enough.
         if (taken || SystemClock.elapsedRealtime() - boundAt < 900) {
@@ -183,22 +189,37 @@ class DeskCheckService : Service(), LifecycleOwner {
             return
         }
         taken = true
-        val media = proxy.image
-        if (media == null) {
-            proxy.close()
+        val light = brightness(proxy)
+        val photo = runCatching { upright(proxy) }.getOrNull()
+        proxy.close()
+        if (photo == null) {
             main.post { done(null, "no frame") }
             return
         }
-        if (brightness(proxy) < 18) {
-            proxy.close()
-            main.post { done(null, "dark") }
+        if (light < 18) {
+            main.post { done(null, "dark", photo) }
             return
         }
-        val input = InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees)
-        detector.process(input)
-            .addOnSuccessListener { pose -> main.post { done(isPerson(pose), "") } }
-            .addOnFailureListener { main.post { done(null, "model") } }
-            .addOnCompleteListener { proxy.close() }
+        detector.process(InputImage.fromBitmap(photo, 0))
+            .addOnSuccessListener { faces ->
+                val box = faces.maxByOrNull { it.boundingBox.width() }?.boundingBox?.let {
+                    RectF(it.left / photo.width.toFloat(), it.top / photo.height.toFloat(), it.right / photo.width.toFloat(), it.bottom / photo.height.toFloat())
+                }
+                main.post { done(box != null, "", photo, box) }
+            }
+            .addOnFailureListener { main.post { done(null, "model", photo) } }
+    }
+
+    /** The frame as a small upright picture (at most 640 px), mirrored like a selfie for the front camera. */
+    private fun upright(proxy: ImageProxy): Bitmap {
+        val raw = proxy.toBitmap()
+        val scale = 640f / maxOf(raw.width, raw.height).coerceAtLeast(1)
+        val m = Matrix().apply {
+            if (scale < 1f) postScale(scale, scale)
+            postRotate(proxy.imageInfo.rotationDegrees.toFloat())
+            if (front) postScale(-1f, 1f)
+        }
+        return Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true).also { if (it !== raw) raw.recycle() }
     }
 
     /** Average brightness of the frame (0 to 255), from a sample of its pixels. */
@@ -221,18 +242,8 @@ class DeskCheckService : Service(), LifecycleOwner {
         if (n == 0) 128 else (sum / n).toInt()
     }.getOrDefault(128)
 
-    private fun isPerson(pose: Pose): Boolean {
-        val map = mapOf(
-            Joint.NOSE to PoseLandmark.NOSE,
-            Joint.L_SHOULDER to PoseLandmark.LEFT_SHOULDER,
-            Joint.R_SHOULDER to PoseLandmark.RIGHT_SHOULDER,
-        )
-        val lik = map.mapValues { (_, type) -> pose.getPoseLandmark(type)?.inFrameLikelihood ?: 0f }
-        return DeskRules.isPerson(lik)
-    }
-
     /** The check is over: [seen] true/false, or null when it couldn't tell ([why]). */
-    private fun done(seen: Boolean?, why: String) {
+    private fun done(seen: Boolean?, why: String, photo: Bitmap? = null, face: RectF? = null) {
         if (!busy) return
         busy = false
         main.removeCallbacksAndMessages(null)
@@ -260,10 +271,13 @@ class DeskCheckService : Service(), LifecycleOwner {
             null -> if (why == "dark") "dark" else "error"
         }
         DeskCheck.add(this, DeskCheck.Entry(now, result))
+        val block = DeskCheck.blockId(this)
+        val app = applicationContext
+        Thread { DeskPhotos.save(app, now, result, block, photo, face) }.start()
         val next = d.nextMs?.let { DeskCheck.clock(it) } ?: ""
         when (d.act) {
-            DeskRules.Act.CARRY_ON, DeskRules.Act.RESUME -> note("At your desk · photo deleted", timeoutMs = 8_000)
-            DeskRules.Act.LOOK_AGAIN -> note("Didn't see you · checking again at $next", timeoutMs = 60_000)
+            DeskRules.Act.CARRY_ON, DeskRules.Act.RESUME -> note("At your desk", timeoutMs = 8_000)
+            DeskRules.Act.LOOK_AGAIN -> note("No face seen · again at $next", timeoutMs = 60_000)
             DeskRules.Act.AWAY, DeskRules.Act.STILL_AWAY -> note("Not at the desk · this session won't be camera-verified", timeoutMs = 60_000)
             DeskRules.Act.GIVE_UP -> {
                 note("Away for an hour · desk camera turned off", timeoutMs = 60_000)

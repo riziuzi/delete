@@ -1,11 +1,15 @@
 package com.riziuzi.bamboo.focus
 
+import android.app.KeyguardManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import com.riziuzi.bamboo.R
 import com.riziuzi.bamboo.ui.CheckInActivity
@@ -23,7 +27,13 @@ object CheckIns {
     /** Extra time for the screen to wake and the pop-up to open before an unseen check-in counts as unanswered. */
     const val GRACE_MS = 90_000L
     private const val NOTIF_ID = 43
-    private const val CHANNEL = "checkin"
+
+    /**
+     * A new channel id: Android keeps an old channel's settings for good, so a phone that once had "checkin" at a
+     * lower importance (or hidden on the lock screen) would never show the check-in there again.
+     */
+    private const val CHANNEL = "checkin_lock"
+    private const val OLD_CHANNEL = "checkin"
 
     /** Writes that must finish even when the pop-up closes right after. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -35,13 +45,35 @@ object CheckIns {
 
     private fun ensureChannel(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
-        ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        runCatching { nm.deleteNotificationChannel(OLD_CHANNEL) }
+        nm.createNotificationChannel(
             NotificationChannel(CHANNEL, "Voice check-ins", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Opens the check-in when a 30-minute session ends. Silent: the check-in plays its own soft sound."
+                description = "Opens the check-in when a 30-minute session ends, also on the lock screen. Silent: the check-in plays its own soft sound."
                 setSound(null, null)
                 enableVibration(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                setBypassDnd(true)
             },
         )
+    }
+
+    /** Turns the screen on for a few seconds, so the pop-up opens over the lock screen instead of a dark banner. */
+    @Suppress("DEPRECATION")
+    private fun wakeScreen(ctx: Context) {
+        runCatching {
+            ctx.getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "bamboo:checkin")
+                .apply { setReferenceCounted(false); acquire(10_000) }
+        }.onFailure { VoiceLog.add("checkin:wake-failed:${it.javaClass.simpleName}") }
+    }
+
+    /** What the phone allows right now, for the voice log: locked, full-screen allowed, may open over other apps. */
+    private fun state(ctx: Context): String {
+        val locked = ctx.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+        val fsi = if (Build.VERSION.SDK_INT >= 34) ctx.getSystemService(NotificationManager::class.java).canUseFullScreenIntent() else true
+        val overlay = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(ctx)
+        return "locked=$locked fsi=$fsi overlay=$overlay"
     }
 
     /**
@@ -50,16 +82,19 @@ object CheckIns {
      */
     fun open(ctx: Context, blockId: String, index: Int, sessions: Int) {
         ensureChannel(ctx)
+        VoiceLog.add("checkin:open ${state(ctx)}")
+        wakeScreen(ctx)
         val intent = CheckInActivity.timed(ctx, blockId, index)
         val pi = PendingIntent.getActivity(
             ctx, NOTIF_ID, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_bamboo)
-            .setContentTitle("Check-in · session ${index + 1} of $sessions")
-            .setContentText("Which subject or activity did you work on?")
+            .setContentTitle("Check-in · ${index + 1} of $sessions")
+            .setContentText("What did you work on?")
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setFullScreenIntent(pi, true)
             .setContentIntent(pi)
             .setAutoCancel(true)

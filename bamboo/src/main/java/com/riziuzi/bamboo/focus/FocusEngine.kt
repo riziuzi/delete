@@ -318,6 +318,13 @@ object FocusEngine {
         )
         dao.updateBlock(ended)
         dao.enqueue(Letters.blockEnded(ended, now))
+        // An unanswered check-in: a red mark on the day, and one question about it in the evening.
+        if (reason == EndReason.NO_VOICE_REPLY) {
+            dao.active()?.takeIf { it.blockId == blockId }?.let { a ->
+                val len = Rules.sessionLengthMs(block.plannedMinutes, a.sessionIndex, block.sessionMs)
+                Attendance.miss(ctx, blockId, a.sessionIndex, a.sessionEndsAtUtc - len, a.sessionEndsAtUtc)
+            }
+        }
         dao.clearActive()
         Alarms.cancelBoundary(ctx)
         return ended

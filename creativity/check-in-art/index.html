@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · check-in art, round 1</title>
+<style>
+  :root { --ink:#e8eeeb; --soft:#9fb0a9; --faint:#5f6f69; --line:#1b2421; --card:#0a0f0d; --warm:#f2c46b; --fly:#d9f58a; --red:#ff7468; --green:#9be8a8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#000; color:var(--ink); font:15px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-weight: 300; font-size: 34px; margin: 0 0 6px; letter-spacing: .2px; }
+  h2 { font-weight: 400; font-size: 22px; margin: 56px 0 6px; }
+  h3 { font-weight: 500; font-size: 17px; margin: 0 0 4px; }
+  p { margin: 6px 0; color: var(--soft); }
+  .lead { color: var(--soft); max-width: 760px; }
+  .muted { color: var(--faint); font-size: 13px; }
+  a { color: var(--green); }
+  nav { display:flex; flex-wrap:wrap; gap:8px; margin: 18px 0 0; }
+  nav a { text-decoration:none; color: var(--soft); border:1px solid var(--line); border-radius: 99px; padding: 4px 12px; font-size: 13px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; margin-top: 18px; }
+  .card { background: var(--card); border:1px solid var(--line); border-radius: 18px; overflow:hidden; display:flex; flex-direction:column; }
+  .card .art { height: 220px; background:#050706 center/cover no-repeat; position: relative; }
+  .card .art span { position:absolute; left:10px; bottom:8px; font-size:11px; color:#cfd8d4; background:rgba(0,0,0,.55); padding:2px 8px; border-radius:99px; }
+  .card .body { padding: 14px 16px 16px; display:flex; gap: 14px; }
+  .card .text { flex: 1; min-width: 0; }
+  .card .text b { color: var(--ink); font-weight: 500; }
+  .card .text p { font-size: 13.5px; }
+  .wf { width: 112px; flex: none; }
+  .tag { display:inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; border:1px solid var(--line); color: var(--soft); margin-right: 4px; }
+  .tag.pick { border-color: #3f7d5f; color: var(--green); }
+  .tag.no { border-color: #5a2b28; color: var(--red); }
+  table { width:100%; border-collapse: collapse; margin-top: 14px; font-size: 14px; }
+  th, td { text-align:left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--faint); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  td.n { color: var(--faint); width: 34px; }
+  td code, p code { color: var(--warm); font-size: 12.5px; }
+  .sw { display:inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; border:1px solid #ffffff22; }
+  .ok { color: var(--green); } .half { color: var(--warm); }
+  .frames { display:flex; gap: 14px; flex-wrap: wrap; margin-top: 14px; }
+  .frames figure { margin:0; }
+  .frames img { width: 200px; border-radius: 16px; border:1px solid var(--line); display:block; }
+  .frames figcaption { font-size: 12px; color: var(--faint); margin-top: 6px; }
+  .changes { display:grid; grid-template-columns: repeat(auto-fill, minmax(240px,1fr)); gap: 12px; margin-top: 14px; }
+  .changes div { border:1px solid var(--line); border-radius: 14px; padding: 12px 14px; font-size: 13.5px; color: var(--soft); }
+  .changes b { color: var(--ink); font-weight: 500; display:block; margin-bottom: 2px; }
+  .demo { display:flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; margin-top: 18px; }
+  .phone { width: 300px; height: 640px; border-radius: 36px; border: 1px solid #1d2623; overflow: hidden; position: relative; background: #000; flex: none; }
+  .phone canvas { width: 100%; height: 100%; display:block; }
+  .controls { flex: 1; min-width: 260px; }
+  button { background: #0f1714; color: var(--ink); border: 1px solid #23302b; border-radius: 99px; padding: 7px 14px; font: inherit; font-size: 13px; cursor: pointer; margin: 0 6px 8px 0; }
+  button.on { border-color: #3f7d5f; color: var(--green); }
+  .prompt { font-weight: 300; font-size: 20px; color: #dfe7e3; }
+  .prompt i { font-style: normal; color: #6f7d78; }
+  /* wireframe motion: slow, like the app */
+  @keyframes breathe { 0%,100% { opacity:.55 } 50% { opacity:1 } }
+  @keyframes rise { from { transform: translateY(0) } to { transform: translateY(-26px) } }
+  @keyframes fall { from { transform: translateY(-10px); opacity:0 } 30% { opacity: 1 } to { transform: translateY(40px); opacity:0 } }
+  @keyframes flick { 0%,100% { transform: scaleY(1) } 40% { transform: scaleY(1.08) skewX(-2deg) } 70% { transform: scaleY(.96) skewX(2deg) } }
+  @keyframes draw { from { stroke-dashoffset: 300 } to { stroke-dashoffset: 40 } }
+  @keyframes drift { 0% { transform: translate(0,0) } 50% { transform: translate(6px,-8px) } 100% { transform: translate(0,0) } }
+  .br { animation: breathe 6s ease-in-out infinite; }
+  .fl { animation: drift 7s ease-in-out infinite; }
+  .fl2 { animation: drift 9s ease-in-out infinite reverse; }
+  .sp { animation: fall 5s linear infinite; }
+  .fk { animation: flick 2.6s ease-in-out infinite; transform-origin: 90px 196px; }
+  .ens { stroke-dasharray: 300; animation: draw 12s linear infinite; }
+  .wf text { font-family: system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Check-in art · round 1</h1>
+  <p class="lead">Fixes from your notes are in build 42. This page covers three things you asked for: the 20 steps for Forest-like light, the words on the check-in (including for coders), and dark, AMOLED-friendly art styles for the voice check-in. Each style has a rough wireframe. Pick one or two and we go round after round.</p>
+  <nav>
+    <a href="#changes">What changed</a><a href="#light">20 steps · light</a><a href="#words">The words</a><a href="#styles">Art styles</a><a href="#modern">Modern light art</a><a href="#blend">Recommended blend · live</a><a href="#decide">Decide</a>
+  </nav>
+
+  <!-- ============================================================ -->
+  <h2 id="changes">What changed in this build</h2>
+  <div class="changes">
+    <div><b>Timer drag</b>A still ruler. The marker follows your finger: right is longer, far left is the stopwatch.</div>
+    <div><b>Symbols, not sentences</b>Under the time are bubbles: 🎙 (its ring fills toward the next check) and 📷 only if the desk camera is on. The camera bubble has a green dot when your face was seen and a red one when it wasn't. Dots show the sessions.</div>
+    <div><b>Soft ground</b>No torch spot: a soft clearing, four slow cloud shadows, two light bands that breathe. Numbers are in the 20 steps below.</div>
+    <div><b>Lock screen</b>A new check-in channel (Android never upgrades an old one), the screen wakes for 10 s, and every notification is public on the lock screen. There's also a new permission card, <i>Open by itself</i> (OnePlus: “Display over other apps”). With it the check-in can open over the lock screen even when Android holds back the full-screen pop-up.</div>
+    <div><b>Face check + photos</b>The desk camera now looks for a <i>face</i> (ML Kit face model, on the phone). Each photo is kept on the phone for 7 days. Open them from the camera bubble or from Side panel → Desk photos. Each one shows its time, a green or red dot, and the face outline.</div>
+    <div><b>Red mark</b>An unanswered check-in shows as red on the day arc and ring at its half hour. At 9 pm you get one quiet note per miss: <i>“3:00 – 3:30 pm · Did you really study?”</i> with <b style="display:inline">Yes</b> / <b style="display:inline">No</b>. Yes counts the session after all, No keeps it red.</div>
+    <div><b>On / Off widget</b>A small dark pill on the home screen. Off ends the running focus and keeps planned focus and its reminders quiet until 6 am. Sleep and the morning alarm still run. On brings everything back.</div>
+    <div><b>Check-in, for now</b>It rises out of black over 0.7 s with a faint green halo, and shows only “What did you work on?”. The chip, the example line and the hint boxes are gone. The full redesign is the art choice below.</div>
+  </div>
+  <div class="frames">
+    <figure><img src="frames/focus-now.jpg" alt="Focus screen with soft forest floor"><figcaption>Focus: soft clearing, bubbles</figcaption></figure>
+    <figure><img src="frames/focus-fern.jpg" alt="Focus screen, fern"><figcaption>No desk camera → only 🎙</figcaption></figure>
+    <figure><img src="frames/idle-missed.jpg" alt="Home with red missed mark on the arc"><figcaption>Red at 8:30–9:00 on the arc</figcaption></figure>
+  </div>
+
+  <!-- ============================================================ -->
+  <h2 id="light">20 steps to Forest-like light, shade and ground</h2>
+  <p class="lead">These numbers were measured from your Forest screenshot and the 20-second recording (720×1564). The key idea: no edge is ever a line between light and shadow. Everything changes by gradients of 8–15% in lightness, and moves so slowly you only notice it after a few seconds. The last column shows what this build already does.</p>
+  <table>
+    <tr><th>#</th><th>Step</th><th>Numbers</th><th>Build 42</th></tr>
+    <tr><td class="n">1</td><td>A three-stop green base, never grey.</td><td><span class="sw" style="background:#2DA973"></span>#2DA973 top (L138) → <span class="sw" style="background:#13815D"></span>#13815D at 55% (L103) → <span class="sw" style="background:#025F4A"></span>#025F4A bottom (L74). The old one was greyish (#1E5849, L75 at the top).</td><td class="ok">done (#26996C → #137A58 → #07503E)</td></tr>
+    <tr><td class="n">2</td><td>Shade is only a little darker than what's around it.</td><td>The darkest shadow is 8–15% below its surroundings, e.g. <span class="sw" style="background:#319966"></span>#319966 (L127) inside #2DA973 (L138).</td><td class="ok">done (alpha 0.10–0.17)</td></tr>
+    <tr><td class="n">3</td><td>The clearing is a plateau, not a spotlight.</td><td>Flat centre <span class="sw" style="background:#7DC272"></span>#7DC272 (L174) from 0.28 to 0.75 of the width. Each edge ramps over 8–10% of the width, with a max change of ≤ 11 levels per px (ours was 17.4).</td><td class="ok">done (multi-stop oval)</td></tr>
+    <tr><td class="n">4</td><td>The edge passes through yellow-green, not grey.</td><td>Edge <span class="sw" style="background:#61AC6C"></span>#61AC6C, then below the clearing <span class="sw" style="background:#167F5C"></span>#167F5C.</td><td class="ok">done</td></tr>
+    <tr><td class="n">5</td><td>A wide, flat ellipse under the plant.</td><td>ry ≈ 0.3 · rx; rx ≈ 0.5 × land width. The top edge sits about 10% of rx above the plant base.</td><td class="ok">done</td></tr>
+    <tr><td class="n">6</td><td>The light comes from the top right.</td><td>Upper right is lit, <span class="sw" style="background:#57AE6E"></span>#57AE6E (L151), against <span class="sw" style="background:#1C9367"></span>#1C9367 upper left. One soft oval at (0.86w, 0.20h), r = 0.62w; a weaker one at (0.08w, 0.44h).</td><td class="ok">done</td></tr>
+    <tr><td class="n">7</td><td>Two broad diagonal light bands.</td><td>From the top centre to the lower right. Widths 0.26w and 0.12w, opacity 8–11%, soft across (gradient) and along (both ends fade).</td><td class="ok">done (no seams now)</td></tr>
+    <tr><td class="n">8</td><td>The bands breathe; they don't travel.</td><td>Opacity ±40% with periods of 11 s and 7.5 s, so they never sync. No translation: phase correlation in the recording ≈ 0 px.</td><td class="ok">done</td></tr>
+    <tr><td class="n">9</td><td>Changes are tiny per frame.</td><td>≈ 1.5 grey levels per 0.5 s on average, about 20 levels at the peak of a breath. If you see it move within 1 s, it's too fast.</td><td class="ok">done</td></tr>
+    <tr><td class="n">10</td><td>Cloud shadows are long, blurred and faint.</td><td>4 ellipses, rx 0.36–0.58w, ry 0.04–0.06h (8–10 : 1), <span class="sw" style="background:#033B2B"></span>#033B2B at alpha 0.10–0.17. Radial falloff to 0, so they have no edge.</td><td class="ok">done</td></tr>
+    <tr><td class="n">11</td><td>Shadows drift very slowly.</td><td>1.1–1.9 px/s at 400 dp wide: one crossing takes 3–6 minutes. Each has its own speed, wraps off-screen and breathes ±6% in size.</td><td class="ok">done</td></tr>
+    <tr><td class="n">12</td><td>Shadows spread out and never stack.</td><td>y = 0.17, 0.31, 0.52, 0.78 h, alternating left and right.</td><td class="ok">done</td></tr>
+    <tr><td class="n">13</td><td>Shade passes over the clearing too.</td><td>It dims the clearing by ≤ 8%; light and shade are layers and nothing is cut out.</td><td class="half">next round</td></tr>
+    <tr><td class="n">14</td><td>A contact shadow under the plant.</td><td>Width ≈ 0.5 × plant width, alpha 0.25, soft edge.</td><td class="ok">done</td></tr>
+    <tr><td class="n">15</td><td>A few faint grass tufts, away from the centre.</td><td>6 tufts of 2–3 blades, 10% darker than the clearing, alpha 0.35.</td><td class="ok">done</td></tr>
+    <tr><td class="n">16</td><td>Motes by day, fireflies by night.</td><td>5–8 specks rising about 0.1h over ~7 s at alpha ≤ 0.35. At night they turn <span class="sw" style="background:#DDF58A"></span>#DDF58A.</td><td class="ok">done (7)</td></tr>
+    <tr><td class="n">17</td><td>Night is the same picture with a dark palette.</td><td><span class="sw" style="background:#123C43"></span>#123C43 → <span class="sw" style="background:#0B2B32"></span>#0B2B32 → <span class="sw" style="background:#04171C"></span>#04171C, clearing <span class="sw" style="background:#4F8C70"></span>#4F8C70. Bands at 40%, shadows at 60%.</td><td class="ok">done</td></tr>
+    <tr><td class="n">18</td><td>No outlines on the ground.</td><td>No stroked rims, hard ovals or clip edges. Every shape is a gradient down to 0.</td><td class="ok">done (white rim removed)</td></tr>
+    <tr><td class="n">19</td><td>Draw order: light goes over shade.</td><td>Base → lit zones → cloud shadows → bands → clearing → contact shadow → grass → plant → motes.</td><td class="ok">done</td></tr>
+    <tr><td class="n">20</td><td>Check it by numbers, not by eye.</td><td>Sample the same 9 points as the reference (top, upper left, upper right, shadow, middle, clearing centre, clearing edge, below the clearing, bottom). Keep each within ±8 lightness; the clearing row's max gradient should be ≤ 11 per px.</td><td class="half">to add as a test</td></tr>
+  </table>
+
+  <!-- ============================================================ -->
+  <h2 id="words">The words on the check-in</h2>
+  <p class="lead">One line only. It's a sentence you finish out loud, so the screen doesn't ask a question. Your words appear right after the “…”, so you see your own sentence complete. It has to work for students and for coders.</p>
+  <table>
+    <tr><th></th><th>Screen shows</th><th>A student says</th><th>A coder says</th><th>Verdict</th></tr>
+    <tr><td class="n">A</td><td class="prompt">What did you do?</td><td>“Polity, rights”</td><td>“Fixed the login bug”</td><td>Works for everyone, but it's a question and feels like a form.</td></tr>
+    <tr><td class="n">B</td><td class="prompt">I studied <i>…</i></td><td>“…polity, rights” ✓</td><td>“…I studied? I coded!” ✗</td><td><span class="tag no">breaks for coders</span></td></tr>
+    <tr><td class="n">C</td><td class="prompt">I worked on <i>…</i></td><td>“…polity, fundamental rights”</td><td>“…the payment API”</td><td>Works for everyone and stays calm. A little plain.</td></tr>
+    <tr><td class="n">D</td><td class="prompt">I studied <i>…</i> / I built <i>…</i> / I read <i>…</i></td><td colspan="2">The verb comes from the tag you picked: Polity → <i>studied</i>, Code → <i>built</i>, Reading → <i>read</i>, Writing → <i>wrote</i>, anything else → <i>worked on</i>.</td><td><span class="tag pick">recommended</span> Personal, fits every user, and still one line.</td></tr>
+    <tr><td class="n">E</td><td class="prompt"><i>…</i>▍</td><td colspan="2">No words, just a blinking caret in the halo. You'd learn it in a day.</td><td>For later: switch to it after a week of check-ins (progressive reduction).</td></tr>
+  </table>
+
+  <!-- ============================================================ -->
+  <h2 id="styles">Art styles for a dark, quiet check-in</h2>
+  <p class="lead">Each card shows a real work (public domain, via Wikimedia Commons), what it expresses, and what we'd borrow. It also has a rough wireframe of the check-in in that spirit: mostly black for AMOLED, almost no text, and motion that follows your voice without pulling your attention.</p>
+
+  <div class="grid">
+
+    <!-- 1 Tohaku -->
+    <div class="card">
+      <div class="art" style="background-image:url(img/tohaku-pines.jpg)"><span>Hasegawa Tōhaku · Pine Trees · c. 1595</span></div>
+      <div class="body">
+        <div class="text">
+          <h3>Ma: pines in the mist</h3>
+          <p><b>What it says:</b> The pines are half there and half dissolved in fog. Most of the screen is empty paper, and that emptiness (<i>ma</i>) carries the mood: stillness, early morning, a pause.</p>
+          <p><b>Borrow:</b> 85% black. Two faint ink-grey bamboo stalks fade into mist, and your voice thickens the mist into a glow.</p>
+          <p><span class="tag">very calm</span><span class="tag">~90% black</span></p>
+        </div>
+        <svg class="wf" viewBox="0 0 180 380"><defs>
+          <radialGradient id="m1" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#9fb0a9" stop-opacity=".22"/><stop offset="1" stop-color="#9fb0a9" stop-opacity="0"/></radialGradient>
+          <linearGradient id="st1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6f7d78" stop-opacity="0"/><stop offset=".5" stop-color="#6f7d78" stop-opacity=".7"/><stop offset="1" stop-color="#6f7d78" stop-opacity="0"/></linearGradient></defs>
+          <rect width="180" height="380" rx="22" fill="#000"/>
+          <ellipse class="br" cx="90" cy="200" rx="110" ry="34" fill="url(#m1)"/>
+          <ellipse class="br" style="animation-delay:-3s" cx="70" cy="150" rx="90" ry="20" fill="url(#m1)"/>
+          <path d="M70 90 L72 260" stroke="url(#st1)" stroke-width="3"/><path d="M104 120 L101 280" stroke="url(#st1)" stroke-width="2"/>
+          <text x="90" y="318" fill="#cfd8d4" font-size="11" text-anchor="middle" font-weight="300">I studied …</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- 2 Whistler -->
+    <div class="card">
+      <div class="art" style="background-image:url(img/whistler-rocket.jpg)"><span>Whistler · Nocturne in Black and Gold · 1875</span></div>
+      <div class="body">
+        <div class="text">
+          <h3>Nocturne: sparks in the dark</h3>
+          <p><b>What it says:</b> Not a scene but a moment's feeling: fireworks dissolving into night fog. Whistler called his paintings “arrangements”, closer to music than to pictures.</p>
+          <p><b>Borrow:</b> A night-blue fog at the bottom. While you speak, gold sparks drift down slowly, and louder means more sparks. It's like music made visible.</p>
+          <p><span class="tag">poetic</span><span class="tag">~85% black</span></p>
+        </div>
+        <svg class="wf" viewBox="0 0 180 380"><defs><linearGradient id="n2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset=".7" stop-color="#05090f"/><stop offset="1" stop-color="#0d1724"/></linearGradient></defs>
+          <rect width="180" height="380" rx="22" fill="url(#n2)"/>
+          <g fill="#f2c46b"><circle class="sp" cx="80" cy="150" r="1.6"/><circle class="sp" style="animation-delay:-1s" cx="95" cy="140" r="1.2"/><circle class="sp" style="animation-delay:-2s" cx="105" cy="160" r="1.4"/><circle class="sp" style="animation-delay:-3s" cx="72" cy="170" r="1"/><circle class="sp" style="animation-delay:-4s" cx="90" cy="130" r="1.8"/><circle class="sp" style="animation-delay:-2.5s" cx="112" cy="135" r="1"/></g>
+          <circle class="br" cx="90" cy="150" r="30" fill="#f2c46b" opacity=".08"/>
+          <text x="90" y="318" fill="#cfd8d4" font-size="11" text-anchor="middle" font-weight="300">I built …</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- 3 Kiyochika -->
+    <div class="card">
+      <div class="art" style="background-image:url(img/kiyochika-sumida.jpg)"><span>Kobayashi Kiyochika · Sumida River at Night · 1881</span></div>
+      <div class="body">
+        <div class="text">
+          <h3>Kōsen-ga: a lamp on dark water</h3>
+          <p><b>What it says:</b> “Light-ray pictures” of Meiji Tokyo show gas lamps and lit windows against dark silhouettes. It's the quiet of a city at night, where one light means someone is still awake.</p>
+          <p><b>Borrow:</b> One warm lamp with a long, trembling reflection below it. The reflection ripples with your voice, and everything else is silhouette.</p>
+          <p><span class="tag">warm</span><span class="tag">~90% black</span></p>
+        </div>
+        <svg class="wf" viewBox="0 0 180 380"><defs><radialGradient id="l3"><stop offset="0" stop-color="#f2c46b" stop-opacity=".5"/><stop offset="1" stop-color="#f2c46b" stop-opacity="0"/></radialGradient><linearGradient id="r3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2c46b" stop-opacity=".6"/><stop offset="1" stop-color="#f2c46b" stop-opacity="0"/></linearGradient></defs>
+          <rect width="180" height="380" rx="22" fill="#000"/>
+          <circle class="br" cx="90" cy="160" r="46" fill="url(#l3)"/><circle cx="90" cy="160" r="3.5" fill="#ffe2a3"/>
+          <rect x="0" y="206" width="180" height="2" fill="#0d1210"/>
+          <path class="br" d="M88 212 h4 v70 h-4z" fill="url(#r3)"/><path d="M86 230 h8 M87 246 h6 M88 262 h4" stroke="#f2c46b" stroke-opacity=".35" stroke-width="1"/>
+          <text x="90" y="318" fill="#cfd8d4" font-size="11" text-anchor="middle" font-weight="300">I read …</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- 4 Hotaru-gari -->
+    <div class="card">
+      <div class="art" style="background-image:url(img/hotaru-gari.jpg)"><span>Hotaru-gari · catching fireflies · ukiyo-e (The Met)</span></div>
+      <div class="body">
+        <div class="text">
+          <h3>Hotaru-gari: catching fireflies</h3>
+          <p><b>What it says:</b> A summer evening game of catching small lights that won't last. In Japan, fireflies stand for passing moments and quiet joy (<i>mono no aware</i>).</p>
+          <p><b>Borrow:</b> A dozen fireflies wander loosely. When you speak, they drift together into a soft halo: your words get “caught”. In silence they scatter.</p>
+          <p><span class="tag pick">you asked for fireflies</span><span class="tag">~92% black</span></p>
+        </div>
+        <svg class="wf" viewBox="0 0 180 380"><defs><radialGradient id="h4"><stop offset="0" stop-color="#d9f58a" stop-opacity=".9"/><stop offset=".4" stop-color="#d9f58a" stop-opacity=".25"/><stop offset="1" stop-color="#d9f58a" stop-opacity="0"/></radialGradient><radialGradient id="hh4"><stop offset="0" stop-color="#2f6b4f" stop-opacity=".45"/><stop offset="1" stop-color="#2f6b4f" stop-opacity="0"/></radialGradient></defs>
+          <rect width="180" height="380" rx="22" fill="#000"/>
+          <circle class="br" cx="90" cy="170" r="70" fill="url(#hh4)"/>
+          <g class="fl"><circle cx="70" cy="150" r="6" fill="url(#h4)"/><circle cx="110" cy="182" r="5" fill="url(#h4)"/><circle cx="96" cy="140" r="4" fill="url(#h4)"/></g>
+          <g class="fl2"><circle cx="82" cy="196" r="5" fill="url(#h4)"/><circle cx="40" cy="250" r="4" fill="url(#h4)"/><circle cx="140" cy="110" r="4" fill="url(#h4)"/><circle cx="128" cy="236" r="3.5" fill="url(#h4)"/></g>
+          <text x="90" y="318" fill="#cfd8d4" font-size="11" text-anchor="middle" font-weight="300">I studied …</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- 5 Nainsukh -->
+    <div class="card">
+      <div class="art" style="background-image:url(img/nainsukh-night.jpg)"><span>Nainsukh of Guler · Balwant Singh listening to music at night · c. 1750</span></div>
+      <div class="body">
+        <div class="text">
+          <h3>Pahari night: the art of listening</h3>
+          <p><b>What it says:</b> A Pahari miniature of a patron listening to musicians at night by a small lamp. The subject is attention itself, and the mood (<i>rasa</i>) is calm absorption.</p>
+          <p><b>Borrow:</b> The screen <i>listens</i>. A small oil-lamp flame leans and flickers with your voice, inside a thin gold miniature border. It's Indian and very quiet.</p>
+          <p><span class="tag">Indian</span><span class="tag">~90% black</span></p>
+        </div>
+        <svg class="wf" viewBox="0 0 180 380"><defs><radialGradient id="g5"><stop offset="0" stop-color="#f2c46b" stop-opacity=".45"/><stop offset="1" stop-color="#f2c46b" stop-opacity="0"/></radialGradient></defs>
+          <rect width="180" height="380" rx="22" fill="#000"/>
+          <rect x="14" y="40" width="152" height="300" rx="4" fill="none" stroke="#8a7440" stroke-opacity=".45"/><rect x="18" y="44" width="144" height="292" rx="3" fill="none" stroke="#8a7440" stroke-opacity=".25"/>
+          <circle class="br" cx="90" cy="186" r="54" fill="url(#g5)"/>
+          <path class="fk" d="M90 168 C 97 180, 97 192, 90 198 C 83 192, 83 180, 90 168Z" fill="#ffd98a"/>
+          <path d="M76 204 Q90 214 104 204" stroke="#8a7440" stroke-width="2" fill="none"/>
+          <text x="90" y="300" fill="#cfd8d4" font-size="11" text-anchor="middle" font-weight="300">I worked on …</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- 6 Friedrich -->
+    <div class="card">
+      <div class="art" style="background-image:url(img/friedrich-moon.jpg)"><span>Caspar David Friedrich · Two Men Contemplating the Moon · 1819–20</span></div>
+      <div class="body">
+        <div class="text">
+          <h3>Rückenfigur: facing the moon</h3>
+          <p><b>What it says:</b> We see the figures from behind, so we stand with them. The moon is a quiet thing to think toward: reflection, stepping back.</p>
+          <p><b>Borrow:</b> A pale moon disc as the halo, waxing brighter while you speak, with a single dark branch crossing it. The prompt sits beneath it like a caption.</p>
+          <p><span class="tag">reflective</span><span class="tag">~85% black</span></p>
+        </div>
+        <svg class="wf" viewBox="0 0 180 380"><defs><radialGradient id="mo6"><stop offset="0" stop-color="#e9e2c6" stop-opacity=".35"/><stop offset="1" stop-color="#e9e2c6" stop-opacity="0"/></radialGradient></defs>
+          <rect width="180" height="380" rx="22" fill="#000"/>
+          <circle class="br" cx="96" cy="160" r="70" fill="url(#mo6)"/><circle cx="96" cy="160" r="22" fill="#e9e2c6" opacity=".85"/>
+          <path d="M10 120 C 50 130, 80 150, 120 196 M70 146 C 60 130, 52 126, 40 124 M95 168 C 100 180, 104 186, 112 188" stroke="#000" stroke-width="3.5" fill="none"/>
+          <path d="M10 120 C 50 130, 80 150, 120 196" stroke="#141a18" stroke-width="2" fill="none"/>
+          <text x="90" y="318" fill="#cfd8d4" font-size="11" text-anchor="middle" font-weight="300">I studied …</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- 7 La Tour -->
+    <div class="card">
+      <div class="art" style="background-image:url(img/latour-magdalene.jpg)"><span>Georges de La Tour · Magdalene with the Smoking Flame · c. 1640</span></div>
+      <div class="body">
+        <div class="text">
+          <h3>One flame: chiaroscuro</h3>
+          <p><b>What it says:</b> One candle in deep dark. The flame stands for time and conscience: a private moment of honesty with yourself, which is exactly what a check-in is.</p>
+          <p><b>Borrow:</b> One flame and nothing else. Its halo breathes with your voice and it leans when you pause. It's the purest AMOLED design: almost every pixel stays off.</p>
+          <p><span class="tag pick">most AMOLED</span><span class="tag">~96% black</span></p>
+        </div>
+        <svg class="wf" viewBox="0 0 180 380"><defs><radialGradient id="f7"><stop offset="0" stop-color="#ffcf7a" stop-opacity=".55"/><stop offset=".5" stop-color="#b4642a" stop-opacity=".12"/><stop offset="1" stop-color="#b4642a" stop-opacity="0"/></radialGradient><linearGradient id="fl7" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff2c8"/><stop offset="1" stop-color="#ff9c3d"/></linearGradient></defs>
+          <rect width="180" height="380" rx="22" fill="#000"/>
+          <circle class="br" cx="90" cy="186" r="80" fill="url(#f7)"/>
+          <path class="fk" d="M90 160 C 99 176, 99 190, 90 198 C 81 190, 81 176, 90 160Z" fill="url(#fl7)"/>
+          <rect x="88.5" y="198" width="3" height="8" fill="#3a2a1a"/>
+          <text x="90" y="318" fill="#cfd8d4" font-size="11" text-anchor="middle" font-weight="300">I worked on …</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- 8 Hiroshige / enso -->
+    <div class="card">
+      <div class="art" style="background-image:url(img/hiroshige-moonpine.jpg)"><span>Hiroshige · Moon Pine, Ueno · 1857 (+ the Zen ensō)</span></div>
+      <div class="body">
+        <div class="text">
+          <h3>The circle: moon pine and ensō</h3>
+          <p><b>What it says:</b> Hiroshige frames the view through a pine branch bent into a ring. The Zen <i>ensō</i> is a circle drawn in one breath: completeness and emptiness in one stroke.</p>
+          <p><b>Borrow:</b> The listening time is one brush-circle that slowly draws itself closed. Inside it is a soft halo, and your words sit in the circle.</p>
+          <p><span class="tag">a timer without numbers</span><span class="tag">~93% black</span></p>
+        </div>
+        <svg class="wf" viewBox="0 0 180 380"><defs><radialGradient id="e8"><stop offset="0" stop-color="#2f6b4f" stop-opacity=".4"/><stop offset="1" stop-color="#2f6b4f" stop-opacity="0"/></radialGradient></defs>
+          <rect width="180" height="380" rx="22" fill="#000"/>
+          <circle class="br" cx="90" cy="180" r="56" fill="url(#e8)"/>
+          <circle class="ens" cx="90" cy="180" r="48" fill="none" stroke="#cfd8d4" stroke-opacity=".75" stroke-width="3.2" stroke-linecap="round" transform="rotate(-70 90 180)"/>
+          <text x="90" y="184" fill="#cfd8d4" font-size="9" text-anchor="middle" font-weight="300">I studied …</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- 9 Liang Kai -->
+    <div class="card">
+      <div class="art" style="background-image:url(img/liangkai-ink.jpg); background-position: center 20%"><span>Liang Kai · Immortal in Splashed Ink · 13th c.</span></div>
+      <div class="body">
+        <div class="text">
+          <h3>Splashed ink: say it in a stroke</h3>
+          <p><b>What it says:</b> A whole person in a few wet, fast strokes. It is spontaneous and free: the artist's energy at that moment, not detail.</p>
+          <p><b>Borrow:</b> Your words land as soft ink, grey to white, then settle. There's no box, no field, no chrome.</p>
+          <p><span class="tag">text-led</span><span class="tag">~94% black</span></p>
+        </div>
+        <svg class="wf" viewBox="0 0 180 380">
+          <rect width="180" height="380" rx="22" fill="#000"/>
+          <path d="M40 200 C 60 186, 90 210, 140 192" stroke="#cfd8d4" stroke-opacity=".18" stroke-width="16" stroke-linecap="round" fill="none"/>
+          <text x="90" y="182" fill="#6f7d78" font-size="10" text-anchor="middle" font-weight="300">I studied …</text>
+          <text x="90" y="204" fill="#e8eeeb" font-size="13" text-anchor="middle" font-weight="300" font-style="italic">polity, rights</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- 10 Van Gogh -->
+    <div class="card">
+      <div class="art" style="background-image:url(img/vangogh-starry.jpg)"><span>Van Gogh · The Starry Night · 1889</span></div>
+      <div class="body">
+        <div class="text">
+          <h3>Starry swirl (shown for contrast)</h3>
+          <p><b>What it says:</b> The night sky as living energy: swirling, restless, emotional. It's a sky that moves you.</p>
+          <p><b>Borrow?</b> The idea of the voice <i>as</i> swirls around a moon is lovely. But it's busy and bright, which pulls attention and drains AMOLED, so it's not for a lock-screen check-in.</p>
+          <p><span class="tag no">too busy</span><span class="tag">~55% black</span></p>
+        </div>
+        <svg class="wf" viewBox="0 0 180 380">
+          <rect width="180" height="380" rx="22" fill="#000"/>
+          <g fill="none" stroke-linecap="round"><path d="M50 170 C 60 130, 120 130, 130 170 C 140 210, 70 220, 70 180 C 70 160, 100 155, 104 175" stroke="#5b86c9" stroke-width="3" opacity=".7"/><path d="M30 120 C 70 100, 120 110, 150 90" stroke="#3b5f9e" stroke-width="3" opacity=".6"/><path d="M30 230 C 70 250, 120 240, 160 260" stroke="#3b5f9e" stroke-width="3" opacity=".6"/></g>
+          <circle cx="140" cy="80" r="9" fill="#f2d36b"/>
+          <text x="90" y="318" fill="#cfd8d4" font-size="11" text-anchor="middle" font-weight="300">I studied …</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <h2 id="modern">Modern light art (no images: these works are still under copyright)</h2>
+  <div class="grid">
+    <div class="card"><div class="body">
+      <div class="text"><h3>James Turrell: light as the material</h3>
+      <p><b>What it says:</b> In his <i>Skyspaces</i> and <i>Ganzfelds</i> there is no object, only coloured light filling your sight, slowly changing. People describe them as meditative.</p>
+      <p><b>Borrow:</b> The radial halo you asked for <i>is</i> Turrell. It should be soft-edged, change colour very slowly (green to indigo over minutes), and never show a hard shape. <a href="https://en.wikipedia.org/wiki/James_Turrell">Wikipedia</a></p></div>
+      <svg class="wf" viewBox="0 0 180 380"><defs><radialGradient id="t11" cx=".5" cy=".46" r=".5"><stop offset="0" stop-color="#3a3f8f" stop-opacity=".55"/><stop offset=".6" stop-color="#1c2b3a" stop-opacity=".3"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
+        <rect width="180" height="380" rx="22" fill="#000"/><ellipse class="br" cx="90" cy="176" rx="90" ry="120" fill="url(#t11)"/>
+        <text x="90" y="318" fill="#cfd8d4" font-size="11" text-anchor="middle" font-weight="300">I built …</text></svg>
+    </div></div>
+    <div class="card"><div class="body">
+      <div class="text"><h3>Mark Rothko: dark fields that breathe</h3>
+      <p><b>What it says:</b> The late dark paintings (the Seagram murals, the Rothko Chapel) are soft-edged fields of maroon and black. They're meant for close, quiet, almost spiritual looking.</p>
+      <p><b>Borrow:</b> Two barely different blacks with blurred edges that pulse very slightly with your voice. It's the most abstract option. <a href="https://en.wikipedia.org/wiki/Rothko_Chapel">Wikipedia</a></p></div>
+      <svg class="wf" viewBox="0 0 180 380"><defs><filter id="bl12"><feGaussianBlur stdDeviation="6"/></filter></defs>
+        <rect width="180" height="380" rx="22" fill="#000"/><g filter="url(#bl12)"><rect class="br" x="26" y="70" width="128" height="110" fill="#2a0f10" opacity=".9"/><rect x="26" y="196" width="128" height="80" fill="#14090a"/></g>
+        <text x="90" y="318" fill="#cfd8d4" font-size="11" text-anchor="middle" font-weight="300">I read …</text></svg>
+    </div></div>
+    <div class="card"><div class="body">
+      <div class="text"><h3>teamLab: fireflies that answer you</h3>
+      <p><b>What it says:</b> Their rooms of floating lights react to people: lights gather when you come near and scatter when you go. Nature and the viewer become one artwork.</p>
+      <p><b>Borrow:</b> The modern half of Hotaru-gari. Fireflies <i>respond</i> to the voice level instead of just drifting, so speaking feels like being answered. <a href="https://en.wikipedia.org/wiki/TeamLab">Wikipedia</a></p></div>
+      <svg class="wf" viewBox="0 0 180 380"><defs><radialGradient id="tl13"><stop offset="0" stop-color="#bfe9ff" stop-opacity=".9"/><stop offset="1" stop-color="#bfe9ff" stop-opacity="0"/></radialGradient></defs>
+        <rect width="180" height="380" rx="22" fill="#000"/>
+        <g class="fl"><circle cx="86" cy="170" r="5" fill="url(#tl13)"/><circle cx="96" cy="178" r="4" fill="url(#tl13)"/><circle cx="90" cy="162" r="3.5" fill="url(#tl13)"/><circle cx="80" cy="182" r="3" fill="url(#tl13)"/></g>
+        <g class="fl2"><circle cx="40" cy="110" r="3" fill="url(#tl13)"/><circle cx="150" cy="250" r="3" fill="url(#tl13)"/></g>
+        <text x="90" y="318" fill="#cfd8d4" font-size="11" text-anchor="middle" font-weight="300">I worked on …</text></svg>
+    </div></div>
+  </div>
+
+  <!-- ============================================================ -->
+  <h2 id="blend">Recommended blend: “Lamp and fireflies” (live)</h2>
+  <p class="lead">This combines La Tour's single light (dark, honest), Turrell's soft halo, Hotaru-gari and teamLab's fireflies that gather when you speak, and an ensō circle in place of a seconds counter. The only words are the sentence starter from option D. Try it below with simulated speech, or with your own mic.</p>
+  <div class="demo">
+    <div class="phone"><canvas id="cv" width="600" height="1280"></canvas></div>
+    <div class="controls">
+      <p><b style="color:var(--ink)">Tag</b> (sets the verb)</p>
+      <button data-tag="studied" class="on">Polity</button><button data-tag="built">Code</button><button data-tag="read">Reading</button><button data-tag="worked on">Other</button>
+      <p style="margin-top:14px"><b style="color:var(--ink)">Voice</b></p>
+      <button id="sim" class="on">Simulated speech</button><button id="mic">Use my mic</button><button id="quiet">Silence</button>
+      <p class="muted" style="margin-top:14px">The phone's mic stays on the phone; this page only reads the loudness, in your browser, and sends nothing. Notice how little changes: the halo grows 10–15%, the fireflies drift inward, and the ring closes over the listening time.</p>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <h2 id="decide">Decide (round 1)</h2>
+  <table>
+    <tr><th></th><th>Question</th><th>My suggestion</th></tr>
+    <tr><td class="n">1</td><td>Which style, or which two to blend?</td><td><b>7 + 4 + 8</b>: one flame or halo, fireflies, and the ensō timer (the live demo above). Next best: <b>5</b> (the Pahari lamp) if you want it to feel Indian.</td></tr>
+    <tr><td class="n">2</td><td>Which words?</td><td><b>D</b>, the verb from the tag (“I studied …” / “I built …”), with <b>E</b> (just “…”) after a week.</td></tr>
+    <tr><td class="n">3</td><td>Halo colour?</td><td>Forest green (ties to the app) by day and warm lamp-gold at night. Or always gold.</td></tr>
+    <tr><td class="n">4</td><td>After you answer?</td><td>The fireflies fly up and out (released, like the lanterns), then the screen fades to black in 1.2 s. No “Saved” card.</td></tr>
+  </table>
+  <p class="muted" style="margin-top:30px">Images: Wikimedia Commons, public domain (Tōhaku, Whistler, Kiyochika, Hotaru-gari, The Met; Nainsukh; Friedrich; La Tour; Hiroshige, Library of Congress; Liang Kai; Van Gogh). Turrell, Rothko and teamLab are described only. Bamboo's art stays its own: these are references for mood, not copies.</p>
+</main>
+
+<script>
+(() => {
+  const cv = document.getElementById('cv'), g = cv.getContext('2d');
+  const W = cv.width, H = cv.height, C = { x: W / 2, y: H * 0.42 };
+  let verb = 'studied', mode = 'sim', level = 0, t0 = performance.now(), analyser = null, buf = null;
+  const words = { studied: 'polity, fundamental rights', built: 'the payment API', read: 'chapter four', 'worked on': 'the essay draft' };
+  const flies = Array.from({ length: 14 }, (_, i) => ({ a: Math.random() * 6.28, r: 120 + Math.random() * 240, s: .15 + Math.random() * .25, p: Math.random() * 6.28, z: .6 + Math.random() * .6 }));
+  document.querySelectorAll('[data-tag]').forEach(b => b.onclick = () => { verb = b.dataset.tag; document.querySelectorAll('[data-tag]').forEach(x => x.classList.toggle('on', x === b)); t0 = performance.now(); });
+  const setMode = m => { mode = m; ['sim', 'mic', 'quiet'].forEach(id => document.getElementById(id).classList.toggle('on', id === m)); t0 = performance.now(); };
+  document.getElementById('sim').onclick = () => setMode('sim');
+  document.getElementById('quiet').onclick = () => setMode('quiet');
+  document.getElementById('mic').onclick = async () => {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const ac = new AudioContext(); analyser = ac.createAnalyser(); analyser.fftSize = 512; buf = new Uint8Array(analyser.fftSize);
+      ac.createMediaStreamSource(s).connect(analyser); setMode('mic');
+    } catch (e) { alert('The mic is not available here (it needs https or localhost).'); }
+  };
+  function voice(t) {
+    if (mode === 'quiet') return 0;
+    if (mode === 'mic' && analyser) { analyser.getByteTimeDomainData(buf); let s = 0; for (const v of buf) s += ((v - 128) / 128) ** 2; return Math.min(1, Math.sqrt(s / buf.length) * 6); }
+    const k = t % 9; if (k > 6.5) return 0; // pauses, like speech
+    return Math.max(0, .45 + .35 * Math.sin(t * 7.3) * Math.sin(t * 2.1) + .2 * Math.sin(t * 13));
+  }
+  function frame(now) {
+    const t = (now - t0) / 1000, L = 15; // listening seconds, then start again
+    const v = voice(t); level += (v - level) * .12;
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    // the halo (Turrell / La Tour): soft, breathing with the voice
+    const r = W * (.62 + .1 * level);
+    const hg = g.createRadialGradient(C.x, C.y, 0, C.x, C.y, r);
+    hg.addColorStop(0, `rgba(47,107,79,${.42 + .2 * level})`); hg.addColorStop(.45, `rgba(24,60,46,${.2 + .1 * level})`); hg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = hg; g.beginPath(); g.arc(C.x, C.y, r, 0, 6.283); g.fill();
+    // fireflies (Hotaru-gari / teamLab): wander; gather toward the halo while you speak
+    for (const f of flies) {
+      f.a += .0025 * f.s * 6; const want = 70 + (1 - level) * 230 + 40 * Math.sin(t * .4 + f.p);
+      f.r += (want * f.z - f.r) * .015;
+      const x = C.x + Math.cos(f.a + Math.sin(t * .3 + f.p)) * f.r, y = C.y + Math.sin(f.a * 1.3) * f.r * .9;
+      const glow = .45 + .55 * Math.max(0, Math.sin(t * (1.2 + f.s) + f.p));
+      const fg = g.createRadialGradient(x, y, 0, x, y, 22);
+      fg.addColorStop(0, `rgba(217,245,138,${.85 * glow})`); fg.addColorStop(.3, `rgba(217,245,138,${.22 * glow})`); fg.addColorStop(1, 'rgba(217,245,138,0)');
+      g.fillStyle = fg; g.beginPath(); g.arc(x, y, 22, 0, 6.283); g.fill();
+    }
+    // the ensō: one brush circle drawing itself over the listening time
+    const p = Math.min(1, (t % (L + 3)) / L), a0 = -Math.PI * .6;
+    g.lineCap = 'round';
+    for (let i = 0; i < 3; i++) { g.strokeStyle = `rgba(207,216,212,${.10 + .2 * (i === 1)})`; g.lineWidth = 7 - i * 2.5; g.beginPath(); g.arc(C.x + i * .6, C.y, 150 + i * 1.2, a0, a0 + p * 6.1 * (1 - i * .01)); g.stroke(); }
+    // the words: sentence starter, then what was heard
+    g.textAlign = 'center'; g.font = '300 40px system-ui, sans-serif'; g.fillStyle = 'rgba(160,176,169,.9)';
+    g.fillText(`I ${verb} …`, C.x, H * .74);
+    const heard = words[verb], n = mode === 'quiet' ? 0 : Math.min(heard.length, Math.floor(Math.max(0, t - 1.2) * 9));
+    g.font = 'italic 300 44px system-ui, sans-serif'; g.fillStyle = 'rgba(232,238,235,.95)';
+    g.fillText(heard.slice(0, n), C.x, H * .74 + 64);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

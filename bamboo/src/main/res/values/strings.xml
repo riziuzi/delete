@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Bamboo</string>
+    <string name="rest_widget_description">On or Off. Off rests until morning: the focus block ends and planned ones wait.</string>
 </resources>

@@ -156,7 +156,12 @@ object DayPlan {
         // Test mode (a practice copy) never starts real blocks by itself.
         if (alarmsOff || com.riziuzi.bamboo.sandbox.Sandbox.isOn(ctx)) return
         val now = System.currentTimeMillis()
-        val n = next(dao.plan(), now) ?: return
+        // Resting (the widget's Off): no focus block starts or reminds before morning; sleep still does.
+        val restUntil = com.riziuzi.bamboo.rest.Rest.until(ctx).takeIf { it > now }
+        val n = dao.plan().map { item ->
+            val from = if (restUntil != null && item.blockType == BlockType.FOCUS.name) restUntil else now
+            Next(item, nextStart(item, from))
+        }.minByOrNull { it.startUtc } ?: return
         setAt(ctx, n.startUtc, pending(ctx, START_CODE, PlanReceiver.ACTION_START, n.item, n.startUtc))
         dao.putAlarm(AlarmRow(START_CODE, null, null, n.startUtc, "plan-start"))
         val remindAt = n.startUtc - REMIND_MINUTES * 60_000L
@@ -192,6 +197,7 @@ object DayPlan {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open)
             .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .build()
         runCatching { ctx.getSystemService(NotificationManager::class.java).notify(NOTE_ID, n) }
     }
@@ -224,6 +230,10 @@ object DayPlan {
             // Started early by hand from the tag sheet's Today's slots: today's copy is done already.
             if (prefs(ctx).getBoolean("taken:$queueId", false)) return
             val focus = item.blockType == BlockType.FOCUS.name
+            if (focus && com.riziuzi.bamboo.rest.Rest.resting(ctx, now)) {
+                VoiceLog.add("plan:skip-resting")
+                return
+            }
             val endUtc = startUtc + item.minutes * 60_000L
             dao.putPlanned(
                 PlannedBlock(

@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Park
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Science
@@ -96,6 +97,8 @@ enum class Tab(val label: String, val icon: ImageVector) {
     SCHEDULE("Schedule", Icons.Rounded.CalendarMonth),
     /** How the home draws the day (lantern arc or Saturn ring), and the focus sound. */
     SETTINGS("Settings", Icons.Rounded.Settings),
+    /** The desk camera's photos of the last week, each with its time and whether a face was found. */
+    DESK_PHOTOS("Desk photos", Icons.Rounded.PhotoCamera),
     /** A practice copy for trying out future days (listed under the tools at the bottom of the side panel). */
     TEST("Test", Icons.Rounded.Science),
     /** The growing tree, to try out its motion (listed under the tools). */
@@ -178,7 +181,7 @@ fun BambooRoot() {
 
     // Status bar icons: light over the green grove and the gate, dark over the light panel and pages (step 8).
     val view = LocalView.current
-    val darkIcons = !reviewGate && (panel.targetValue > 0.5f || (!running && tab != Tab.GROVE && tab != Tab.TREE_LAB && tab != Tab.TEST_HOME && tab != Tab.LANTERN_SKY))
+    val darkIcons = !reviewGate && (panel.targetValue > 0.5f || (!running && tab != Tab.GROVE && tab != Tab.TREE_LAB && tab != Tab.TEST_HOME && tab != Tab.LANTERN_SKY && tab != Tab.DESK_PHOTOS))
     LaunchedEffect(darkIcons) {
         val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
         WindowCompat.getInsetsController(window, view).apply {
@@ -204,6 +207,7 @@ fun BambooRoot() {
                     Tab.WORLD -> WorldScreen()
                     Tab.SCHEDULE -> ScheduleScreen()
                     Tab.SETTINGS -> com.riziuzi.bamboo.ui.home.SettingsScreen()
+                    Tab.DESK_PHOTOS -> DeskPhotosScreen(onClose = { tab = Tab.GROVE })
                     Tab.TEST -> TestScreen()
                     Tab.TREE_LAB -> TreeLabScreen()
                     Tab.TEST_HOME -> TestHomeScreen()

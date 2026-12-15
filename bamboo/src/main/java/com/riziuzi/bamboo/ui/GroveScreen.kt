@@ -89,6 +89,7 @@ import com.riziuzi.bamboo.data.BambooDb
 import com.riziuzi.bamboo.data.BlockRow
 import com.riziuzi.bamboo.data.SessionRow
 import com.riziuzi.bamboo.desk.DeskCheck
+import com.riziuzi.bamboo.focus.Attendance
 import com.riziuzi.bamboo.focus.CheckIns
 import com.riziuzi.bamboo.focus.FocusEngine
 import com.riziuzi.bamboo.focus.FocusService
@@ -99,6 +100,9 @@ import com.riziuzi.bamboo.sleep.SleepEngine
 import com.riziuzi.bamboo.sleep.SleepService
 import com.riziuzi.bamboo.text.Subjects
 import com.riziuzi.bamboo.ui.home.Ambience
+import com.riziuzi.bamboo.ui.home.CamMark
+import com.riziuzi.bamboo.ui.home.CheckBubbles
+import com.riziuzi.bamboo.ui.home.SessionDots
 import com.riziuzi.bamboo.ui.home.CoinChip
 import com.riziuzi.bamboo.ui.home.FocusClock
 import com.riziuzi.bamboo.ui.home.GiveUpDialog
@@ -212,6 +216,8 @@ fun GroveScreen(
     val tags = tagsL?.value
     var chosenTag by remember { mutableStateOf(Subjects.chosen(ctx)) }
     var showTags by rememberSaveable { mutableStateOf(false) }
+    // The desk photos, opened from the camera bubble while a block runs.
+    var showPhotos by rememberSaveable { mutableStateOf(false) }
     var deskWanted by remember { mutableStateOf(DeskCheck.wanted(ctx)) }
     val chosenRow = tags?.firstOrNull { it.name == chosenTag }
     // A quiet 2-second note at the top ("Cancelled · nothing was counted").
@@ -237,7 +243,7 @@ fun GroveScreen(
     }
     LaunchedEffect(night) { onNightChange(night) }
     // A sheet or the gate is over the grove: the side panel's edge swipe steps aside so it can't catch their taps.
-    val overlay = showTags || gate != null || showPlants
+    val overlay = showTags || gate != null || showPlants || showPhotos
     LaunchedEffect(overlay) { onOverlayChange(overlay) }
 
     // The running block, kept for the moment its controls fade out after it ends.
@@ -408,6 +414,8 @@ fun GroveScreen(
     val chrome = 1f - smooth(0f, 0.25f, dive.value)
     val forest = smooth(0.55f, 1f, dive.value)
     val tagName = slot?.let { DayPlan.title(it) } ?: if (tags != null) chosenRow?.name else chosenTag
+    // Unanswered check-ins today: red on the arc (read again as blocks end and every quarter hour).
+    val missedToday = remember(latest?.status, now / 900_000L) { Attendance.redToday(ctx, now) }
     val tagTone = slot?.let { s -> lanterns.firstOrNull { it.id == s.id }?.tone } ?: chosenRow?.let { tagColor(it.color) }
 
     Box(Modifier.fillMaxSize().testTag("grove")) {
@@ -423,6 +431,7 @@ fun GroveScreen(
             focus = focusLantern?.takeIf { showLand },
             focusLit = (landBlock?.completedSessions ?: 0).toFloat(),
             onPlantTap = if (part == Part.IDLE && mode == BlockType.FOCUS.name) ({ showPlants = true }) else null,
+            missed = missedToday,
         )
 
         // ----- idle: top bar and the timer (they fade first when a block starts, G1) -----
@@ -472,20 +481,24 @@ fun GroveScreen(
                 tagName = Subjects.chosen(ctx) ?: chosenTag,
                 tagColor = chosenRow?.let { tagColor(it.color) },
                 title = hud.title,
-                sub = when {
-                    stopwatch -> "Stopwatch"
-                    hud.targetSessions > 1 -> "Session ${(a?.sessionIndex ?: hud.completedSessions) + 1} of ${hud.targetSessions}"
-                    else -> null
-                },
+                sessions = hud.targetSessions,
+                sessionsDone = hud.completedSessions,
+                stopwatch = stopwatch,
                 time = if (stopwatch) elapsed(shown) else clock(shown),
-                line = when {
-                    paused -> "Paused · carries on by itself in ${clock(FocusEngine.PAUSE_LIMIT_MS - (now - (pause?.pausedAtUtc ?: now)))}"
-                    !stopwatch && hud.targetSessions <= 1 -> "One voice check at the end"
-                    else -> "Voice check in ${clock(sessionEnd - now)}"
+                voiceDue = run {
+                    val index = a?.sessionIndex ?: hud.completedSessions
+                    val len = Rules.sessionLengthMs(hud.plannedMinutes, index, hud.sessionMs).coerceAtLeast(1L)
+                    val left = if (paused) pause?.leftMs ?: len else sessionEnd - now
+                    (1f - left.toFloat() / len).coerceIn(0f, 1f)
                 },
+                cam = if (DeskCheck.blockId(ctx) != hud.clientEventId) null else when (DeskCheck.log(ctx).lastOrNull()?.result) {
+                    "yes" -> CamMark.SEEN
+                    "no" -> CamMark.MISSED
+                    else -> CamMark.WAITING
+                },
+                pausedLeft = if (paused) clock(FocusEngine.PAUSE_LIMIT_MS - (now - (pause?.pausedAtUtc ?: now))) else null,
                 listening = listening,
                 onListen = { a?.let { CheckIns.reopen(ctx, it.blockId, it.sessionIndex) } },
-                deskLine = DeskCheck.line(ctx, hud.clientEventId),
                 graceLeft = if (hud.queueId == null && look == Look.FOCUS) FocusEngine.graceLeftSeconds(hud.startedAtUtc, now, FocusTiming.graceMs(ctx)) else 0,
                 paused = paused,
                 soundOn = settings.soundOn,
@@ -510,6 +523,7 @@ fun GroveScreen(
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     pill = "Playing: ${HomeSettings.nextSound(ctx).label}"
                 },
+                onCamera = { showPhotos = true },
             )
         }
 
@@ -545,6 +559,10 @@ fun GroveScreen(
             SleepResultCard(e) { dismissResult(e) }
         }
         if (sleepResult != null) BackHandler { dismissResult(sleepResult) }
+
+        AnimatedVisibility(showPhotos, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
+            DeskPhotosScreen(onClose = { showPhotos = false })
+        }
 
         CalmPill(pill, onGone = { pill = null }, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp))
 
@@ -762,19 +780,25 @@ internal fun IdleBottom(
     }
 }
 
-/** The focus screen's few things (F1–F8): tag and title, the sound, the time, then Cancel or Stop and Pause. */
+/**
+ * The focus screen's few things (F1–F8), in symbols more than words: tag and title with the sessions as dots, the
+ * sound, the time with the checks that are on as small bubbles, then Cancel or Stop and Pause.
+ */
 @Composable
 internal fun BoxScope.FocusHud(
     alpha: Float,
     tagName: String?,
     tagColor: Color?,
     title: String?,
-    sub: String?,
+    sessions: Int,
+    sessionsDone: Int,
+    stopwatch: Boolean,
     time: String,
-    line: String?,
+    voiceDue: Float,
+    cam: CamMark?,
+    pausedLeft: String?,
     listening: Boolean,
     onListen: () -> Unit,
-    deskLine: String?,
     graceLeft: Int,
     paused: Boolean,
     soundOn: Boolean,
@@ -784,6 +808,7 @@ internal fun BoxScope.FocusHud(
     onResume: () -> Unit,
     onSound: () -> Unit,
     onSoundChange: () -> Unit,
+    onCamera: (() -> Unit)? = null,
 ) {
     Box(Modifier.fillMaxSize().alpha(alpha)) {
         Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(start = 14.dp, end = 16.dp, top = 10.dp), verticalAlignment = Alignment.Top) {
@@ -792,9 +817,7 @@ internal fun BoxScope.FocusHud(
                 if (!title.isNullOrBlank()) {
                     Text(title, fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.padding(start = 6.dp).testTag("focus-title"))
                 }
-                if (sub != null) {
-                    Text(sub, fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(start = 6.dp, top = 1.dp).testTag("session-label"))
-                }
+                SessionDots(sessions, sessionsDone, stopwatch, Modifier.padding(start = 8.dp, top = 6.dp))
             }
             SoundButton(soundOn, onSound, onSoundChange)
         }
@@ -802,10 +825,10 @@ internal fun BoxScope.FocusHud(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (listening) ListeningNote(onListen) else FocusClock(time, line, Modifier.fillMaxWidth())
-            if (deskLine != null) {
-                Spacer(Modifier.height(4.dp))
-                Text(deskLine, fontSize = 12.sp, color = Color.White.copy(alpha = 0.65f), textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 28.dp).testTag("desk-line"))
+            if (listening) ListeningNote(onListen) else {
+                FocusClock(time, paused, Modifier.fillMaxWidth())
+                Spacer(Modifier.height(6.dp))
+                CheckBubbles(voiceDue, cam, pausedLeft, onCamera = onCamera)
             }
             Spacer(Modifier.height(22.dp))
             Box(Modifier.height(80.dp), contentAlignment = Alignment.TopCenter) {
@@ -1076,8 +1099,9 @@ private fun IdleBottomPreview() {
 private fun FocusHudPreview() {
     Box(Modifier.fillMaxSize().background(com.riziuzi.bamboo.ui.home.HomeArt.ForestBottom)) {
         FocusHud(
-            1f, "Maths", Color(0xFF5B8FB9), "Integration practice", "Session 1 of 2", "52:10", "Voice check in 22:10",
-            listening = false, onListen = {}, deskLine = null, graceLeft = 0, paused = false, soundOn = true,
+            1f, "Maths", Color(0xFF5B8FB9), "Integration practice", sessions = 2, sessionsDone = 1, stopwatch = false, time = "52:10",
+            voiceDue = 0.25f, cam = CamMark.SEEN, pausedLeft = null,
+            listening = false, onListen = {}, graceLeft = 0, paused = false, soundOn = true,
             onCancel = {}, onStop = {}, onPause = {}, onResume = {}, onSound = {}, onSoundChange = {},
         )
     }

@@ -50,6 +50,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Notifications
@@ -102,9 +103,10 @@ enum class GatePurpose { FOCUS, FOCUS_DESK, SLEEP, REVIEW }
 /** One thing Bamboo needs from Android. */
 private enum class Need(val title: String, val why: String, val icon: ImageVector, val tag: String) {
     MIC("Microphone", "Hears which subject you studied at each 30-minute check-in. Nothing is recorded or uploaded.", Icons.Rounded.Mic, "need-mic"),
-    CAMERA("Camera", "Counts your 10 wake-up push-ups on the phone itself. Nothing is recorded or saved.", Icons.Rounded.PhotoCamera, "need-camera"),
+    CAMERA("Camera", "Counts your 10 wake-up push-ups, and checks for your face at the desk. Desk photos stay on this phone for a week; nothing is uploaded.", Icons.Rounded.PhotoCamera, "need-camera"),
     NOTIFICATIONS("Notifications", "Shows the block timer, the check-in and the note before a planned block.", Icons.Rounded.Notifications, "need-notifications"),
     LOCK_SCREEN("Open over the lock screen", "Lets the check-in and the wake-up alarm open by themselves on a locked phone.", Icons.Rounded.Lock, "need-lock-screen"),
+    POP_UP("Open by itself", "Lets the check-in open on its own, also over the lock screen. On OnePlus this is 'Display over other apps'.", Icons.Rounded.Layers, "need-pop-up"),
     BATTERY("Unrestricted battery", "Stops the phone's battery saver (strict on OnePlus) from closing Bamboo during a block.", Icons.Rounded.BatteryChargingFull, "need-battery"),
 }
 
@@ -113,13 +115,14 @@ private fun has(ctx: Context, n: Need): Boolean = when (n) {
     Need.CAMERA -> ctx.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
     Need.NOTIFICATIONS -> ctx.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
     Need.LOCK_SCREEN -> if (Build.VERSION.SDK_INT >= 34) ctx.getSystemService(NotificationManager::class.java).canUseFullScreenIntent() else true
+    Need.POP_UP -> Settings.canDrawOverlays(ctx)
     Need.BATTERY -> ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)
 }
 
 /** What must be on before each kind of block can start. The battery card is recommended, never required. */
 private fun required(purpose: GatePurpose): Set<Need> = when (purpose) {
-    GatePurpose.FOCUS -> setOf(Need.MIC, Need.NOTIFICATIONS, Need.LOCK_SCREEN)
-    GatePurpose.FOCUS_DESK -> setOf(Need.MIC, Need.CAMERA, Need.NOTIFICATIONS, Need.LOCK_SCREEN)
+    GatePurpose.FOCUS -> setOf(Need.MIC, Need.NOTIFICATIONS, Need.LOCK_SCREEN, Need.POP_UP)
+    GatePurpose.FOCUS_DESK -> setOf(Need.MIC, Need.CAMERA, Need.NOTIFICATIONS, Need.LOCK_SCREEN, Need.POP_UP)
     GatePurpose.SLEEP -> setOf(Need.CAMERA, Need.NOTIFICATIONS, Need.LOCK_SCREEN)
     GatePurpose.REVIEW -> emptySet()
 }
@@ -224,6 +227,7 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
             Need.LOCK_SCREEN -> if (Build.VERSION.SDK_INT >= 34) {
                 open(ctx, Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.fromParts("package", ctx.packageName, null)))
             }
+            Need.POP_UP -> open(ctx, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", ctx.packageName, null)))
             Need.BATTERY -> open(ctx, Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", ctx.packageName, null)))
             else -> {}
         }

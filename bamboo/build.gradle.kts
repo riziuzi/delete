@@ -106,6 +106,8 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$camerax")
     implementation("androidx.camera:camera-view:$camerax")
     implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
+    // The desk check looks for a face (the model ships inside the app, so it works offline from the first check).
+    implementation("com.google.mlkit:face-detection:16.1.7")
 
     // On-device speech to text for the 30-minute check-ins (same engine set as Utho).
     implementation("com.google.mlkit:genai-speech-recognition:1.0.0-alpha2")

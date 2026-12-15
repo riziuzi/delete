@@ -8,6 +8,7 @@
     <!-- The gate's battery card asks Android to stop closing Bamboo during blocks (strict battery savers, e.g. OnePlus). -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -78,6 +79,24 @@
         <receiver
             android:name=".focus.BoundaryReceiver"
             android:exported="false" />
+
+        <!-- The evening "did you really study?" question and its Yes / No buttons. -->
+        <receiver
+            android:name=".focus.AttendanceReceiver"
+            android:exported="false" />
+
+        <!-- The home-screen On / Off widget: Off is rest (ends the block, quiets reminders until morning). -->
+        <receiver
+            android:name=".rest.RestWidget"
+            android:exported="false"
+            android:label="Bamboo rest">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/rest_widget" />
+        </receiver>
 
         <!-- Utho's check-in pop-up: opens by itself (also over the lock screen) when a 30-minute session ends. -->
         <activity

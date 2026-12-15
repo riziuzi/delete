@@ -124,6 +124,8 @@ class HomeFrames {
             HomeStage(
                 s.minute, LanternDay.sample, s.ring, d, s.night, PlantSpecies.of(s.species), s.progress,
                 withered = s.withered, focus = s.focus, focusLit = s.focusLit, onPlantTap = {},
+                // An unanswered check-in at 8:30–9:00 am: red on the arc and the ring.
+                missed = if (s.dive < 0.01f && s.minute in 600f..1400f) listOf(510f to 540f) else emptyList(),
             )
             if (chrome > 0.01f) {
                 Box(Modifier.fillMaxSize().alpha(chrome)) {
@@ -139,9 +141,10 @@ class HomeFrames {
             }
             if (s.hud && forest > 0.01f) {
                 FocusHud(
-                    forest, s.tag, Color(0xFF5B8FB9), s.title, if (s.focus != null) "Session 2 of 5" else null,
-                    if (s.minutes <= 0) "12:41" else "1:47:10", if (s.paused) "Paused · carries on by itself in 09:12" else "Voice check in 17:10",
-                    listening = false, onListen = {}, deskLine = null, graceLeft = s.grace, paused = s.paused, soundOn = false,
+                    forest, s.tag, Color(0xFF5B8FB9), s.title, sessions = if (s.focus != null) 5 else 4, sessionsDone = 1, stopwatch = s.minutes <= 0,
+                    time = if (s.minutes <= 0) "12:41" else "1:47:10", voiceDue = 0.4f,
+                    cam = if (s.focus != null) com.riziuzi.bamboo.ui.home.CamMark.SEEN else null, pausedLeft = if (s.paused) "09:12" else null,
+                    listening = false, onListen = {}, graceLeft = s.grace, paused = s.paused, soundOn = false,
                     onCancel = {}, onStop = {}, onPause = {}, onResume = {}, onSound = {}, onSoundChange = {},
                 )
             }

@@ -40,7 +40,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Icon
@@ -193,21 +196,25 @@ internal fun TitleField(title: String, onTitle: (String) -> Unit, modifier: Modi
 
 // ---------------------------------------------------------------- the timer
 
+/** Space between two ticks of the ruler; the marker moves this far per step, so it stays under the finger. */
+internal val DialStepDp = 9.dp
+
 /**
- * The big timer on the home (D5–D9). Press and slide: a ruler of ticks fades in under it and the time steps with a
- * haptic tick (finger left = shorter; past 5 minutes it reaches the stopwatch). Tap: the timer sheet.
+ * The big timer on the home (D5–D9). Under it, a still ruler (the stopwatch at its left end, 4 hours at its right)
+ * with a marker at the chosen length. Press and slide: the marker follows the finger step by step with a haptic tick
+ * (left = shorter, all the way left = the stopwatch). Tap: the timer sheet.
  */
 @Composable
 internal fun TimerDial(minutes: Int, onChange: (Int) -> Unit, onTap: () -> Unit, modifier: Modifier = Modifier) {
     val view = LocalView.current
     val density = LocalDensity.current
-    val stepPx = with(density) { 13.dp.toPx() }
+    val stepPx = with(density) { DialStepDp.toPx() }
     val latest by rememberUpdatedState(minutes)
     val change by rememberUpdatedState(onChange)
     var dragging by remember { mutableStateOf(false) }
     var startIdx by remember { mutableIntStateOf(0) }
     var acc by remember { mutableFloatStateOf(0f) }
-    val ruler by animateFloatAsState(if (dragging) 1f else 0f, tween(if (dragging) 140 else 480), label = "ruler")
+    val ruler by animateFloatAsState(if (dragging) 1f else 0.55f, tween(if (dragging) 140 else 480), label = "ruler")
     val lift by animateFloatAsState(if (dragging) 1.06f else 1f, tween(160), label = "lift")
 
     Column(
@@ -248,46 +255,45 @@ internal fun TimerDial(minutes: Int, onChange: (Int) -> Unit, onTap: () -> Unit,
             )
         }
         Box(Modifier.fillMaxWidth().height(30.dp), contentAlignment = Alignment.Center) {
-            val pos = if (dragging) startIdx + acc / stepPx else dialIndex(minutes).toFloat()
-            DialRuler(pos, Modifier.fillMaxWidth(0.8f).height(26.dp).alpha(ruler))
-            // When still: one quiet line (only the stopwatch needs saying).
-            Text(
-                if (minutes <= 0) "Stopwatch · the plant grows in ${Rules.STOPWATCH_GROW_MINUTES} min" else "",
-                fontSize = 12.sp, color = Color.White.copy(alpha = 0.72f * (1f - ruler)),
-            )
+            // The marker sits on the step the finger has reached (it snaps, so it never sits between two ticks).
+            val pos = if (dragging) dialStep(startIdx, acc, stepPx).toFloat() else dialIndex(minutes).toFloat()
+            DialRuler(pos, Modifier.width(DialStepDp * DialSteps.lastIndex + 24.dp).height(26.dp).alpha(ruler))
         }
     }
 }
 
-/** The ticks under the timer: tall every 30 minutes, the stopwatch at the left end, fading at the edges. */
+/**
+ * The still ruler under the timer: the stopwatch at the left end, then a tick per step (tall every 30 minutes) up
+ * to 4 hours at the right; the marker stands at [pos] (a step index). Like a slider: the marker moves, not the ticks.
+ */
 @Composable
 internal fun DialRuler(pos: Float, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
-    val stepPx = with(density) { 13.dp.toPx() }
+    val stepPx = with(density) { DialStepDp.toPx() }
     Canvas(modifier) {
-        val mid = size.width / 2f
+        val x0 = (size.width - stepPx * DialSteps.lastIndex) / 2f
         val base = size.height * 0.8f
-        val first = (pos - mid / stepPx - 1).toInt().coerceAtLeast(0)
-        val last = (pos + mid / stepPx + 1).toInt().coerceAtMost(DialSteps.lastIndex)
-        for (i in first..last) {
-            val x = mid + (i - pos) * stepPx
-            val edge = (1f - abs(x - mid) / mid).coerceIn(0f, 1f)
+        val markX = x0 + pos * stepPx
+        for (i in DialSteps.indices) {
+            val x = x0 + i * stepPx
             val m = DialSteps[i]
-            val a = 0.25f + 0.65f * edge
+            // Ticks near the marker are a little brighter.
+            val a = 0.35f + 0.5f * (1f - (abs(x - markX) / (stepPx * 6f)).coerceIn(0f, 1f))
             if (m == 0) {
                 // A small stopwatch.
                 val c = Offset(x, base - 7.dp.toPx())
-                val r = 5.dp.toPx()
-                drawCircle(Color.White.copy(alpha = a), r, c, style = Stroke(1.4.dp.toPx()))
-                drawLine(Color.White.copy(alpha = a), Offset(c.x, c.y - r - 2.5.dp.toPx()), Offset(c.x, c.y - r), 1.6.dp.toPx())
-                drawLine(Color.White.copy(alpha = a), c, Offset(c.x + r * 0.5f, c.y - r * 0.5f), 1.2.dp.toPx(), cap = StrokeCap.Round)
+                val r = 4.5.dp.toPx()
+                drawCircle(Color.White.copy(alpha = a), r, c, style = Stroke(1.3.dp.toPx()))
+                drawLine(Color.White.copy(alpha = a), Offset(c.x, c.y - r - 2.dp.toPx()), Offset(c.x, c.y - r), 1.5.dp.toPx())
+                drawLine(Color.White.copy(alpha = a), c, Offset(c.x + r * 0.5f, c.y - r * 0.5f), 1.1.dp.toPx(), cap = StrokeCap.Round)
                 continue
             }
-            val tall = m % 30 == 0
-            val len = (if (tall) 14 else 7).dp.toPx()
-            drawLine(Color.White.copy(alpha = a * (if (tall) 1f else 0.7f)), Offset(x, base - len), Offset(x, base), (if (tall) 1.6f else 1.1f).dp.toPx(), cap = StrokeCap.Round)
+            val tall = m % 60 == 0
+            val len = (if (tall) 12 else 6).dp.toPx()
+            drawLine(Color.White.copy(alpha = a * (if (tall) 1f else 0.7f)), Offset(x, base - len), Offset(x, base), (if (tall) 1.5f else 1.1f).dp.toPx(), cap = StrokeCap.Round)
         }
-        drawLine(Color.White, Offset(mid, base - 20.dp.toPx()), Offset(mid, base + 3.dp.toPx()), 2.2.dp.toPx(), cap = StrokeCap.Round)
+        if (pos > 0.5f) drawLine(Color.White, Offset(markX, base - 18.dp.toPx()), Offset(markX, base + 3.dp.toPx()), 2.2.dp.toPx(), cap = StrokeCap.Round)
+        else drawCircle(Color.White.copy(alpha = 0.22f), 9.dp.toPx(), Offset(markX, base - 7.dp.toPx()))
     }
 }
 
@@ -325,17 +331,97 @@ internal fun SoundButton(on: Boolean, onToggle: () -> Unit, onChange: () -> Unit
     }
 }
 
-/** The running time (F12): big and light, with one small line under it. */
+/** The running time (F12): big and light; while paused it dims and breathes. */
 @Composable
-internal fun FocusClock(time: String, line: String?, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            time,
-            style = TabularDigits.copy(fontSize = 56.sp, fontWeight = FontWeight.Light, shadow = Shade),
-            color = Color.White,
-            modifier = Modifier.testTag("countdown"),
-        )
-        Text(line.orEmpty(), fontSize = 13.sp, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center, modifier = Modifier.testTag("focus-line"))
+internal fun FocusClock(time: String, paused: Boolean, modifier: Modifier = Modifier) {
+    val dim by animateFloatAsState(if (paused) 0.55f else 1f, tween(400), label = "dim")
+    Text(
+        time,
+        style = TabularDigits.copy(fontSize = 56.sp, fontWeight = FontWeight.Light, shadow = Shade),
+        color = Color.White.copy(alpha = dim),
+        textAlign = TextAlign.Center,
+        modifier = modifier.testTag("countdown"),
+    )
+}
+
+/** What the desk camera last saw: waiting for its first photo, a face, or nobody. */
+internal enum class CamMark { WAITING, SEEN, MISSED }
+
+/**
+ * The checks that are on, as small bubbles under the time, no words: the voice check (its ring fills as the next one
+ * nears; [voiceDue] 0..1) and, only when the desk camera is on, the camera (a dot: green = seen, red = missed). While
+ * paused, a pause mark with the minutes left before it carries on by itself.
+ */
+@Composable
+internal fun CheckBubbles(voiceDue: Float, cam: CamMark?, pausedLeft: String?, modifier: Modifier = Modifier, onCamera: (() -> Unit)? = null) {
+    Row(modifier.testTag("check-bubbles"), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (pausedLeft != null) {
+            Row(
+                Modifier.height(28.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 10.dp)
+                    .testTag("paused-mark"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Pause, contentDescription = "Paused", tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(pausedLeft, style = TabularDigits.copy(fontSize = 12.sp), color = Color.White.copy(alpha = 0.85f))
+            }
+            return@Row
+        }
+        Bubble(Icons.Rounded.Mic, "Voice check-in on", ring = voiceDue, dot = null, tag = "bubble-voice")
+        if (cam != null) {
+            val dot = when (cam) {
+                CamMark.WAITING -> null
+                CamMark.SEEN -> Color(0xFF9BE8A8)
+                CamMark.MISSED -> MissedRed
+            }
+            Bubble(Icons.Rounded.PhotoCamera, "Desk camera on", ring = null, dot = dot, tag = "bubble-camera", onClick = onCamera)
+        }
+    }
+}
+
+/** The red of a check that went unanswered (on the lanterns, the ring and the camera bubble). */
+internal val MissedRed = Color(0xFFFF7468)
+
+@Composable
+private fun Bubble(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, ring: Float?, dot: Color?, tag: String, onClick: (() -> Unit)? = null) {
+    // A 28 dp bubble inside a 44 dp touch area when it opens something (the camera opens the desk photos).
+    val tap = if (onClick != null) Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClick) else Modifier
+    Box(tap.testTag(tag), contentAlignment = Alignment.Center) { Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            drawCircle(Color.White.copy(alpha = 0.13f))
+            if (ring != null) {
+                val sw = 1.6.dp.toPx()
+                drawArc(
+                    Color.White.copy(alpha = 0.7f), -90f, 360f * ring.coerceIn(0f, 1f), false,
+                    topLeft = Offset(sw / 2, sw / 2), size = Size(size.width - sw, size.height - sw), style = Stroke(sw, cap = StrokeCap.Round),
+                )
+            }
+            if (dot != null) {
+                val c = Offset(size.width * 0.84f, size.height * 0.16f)
+                drawCircle(Color.Black.copy(alpha = 0.25f), 4.2.dp.toPx(), c)
+                drawCircle(dot, 3.2.dp.toPx(), c)
+            }
+        }
+        Icon(icon, contentDescription = label, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(14.dp))
+    } }
+}
+
+/** The block's sessions as small dots by the tag (filled = done, ringed = now); a stopwatch shows its icon. */
+@Composable
+internal fun SessionDots(total: Int, done: Int, stopwatch: Boolean, modifier: Modifier = Modifier) {
+    if (stopwatch) {
+        Icon(Icons.Rounded.Timer, contentDescription = "Stopwatch", tint = Color.White.copy(alpha = 0.6f), modifier = modifier.size(14.dp).testTag("session-dots"))
+        return
+    }
+    if (total <= 1) return
+    Row(modifier.testTag("session-dots"), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(total) { i ->
+            Box(
+                Modifier.size(6.dp).clip(CircleShape)
+                    .background(if (i < done) Color.White.copy(alpha = 0.85f) else Color.Transparent)
+                    .border(1.dp, Color.White.copy(alpha = if (i == done) 0.85f else 0.35f), CircleShape),
+            )
+        }
     }
 }
 
@@ -541,7 +627,29 @@ private fun SoundButtonPreview() {
 @Preview(widthDp = 400, heightDp = 120)
 @Composable
 private fun FocusClockPreview() {
-    Box(Modifier.background(HomeArt.ForestBottom)) { FocusClock("24:13", "Voice check in 04:13", Modifier.fillMaxWidth()) }
+    Box(Modifier.background(HomeArt.ForestBottom)) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            FocusClock("24:13", paused = false, Modifier.fillMaxWidth())
+            CheckBubbles(voiceDue = 0.6f, cam = CamMark.SEEN, pausedLeft = null)
+        }
+    }
+}
+
+@Preview(widthDp = 240, heightDp = 60)
+@Composable
+private fun CheckBubblesPreview() {
+    Box(Modifier.background(HomeArt.ForestBottom).padding(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            CheckBubbles(voiceDue = 0.3f, cam = CamMark.MISSED, pausedLeft = null)
+            CheckBubbles(voiceDue = 0f, cam = null, pausedLeft = "09:12")
+        }
+    }
+}
+
+@Preview(widthDp = 160, heightDp = 40)
+@Composable
+private fun SessionDotsPreview() {
+    Box(Modifier.background(HomeArt.ForestBottom).padding(12.dp)) { SessionDots(total = 4, done = 2, stopwatch = false) }
 }
 
 @Preview(widthDp = 200, heightDp = 80)

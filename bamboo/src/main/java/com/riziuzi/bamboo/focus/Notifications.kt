@@ -56,6 +56,7 @@ object Notifications {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openApp(ctx))
         if (block == null || active == null) {
             return b.setContentTitle("Focus block").setContentText("Getting ready…").build()
@@ -129,6 +130,7 @@ object Notifications {
             .setContentTitle(title)
             .setContentText(text)
             .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openApp(ctx))
             .build()
         runCatching { ctx.getSystemService(NotificationManager::class.java).notify(RESULT_ID, n) }

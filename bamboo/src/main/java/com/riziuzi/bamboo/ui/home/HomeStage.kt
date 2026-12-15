@@ -32,10 +32,10 @@ import androidx.compose.ui.unit.sp
 import com.riziuzi.bamboo.ui.Bamboo
 import com.riziuzi.bamboo.ui.GroveArt
 import com.riziuzi.bamboo.ui.Motion
-import com.riziuzi.bamboo.ui.home.HomeArt.bokeh
 import com.riziuzi.bamboo.ui.home.HomeArt.clouds
+import com.riziuzi.bamboo.ui.home.HomeArt.forestFloor
 import com.riziuzi.bamboo.ui.home.HomeArt.islandToLand
-import com.riziuzi.bamboo.ui.home.HomeArt.shafts
+import com.riziuzi.bamboo.ui.home.HomeArt.motes
 import com.riziuzi.bamboo.ui.lanterns.LanternArt.smooth
 import com.riziuzi.bamboo.ui.lanterns.LanternBlock
 import com.riziuzi.bamboo.ui.lanterns.LanternDay
@@ -106,6 +106,8 @@ internal fun HomeStage(
     focus: LanternBlock? = null,
     focusLit: Float = 0f,
     onPlantTap: (() -> Unit)? = null,
+    /** Today's unanswered check-ins, as (from, to) minutes after midnight: shown red on the arc or ring. */
+    missed: List<Pair<Float, Float>> = emptyList(),
 ) {
     val time = remember { mutableFloatStateOf(0f) }
     if (!Motion.calm) {
@@ -159,32 +161,30 @@ internal fun HomeStage(
             val t = time.floatValue
             val (skyTop, skyBottom) = skyAt(minute).let { (a, b) -> lerp(a, Bamboo.NightTop, nightLook) to lerp(b, Bamboo.NightBottom, nightLook) }
             drawRect(Brush.verticalGradient(listOf(skyTop, skyBottom)))
-            if (geo.f > 0.005f) {
-                val ft = lerp(HomeArt.ForestTop, HomeArt.NightForestTop, night)
-                val fb = lerp(HomeArt.ForestBottom, HomeArt.NightForestBottom, night)
-                drawRect(Brush.verticalGradient(listOf(ft, fb)), alpha = geo.f)
-            }
             with(GroveArt) { beams(0.05f * (1f - night) * (1f - geo.f)) }
-            if (night > 0.01f) stars(t, night, geo.u)
-            bokeh(t, geo.f, night)
-            clouds(t, (0.10f + 0.06f * geo.f) * (1f - 0.55f * night), size.height * (0.10f - 0.02f * geo.f), size.height * (0.30f + 0.06f * geo.f))
-            shafts(geo.turf, geo.f * (1f - 0.55f * night), t, warm = night < 0.5f)
+            if (night > 0.01f) stars(t, night * (1f - geo.f), geo.u)
+            // The sky's clouds belong to the island; in the forest only their shadows are left on the floor.
+            clouds(t, 0.10f * (1f - 0.55f * night) * (1f - geo.f), size.height * 0.10f, size.height * 0.30f)
+            forestFloor(t, geo.f, night, geo.turf)
 
             // The day: ring behind the island, or the arc.
             val arcAlpha = geo.chrome
             var spot: LanternSpot? = null
             if (ring) {
                 saturnRing(RingGeo(geo.idleC, geo.r, geo.u), blocks, minute, t, arcAlpha, front = false, ringLabels)
+                missedOnRing(RingGeo(geo.idleC, geo.r, geo.u), missed, arcAlpha, front = false)
             } else {
                 spot = dayArc(
                     ArcGeo(size.width, size.height), blocks, minute, t, night, arcAlpha, geo.idleC, geo.r,
                     arcLabels, marks, releasedAt, litAt, skip = focus?.id?.takeIf { dive > 0.001f },
                 )
+                missedOnArc(ArcGeo(size.width, size.height), missed, arcAlpha)
             }
 
             with(GroveArt) { bubble(geo.bubbleC, geo.r * geo.bubbleScale, geo.bubbleAlpha) }
             val glowLevel = if (focus != null) 1.15f else 1f
             islandToLand(geo.turf, geo.islandR, geo.landW, geo.z, glowLevel, night)
+            motes(t, geo.f, night, geo.turf)
 
             // The scheduled block's lantern leaves the arc (or ring) and glides down to hang over the land.
             if (focus != null && dive > 0.001f) {
@@ -211,6 +211,7 @@ internal fun HomeStage(
         if (ring) {
             Canvas(Modifier.fillMaxSize()) {
                 saturnRing(RingGeo(geo.idleC, geo.r, geo.u), blocks, minute, time.floatValue, geo.chrome, front = true, ringLabels)
+                missedOnRing(RingGeo(geo.idleC, geo.r, geo.u), missed, geo.chrome, front = true)
             }
         }
 

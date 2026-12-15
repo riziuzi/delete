@@ -59,7 +59,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -126,6 +131,8 @@ class CheckInActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
+        // Black from the first frame (no light flash on a dark lock screen); the content rises out of it.
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK))
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         CheckIns.cancel(this)
         AudioGuard.recover(this)
@@ -475,9 +482,25 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
         }
     }
 
-    // ----- look: the active grove's green, white words, a listening ring -----
+    // ----- look: dark (it often opens over a dark lock screen), rising out of black over 0.7 s; a soft halo -----
+    val rise = remember { Animatable(if (Motion.calm) 1f else 0f) }
+    LaunchedEffect(Unit) { rise.animateTo(1f, tween(700, easing = LinearOutSlowInEasing)) }
     Box(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Bamboo.ActiveTop, Bamboo.ActiveBottom)))
+        Modifier.fillMaxSize().background(Color.Black)
+            .drawBehind {
+                // A faint green halo behind the ring, breathing with the voice level while listening.
+                val lvl = if (stage == Stage.LISTENING) level.coerceIn(0f, 1f) else 0f
+                val c = Offset(size.width / 2f, size.height * 0.42f)
+                val r = size.minDimension * (0.55f + 0.08f * lvl)
+                drawCircle(
+                    Brush.radialGradient(
+                        listOf(Color(0xFF1E6B52).copy(alpha = (0.34f + 0.18f * lvl) * rise.value), Color(0xFF0B2A21).copy(alpha = 0.18f * rise.value), Color.Transparent),
+                        center = c, radius = r,
+                    ),
+                    r, c,
+                )
+            }
+            .graphicsLayer { alpha = rise.value }
             .statusBarsPadding().navigationBarsPadding().imePadding().testTag("checkin"),
     ) {
         Column(
@@ -491,18 +514,11 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
             ) {
                 Spacer(Modifier.height(20.dp))
                 if (stage == Stage.LISTENING || stage == Stage.TYPING) {
-                    Chip(
-                        when {
-                            test -> "Try the check-in · nothing is saved"
-                            sessions > 0 -> "Check-in · session ${index + 1} of $sessions"
-                            else -> "Check-in"
-                        },
-                    )
+                    Spacer(Modifier.height(28.dp))
                     Text(
-                        "Which subject or activity did you work on?",
-                        fontSize = 27.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center,
+                        "What did you work on?",
+                        fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.Light, color = Color.White.copy(alpha = 0.92f), textAlign = TextAlign.Center,
                     )
-                    Text("e.g. “Polity, fundamental rights. Feeling good.”", fontSize = 14.sp, color = Color.White.copy(alpha = 0.72f), textAlign = TextAlign.Center)
                 }
                 when (stage) {
                     Stage.CHECKING -> {}
@@ -514,24 +530,13 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
                         Text(
                             if (live.isNotBlank()) "“$live”" else when {
                                 problem != null -> "The mic didn't start"
-                                ready -> "Listening… speak now"
-                                else -> "Getting the mic ready…"
+                                ready -> "…"
+                                else -> ""
                             },
                             fontSize = 19.sp, lineHeight = 28.sp, color = if (live.isNotBlank()) Color.White else Color.White.copy(alpha = 0.72f),
                             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).testTag("checkin-live"),
                         )
                         problem?.let { Text(it, color = Bamboo.Moon, textAlign = TextAlign.Center, fontSize = 14.sp) }
-                        if (!test) {
-                            Column(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.12f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text("You can also say", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                Text("“aaj ke liye bas” to end the block after this session", fontSize = 14.sp, color = Color.White.copy(alpha = 0.85f))
-                            }
-                            Text("Say nothing and the block stops here.", fontSize = 14.sp, color = Color.White.copy(alpha = 0.72f), textAlign = TextAlign.Center)
-                        }
                     }
                     Stage.TYPING -> {
                         typeHint?.let { Text(it, fontSize = 14.sp, color = Bamboo.Moon, textAlign = TextAlign.Center) }
@@ -539,7 +544,7 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
                         OutlinedTextField(
                             value = typed, onValueChange = { typed = it }, minLines = 3,
                             shape = RoundedCornerShape(16.dp),
-                            placeholder = { Text("e.g. Polity, fundamental rights. Feeling good.", color = Color.White.copy(alpha = 0.6f)) },
+                            placeholder = { Text("Polity, fundamental rights…", color = Color.White.copy(alpha = 0.4f)) },
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = Color.White, unfocusedTextColor = Color.White,
                                 focusedBorderColor = Color.White, unfocusedBorderColor = Color.White.copy(alpha = 0.5f),
@@ -548,7 +553,7 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
                             modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("checkin-type"),
                         )
                         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-                        if (!test) Text("Cancel and the block stops here.", fontSize = 14.sp, color = Color.White.copy(alpha = 0.72f))
+                        
                         LinkButton("Cancel") { if (test) onDone() else noAnswer() }
                     }
                     Stage.RESULT -> {
