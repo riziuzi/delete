@@ -212,6 +212,9 @@ class BambooTour {
         // The day plan's alarms stay off in tests (a planned block must not start mid-test); the starter plan is
         // put back so the Schedule screenshots show Day 1.
         DayPlan.alarmsOff = true
+        // "Open by itself" (display over other apps) is a special permission the gate needs before focus: grant it
+        // the way a tester would in Settings, so starting a block doesn't stop at the gate.
+        instr.uiAutomation.executeShellCommand("appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW allow").close()
         IslandIntro.enabled = false
         IslandScenes.current = null
         runBlocking {
