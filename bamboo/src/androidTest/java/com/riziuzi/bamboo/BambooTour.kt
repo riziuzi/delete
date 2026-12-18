@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -314,19 +315,19 @@ class BambooTour {
         shot("09-grove-after")
         tag("menu").performClick()
         shot("10-side-panel")
-        tag("nav-stats").performClick()
+        tag("nav-stats").performScrollTo().performClick()
         shot("11-stats")
         tag("menu").performClick()
-        tag("nav-mountain").performClick()
+        tag("nav-mountain").performScrollTo().performClick()
         pumpUntil("the island", 30_000) { has("island-ready") }
         shot("12-mountain")
         tag("menu").performClick()
-        tag("nav-world").performClick()
+        tag("nav-world").performScrollTo().performClick()
         shot("13-world")
 
         // The day planner: Day 1 starts with the starter plan (night sleep with the wake-up, and one focus block).
         tag("menu").performClick()
-        tag("nav-schedule").performClick()
+        tag("nav-schedule").performScrollTo().performClick()
         shot("13a-schedule")
         assertEquals(2, runBlocking { dao.plan().size })
         tag("plan-add").performClick()
@@ -336,13 +337,13 @@ class BambooTour {
 
         // The permission gate, opened from the side panel to look at what Bamboo can use.
         tag("menu").performClick()
-        tag("nav-permissions").performClick()
+        tag("nav-permissions").performScrollTo().performClick()
         shot("13d-permissions")
         tag("gate-done").performClick()
 
         // Tags: add "Maths" with a colour and choose it from the grove's tag pill.
         tag("menu").performClick()
-        tag("nav-grove").performClick()
+        tag("nav-grove").performScrollTo().performClick()
         tag("tag-pill").performClick()
         shot("13e-tags")
         tag("tag-new").performClick()
@@ -360,7 +361,7 @@ class BambooTour {
         FakeVoice.script = listOf(1_200L to "polity padhi fundamental rights, mood accha hai")
         val sessionsBefore = runBlocking { dao.sessionsSince("2000-01-01").first().size }
         tag("menu").performClick()
-        tag("nav-try-checkin").performClick()
+        tag("nav-try-checkin").performScrollTo().performClick()
         pump(2_200)
         rawShot("14-try-checkin-listening")
         pumpToCheckInResult()
@@ -372,7 +373,7 @@ class BambooTour {
         // Sleep: choose a night, then drag the running wind-down timer down to 5 seconds.
         SleepTiming.windDownMsOverride = 60_000
         tag("menu").performClick()
-        tag("nav-grove").performClick()
+        tag("nav-grove").performScrollTo().performClick()
         tag("seg-sleep").performClick()
         shot("16-sleep-idle")
         tag("sleep-pill").performClick()
@@ -474,7 +475,7 @@ class BambooTour {
 
         // A screen from the panel with a sheet on it: Back closes the sheet, then goes back to the grove.
         tag("menu").performClick()
-        tag("nav-schedule").performClick()
+        tag("nav-schedule").performScrollTo().performClick()
         tag("plan-add").performClick()
         pumpUntil("the plan sheet", 5_000) { has("plan-sheet") }
         shot("b1-plan-sheet")
@@ -504,7 +505,7 @@ class BambooTour {
 
         // The permissions page from the panel: Back closes it.
         tag("menu").performClick()
-        tag("nav-permissions").performClick()
+        tag("nav-permissions").performScrollTo().performClick()
         pumpUntil("the permissions page", 5_000) { has("gate") }
         back()
         pumpUntil("Back to close the permissions page", 5_000) { !has("gate") }
@@ -617,7 +618,7 @@ class BambooTour {
         // The island, full screen: tap a planted plot from earlier this week and a label names its day; the Details
         // sheet then shows that plot.
         tag("menu").performClick()
-        tag("nav-mountain").performClick()
+        tag("nav-mountain").performScrollTo().performClick()
         pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
         pumpUntil("the island", 30_000) { has("island-ready") }
         shot("m0-island")
@@ -669,12 +670,12 @@ class BambooTour {
         shot("m3-side-panel")
 
         // Back to the grove, then the mountain again: it is there from the first frames (no waiting).
-        tag("nav-grove").performClick()
+        tag("nav-grove").performScrollTo().performClick()
         rule.waitForIdle()
         tag("menu").performClick()
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
-        tag("nav-mountain").performClick()
+        tag("nav-mountain").performScrollTo().performClick()
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeByFrame()
         assertTrue("the mountain should be there at once", has("mountain-canvas"))
@@ -817,7 +818,7 @@ class BambooTour {
         assertEquals(runBlocking { ClimateEngine.compute(ctx, first.toString(), today) }, live.days)
 
         tag("menu").performClick()
-        tag("nav-mountain").performClick()
+        tag("nav-mountain").performScrollTo().performClick()
         pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
         pumpUntil("the welcome-back line", 10_000) {
             runCatching { tag("island-line").assertTextContains("You were away", substring = true) }.isSuccess
@@ -882,7 +883,7 @@ class BambooTour {
         }
         val realBefore = runBlocking { BambooDb.realDb(ctx).dao().let { it.blocksBetween("0000-01-01", "9999-12-31").size to it.coinBalance().first() } }
         tag("menu").performClick()
-        tag("nav-test").performClick()
+        tag("nav-test").performScrollTo().performClick()
         pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
         rule.onNodeWithTag("test-mode-title", useUnmergedTree = true).assertTextEquals("Test mode is off")
         shot("t0-test-off")
@@ -969,7 +970,7 @@ class BambooTour {
         back()
         pumpUntil("the details to close", 5_000) { !has("details") }
         tag("menu").performClick()
-        tag("nav-stats").performClick()
+        tag("nav-stats").performScrollTo().performClick()
         pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
         shot("t6-test-analytics")
         tag("menu").performClick()
@@ -977,7 +978,7 @@ class BambooTour {
         shot("t7-test-side-panel")
 
         // Scenes: the island in each weather and time of day, one tap each; the real weather comes back after.
-        tag("nav-test").performClick()
+        tag("nav-test").performScrollTo().performClick()
         pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
         for (s in IslandScene.entries) {
             tag("test-list").performScrollToNode(hasTestTag(s.tag))
@@ -986,7 +987,7 @@ class BambooTour {
             assertEquals(s, IslandScenes.current)
             shot("s-${s.ordinal}-${s.name.lowercase()}", 1_500)
             tag("menu").performClick()
-            tag("nav-test").performClick()
+            tag("nav-test").performScrollTo().performClick()
             pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
         }
         tag("test-list").performScrollToNode(hasTestTag("scene-live"))
@@ -996,7 +997,7 @@ class BambooTour {
         tag("menu").performClick()
 
         // Back to the real data: nothing in it changed.
-        tag("nav-test").performClick()
+        tag("nav-test").performScrollTo().performClick()
         pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
         tag("test-list").performScrollToNode(hasTestTag("test-leave"))
         tag("test-leave").performClick()

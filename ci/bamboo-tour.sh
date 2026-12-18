@@ -18,7 +18,15 @@ adb install -r -g "$APK"
 adb install -r "$TEST"
 adb shell pm clear $PKG
 adb logcat -c
-adb shell am instrument -w -r $PKG.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/instrument.txt" 2>&1
+# At most 40 minutes, so a stuck test still leaves the logs below (and the job fails instead of timing out).
+timeout 2400 adb shell am instrument -w -r $PKG.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/instrument.txt" 2>&1
+TOUR_EXIT=$?
+if [ "$TOUR_EXIT" = "124" ]; then
+  echo "TOUR TIMED OUT after 40 minutes" >> "$OUT/instrument.txt"
+  adb shell am force-stop $PKG.test || true
+  adb shell am force-stop $PKG || true
+fi
+adb shell dumpsys activity activities > "$OUT/activities.txt" 2>&1 || true
 adb pull /sdcard/Android/data/$PKG/files/screens "$OUT/" || true
 adb logcat -d > "$OUT/logcat.txt"
 
@@ -54,7 +62,7 @@ adb exec-out screencap -p > "$OUT/release-mountain-2.png"
 adb shell pidof $PKG > "$OUT/release-mountain-pid.txt" || echo "NOT RUNNING" > "$OUT/release-mountain-pid.txt"
 adb logcat -d | grep -E "FATAL|AndroidRuntime|W Bamboo" -A 40 > "$OUT/release-mountain-log.txt" || true
 
-if grep -qE "FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed" "$OUT/instrument.txt"; then exit 1; fi
+if grep -qE "FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|TOUR TIMED OUT" "$OUT/instrument.txt"; then exit 1; fi
 if [ ! -s "$OUT/release-pid.txt" ] || grep -q "NOT RUNNING" "$OUT/release-pid.txt"; then exit 1; fi
 if [ ! -s "$OUT/release-mountain-pid.txt" ] || grep -q "NOT RUNNING" "$OUT/release-mountain-pid.txt"; then exit 1; fi
 exit 0
