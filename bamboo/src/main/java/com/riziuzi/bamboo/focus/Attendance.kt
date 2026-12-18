@@ -26,23 +26,28 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Check-ins that went unanswered (silence ended the block), kept as a red mark on the day, and asked about once in
- * the evening: "3:00 – 3:30 pm · Did you really study?" with Yes and No. Yes counts the session after all (its
- * coins and its place in the block); No leaves the red mark. Unanswered questions stay red.
+ * Check-ins that went unanswered (silence ended the block), kept as a red mark on the day. Round 3: they are asked
+ * about once, in one night notification half an hour after the day's last block (☾ and a dot per miss, ✓ ✕ and
+ * open). ✓ counts the session after all, for half its coins; ✕ leaves the red mark. A question that goes unanswered
+ * is never asked again and stays red; the Night check screen still lists it.
  */
 object Attendance {
-    /** The evening question comes at 9 pm (or half an hour after a miss later than that). */
-    const val ASK_MINUTE = 21 * 60
+    /** The night question comes this long after the day's last block ends. */
+    const val AFTER_LAST_MS = 30 * 60_000L
     private const val ALARM_CODE = 4500
     private const val CHANNEL = "attendance"
-    private const val NOTE_BASE = 7000
+    private const val NOTE_ID = 7000
     const val ACTION_ASK = "com.riziuzi.bamboo.ATTENDANCE_ASK"
     const val ACTION_YES = "com.riziuzi.bamboo.ATTENDANCE_YES"
     const val ACTION_NO = "com.riziuzi.bamboo.ATTENDANCE_NO"
     const val EXTRA_KEY = "key"
+    const val EXTRA_KEYS = "keys"
 
-    /** One unanswered check-in: session [index] of [blockId], from [fromMs] to [toMs]; [answer] yes / no / null. */
-    data class Miss(val blockId: String, val index: Int, val fromMs: Long, val toMs: Long, val answer: String?) {
+    /**
+     * One unanswered check-in: session [index] of [blockId], from [fromMs] to [toMs]; [answer] yes / no / null;
+     * [asked] once the night notification has shown it.
+     */
+    data class Miss(val blockId: String, val index: Int, val fromMs: Long, val toMs: Long, val answer: String?, val asked: Boolean = false) {
         val key get() = "$blockId#$index"
     }
 
@@ -52,7 +57,7 @@ object Attendance {
         val a = JSONArray(prefs(ctx).getString("list", "[]"))
         (0 until a.length()).map { i ->
             val o = a.getJSONObject(i)
-            Miss(o.getString("b"), o.getInt("i"), o.getLong("f"), o.getLong("t"), o.optString("a").ifEmpty { null })
+            Miss(o.getString("b"), o.getInt("i"), o.getLong("f"), o.getLong("t"), o.optString("a").ifEmpty { null }, o.optBoolean("k", false))
         }
     }.getOrDefault(emptyList())
 
@@ -60,10 +65,14 @@ object Attendance {
         val keep = list.filter { it.toMs > System.currentTimeMillis() - 14 * 24 * 3_600_000L }.takeLast(200)
         val a = JSONArray()
         keep.forEach { m ->
-            a.put(JSONObject().put("b", m.blockId).put("i", m.index).put("f", m.fromMs).put("t", m.toMs).apply { m.answer?.let { put("a", it) } })
+            a.put(JSONObject().put("b", m.blockId).put("i", m.index).put("f", m.fromMs).put("t", m.toMs).put("k", m.asked).apply { m.answer?.let { put("a", it) } })
         }
         prefs(ctx).edit().putString("list", a.toString()).apply()
     }
+
+    /** The misses still waiting for an answer in the last week, newest first (the Night check screen). */
+    fun open(ctx: Context, now: Long = System.currentTimeMillis()): List<Miss> =
+        all(ctx).filter { it.answer == null && it.toMs > now - 7 * 24 * 3_600_000L }.sortedByDescending { it.toMs }
 
     /** Red marks for the day of [now]: unanswered or answered No, as (from, to) minutes after local midnight. */
     fun redToday(ctx: Context, now: Long, zone: ZoneId = ZoneId.systemDefault()): List<Pair<Float, Float>> {
@@ -73,7 +82,7 @@ object Attendance {
             .map { ((it.fromMs - start) / 60_000f).coerceAtLeast(0f) to ((it.toMs - start) / 60_000f).coerceAtMost(1440f) }
     }
 
-    /** Silence ended session [index] of [blockId]: keep the mark and set the evening question. */
+    /** Silence ended session [index] of [blockId]: keep the mark and set the night question. */
     fun miss(ctx: Context, blockId: String, index: Int, fromMs: Long, toMs: Long) {
         synchronized(this) {
             val list = all(ctx)
@@ -83,14 +92,16 @@ object Attendance {
         schedule(ctx)
     }
 
-    /** When the evening question should come for a miss that ended at [toMs]. */
-    fun askAt(toMs: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
-        val day = Instant.ofEpochMilli(toMs).atZone(zone).toLocalDate()
-        val nine = day.atStartOfDay(zone).plusMinutes(ASK_MINUTE.toLong()).toInstant().toEpochMilli()
-        return maxOf(nine, toMs + 30 * 60_000L)
+    /** A block ended at [atMs] (any way): the night question waits until half an hour after the last one. */
+    fun blockEnded(ctx: Context, atMs: Long) {
+        prefs(ctx).edit().putLong("lastEnd", atMs).apply()
+        schedule(ctx)
     }
 
-    /** Sets the alarm for the next evening question (the earliest unanswered miss decides). */
+    /** When the night question comes for a miss that ended at [toMs], with the day's last block ending at [lastEndMs]. */
+    fun askAt(toMs: Long, lastEndMs: Long): Long = maxOf(toMs, lastEndMs) + AFTER_LAST_MS
+
+    /** Sets the alarm for the night question (the latest miss not yet asked about, and the last block, decide). */
     fun schedule(ctx: Context) {
         val am = ctx.getSystemService(AlarmManager::class.java)
         val pi = PendingIntent.getBroadcast(
@@ -98,9 +109,9 @@ object Attendance {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         am.cancel(pi)
-        val open = all(ctx).filter { it.answer == null }
-        if (open.isEmpty()) return
-        val at = maxOf(open.minOf { askAt(it.toMs) }, System.currentTimeMillis() + 5_000L)
+        val waiting = all(ctx).filter { it.answer == null && !it.asked }
+        if (waiting.isEmpty()) return
+        val at = maxOf(askAt(waiting.maxOf { it.toMs }, prefs(ctx).getLong("lastEnd", 0)), System.currentTimeMillis() + 5_000L)
         if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
     }
@@ -118,88 +129,111 @@ object Attendance {
     private fun ensureChannel(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Evening attendance", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Once in the evening: did you really study in a session whose check-in went unanswered?"
+            NotificationChannel(CHANNEL, "Night check", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Once a night: the check-ins that went unanswered."
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
             },
         )
     }
 
-    private fun noteId(m: Miss) = NOTE_BASE + (m.key.hashCode() and 0x3FF)
+    /** The intent that opens Bamboo on the Night check screen. */
+    fun openNight(ctx: Context): Intent = Intent(ctx, com.riziuzi.bamboo.ui.MainActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        .putExtra("open", "NIGHT_CHECK")
 
-    /** The alarm went off: one small question per unanswered check-in whose time has come. */
+    /** The alarm went off: one night notification for every miss not yet asked about. Each is asked only once. */
     fun ask(ctx: Context) {
         ensureChannel(ctx)
         val now = System.currentTimeMillis()
-        val due = all(ctx).filter { it.answer == null && askAt(it.toMs) <= now + 60_000L }
-        due.forEach { m ->
-            fun act(action: String) = PendingIntent.getBroadcast(
-                ctx, noteId(m) * 2 + if (action == ACTION_YES) 1 else 0,
-                Intent(ctx, AttendanceReceiver::class.java).setAction(action).putExtra(EXTRA_KEY, m.key),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-            val n = NotificationCompat.Builder(ctx, CHANNEL)
-                .setSmallIcon(R.drawable.ic_stat_bamboo)
-                .setContentTitle(span(m))
-                .setContentText("Did you really study?")
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setCategory(NotificationCompat.CATEGORY_REMINDER)
-                .setGroup(CHANNEL)
-                .setAutoCancel(false)
-                .addAction(0, "Yes", act(ACTION_YES))
-                .addAction(0, "No", act(ACTION_NO))
-                .build()
-            runCatching { ctx.getSystemService(NotificationManager::class.java).notify(noteId(m), n) }
+        val due = synchronized(this) {
+            val list = all(ctx)
+            val due = list.filter { it.answer == null && !it.asked && askAt(it.toMs, prefs(ctx).getLong("lastEnd", 0)) <= now + 60_000L }
+            if (due.isEmpty()) return schedule(ctx)
+            val keys = due.map { it.key }.toSet()
+            write(ctx, list.map { if (it.key in keys) it.copy(asked = true) else it })
+            due.sortedBy { it.fromMs }
         }
+        val keys = due.joinToString(",") { it.key }
+        fun act(action: String, code: Int) = PendingIntent.getBroadcast(
+            ctx, NOTE_ID + code,
+            Intent(ctx, AttendanceReceiver::class.java).setAction(action).putExtra(EXTRA_KEYS, keys),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val open = PendingIntent.getActivity(ctx, NOTE_ID + 3, openNight(ctx), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_bamboo)
+            .setContentTitle("☾  " + "●".repeat(due.size.coerceAtMost(8)))
+            .setContentText(due.joinToString("  ·  ") { span(it) })
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .addAction(0, "✓", act(ACTION_YES, 1))
+            .addAction(0, "✕", act(ACTION_NO, 2))
+            .addAction(0, "☾", open)
+            .build()
+        runCatching { ctx.getSystemService(NotificationManager::class.java).notify(NOTE_ID, n) }
         schedule(ctx)
     }
 
+    /** The night notification's ✓ or ✕: the same answer for every miss it showed. */
+    suspend fun answerAll(ctx: Context, keys: List<String>, yes: Boolean) {
+        keys.forEach { answer(ctx, it, yes) }
+        runCatching { ctx.getSystemService(NotificationManager::class.java).cancel(NOTE_ID) }
+    }
+
     /**
-     * The student answered for [key]. Yes counts the session after all: its coins, and the block's tally and status
-     * (which can turn a stopped block into a partial or complete one). No keeps the red mark.
+     * The student answered for [key]. ✓ counts the session after all, for half its coins, and the block's tally
+     * and status (which can turn a stopped block into a partial or complete one). ✕ keeps the red mark.
+     * Returns the coins given (0 for ✕ or when it was already answered).
      */
-    suspend fun answer(ctx: Context, key: String, yes: Boolean) {
+    suspend fun answer(ctx: Context, key: String, yes: Boolean): Int {
         val m = synchronized(this) {
             val list = all(ctx)
-            val m = list.firstOrNull { it.key == key && it.answer == null } ?: return
+            val m = list.firstOrNull { it.key == key && it.answer == null } ?: return 0
             write(ctx, list.map { if (it.key == key) it.copy(answer = if (yes) "yes" else "no") else it })
             m
         }
-        runCatching { ctx.getSystemService(NotificationManager::class.java).cancel(noteId(m)) }
         VoiceLog.add("attendance:${m.key}:${if (yes) "yes" else "no"}")
-        if (!yes) return
+        if (!yes) return 0
         val dao = BambooDb.get(ctx).dao()
-        val block = dao.block(m.blockId) ?: return
-        if (dao.sessionsOf(m.blockId).any { it.sessionIndex == m.index }) return
+        val block = dao.block(m.blockId) ?: return 0
+        if (dao.sessionsOf(m.blockId).any { it.sessionIndex == m.index }) return 0
         val now = System.currentTimeMillis()
         val minutes = Math.round((m.toMs - m.fromMs).toDouble() / 60_000.0).toInt().coerceAtLeast(1)
-        val coins = Rules.coinsForSession(minutes = minutes)
+        val coins = halfCoins(minutes)
         val done = block.completedSessions + 1
         val updated = block.copy(completedSessions = done, status = Rules.finalStatus(done, block.targetSessions).name)
         val session = SessionRow(
-            blockId = m.blockId, sessionIndex = m.index, subjectTag = null, heardText = "Yes, in the evening",
+            blockId = m.blockId, sessionIndex = m.index, subjectTag = null, heardText = "✓ at night",
             responseLatencyMs = null, cameraVerified = false, mood = null, subjectConfirmed = false, coinsAwarded = coins,
             completedAtUtc = now, schemaVersion = Rules.SCHEMA_VERSION, ruleVersion = Rules.VERSION,
         )
         val coin = CoinRow(
-            id = Ids.new(), amount = coins, reason = "Focus session ${m.index + 1} · said yes in the evening",
+            id = Ids.new(), amount = coins, reason = "Focus session ${m.index + 1} · ✓ at night",
             refId = m.key, habitDay = block.habitDay, createdAtUtc = now, ruleVersion = Rules.VERSION,
         )
         dao.recordSession(session, coin, updated, listOf(Letters.sessionCompleted(session, now)))
+        return coins
     }
+
+    /** ✓ at night gives half a session's coins (rounded up, at least 1). */
+    fun halfCoins(minutes: Int): Int = ((Rules.coinsForSession(minutes = minutes) + 1) / 2).coerceAtLeast(1)
 }
 
-/** The evening alarm, and the Yes / No buttons on its notifications. */
+/** The night alarm, and the ✓ / ✕ buttons on its notification. */
 class AttendanceReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             Attendance.ACTION_ASK -> Attendance.ask(context)
             Attendance.ACTION_YES, Attendance.ACTION_NO -> {
-                val key = intent.getStringExtra(Attendance.EXTRA_KEY) ?: return
+                val keys = intent.getStringExtra(Attendance.EXTRA_KEYS)?.split(',')?.filter { it.isNotBlank() }
+                    ?: listOfNotNull(intent.getStringExtra(Attendance.EXTRA_KEY))
+                if (keys.isEmpty()) return
                 val pending = goAsync()
                 CheckIns.scope.launch {
                     try {
-                        Attendance.answer(context.applicationContext, key, intent.action == Attendance.ACTION_YES)
+                        Attendance.answerAll(context.applicationContext, keys, intent.action == Attendance.ACTION_YES)
                     } finally {
                         pending.finish()
                     }

@@ -77,6 +77,7 @@ class FocusService : Service() {
                     }
                 }
             }
+            ACTION_REFRESH -> scope.launch { refresh() }
             ACTION_RESUME -> scope.launch {
                 autoResume?.cancel()
                 FocusEngine.resume(this@FocusService)
@@ -172,6 +173,12 @@ class FocusService : Service() {
         const val ACTION_CANCEL = "com.riziuzi.bamboo.FOCUS_CANCEL"
         const val ACTION_PAUSE = "com.riziuzi.bamboo.FOCUS_PAUSE"
         const val ACTION_RESUME = "com.riziuzi.bamboo.FOCUS_RESUME"
+        const val ACTION_REFRESH = "com.riziuzi.bamboo.FOCUS_REFRESH"
+
+        /** Redraws the focus notification (the desk camera's dot changed). Only while a block runs. */
+        fun refresh(ctx: Context) {
+            runCatching { ctx.startService(Intent(ctx, FocusService::class.java).setAction(ACTION_REFRESH)) }
+        }
         const val EXTRA_BLOCK = "block"
         const val EXTRA_INDEX = "index"
 

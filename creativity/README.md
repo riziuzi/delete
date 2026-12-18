@@ -40,6 +40,37 @@ frames are rendered by the `HomeFrames` and `SheetFrames` tests (run them with `
 
 The images are public domain, from Wikimedia Commons, in `check-in-art/img/`.
 
+## Round 2 test pages
+
+[round-2/index.html](round-2/index.html) gives each open issue its own test page; nothing goes into the app until it's approved:
+
+- check-in art round 2: Pahari night, Facing the moon, Ensō circle, Splashed ink and Starry swirl, each live and detailed
+- voice: the English default, Settings › Voice, and 10 Utho features to pick from
+- the fixed-needle timer ruler, the timer options sheet in symbols, the start sound with the move into focus
+- the Saturn ring of stones, quiet nap/sleep, the notification cut, the night check, and the rest widget
+
+Choices are kept in the browser, and "Copy my picks" puts them on the clipboard. `?t=8` starts the animations 8 s in, for screenshots.
+
+## Round 3: the real screens
+
+[round-3/index.html](round-3/index.html) draws every round-2 pick as the real interface, on frames rendered from the app's own Compose code (`round-3/real/`):
+
+- the check-in: Starry swirl, refined (brush-dab halos, S-swirl ribbons, a cypress of flame strokes) and the week of skies
+- the timer: the fixed needle with flick, buzz and a soft click; the options sheet without the leaf chip, with Stopwatch / Timer labels
+- the start sound: four softer singing bowls over the real start frames
+- the Saturn ring on the real home, nap/sleep with the arc kept and two-step symbols, and a hold-to-end ✕
+- notifications on a lock screen, the night check with Check today, Settings › Voice, and the widget with today's %
+
+Each page has comment boxes; the copy button gathers picks and comments from every page. `kit.js` has `plate`/`patch`, which paint over parts of a real frame.
+
+## Round 4: three revisions
+
+[round-4/index.html](round-4/index.html) has the three items from round 3 that needed changes. The rest of round 3 is in the app.
+
+- the rest widget at 1×1: On with a pinhole % at its top-left (two buttons, or one that flips; with or without a ring)
+- Check today: five fonts for the heard words, between the app's Roboto and the check-in's Cormorant
+- the morning push-ups with the camera back: the feed inside the bubble, or full screen, both with the pose dots
+
 ## Plant wireframes
 
 [plant-wireframes/index.html](plant-wireframes/index.html): low-fidelity wireframes of the plant screens.

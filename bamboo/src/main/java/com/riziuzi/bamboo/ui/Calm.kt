@@ -192,8 +192,25 @@ fun rememberStarted(): Boolean {
  * starts and a soft drop when it is cancelled. They follow the phone's silent and Do Not Disturb modes.
  */
 object UiSounds {
-    fun start(ctx: Context) = play(ctx, R.raw.snd_chime_open, 0.35f)
+    /** The soft singing bowl (round 3's pick): a low beating pair under a little room. Its level is in the file. */
+    fun start(ctx: Context) = play(ctx, R.raw.snd_start_bowl, 1f)
     fun cancel(ctx: Context) = play(ctx, R.raw.snd_drop_close, 0.3f)
+
+    private var pool: android.media.SoundPool? = null
+    private var tickId = 0
+
+    /** A very soft click for each mark of a dial (a few ms of filtered noise); the buzz is the view's haptic. */
+    fun tick(ctx: Context) {
+        if (runCatching { quiet(ctx) }.getOrDefault(true)) return
+        val p = pool ?: android.media.SoundPool.Builder().setMaxStreams(2).setAudioAttributes(
+            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+        ).build().also {
+            pool = it
+            tickId = it.load(ctx.applicationContext, R.raw.tick_soft, 1)
+        }
+        p.play(tickId, 1f, 1f, 1, 0, 1f)
+    }
 
     private fun quiet(ctx: Context): Boolean {
         val am = ctx.getSystemService(AudioManager::class.java)

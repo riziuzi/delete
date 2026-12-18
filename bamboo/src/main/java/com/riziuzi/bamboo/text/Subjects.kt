@@ -69,6 +69,18 @@ object Subjects {
      * Utho's classifier: word list + words learned from answers the student confirmed or fixed + the meaning
      * model. Only confirmed answers teach it, so a wrong guess that saved itself never reinforces itself.
      */
+    /** Every word the check-ins have learned, most used first (☰ › Voice). */
+    suspend fun learnedWords(ctx: Context): List<String> {
+        val subjects = list(ctx)
+        val counts = HashMap<String, HashMap<String, Int>>()
+        BambooDb.get(ctx).dao().confirmedSessions().filter { it.subjectTag in subjects && !it.heardText.isNullOrBlank() }.forEach { s ->
+            val m = counts.getOrPut(s.subjectTag!!) { HashMap() }
+            Learning.contentWords(s.heardText!!).forEach { w -> m[w] = (m[w] ?: 0) + 1 }
+        }
+        val notWords = com.riziuzi.bamboo.voice.VoiceSettings.notWords(ctx)
+        return Learning.learnedWords(counts).values.flatten().distinct().filter { it !in notWords }
+    }
+
     suspend fun classifier(ctx: Context): TopicClassifier {
         val subjects = list(ctx)
         val confirmed = BambooDb.get(ctx).dao().confirmedSessions()
@@ -79,6 +91,8 @@ object Subjects {
             val m = counts.getOrPut(s.subjectTag!!) { HashMap() }
             Learning.contentWords(s.heardText!!).forEach { w -> m[w] = (m[w] ?: 0) + 1 }
         }
-        return TopicClassifier(subjects, examples, MeaningModel.get(ctx), Learning.learnedWords(counts))
+        val notWords = com.riziuzi.bamboo.voice.VoiceSettings.notWords(ctx)
+        val learned = Learning.learnedWords(counts).mapValues { (_, v) -> v.filter { it !in notWords } }.filterValues { it.isNotEmpty() }
+        return TopicClassifier(subjects, examples, MeaningModel.get(ctx), learned)
     }
 }

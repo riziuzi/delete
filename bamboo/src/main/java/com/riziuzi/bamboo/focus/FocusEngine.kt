@@ -28,7 +28,7 @@ object FocusTiming {
     fun sessionMs(ctx: Context): Long =
         sessionMsOverride?.takeIf { debuggable(ctx) } ?: (Rules.SESSION_MINUTES * 60_000L)
 
-    fun listenMs(ctx: Context): Long = listenMsOverride?.takeIf { debuggable(ctx) } ?: Rules.LISTEN_MS
+    fun listenMs(ctx: Context): Long = listenMsOverride?.takeIf { debuggable(ctx) } ?: (com.riziuzi.bamboo.voice.VoiceSettings.now(ctx).listenSec * 1000L)
 }
 
 /** What a check-in produced. */
@@ -260,6 +260,7 @@ object FocusEngine {
             com.riziuzi.bamboo.desk.DeskCheck.stopFor(ctx, blockId)
             dao.clearActive()
             Alarms.cancelBoundary(ctx)
+            Attendance.blockEnded(ctx, now)
         } else {
             // The next session follows on from this one's planned end (so a pause moves everything after it).
             val nextEnd = active.sessionEndsAtUtc + Rules.sessionLengthMs(block.plannedMinutes, index + 1, block.sessionMs)
@@ -327,6 +328,7 @@ object FocusEngine {
         }
         dao.clearActive()
         Alarms.cancelBoundary(ctx)
+        Attendance.blockEnded(ctx, now)
         return ended
     }
 

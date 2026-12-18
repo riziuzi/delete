@@ -47,6 +47,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -101,6 +103,7 @@ import com.riziuzi.bamboo.voice.AudioGuard
 import com.riziuzi.bamboo.voice.Earcons
 import com.riziuzi.bamboo.voice.VoiceInput
 import com.riziuzi.bamboo.voice.VoiceLang
+import com.riziuzi.bamboo.voice.VoiceSettings
 import com.riziuzi.bamboo.voice.VoiceLog
 import com.riziuzi.bamboo.voice.VoiceRecognizer
 import kotlinx.coroutines.Dispatchers
@@ -245,7 +248,7 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
     fun closeMic() {
         if (micOpen) {
             micOpen = false
-            Earcons.play(ctx, open = false)
+            Earcons.play(ctx, open = false, key = VoiceSettings.earcon(ctx))
         }
     }
 
@@ -255,12 +258,13 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
         val c = classifier ?: TopicClassifier(subjects)
         // What was said decides; when it names no subject, the tag picked on the grove is the guess.
         val found = c.classify("$original $written").best ?: chosenTag?.takeIf { it in subjects }
-        command = if (test) null else VoiceCommands.parse("$original $written", subjects).takeIf { it == VoiceCommands.StopForToday }
+        command = if (test || !VoiceSettings.now(ctx).commands) null else VoiceCommands.parse("$original $written", subjects).takeIf { it == VoiceCommands.StopForToday }
         guessed = found
         topic = found
         mood = Moods.detect(written) ?: Moods.detect(original)
         closeIn = 3
-        closeAt = System.currentTimeMillis() + 3000
+        // The done moment (2 s), then the fade (0.9 s), then it saves and closes.
+        closeAt = System.currentTimeMillis() + DONE_MS + FADE_MS
         stage = Stage.RESULT
     }
 
@@ -316,9 +320,25 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
 
     fun afterListening() {
         closeMic()
-        val heard = (raw + listOf(partial)).filter { it.isNotBlank() }
+        var heard = (raw + listOf(partial)).filter { it.isNotBlank() }
+        // Voice commands (☰ › Voice): "start over" listens again, "cancel" turns to typing, a closing "done" is dropped.
+        when (if (VoiceSettings.now(ctx).commands) com.riziuzi.bamboo.voice.CheckInCommands.of(heard) else null) {
+            com.riziuzi.bamboo.voice.CheckInCommands.Cmd.START_OVER -> {
+                raw.clear(); partial = ""; problem = null; ready = false; typeHint = null; stopping = false
+                stage = Stage.LISTENING
+                round++
+                return
+            }
+            com.riziuzi.bamboo.voice.CheckInCommands.Cmd.CANCEL -> {
+                typed = ""
+                stage = Stage.TYPING
+                return
+            }
+            com.riziuzi.bamboo.voice.CheckInCommands.Cmd.DONE -> heard = com.riziuzi.bamboo.voice.CheckInCommands.withoutDone(heard)
+            null -> {}
+        }
         when {
-            heard.isNotEmpty() -> analyse(heard.joinToString(" "), Hinglish.note(heard))
+            heard.isNotEmpty() -> analyse(heard.joinToString(" "), VoiceSettings.note(ctx, heard))
             micFailed != null -> {
                 typeHint = problem
                 stage = Stage.TYPING
@@ -328,12 +348,12 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
     }
 
     val recognizer = remember {
-        VoiceInput(ctx, VoiceLang.MIX, object : VoiceRecognizer.Listener {
+        VoiceInput(ctx, VoiceSettings.lang(ctx), object : VoiceRecognizer.Listener {
             override fun onListening() {
                 ready = true
                 if (!micOpen) {
                     micOpen = true
-                    Earcons.play(ctx, open = true)
+                    Earcons.play(ctx, open = true, key = VoiceSettings.earcon(ctx))
                 }
             }
             override fun onPartial(text: String) {
@@ -369,7 +389,7 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
                 if (stage != Stage.LISTENING) return
                 closeMic()
                 val heard = (raw + listOf(partial)).filter { it.isNotBlank() }
-                typed = if (heard.isEmpty()) "" else Hinglish.note(heard)
+                typed = if (heard.isEmpty()) "" else VoiceSettings.note(ctx, heard)
                 typeHint = problem
                 stage = Stage.TYPING
             }
@@ -475,199 +495,239 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
                 // A timed pop-up left open does not keep the screen on forever.
                 delay(90_000)
                 if (stage == Stage.TYPING) {
-                    if (typed.isNotBlank()) analyse(typed, Hinglish.note(listOf(typed))) else noAnswer()
+                    if (typed.isNotBlank()) analyse(typed, VoiceSettings.note(ctx, listOf(typed))) else noAnswer()
                 }
             }
             else -> {}
         }
     }
 
-    // ----- look: dark (it often opens over a dark lock screen), rising out of black over 0.7 s; a soft halo -----
-    val rise = remember { Animatable(if (Motion.calm) 1f else 0f) }
-    LaunchedEffect(Unit) { rise.animateTo(1f, tween(700, easing = LinearOutSlowInEasing)) }
-    Box(
-        Modifier.fillMaxSize().background(Color.Black)
-            .drawBehind {
-                // A faint green halo behind the ring, breathing with the voice level while listening.
-                val lvl = if (stage == Stage.LISTENING) level.coerceIn(0f, 1f) else 0f
-                val c = Offset(size.width / 2f, size.height * 0.42f)
-                val r = size.minDimension * (0.55f + 0.08f * lvl)
-                drawCircle(
-                    Brush.radialGradient(
-                        listOf(Color(0xFF1E6B52).copy(alpha = (0.34f + 0.18f * lvl) * rise.value), Color(0xFF0B2A21).copy(alpha = 0.18f * rise.value), Color.Transparent),
-                        center = c, radius = r,
-                    ),
-                    r, c,
-                )
+    // ----- look (round 3, "Starry swirl"): a painted night sky rising out of black; "I worked on …" and the words as
+    // they are heard; only a keyboard and a cross. Done: a new star is born, the sky slows, and after 2 s it fades. -----
+    val live = (raw + listOf(partial)).filter { it.isNotBlank() }.joinToString(" ") { if (VoiceSettings.now(ctx).hinglishWriting) Hinglish.convert(it) else it }
+    val shown = when (stage) {
+        Stage.LISTENING -> live
+        Stage.RESULT -> text
+        else -> ""
+    }
+    CheckInSky(
+        stage = stage,
+        words = shown,
+        level = if (stage == Stage.LISTENING && ready) level else 0f,
+        doneAt = if (stage == Stage.RESULT) closeAt - DONE_MS - FADE_MS else 0L,
+        typed = typed,
+        onTyped = { typed = it },
+        note = when (stage) {
+            Stage.STOPPED -> if (test) "nothing heard" else "nothing heard · the block stopped"
+            Stage.COUNTED -> "the phone couldn't listen · it still counts"
+            Stage.TYPING -> typeHint
+            Stage.LISTENING -> problem
+            else -> null
+        },
+        onKeyboard = {
+            recognizer.destroy()
+            closeMic()
+            val heard = (raw + listOf(partial)).filter { it.isNotBlank() }
+            typed = if (heard.isEmpty()) "" else VoiceSettings.note(ctx, heard)
+            stage = Stage.TYPING
+        },
+        onSpeak = { listenAgain() },
+        onNext = { if (typed.isNotBlank()) analyse(typed, VoiceSettings.note(ctx, listOf(typed))) },
+        onCross = {
+            when (stage) {
+                Stage.LISTENING -> stopListening()
+                Stage.TYPING -> if (test) onDone() else noAnswer()
+                Stage.RESULT -> { touched = true; save() }
+                else -> onDone()
             }
-            .graphicsLayer { alpha = rise.value }
-            .statusBarsPadding().navigationBarsPadding().imePadding().testTag("checkin"),
+        },
+    )
+}
+
+/** The done moment shows for 2 s, then the sky fades to black (the lock screen) in 0.9 s. */
+private const val DONE_MS = 2000L
+private const val FADE_MS = 900L
+
+private val Cormorant = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(com.riziuzi.bamboo.R.font.cormorant_italic_500, FontWeight.Medium, androidx.compose.ui.text.font.FontStyle.Italic),
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CheckInSky(
+    stage: Stage,
+    words: String,
+    level: Float,
+    doneAt: Long,
+    typed: String,
+    onTyped: (String) -> Unit,
+    note: String?,
+    onKeyboard: () -> Unit,
+    onSpeak: () -> Unit,
+    onNext: () -> Unit,
+    onCross: () -> Unit,
+) {
+    val sky = remember { com.riziuzi.bamboo.ui.checkin.StarrySky(1) }
+    val ss = remember { com.riziuzi.bamboo.ui.checkin.SkyState() }
+    var frame by remember { mutableLongStateOf(0L) }
+    val lvNow by androidx.compose.runtime.rememberUpdatedState(level)
+    val stageNow by androidx.compose.runtime.rememberUpdatedState(stage)
+    val doneNow by androidx.compose.runtime.rememberUpdatedState(doneAt)
+    // Rising out of black (the pop-up often opens over a dark lock screen).
+    val rise = remember { Animatable(if (Motion.calm) 1f else 0f) }
+    LaunchedEffect(Unit) { rise.animateTo(1f, tween(1400, easing = LinearOutSlowInEasing)) }
+    LaunchedEffect(Unit) {
+        if (Motion.calm) return@LaunchedEffect
+        var last = -1L
+        var lastRing = -10f
+        val rnd = java.util.Random()
+        while (true) {
+            androidx.compose.runtime.withFrameNanos { n ->
+                val dt = if (last < 0) 0f else ((n - last) / 1e9f).coerceIn(0f, 0.05f)
+                last = n
+                val raw = lvNow.coerceIn(0f, 1f)
+                ss.lv += (raw - ss.lv) * (1f - kotlin.math.exp(-dt * 7f))
+                // Loud speech sends faint gold rings out of the swirl.
+                if (raw > 0.62f && ss.t - lastRing > 0.38f) {
+                    ss.rings += com.riziuzi.bamboo.ui.checkin.SkyRing(ss.t, raw, rnd.nextFloat() * 6.283f, rnd.nextInt(1_000_000).toLong())
+                    lastRing = ss.t
+                }
+                if (stageNow == Stage.RESULT && doneNow > 0L) {
+                    val since = (System.currentTimeMillis() - doneNow) / 1000f
+                    ss.done = com.riziuzi.bamboo.ui.checkin.StarrySky.easeOutK(since / 1.2f)
+                    val b = ss.born ?: com.riziuzi.bamboo.ui.checkin.BornStar(
+                        com.riziuzi.bamboo.ui.checkin.StarrySky.BORN_X, com.riziuzi.bamboo.ui.checkin.StarrySky.BORN_Y, 0f,
+                    ).also { ss.born = it }
+                    b.k = 1.15f * com.riziuzi.bamboo.ui.checkin.StarrySky.easeOutK(since / 0.9f)
+                }
+                ss.step(dt)
+                frame = n
+            }
+        }
+    }
+    val doneMs = if (stage == Stage.RESULT && doneAt > 0L) (System.currentTimeMillis() - doneAt).also { frame } else 0L
+    val fadeOut = ((doneMs - DONE_MS).toFloat() / FADE_MS).coerceIn(0f, 1f)
+    val lift = if (stage == Stage.RESULT) com.riziuzi.bamboo.ui.checkin.StarrySky.easeOutK(doneMs / 1200f) * 6f else 0f
+    val chromeA = when (stage) {
+        Stage.RESULT -> 1f - com.riziuzi.bamboo.ui.checkin.StarrySky.easeOutK(doneMs / 1200f)
+        Stage.CHECKING -> 0f
+        else -> 1f
+    }
+
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        Modifier.fillMaxSize().background(Color.Black).imePadding().testTag("checkin"),
     ) {
+        val u = maxWidth.value / 300f
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        fun usp(v: Float) = with(density) { (v * u).dp.toSp() }
+        val shade = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.9f), Offset.Zero, 14f * u * density.density)
+        if (stage != Stage.CHECKING) {
+            Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = rise.value * (if (stage == Stage.TYPING) 0.55f else 1f) }) {
+                frame
+                sky.draw(this, ss)
+            }
+        }
+        // "I worked on …" and the words, each rising softly into place.
         Column(
-            Modifier.fillMaxSize().widthIn(max = 520.dp).align(Alignment.TopCenter).padding(horizontal = 24.dp),
+            Modifier.fillMaxWidth().padding(top = ((394 - 14.5f - lift) * u).dp).graphicsLayer { alpha = rise.value },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Spacer(Modifier.height(20.dp))
-                if (stage == Stage.LISTENING || stage == Stage.TYPING) {
-                    Spacer(Modifier.height(28.dp))
-                    Text(
-                        "What did you work on?",
-                        fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.Light, color = Color.White.copy(alpha = 0.92f), textAlign = TextAlign.Center,
-                    )
-                }
-                when (stage) {
-                    Stage.CHECKING -> {}
-                    Stage.LISTENING -> {
-                        Spacer(Modifier.height(4.dp))
-                        val label = if (!ready && problem == null) "…" else "$secondsLeft s left"
-                        ListenRing(secondsLeft / listenSeconds.toFloat(), if (ready) level else 0f, label)
-                        val live = (raw + listOf(partial)).filter { it.isNotBlank() }.joinToString(" ") { Hinglish.convert(it) }
-                        Text(
-                            if (live.isNotBlank()) "“$live”" else when {
-                                problem != null -> "The mic didn't start"
-                                ready -> "…"
-                                else -> ""
-                            },
-                            fontSize = 19.sp, lineHeight = 28.sp, color = if (live.isNotBlank()) Color.White else Color.White.copy(alpha = 0.72f),
-                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).testTag("checkin-live"),
-                        )
-                        problem?.let { Text(it, color = Bamboo.Moon, textAlign = TextAlign.Center, fontSize = 14.sp) }
-                    }
-                    Stage.TYPING -> {
-                        typeHint?.let { Text(it, fontSize = 14.sp, color = Bamboo.Moon, textAlign = TextAlign.Center) }
-                        val focus = remember { FocusRequester() }
-                        OutlinedTextField(
-                            value = typed, onValueChange = { typed = it }, minLines = 3,
-                            shape = RoundedCornerShape(16.dp),
-                            placeholder = { Text("Polity, fundamental rights…", color = Color.White.copy(alpha = 0.4f)) },
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                                focusedBorderColor = Color.White, unfocusedBorderColor = Color.White.copy(alpha = 0.5f),
-                                cursorColor = Color.White,
-                            ),
-                            modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("checkin-type"),
-                        )
-                        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-                        
-                        LinkButton("Cancel") { if (test) onDone() else noAnswer() }
-                    }
-                    Stage.RESULT -> {
-                        Spacer(Modifier.height(24.dp))
-                        Badge(Icons.Rounded.Check, Bamboo.BeamLight)
-                        Text(
-                            if (test) "Heard you" else topic?.let { "$it, saved" } ?: "Saved",
-                            fontSize = 30.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center,
-                        )
-                        Text("“$text”", fontSize = 17.sp, lineHeight = 26.sp, color = Color.White.copy(alpha = 0.9f), textAlign = TextAlign.Center, modifier = Modifier.testTag("checkin-text"))
-                        if (command == VoiceCommands.StopForToday) {
+            if (stage != Stage.CHECKING) {
+                Text(
+                    if (words.isNotBlank()) "I worked on" else "I worked on …",
+                    fontSize = usp(14.5f), fontWeight = FontWeight.Light, color = Color(0xFFB0C0DE).copy(alpha = 0.85f),
+                    style = androidx.compose.ui.text.TextStyle(shadow = shade), modifier = Modifier.testTag("checkin-prompt"),
+                )
+            }
+            Spacer(Modifier.height((10 * u).dp))
+            if (stage == Stage.TYPING) {
+                val focus = remember { FocusRequester() }
+                androidx.compose.foundation.text.BasicTextField(
+                    value = typed, onValueChange = onTyped,
+                    textStyle = androidx.compose.ui.text.TextStyle(fontFamily = Cormorant, fontSize = usp(25f), color = Color(0xFFF4EDDB), textAlign = TextAlign.Center, lineHeight = usp(30f)),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFFF4EDDB)),
+                    modifier = Modifier.width((238 * u).dp).focusRequester(focus).testTag("checkin-type"),
+                )
+                LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+            } else {
+                val list = words.split(' ').filter { it.isNotBlank() }
+                FlowRow(
+                    Modifier.width((250 * u).dp).testTag(if (stage == Stage.RESULT) "checkin-text" else "checkin-live"),
+                    horizontalArrangement = Arrangement.spacedBy((6 * u).dp, Alignment.CenterHorizontally),
+                ) {
+                    list.forEachIndexed { i, w ->
+                        key(i) {
+                            val k = remember { Animatable(if (Motion.calm) 1f else 0f) }
+                            LaunchedEffect(Unit) { k.animateTo(1f, tween(550, easing = LinearOutSlowInEasing)) }
                             Text(
-                                "Ending the block after this session.",
-                                fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Bamboo.Ink,
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Bamboo.Mint).padding(14.dp).testTag("checkin-command"),
+                                w, fontFamily = Cormorant, fontSize = usp(25f), lineHeight = usp(30f), color = Color(0xFFF4EDDB),
+                                style = androidx.compose.ui.text.TextStyle(shadow = shade),
+                                modifier = Modifier.graphicsLayer { alpha = k.value; translationY = (1f - k.value) * 6f * u * density.density },
                             )
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            ResultTile("Subject", topic ?: "not selected", topic != null, fixing == "subject", Modifier.weight(1f), "checkin-subject") {
-                                fixing = if (fixing == "subject") null else "subject"
-                                touched = true
-                                closeAt = System.currentTimeMillis() + 6000
-                            }
-                            ResultTile("Mood", mood?.let { Moods.label(it) } ?: "not said", mood != null, fixing == "mood", Modifier.weight(1f), "checkin-mood") {
-                                fixing = if (fixing == "mood") null else "mood"
-                                touched = true
-                                closeAt = System.currentTimeMillis() + 6000
-                            }
-                        }
-                        Text("Wrong? Tap one to change it.", fontSize = 14.sp, color = Color.White.copy(alpha = 0.72f))
-                        if (fixing == "subject") {
-                            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                subjects.forEach { s ->
-                                    Pick(s, s == topic) {
-                                        topic = if (topic == s) null else s
-                                        touched = true
-                                        closeAt = System.currentTimeMillis() + 4000
-                                    }
-                                }
-                            }
-                        }
-                        if (fixing == "mood") {
-                            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                (0..4).forEach { m ->
-                                    Pick(Moods.label(m), m == mood) {
-                                        mood = if (mood == m) null else m
-                                        touched = true
-                                        closeAt = System.currentTimeMillis() + 4000
-                                    }
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.2f))) {
-                            Box(Modifier.fillMaxWidth(1f - (closeIn / 6f).coerceIn(0f, 1f)).height(4.dp).background(Color.White))
-                        }
-                        Text(
-                            if (test) "Closing in $closeIn s" else "Back to focus in $closeIn s · the screen turns off by itself",
-                            fontSize = 13.sp, color = Color.White.copy(alpha = 0.72f), textAlign = TextAlign.Center,
-                        )
-                    }
-                    Stage.COUNTED -> {
-                        Spacer(Modifier.height(40.dp))
-                        Badge(Icons.Rounded.Check, Bamboo.BeamLight)
-                        Text("Session counted", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.testTag("checkin-counted"))
-                        Text(
-                            "The phone couldn't listen this time, which isn't your fault, so this session still counts.",
-                            fontSize = 16.sp, lineHeight = 24.sp, color = Color.White.copy(alpha = 0.9f), textAlign = TextAlign.Center,
-                        )
-                    }
-                    Stage.STOPPED -> {
-                        Spacer(Modifier.height(40.dp))
-                        Badge(Icons.Rounded.Pause, Bamboo.Moon)
-                        Text(
-                            if (test) "Nothing heard" else "Block stopped",
-                            fontSize = 30.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.testTag("checkin-stopped"),
-                        )
-                        Text(
-                            endedText.ifBlank { "Nothing was said at this check-in." },
-                            fontSize = 16.sp, lineHeight = 24.sp, color = Color.White.copy(alpha = 0.9f), textAlign = TextAlign.Center,
-                        )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
             }
-            // The buttons sit at the bottom, like Utho's.
-            Column(Modifier.fillMaxWidth().padding(bottom = 24.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                when (stage) {
-                    Stage.LISTENING -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // Typing works everywhere, also when you can't talk (library) or the mic fails.
-                        PopButton("Type", Icons.Rounded.Keyboard, filled = false, modifier = Modifier.weight(1f).testTag("checkin-type-instead")) {
-                            recognizer.destroy()
-                            closeMic()
-                            val heard = (raw + listOf(partial)).filter { it.isNotBlank() }
-                            typed = if (heard.isEmpty()) "" else Hinglish.note(heard)
-                            stage = Stage.TYPING
-                        }
-                        PopButton("Done", null, filled = true, modifier = Modifier.weight(2f).testTag("checkin-done")) { stopListening() }
+            note?.let {
+                Spacer(Modifier.height((14 * u).dp))
+                Text(it, fontFamily = Cormorant, fontSize = usp(16f), color = Bamboo.Moon.copy(alpha = 0.85f), textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp).testTag("checkin-note"))
+            }
+        }
+        // Only a keyboard (or the mic, while typing) at the left, the voice as three gold dots, and a cross.
+        Row(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = ((40 - 24) * u).dp, start = (34 * u).dp, end = (34 * u).dp)
+                .graphicsLayer { alpha = chromeA * rise.value },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val left = when (stage) { Stage.LISTENING -> onKeyboard; Stage.TYPING -> onSpeak; else -> null }
+            Box(Modifier.size(48.dp).clip(CircleShape).then(if (left != null) Modifier.clickable(onClick = left) else Modifier).testTag(if (stage == Stage.TYPING) "checkin-speak" else "checkin-type-instead"), contentAlignment = Alignment.Center) {
+                if (stage == Stage.TYPING) Icon(Icons.Rounded.Mic, contentDescription = "Speak", tint = Color(0xFFCDD6EA).copy(alpha = 0.6f), modifier = Modifier.size(22.dp))
+                else if (left != null) KeyboardGlyph()
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                if (stage == Stage.TYPING) {
+                    Box(Modifier.size(48.dp).clip(CircleShape).clickable(enabled = typed.isNotBlank(), onClick = onNext).testTag("checkin-next"), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Check, contentDescription = "Done", tint = Color(0xFFE6D39A).copy(alpha = if (typed.isNotBlank()) 0.9f else 0.3f), modifier = Modifier.size(24.dp))
                     }
-                    Stage.TYPING -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        PopButton("Speak", Icons.Rounded.Mic, filled = false, modifier = Modifier.weight(1f).testTag("checkin-speak")) { listenAgain() }
-                        PopButton("Next", null, filled = true, enabled = typed.isNotBlank(), modifier = Modifier.weight(2f).testTag("checkin-next")) {
-                            if (typed.isNotBlank()) analyse(typed, Hinglish.note(listOf(typed)))
-                        }
-                    }
-                    Stage.RESULT -> PopButton(if (test) "Close ($closeIn)" else "Done", null, filled = true, modifier = Modifier.fillMaxWidth().testTag("checkin-save")) {
-                        touched = true
-                        save()
-                    }
-                    Stage.STOPPED, Stage.COUNTED -> PopButton("Close", null, filled = true, modifier = Modifier.fillMaxWidth().testTag("checkin-close")) { onDone() }
-                    Stage.CHECKING -> {}
+                } else VoiceDots(if (stage == Stage.LISTENING) level else 0f)
+            }
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onCross).testTag("checkin-done"), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(14.dp)) {
+                    val c = Color(0xFFCDD6EA).copy(alpha = 0.6f)
+                    drawLine(c, Offset.Zero, Offset(size.width, size.height), 1.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(c, Offset(size.width, 0f), Offset(0f, size.height), 1.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
                 }
             }
+        }
+        // Back to the lock screen: the sky fades to black.
+        if (fadeOut > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = fadeOut)))
+    }
+}
+
+/** Three gold dots that swell with the voice. */
+@Composable
+private fun VoiceDots(level: Float) {
+    val lv by androidx.compose.animation.core.animateFloatAsState(level.coerceIn(0f, 1f), tween(120), label = "lv")
+    Canvas(Modifier.size(40.dp, 20.dp).testTag("checkin-voice")) {
+        val c = Color(0xFFE6D39A).copy(alpha = 0.55f)
+        for (i in -1..1) {
+            val r = (1.9f + 2.1f * lv * (1f - kotlin.math.abs(i) * 0.3f)).dp.toPx()
+            drawCircle(c, r, Offset(center.x + i * 9.dp.toPx(), center.y))
+        }
+    }
+}
+
+/** A thin outlined keyboard. */
+@Composable
+private fun KeyboardGlyph() {
+    Canvas(Modifier.size(28.dp, 18.dp)) {
+        val c = Color(0xFFCDD6EA).copy(alpha = 0.6f)
+        val w = 1.4.dp.toPx()
+        drawRoundRect(c, Offset(w, w), androidx.compose.ui.geometry.Size(size.width - 2 * w, size.height - 2 * w), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+        for (r in 0 until 2) for (i in 0 until 4) {
+            val x = size.width * (0.2f + i * 0.2f)
+            val y = size.height * (0.38f + r * 0.28f)
+            drawLine(c, Offset(x, y), Offset(x + 0.8.dp.toPx(), y), w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         }
     }
 }

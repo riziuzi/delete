@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · the check-in · Starry swirl</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400;1,500&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  .hero { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; margin-top: 18px; }
+  .phone.big { width: 340px; height: 731px; border-radius: 42px; border: 1px solid #1a2230; box-shadow: 0 30px 80px rgba(20,40,90,.25); }
+  .week { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .week figure { margin: 0; text-align: center; }
+  .week canvas { width: 110px; height: 236px; border-radius: 16px; border: 1px solid #1a2230; display: block; }
+  .week figcaption { font-size: 12px; color: var(--soft); margin-top: 6px; }
+  .week figcaption small { display: block; color: var(--faint); font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 13px; }
+  .stage { font-size: 12px; color: var(--faint); margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .stage span { padding: 2px 9px; border-radius: 99px; border: 1px solid var(--line); transition: .3s; }
+  .stage span.on { border-color: #3f5f9e; color: #b9c9ee; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← all pages</a>
+  <h1>The check-in · Starry swirl</h1>
+  <p class="lead">This is the real screen as it will appear on your lock screen, with the whole flow playing on a loop.</p>
+
+  <div class="hero">
+    <div>
+      <div class="phone big"><canvas id="main"></canvas></div>
+      <div class="stage" id="stage"><span>lock screen</span><span>rises from black</span><span>listening</span><span>done · 2 s</span><span>back to lock screen</span></div>
+    </div>
+    <div class="col" style="max-width:520px">
+      <p><button class="on" data-voice="sim">Pretend voice</button><button data-voice="mic">My mic</button><button data-voice="silent">Silence</button><button id="replay">↺ Replay</button></p>
+      <ul class="details" style="grid-template-columns:1fr 1fr">
+        <li>About 300 brush strokes, each tapered at both ends with a lighter ridge like thick paint</li>
+        <li>Each stroke crawls along the flow, so the sky keeps moving without jumping</li>
+        <li>Two loops form the great S-swirl at the centre of the painting</li>
+        <li>A crescent moon with four halo rings, gold and pale blue in turn</li>
+        <li>Nine stars, each with its own small halo, twinkling at its own pace</li>
+        <li>Your voice sends faint gold rings out from the swirl</li>
+        <li>Louder speech speeds up the strokes and widens the halos</li>
+        <li>A painted cypress, made of 150 flame-shaped strokes, sways with its tip moving most</li>
+        <li>Hills drawn in horizontal strokes, and a village with a spire and warm windows</li>
+        <li>The strokes thin out behind your words, so the text reads cleanly</li>
+        <li>Words in Cormorant italic, each rising softly into place</li>
+        <li>Done: a new star is born where the rings meet, your check-in. The sky slows, then fades to the lock screen</li>
+        <li>About 82% of pixels stay near black, which suits AMOLED</li>
+        <li>On screen, only the words "I worked on …", a keyboard and a cross</li>
+      </ul>
+    </div>
+  </div>
+
+  <section class="sec">
+    <h2>Your week of skies</h2>
+    <p class="lead">Every check-in leaves its own sky, with its swirl shaped by how you spoke. Seven of them make the week. It opens from the grove.</p>
+    <div class="week" id="week"></div>
+  </section>
+
+  <div class="decide">
+    <h3>Decide</h3>
+    <div class="q">This check-in</div>
+    <div class="picks" data-q="check-in"><button>Build it exactly like this</button><button>Calmer (fewer strokes)</button><button>Richer (more strokes)</button></div>
+    <div class="q">Words font</div>
+    <div class="picks" data-q="font"><button>Cormorant italic (as shown)</button><button>Plain Roboto</button></div>
+    <div class="note"><label>Comments on the check-in</label><textarea data-c="check-in" placeholder="Anything to change…"></textarea></div>
+    <div class="note"><label>Comments on the week of skies</label><textarea data-c="week of skies" placeholder="Anything to change…"></textarea></div>
+    <p style="margin-top:12px"><button class="copy" data-copy>Copy my picks and comments</button></p>
+  </div>
+</main>
+<script src="kit.js"></script>
+<script>
+const { clamp, noise, rng, lerp, easeOut, smooth } = Kit;
+const TAU = Math.PI * 2;
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, a).toFixed(3)})`;
+const PAL = [[26, 44, 107], [19, 50, 90], [43, 79, 158], [31, 91, 102], [70, 104, 176], [111, 143, 207], [36, 62, 130]];
+
+// ------------------------------------------------------------------ the sky
+class Sky {
+  constructor(seed = 1, opts = {}) {
+    this.seed = seed; this.opts = opts; this.w = 0;
+    const r = rng(seed * 97 + 13), j = () => (r() - 0.5) * (opts.jitter || 0);
+    this.V = [
+      { x: 112 + j(), y: 222 + j(), s: 1, r: 58 + j() * 0.5 }, { x: 196 + j(), y: 208 + j(), s: -1, r: 54 + j() * 0.5 },
+      { x: 236, y: 110, s: 0.9, r: 42 }, { x: 62, y: 110, s: -0.6, r: 38 }, { x: 150, y: 330, s: 0.45, r: 72 },
+    ];
+    this.stars = [[40, 70, 1.0], [92, 40, .7], [150, 92, .8], [190, 48, .6], [58, 172, .7], [276, 216, .9], [120, 300, .6], [252, 330, .7], [28, 360, .5]];
+  }
+  field(x, y) {
+    let vx = 1, vy = 0.18 * Math.sin(x * 0.02 + y * 0.013);
+    for (const v of this.V) {
+      const dx = x - v.x, dy = y - v.y, d = Math.hypot(dx, dy) + 0.001, q = d / v.r;
+      const mag = v.s * 2.3 * q * Math.exp(-q * q * 0.8 + 0.8);
+      vx += -dy / d * mag; vy += dx / d * mag;
+    }
+    const l = Math.hypot(vx, vy); return [vx / l, vy / l];
+  }
+  build(w, h) {
+    this.w = w; const u = w / 300, r = rng(this.seed * 31 + 7), N = this.opts.strokes || 300;
+    this.lines = [];
+    for (let i = 0; i < N; i++) {
+      let x = r() * 300, y = 10 + r() * 460; const pts = [];
+      for (let k = 0; k < 46; k++) { pts.push([x * u, y * u]); const [fx, fy] = this.field(x, y); x += fx * 3.3; y += fy * 3.3; if (y > 475 || y < 0 || x < -10 || x > 310) break; }
+      if (pts.length < 14) continue;
+      const near = Math.min(...this.V.slice(0, 2).map(v => Math.hypot(pts[0][0] / u - v.x, pts[0][1] / u - v.y)));
+      const bright = near < 70 ? 0.25 : 0;
+      this.lines.push({ pts, c: PAL[Math.floor(r() * PAL.length)], a: 0.13 + r() * 0.22 + bright * r(), W: (1.5 + r() * 1.9) * u, L: 7 + Math.floor(r() * 6), o: r() * 40, sp: 0.6 + r() * 0.8 });
+    }
+    // the cypress, as painted strokes
+    this.cyp = [];
+    for (let i = 0; i < 150; i++) {
+      const y = 120 + Math.pow(r(), 0.75) * 525, half = this.cypHalf(y), side = r() * 2 - 1, x = 60 + side * half * 0.88;
+      const lit = side > 0.3 && r() < 0.45;   // the moon side catches a little light
+      this.cyp.push({ x, y, len: 16 + r() * 30, lean: side * (5 + r() * 9), wd: 1.5 + r() * 2.2, c: lit ? [28, 52, 36] : r() < 0.5 ? [10, 24, 15] : [5, 14, 9], a: lit ? 0.8 : 0.95 });
+    }
+    // the village
+    this.houses = []; let hx = 96;
+    while (hx < 296) { const wd = 11 + r() * 12; this.houses.push({ x: hx, w: wd, h: 9 + r() * 9, roof: 4 + r() * 5 }); hx += wd + 1 + r() * 4; }
+    this.wins = Array.from({ length: 10 }, () => { const hs = this.houses[Math.floor(r() * this.houses.length)]; return { x: hs.x + 2 + r() * (hs.w - 5), y: 538 - hs.h * 0.6, f: r() * TAU }; });
+  }
+  cypHalf(y) { const s = clamp((y - 112) / 520); return 25 * Math.pow(Math.sin(Math.min(1, s * 1.25) * Math.PI / 2), 0.9) * (1 - 0.25 * s); }
+
+  ribbon(ctx, P, W, c, a, ridge = 1) {
+    const n = P.length - 1; if (n < 2) return;
+    const L = [], R = [];
+    for (let i = 0; i <= n; i++) {
+      const p = P[i], q = P[Math.min(n, i + 1)], o = P[Math.max(0, i - 1)];
+      let tx = q[0] - o[0], ty = q[1] - o[1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
+      const wd = W * Math.pow(Math.sin(Math.PI * i / n), 0.55);
+      L.push([p[0] - ty * wd, p[1] + tx * wd]); R.push([p[0] + ty * wd, p[1] - tx * wd]);
+    }
+    ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]);
+    for (const p of L) ctx.lineTo(p[0], p[1]);
+    for (let i = R.length - 1; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]);
+    ctx.closePath(); ctx.fillStyle = rgba(c, a); ctx.fill();
+    // the ridge of the paint: a lighter line, a little to the upper side
+    ctx.beginPath(); for (let i = 1; i < n; i++) { const p = L[i], m = P[i]; const x = lerp(m[0], p[0], 0.45), y = lerp(m[1], p[1], 0.45); i > 1 ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    if (ridge > 0) { ctx.strokeStyle = rgba([Math.min(255, c[0] + 70 * ridge), Math.min(255, c[1] + 70 * ridge), Math.min(255, c[2] + 60 * ridge)], a * 0.55 * ridge); ctx.lineWidth = W * 0.32; ctx.stroke(); }
+  }
+
+  // A ring of brush dabs (tapered, uneven), not a dashed line.
+  dabs(ctx, x, y, r, n, c, a, W, rot, seed, sy = 1) {
+    const q = rng(seed);
+    for (let j = 0; j < n; j++) {
+      const a0 = j / n * TAU + rot + q() * 0.2, len = 0.16 + q() * 0.22, rr = r * (0.97 + q() * 0.06), P = [];
+      for (let k = 0; k <= 5; k++) { const aa = a0 + len * k / 5; P.push([x + Math.cos(aa) * rr, y + Math.sin(aa) * rr * sy]); }
+      this.ribbon(ctx, P, W * (0.7 + q() * 0.6), c, a * (0.6 + q() * 0.4));
+    }
+  }
+  draw(ctx, w, h, S) {
+    if (this.w !== w) this.build(w, h);
+    const u = w / 300, t = S.t, lv = S.lv || 0;
+    let g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#030716'); g.addColorStop(0.5, '#02040d'); g.addColorStop(0.8, '#010208'); g.addColorStop(1, '#000');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    // strokes, crawling along the flow
+    const band = y => { const yy = y / u; return 1 - 0.78 * clamp(1 - Math.abs(yy - 418) / 55); };
+    S.flow = (S.flow || 0) + S.dt * (0.55 + 2.2 * lv) * (1 - 0.8 * (S.done || 0));
+    for (const ln of this.lines) {
+      const n = ln.pts.length, span = n - 1 - ln.L, k = ((ln.o + S.flow * ln.sp * 3) % span + span) % span, i0 = Math.floor(k), f = k - i0;
+      const P = []; for (let i = 0; i <= ln.L; i++) { const a = ln.pts[i0 + i], b = ln.pts[Math.min(n - 1, i0 + i + 1)]; P.push([lerp(a[0], b[0], f), lerp(a[1], b[1], f)]); }
+      const fade = Math.sin(Math.PI * k / span);
+      this.ribbon(ctx, P, ln.W, ln.c, ln.a * fade * band(P[0][1]) * (0.85 + 0.45 * lv));
+    }
+    // the two bright arms of the S-swirl: long painted ribbons on a spiral
+    for (const [vi, dir] of [[0, 1], [1, -1]]) {
+      const v = this.V[vi], spin = dir * (t * 0.07 + (S.flow || 0) * 0.05);
+      for (let arm = 0; arm < 3; arm++) {
+        const P = [];
+        for (let k = 0; k <= 10; k++) { const th = 0.6 + k * 0.33 + arm * TAU / 3, rr = (10 + th * 7.5) * u, a0 = dir * th + spin; P.push([v.x * u + Math.cos(a0) * rr, v.y * u + Math.sin(a0) * rr * 0.8]); }
+        this.ribbon(ctx, P, (2.6 - arm * 0.3) * u, arm ? [150, 178, 226] : [196, 214, 242], (0.2 + 0.12 * lv) * (arm ? 0.8 : 1));
+      }
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    // voice rings out of the swirl
+    for (const rp of S.rings || []) {
+      const age = t - rp.t0; if (age > 1.8 || age < 0) continue;
+      const rr = (14 + age * 74) * u, al = (1 - age / 1.8) ** 1.5 * 0.3 * rp.a;
+      this.dabs(ctx, 154 * u, 215 * u, rr, 18, [242, 215, 125], al, 1.3 * u, rp.rot, rp.seed, 0.8);
+    }
+    // moon with its rings
+    const mx = 236 * u, my = 110 * u;
+    g = ctx.createRadialGradient(mx, my, 6 * u, mx, my, (64 + 30 * lv) * u); g.addColorStop(0, 'rgba(242,215,125,.22)'); g.addColorStop(1, 'rgba(242,215,125,0)');
+    ctx.fillStyle = g; ctx.fillRect(mx - 100 * u, my - 100 * u, 200 * u, 200 * u);
+    for (let i = 0; i < 4; i++) {
+      const rr = (20 + i * 8.5) * u * (1 + 0.12 * lv), cnt = 22 + i * 7, gold = i % 2 === 0, rot = t * 0.05 * (i % 2 ? 1 : -1) + i;
+      this.dabs(ctx, mx, my, rr, cnt, gold ? [242, 215, 125] : [143, 176, 216], gold ? 0.5 - i * 0.1 : 0.34 - i * 0.07, (1.4 - i * 0.18) * u, rot, 50 + i);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    if (!this.moonC || this.moonC.width !== Math.round(40 * u * 2)) {
+      const c = document.createElement('canvas'); c.width = c.height = Math.round(40 * u * 2); const x = c.getContext('2d'), R = c.width / 2;
+      const mg = x.createRadialGradient(R - 3 * u, R - 3 * u, 0, R, R, 14 * u); mg.addColorStop(0, '#fbe7a2'); mg.addColorStop(1, '#e2ad45');
+      x.fillStyle = mg; x.beginPath(); x.arc(R, R, 13 * u, 0, TAU); x.fill();
+      x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(R - 5.5 * u, R - 3.5 * u, 11.5 * u, 0, TAU); x.fill();
+      this.moonC = c;
+    }
+    ctx.drawImage(this.moonC, mx - this.moonC.width / 2, my - this.moonC.height / 2);
+    // stars
+    ctx.globalCompositeOperation = 'lighter';
+    this.stars.concat(S.born ? [[S.born.x, S.born.y, S.born.k]] : []).forEach(([sx, sy, k], i) => {
+      const x = sx * u, y = sy * u, tw = 0.75 + 0.25 * Math.sin(t * (0.6 + i * 0.13) + i * 2);
+      g = ctx.createRadialGradient(x, y, 0, x, y, (14 * k + 6 * lv) * u); g.addColorStop(0, rgba([255, 244, 205], 0.75 * tw)); g.addColorStop(0.25, rgba([242, 215, 125], 0.22 * tw)); g.addColorStop(1, 'rgba(242,215,125,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - 20 * u, y - 20 * u, 40 * u, 40 * u);
+      for (let ri = 0; ri < 2; ri++) {
+        const rr = (5 + ri * 4) * k * u * (1 + 0.15 * lv), cnt = 10 + ri * 5;
+        this.dabs(ctx, x, y, rr, cnt, ri ? [143, 176, 216] : [242, 215, 125], (ri ? 0.22 : 0.42) * tw, 0.8 * u, t * 0.1 * (ri ? -1 : 1) + i, 90 + i * 7 + ri);
+      }
+      ctx.fillStyle = rgba([255, 250, 230], 0.9 * tw); ctx.beginPath(); ctx.arc(x, y, 1.4 * k * u, 0, TAU); ctx.fill();
+    });
+    ctx.globalCompositeOperation = 'source-over';
+    // far hills in horizontal strokes
+    ctx.fillStyle = '#050b1f'; ctx.beginPath(); ctx.moveTo(0, h);
+    const hill = x => (486 - noise(x * 0.012 + 2) * 26 - noise(x * 0.05) * 6) * u;
+    for (let x = 0; x <= 300; x += 3) ctx.lineTo(x * u, hill(x)); ctx.lineTo(w, h); ctx.fill();
+    ctx.lineCap = 'round';
+    const hr = rng(5);
+    for (let i = 0; i < 60; i++) { const x = hr() * 300, y0 = hill(x) / u + 3 + hr() * 30; ctx.strokeStyle = rgba([24, 44, 88], 0.35 + hr() * 0.3); ctx.lineWidth = (1.6 + hr() * 1.4) * u; ctx.beginPath(); ctx.moveTo(x * u, y0 * u); ctx.quadraticCurveTo((x + 8) * u, (y0 - 2) * u, (x + 16 + hr() * 10) * u, (y0 + 1) * u); ctx.stroke(); }
+    // village
+    ctx.fillStyle = '#02040a'; ctx.fillRect(0, 538 * u, w, h - 538 * u);
+    for (const hs of this.houses) {
+      ctx.fillStyle = '#03060d'; ctx.fillRect(hs.x * u, (538 - hs.h) * u, hs.w * u, hs.h * u);
+      ctx.beginPath(); ctx.moveTo((hs.x - 1) * u, (538 - hs.h) * u); ctx.lineTo((hs.x + hs.w / 2) * u, (538 - hs.h - hs.roof) * u); ctx.lineTo((hs.x + hs.w + 1) * u, (538 - hs.h) * u); ctx.fill();
+      ctx.strokeStyle = 'rgba(40,60,110,.55)'; ctx.lineWidth = 0.8 * u; ctx.stroke();
+    }
+    ctx.fillStyle = '#03060d'; ctx.fillRect(196 * u, 512 * u, 14 * u, 26 * u);
+    ctx.beginPath(); ctx.moveTo(198 * u, 513 * u); ctx.lineTo(203 * u, 472 * u); ctx.lineTo(208 * u, 513 * u); ctx.fill();
+    ctx.strokeStyle = 'rgba(60,84,140,.6)'; ctx.lineWidth = 0.8 * u; ctx.beginPath(); ctx.moveTo(203 * u, 472 * u); ctx.lineTo(208 * u, 513 * u); ctx.stroke();
+    for (const wn of this.wins) {
+      const a = 0.55 + 0.35 * Math.sin(t * 0.7 + wn.f) ** 2;
+      g = ctx.createRadialGradient(wn.x * u, wn.y * u, 0, wn.x * u, wn.y * u, 5 * u); g.addColorStop(0, rgba([242, 196, 107], 0.35 * a)); g.addColorStop(1, 'rgba(242,196,107,0)');
+      ctx.fillStyle = g; ctx.fillRect((wn.x - 5) * u, (wn.y - 5) * u, 10 * u, 10 * u);
+      ctx.fillStyle = rgba([255, 214, 130], a); ctx.fillRect(wn.x * u, wn.y * u, 1.7 * u, 2.1 * u);
+    }
+    // the cypress
+    const sway = y => Math.sin(t * 0.55 + y * 0.012) * 1.6 * (1 - clamp((y - 112) / 520)) * (1 + lv);
+    ctx.fillStyle = '#020604'; ctx.beginPath(); ctx.moveTo(60 * u, h);
+    for (let y = 645; y >= 112; y -= 6) ctx.lineTo((60 - this.cypHalf(y) + sway(y)) * u, y * u);
+    for (let y = 112; y <= 645; y += 6) ctx.lineTo((60 + this.cypHalf(y) + sway(y)) * u, y * u);
+    ctx.fill();
+    // flame tongues: each stroke rises and curls outward, like the painted cypress
+    for (const s of this.cyp) {
+      const top = Math.max(112, s.y - s.len), P = [];
+      for (let k = 0; k <= 6; k++) {
+        const q = k / 6, yy = lerp(s.y, top, q), xx = s.x + s.lean * Math.sin(q * Math.PI * 0.8) * (1 - 0.3 * q);
+        P.push([(xx + sway(yy)) * u, yy * u]);
+      }
+      this.ribbon(ctx, P, s.wd * u * (0.55 + 0.45 * clamp((s.y - 112) / 300)), s.c, s.a, 0.3);
+    }
+  }
+}
+
+// ------------------------------------------------------------------ the check-in around it
+let VOICE = 'sim', mic = null;
+const bursts = [[1.2, 2.3], [4.2, 1.6], [6.5, 2.8], [10.0, 1.5]];
+const SAID = 'the dynamic programming chapter and two leetcode problems'.split(' ');
+function simLevel(t) { for (const [s, l] of bursts) if (t >= s && t < s + l) { const k = (t - s) / l; return clamp(Math.sin(Math.PI * Math.min(1, k * 1.15)) ** 0.5 * (0.55 + 0.45 * Math.abs(Math.sin(t * 13.5 + Math.sin(t * 3.1) * 2))) * (0.75 + 0.35 * noise(t * 7))); } return 0.02 * noise(t * 3); }
+function spoken(t) { let d = 0, all = 0; for (const [s, l] of bursts) { d += clamp(t - s, 0, l); all += l; } return d / all; }
+function level(t) {
+  if (VOICE === 'silent') return 0.01;
+  if (VOICE === 'mic' && mic) { mic.an.getByteTimeDomainData(mic.d); let s = 0; for (const v of mic.d) { const x = (v - 128) / 128; s += x * x; } return clamp(Math.sqrt(s / mic.d.length) * 6); }
+  return simLevel(t);
+}
+const LOCK = 1.6, RISE = 1.4, LISTEN = 13.2, DONE = 2.0, FADE = 0.9, PERIOD = LOCK + RISE + LISTEN + DONE + FADE + 1.2;
+const sky = new Sky(1);
+const st = { rings: [], lastRing: 0 };
+const stageEls = [...document.querySelectorAll('#stage span')];
+
+function lockScreen(ctx, w, h, u, a) {
+  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#d9dee0'; ctx.textAlign = 'center';
+  ctx.font = `200 ${54 * u}px Roboto, system-ui`; ctx.fillText('9:41', w / 2, 170 * u);
+  ctx.font = `400 ${12 * u}px Roboto, system-ui`; ctx.fillStyle = '#8b9497'; ctx.fillText('Thu, 18 Dec', w / 2, 196 * u);
+  ctx.fillStyle = '#5f6a6d'; ctx.beginPath(); ctx.arc(w / 2, 226 * u, 3 * u, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+function chrome(ctx, w, h, u, a, lv) {
+  ctx.save(); ctx.globalAlpha = a * 0.38; ctx.strokeStyle = '#cdd6ea'; ctx.lineWidth = 1.1 * u; ctx.lineCap = 'round';
+  const y = h - 40 * u;
+  ctx.beginPath(); ctx.roundRect(48 * u, y - 6 * u, 21 * u, 13 * u, 2.5 * u); ctx.stroke();
+  for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo((52 + i * 4.2) * u, y - (2.5 - r * 4) * u); ctx.lineTo((52.6 + i * 4.2) * u, y - (2.5 - r * 4) * u); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(w - 64 * u, y - 5 * u); ctx.lineTo(w - 54 * u, y + 5 * u); ctx.moveTo(w - 54 * u, y - 5 * u); ctx.lineTo(w - 64 * u, y + 5 * u); ctx.stroke();
+  ctx.globalAlpha = a * 0.55; ctx.fillStyle = '#e6d39a';
+  for (let i = -1; i <= 1; i++) { const r = (1.4 + 1.6 * lv * (1 - Math.abs(i) * 0.3)) * u; ctx.beginPath(); ctx.arc(w / 2 + i * 7 * u, y, r, 0, TAU); ctx.fill(); }
+  ctx.restore();
+}
+const wordT = [];
+function words(ctx, w, u, n, a, t, lift) {
+  ctx.save(); ctx.textAlign = 'center'; ctx.globalAlpha = a;
+  ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 14 * u;
+  ctx.font = `300 ${14.5 * u}px Roboto, system-ui`; ctx.fillStyle = 'rgba(176,192,222,.85)';
+  ctx.fillText(n ? 'I worked on' : 'I worked on …', w / 2, (394 - lift) * u);
+  ctx.font = `italic 500 ${25 * u}px 'Cormorant Garamond', Georgia, serif`;
+  const list = SAID.slice(0, n), lines = []; let line = [];
+  for (const wd of list) { const tryL = [...line, wd].join(' '); if (ctx.measureText(tryL).width > 238 * u && line.length) { lines.push(line); line = [wd]; } else line.push(wd); }
+  if (line.length) lines.push(line);
+  let idx = 0;
+  lines.forEach((ln, li) => {
+    const y = (430 + li * 30 - lift) * u, full = ln.join(' '), lw = ctx.measureText(full).width; let x = w / 2 - lw / 2;
+    ctx.textAlign = 'left';
+    for (const wd of ln) {
+      if (wordT[idx] === undefined) wordT[idx] = t;
+      const k = easeOut(clamp((t - wordT[idx]) / 0.55)), ww = ctx.measureText(wd).width;
+      ctx.globalAlpha = a * k; ctx.fillStyle = '#f4eddb'; ctx.fillText(wd, x, y + (1 - k) * 6 * u);
+      x += ww + ctx.measureText(' ').width; idx++;
+    }
+  });
+  ctx.restore();
+}
+
+const main = document.getElementById('main');
+let lv = 0;
+const L = Kit.loop(main, s => {
+  const { ctx, w, h, u, t, dt } = s;
+  const c = t % PERIOD;
+  const tl = c - LOCK - RISE;                         // time since listening began
+  const phase = c < LOCK ? 0 : c < LOCK + RISE ? 1 : tl < LISTEN ? 2 : tl < LISTEN + DONE ? 3 : 4;
+  stageEls.forEach((e, i) => e.classList.toggle('on', i === phase));
+  if (c < 0.05) { wordT.length = 0; st.rings = []; st.born = null; }
+  const raw = phase === 2 ? level(tl) : 0;
+  lv = smooth(lv, raw, dt, 7);
+  if (phase === 2 && raw > 0.62 && t - st.lastRing > 0.38) { st.rings.push({ t0: t, a: raw, rot: Math.random() * TAU, seed: Math.floor(Math.random() * 1e6) }); st.lastRing = t; }
+  const done = phase >= 3 ? easeOut(clamp((tl - LISTEN) / 1.2)) : 0;
+  if (phase >= 3 && !st.born) st.born = { x: 166, y: 268, k: 0 };
+  if (st.born) st.born.k = 1.15 * easeOut(clamp((tl - LISTEN) / 0.9));
+  st.t = t; st.dt = dt; st.lv = lv; st.done = done;
+  sky.draw(ctx, w, h, st);
+  // birth ring of the new star
+  if (st.born && st.born.k < 1.1) { const k = st.born.k; ctx.strokeStyle = `rgba(255,240,200,${0.5 * (1 - k / 1.15)})`; ctx.lineWidth = 1.2 * u; ctx.beginPath(); ctx.arc(166 * u, 268 * u, (4 + k * 30) * u, 0, TAU); ctx.stroke(); }
+  const n = phase === 2 ? Math.round(spoken(tl) * SAID.length) : phase >= 3 ? SAID.length : 0;
+  const ta = phase === 1 ? clamp((c - LOCK - 0.5) / (RISE - 0.5)) : phase === 4 ? 0 : 1;
+  if (phase >= 1) words(ctx, w, u, VOICE === 'sim' ? n : 0, ta, t, done * 6);
+  chrome(ctx, w, h, u, phase === 2 ? 1 : phase === 1 ? ta : 1 - done, lv);
+  // rise from black, and the way back to the lock screen
+  if (phase === 0) lockScreen(ctx, w, h, u, 1);
+  if (phase === 1) { const k = Kit.ease(clamp((c - LOCK) / RISE)); ctx.fillStyle = `rgba(0,0,0,${1 - k})`; ctx.fillRect(0, 0, w, h); }
+  if (phase === 4) { const k = clamp((tl - LISTEN - DONE) / FADE); ctx.fillStyle = `rgba(0,0,0,${Kit.ease(k)})`; ctx.fillRect(0, 0, w, h); if (k >= 1) lockScreen(ctx, w, h, u, clamp((tl - LISTEN - DONE - FADE) / 0.6)); }
+});
+
+// the week of skies
+const DAYS = [['Mon', 'polity, preamble'], ['Tue', 'graphs, BFS'], ['Wed', 'history notes'], ['Thu', 'dynamic programming'], ['Fri', 'essay draft'], ['Sat', 'mock test'], ['Sun', 'revision']];
+const week = document.getElementById('week');
+DAYS.forEach(([d, said], i) => {
+  const f = document.createElement('figure'); f.innerHTML = `<canvas></canvas><figcaption>${d}<small>${said}</small></figcaption>`; week.appendChild(f);
+  const cv = f.querySelector('canvas'), sk = new Sky(i + 3, { jitter: 46, strokes: 220 }), stt = { rings: [], flow: i * 7, born: { x: 60 + i * 28, y: 250 + (i % 3) * 30, k: 1.1 } };
+  Kit.loop(cv, s => { stt.t = s.t + i * 3; stt.dt = s.dt * 0.4; stt.lv = 0; stt.done = 0; sk.draw(s.ctx, s.w, s.h, stt); });
+});
+
+document.getElementById('replay').onclick = () => { L.restart(); };
+document.querySelectorAll('[data-voice]').forEach(b => b.onclick = async () => {
+  if (b.dataset.voice === 'mic' && !mic) {
+    try { const sm = await navigator.mediaDevices.getUserMedia({ audio: true }); const ac = new AudioContext(), an = ac.createAnalyser(); an.fftSize = 512; ac.createMediaStreamSource(sm).connect(an); mic = { an, d: new Uint8Array(512) }; }
+    catch (e) { Kit.toast('The mic needs https. Using the pretend voice.'); return; }
+  }
+  VOICE = b.dataset.voice; document.querySelectorAll('[data-voice]').forEach(x => x.classList.toggle('on', x === b)); L.restart();
+});
+document.fonts && document.fonts.load("italic 500 20px 'Cormorant Garamond'");
+Kit.bind('Check-in');
+</script>
+</body>
+</html>

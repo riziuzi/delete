@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · the start sound</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .phone.real canvas { cursor: pointer; }
+  .bowls { display: grid; gap: 8px; margin-top: 6px; }
+  .bowls > div { border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; cursor: pointer; display: flex; align-items: center; gap: 12px; transition: border-color .25s, background .25s; }
+  .bowls > div.on { border-color: #3f7d5f; background: #0b1611; }
+  .bowls b { font-weight: 500; font-size: 14px; display: block; }
+  .bowls span { font-size: 12.5px; color: var(--faint); }
+  .meter { width: 54px; height: 22px; flex: none; display: flex; align-items: flex-end; gap: 2px; }
+  .meter i { flex: 1; background: #3f7d5f; border-radius: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← all pages</a>
+  <h1>The start sound · singing bowl</h1>
+  <p class="lead">These are the real frames of the start, when the bubble opens into the clearing. Pick a bowl, then tap the phone. All four are quieter and softer than in round 2. The loudest is still well below today's sound.</p>
+
+  <section class="sec">
+    <div class="row" style="margin-top:6px">
+      <div>
+        <div class="phone real"><canvas id="dive"></canvas></div>
+        <div class="cap">Tap the phone to start focus</div>
+      </div>
+      <div class="col" style="max-width:460px">
+        <div class="bowls" id="bowls">
+          <div data-s="soft" class="on"><div class="meter"><i style="height:38%"></i><i style="height:30%"></i><i style="height:20%"></i></div><div><b>1 · Soft bowl</b><span>a slow swell, warm, gone in 3 s</span></div></div>
+          <div data-s="far"><div class="meter"><i style="height:28%"></i><i style="height:22%"></i><i style="height:14%"></i></div><div><b>2 · Far bowl</b><span>as if from the next room, more echo</span></div></div>
+          <div data-s="hum"><div class="meter"><i style="height:20%"></i><i style="height:14%"></i><i style="height:8%"></i></div><div><b>3 · Hum only</b><span>just the low note, no ring at all</span></div></div>
+          <div data-s="breath"><div class="meter"><i style="height:12%"></i><i style="height:9%"></i><i style="height:5%"></i></div><div><b>4 · A breath of a bowl</b><span>you almost don't hear it, you feel it</span></div></div>
+          <div data-s="now"><div class="meter"><i style="height:90%;background:#7a3a35"></i><i style="height:75%;background:#7a3a35"></i><i style="height:60%;background:#7a3a35"></i></div><div><b>Today's sound, to compare</b><span>the chime the app plays now</span></div></div>
+        </div>
+        <ul class="details" style="grid-template-columns:1fr;margin-top:16px">
+          <li>It swells in over half a second, so nothing ever hits</li>
+          <li>The swell peaks as the bubble opens</li>
+          <li>The ring is cut above about 1.5 kHz, which keeps it warm with nothing sharp</li>
+          <li>The stop sound stays separate, as you picked</li>
+        </ul>
+        <div class="decide" style="margin-top:18px">
+          <div class="q">Start sound</div>
+          <div class="picks" data-q="bowl"><button>Soft bowl</button><button>Far bowl</button><button>Hum only</button><button>A breath of a bowl</button></div>
+          <div class="q">Loudness</div>
+          <div class="picks" data-q="loudness"><button>As shown</button><button>Even quieter</button><button>A little louder</button></div>
+          <div class="note"><label>Comments · start sound</label><textarea data-c="start sound" placeholder="Anything to change…"></textarea></div>
+          <p style="margin-top:12px"><button class="copy" data-copy>Copy my picks and comments</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="kit.js"></script>
+<script>
+const { clamp } = Kit;
+// ---------- audio
+let AC, verb, dryBus;
+function audio() {
+  if (AC) return; AC = new (window.AudioContext || window.webkitAudioContext)();
+  const len = AC.sampleRate * 3, ir = AC.createBuffer(2, len, AC.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.6); }
+  verb = AC.createConvolver(); verb.buffer = ir; verb.connect(AC.destination);
+}
+// one bowl: beating pair of low partials and an optional ring, all through a soft low-pass
+function bowl(t, o) {
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = o.lp; lp.Q.value = 0.4;
+  const dry = AC.createGain(), wet = AC.createGain(); dry.gain.value = o.gain * o.dry; wet.gain.value = o.gain * o.wet;
+  lp.connect(dry).connect(AC.destination); lp.connect(wet).connect(verb);
+  o.parts.forEach(([f, a]) => {
+    const os = AC.createOscillator(), g = AC.createGain(); os.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(a, t + o.att); g.gain.exponentialRampToValueAtTime(0.0001, t + o.att + o.dec);
+    os.connect(g).connect(lp); os.start(t); os.stop(t + o.att + o.dec + 0.1);
+  });
+}
+const BOWLS = {
+  soft:   { gain: 0.13, att: 0.45, dec: 3.0, lp: 1600, dry: 0.8, wet: 0.35, parts: [[196, .5], [197.4, .35], [540, .09]] },
+  far:    { gain: 0.10, att: 0.55, dec: 3.4, lp: 1300, dry: 0.45, wet: 0.7, parts: [[196, .5], [197.4, .35], [540, .06]] },
+  hum:    { gain: 0.09, att: 0.6, dec: 2.8, lp: 900, dry: 0.8, wet: 0.3, parts: [[196, .55], [197.2, .4]] },
+  breath: { gain: 0.06, att: 0.8, dec: 2.6, lp: 800, dry: 0.6, wet: 0.5, parts: [[196, .5], [197.3, .35]] },
+};
+const nowAudio = new Audio('../round-2/img/now-start.ogg'); nowAudio.volume = 1;
+let pick = 'soft';
+function sound() {
+  audio(); AC.resume();
+  if (pick === 'now') { nowAudio.currentTime = 0; nowAudio.play(); }
+  else bowl(AC.currentTime + 0.03, BOWLS[pick]);
+}
+document.querySelectorAll('#bowls > div').forEach(d => d.onclick = () => {
+  document.querySelectorAll('#bowls > div').forEach(x => x.classList.toggle('on', x === d)); pick = d.dataset.s; start(true);
+});
+
+// ---------- the real start frames, cross-faded
+const FR = [...Array(13)].map((_, i) => `real/dive/in-${String(i).padStart(2, '0')}.jpg`);
+FR.forEach(Kit.img);
+const DIVE = 1.5, HOLD = 2.6, BACK = 0.7, REST = 1.2, CYCLE = DIVE + HOLD + BACK + REST;
+let t0 = null;
+function start(withSound) { t0 = performance.now() / 1000; if (withSound) sound(); }
+const cv = document.getElementById('dive');
+Kit.loop(cv, st => {
+  const { ctx, w, h, t } = st;
+  const now = performance.now() / 1000;
+  // until you tap, it plays by itself (silently) every few seconds
+  let c = t0 === null ? t % CYCLE : now - t0;
+  if (t0 !== null && c > CYCLE) { t0 = null; c = t % CYCLE; }
+  let f;
+  if (c < DIVE) f = Kit.ease(clamp(c / DIVE)) * 12;
+  else if (c < DIVE + HOLD) f = 12;
+  else if (c < DIVE + HOLD + BACK) f = 12 * (1 - Kit.ease((c - DIVE - HOLD) / BACK));
+  else f = 0;
+  const a = Math.floor(f), b = Math.min(12, a + 1), k = f - a;
+  const ia = Kit.img(FR[a]), ib = Kit.img(FR[b]);
+  if (ia.complete) ctx.drawImage(ia, 0, 0, w, h);
+  if (k > 0 && ib.complete) { ctx.globalAlpha = k; ctx.drawImage(ib, 0, 0, w, h); ctx.globalAlpha = 1; }
+});
+cv.addEventListener('click', () => start(true));
+Kit.bind('Start sound');
+</script>
+</body>
+</html>

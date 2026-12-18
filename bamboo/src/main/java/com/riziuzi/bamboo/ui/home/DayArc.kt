@@ -1,6 +1,12 @@
 package com.riziuzi.bamboo.ui.home
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
+import kotlin.math.pow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -229,86 +235,6 @@ internal fun DrawScope.dayArc(
 }
 
 /**
- * The Saturn ring (B1–B2): the whole day as a tilted ring around the island. 6 am at the left, noon at the back,
- * 6 pm at the right, midnight at the front. Drawn in two passes: [front] false behind the island, true in front.
- */
-internal class RingGeo(val c: Offset, val r: Float, val u: Float) {
-    val rx = r * 1.45f
-    val ry = r * 0.38f
-    private val tilt = -8f * PI.toFloat() / 180f
-
-    fun theta(minute: Float) = PI.toFloat() + (minute - 360f) / 1440f * 2f * PI.toFloat()
-    fun at(minute: Float): Offset {
-        val th = theta(minute)
-        val x = rx * cos(th)
-        val y = ry * sin(th)
-        return Offset(c.x + x * cos(tilt) - y * sin(tilt), c.y + x * sin(tilt) + y * cos(tilt))
-    }
-    /** -1 at the back of the ring, 1 at the front. */
-    fun depth(minute: Float) = sin(theta(minute))
-}
-
-internal fun DrawScope.saturnRing(
-    geo: RingGeo, blocks: List<LanternBlock>, minute: Float, t: Float, alpha: Float, front: Boolean, labels: List<TextLayoutResult>,
-) {
-    if (alpha <= 0.005f) return
-    val u = geo.u
-    val calm = if (Motion.calm) 0f else 1f
-    val nowM = ((minute % 1440f) + 1440f) % 1440f
-    fun inHalf(m: Float) = (geo.depth(m) >= 0f) == front
-    // Base ring, sampled every 4 minutes.
-    var m = 0f
-    while (m < 1440f) {
-        val m2 = m + 4f
-        val mid = m + 2f
-        if (inHalf(mid)) {
-            val d = (geo.depth(mid) + 1f) / 2f
-            drawLine(Color.White.copy(alpha = (0.22f + 0.36f * d) * alpha), geo.at(m), geo.at(m2), (1.0f + 1.3f * d) * u, cap = StrokeCap.Round)
-        }
-        m = m2
-    }
-    // The day's blocks as coloured segments: done ones warm and bright, the one under way glowing.
-    blocks.forEach { b ->
-        val done = nowM >= b.end || minute >= b.end
-        val isNow = !done && minute >= b.start
-        var a = b.start.toFloat()
-        while (a < b.end) {
-            val a2 = min(a + 4f, b.end.toFloat())
-            val mid = ((a + a2) / 2f) % 1440f
-            if (inHalf(mid)) {
-                val d = (geo.depth(mid) + 1f) / 2f
-                val tone = if (done) lerp(b.tone, LanternArt.Warm, 0.35f) else b.tone
-                val ta = if (done || isNow) 0.95f else 0.55f
-                drawLine(tone.copy(alpha = ta * (0.6f + 0.4f * d) * alpha), geo.at(a % 1440f), geo.at(a2 % 1440f), (2.6f + 2.2f * d) * u, cap = StrokeCap.Round)
-            }
-            a = a2
-        }
-        if (isNow && inHalf(nowM)) glow(geo.at(nowM), 26f * u, LanternArt.Warm.copy(alpha = 0.25f * alpha))
-    }
-    // Hours.
-    RingHours.forEachIndexed { i, hm ->
-        val mm = (hm % 1440).toFloat()
-        if (!inHalf(mm + 0.01f)) return@forEachIndexed
-        // The far side runs behind the plant: a label there would sit on it.
-        if (geo.depth(mm) < -0.6f) return@forEachIndexed
-        val l = labels.getOrNull(i) ?: return@forEachIndexed
-        val p = geo.at(mm)
-        val out = (p - geo.c).let { v -> val len = v.getDistance().coerceAtLeast(1f); Offset(v.x / len, v.y / len) }
-        val c = p + Offset(out.x * (l.size.width / 2f + 7f * u), out.y * (l.size.height / 2f + 5f * u))
-        drawText(l, color = Color.White.copy(alpha = 0.78f * alpha), topLeft = Offset(c.x - l.size.width / 2f, c.y - l.size.height / 2f))
-    }
-    // The bulb at now.
-    if (inHalf(nowM)) {
-        val p = geo.at(nowM)
-        val d = (geo.depth(nowM) + 1f) / 2f
-        val pulse = 0.85f + 0.15f * sin(t * 2.2f) * calm
-        glow(p, 16f * u, LanternArt.Warm.copy(alpha = 0.55f * pulse * alpha))
-        drawCircle(LanternArt.WarmCore.copy(alpha = alpha), (2.4f + 1.2f * d) * u, p)
-        drawCircle(Color.White.copy(alpha = 0.7f * alpha), (3.6f + 1.4f * d) * u, p, style = androidx.compose.ui.graphics.drawscope.Stroke(0.8f * u))
-    }
-}
-
-/**
  * Unanswered check-ins as red on the day: the stretch of the arc they cover in soft red, and a small red dot at its
  * end (where the question went unanswered). [missed] holds (from, to) minutes after midnight.
  */
@@ -329,26 +255,153 @@ internal fun DrawScope.missedOnArc(geo: ArcGeo, missed: List<Pair<Float, Float>>
     }
 }
 
-/** The same red on the Saturn ring, in its back or front half. */
-internal fun DrawScope.missedOnRing(geo: RingGeo, missed: List<Pair<Float, Float>>, alpha: Float, front: Boolean) {
+/**
+ * The Saturn ring (B1–B2, round 3): the whole day as a tilted belt of small stones around the island. Now is always
+ * at the front, where a small light sits; the day turns past it, so noon is at the back at midnight. The stones
+ * drift slowly round; the day's blocks tint their stretch, an unanswered one red. Drawn in two passes: [front]
+ * false behind the island (the plant covers it), true in front.
+ */
+internal class RingGeo(val c: Offset, val r: Float, val u: Float, val now: Float = 0f) {
+    val rx = r * 1.45f
+    val ry = r * 0.38f
+    val tilt = -8f * PI.toFloat() / 180f
+    private val ct = cos(tilt)
+    private val st = sin(tilt)
+
+    /** The angle of [minute] on the ring: now at the front (the bottom of the ellipse), the day running anticlockwise. */
+    fun theta(minute: Float) = PI.toFloat() / 2f + (minute - now) / 1440f * 2f * PI.toFloat()
+    fun at(minute: Float): Offset = point(theta(minute), 1f, 0f)
+    /** A point at angle [a], [k] times the ring's size, lifted [z] (-1..1) off its plane. */
+    fun point(a: Float, k: Float, z: Float): Offset {
+        val x = rx * k * cos(a)
+        val y = ry * k * sin(a) + z * 3f * (r / 89f)
+        return Offset(c.x + x * ct - y * st, c.y + x * st + y * ct)
+    }
+    /** -1 at the back of the ring, 1 at the front. */
+    fun depth(minute: Float) = sin(theta(minute))
+}
+
+/** One stone of the ring (fixed for the app's life; only its angle moves). */
+private class Stone(
+    val k: Float, val a0: Float, val z: Float, val r: Float, val big: Boolean, val mid: Boolean, val spin0: Float, val spin: Float,
+    val tone: Float, val glint: Float, val sides: Int, val jag: FloatArray,
+)
+
+private val Stones: List<Stone> by lazy {
+    val rnd = java.util.Random(17L)
+    fun f() = rnd.nextFloat()
+    List(650) {
+        val k = 0.86f + f() * 0.24f
+        val big = f() < 0.03f
+        val mid = !big && f() < 0.22f
+        Stone(
+            k = k, a0 = f() * 2f * PI.toFloat(), z = (f() - 0.5f) * 2f,
+            r = if (big) 1.4f + f() * 1.0f else if (mid) 0.85f + f() * 0.6f else 0.5f + f() * 0.55f,
+            big = big, mid = mid, spin0 = f() * 2f * PI.toFloat(), spin = (f() - 0.5f) * 1.2f, tone = 0.75f + f() * 0.3f,
+            glint = f() * 40f, sides = 5 + (f() * 3f).toInt(), jag = FloatArray(8) { 0.7f + f() * 0.45f },
+        )
+    }
+}
+
+/** Whether angle [a] falls inside minutes [from]..[to] of the day on [geo]. */
+private fun inSpan(geo: RingGeo, a: Float, from: Float, to: Float): Boolean {
+    val twoPi = 2f * PI.toFloat()
+    val mid = geo.theta((from + to) / 2f)
+    val d = (((a - mid) % twoPi) + twoPi) % twoPi
+    val half = (to - from) / 2880f * twoPi
+    return d < half || d > twoPi - half
+}
+
+internal fun DrawScope.saturnRing(
+    geo: RingGeo, blocks: List<LanternBlock>, minute: Float, t: Float, alpha: Float, front: Boolean, labels: List<TextLayoutResult>,
+    night: Float = 0f, missed: List<Pair<Float, Float>> = emptyList(),
+) {
     if (alpha <= 0.005f) return
-    val u = geo.u
-    fun inHalf(m: Float) = (geo.depth(m) >= 0f) == front
-    missed.forEach { (from, to) ->
+    val s = geo.r / 89f
+    val twoPi = 2f * PI.toFloat()
+    val calm = if (Motion.calm) 0f else 1f
+    val light = lerp(Color(0xFFF6FAF4), Color(0xFFD6DEEC), night)
+    val stoneBase = Color(light.red - 26f / 255f, light.green - 30f / 255f, light.blue - 44f / 255f)
+    // A faint haze along the belt.
+    withTransform({
+        translate(geo.c.x, geo.c.y)
+        rotate(geo.tilt * 180f / PI.toFloat(), pivot = Offset.Zero)
+        scale(1f, geo.ry / geo.rx, pivot = Offset.Zero)
+    }) {
+        val rr = geo.rx * 0.975f
+        drawArc(
+            light.copy(alpha = (if (front) 0.05f else 0.03f) * (if (night > 0.5f) 1f else 1.5f) * alpha),
+            if (front) 0f else 180f, 180f, false, Offset(-rr, -rr), Size(2 * rr, 2 * rr), style = Stroke(geo.rx * 0.25f),
+        )
+    }
+    // The blocks (and unanswered ones in red) as soft bands under the stones.
+    fun band(from: Float, to: Float, col: Color, a: Float) {
         var m = from
         while (m < to) {
             val m2 = min(m + 3f, to)
-            val mid = (m + m2) / 2f
-            if (inHalf(mid)) {
-                val d = (geo.depth(mid) + 1f) / 2f
-                drawLine(MissedRed.copy(alpha = 0.9f * (0.6f + 0.4f * d) * alpha), geo.at(m), geo.at(m2), (3.0f + 2.4f * d) * u, cap = StrokeCap.Round)
-            }
+            val an = geo.theta((m + m2) / 2f)
+            if ((sin(an) >= 0f) == front) drawLine(col.copy(alpha = a * alpha), geo.point(geo.theta(m), 0.98f, 0f), geo.point(geo.theta(m2), 0.98f, 0f), 9f * s, cap = StrokeCap.Round)
             m = m2
         }
-        if (inHalf(to)) {
-            glow(geo.at(to), 10f * u, MissedRed.copy(alpha = 0.35f * alpha))
-            drawCircle(MissedRed.copy(alpha = alpha), 3f * u, geo.at(to))
+    }
+    blocks.forEach { b -> band(b.start.toFloat(), b.end.toFloat(), b.tone, if (front) 0.16f else 0.07f) }
+    missed.forEach { (a, b) -> band(a, b, MissedRed, if (front) 0.28f else 0.12f) }
+    // The stones.
+    for (st in Stones) {
+        val a = st.a0 + t * calm * 0.07f * st.k.pow(-1.5f)
+        val depth = sin(a)
+        if ((depth >= 0f) != front) continue
+        val p = geo.point(a, st.k, st.z)
+        val dk = (depth + 1f) / 2f
+        val sz = st.r * s * (0.65f + 0.6f * dk)
+        val tint = missed.firstOrNull { inSpan(geo, a, it.first, it.second) }?.let { MissedRed }
+            ?: blocks.firstOrNull { inSpan(geo, a, it.start.toFloat(), it.end.toFloat()) }?.tone
+        val base = tint ?: stoneBase
+        val al = (0.4f + 0.6f * dk) * (if (tint != null) 1f else 0.95f - 0.15f * night) * alpha
+        if (al < 0.02f) continue
+        if (st.big) {
+            val rot = st.spin0 + t * calm * st.spin
+            val path = Path()
+            for (i in 0 until st.sides) {
+                val an = i.toFloat() / st.sides * twoPi + rot
+                val rr = sz * st.jag[i]
+                val q = Offset(p.x + cos(an) * rr, p.y + sin(an) * rr)
+                if (i == 0) path.moveTo(q.x, q.y) else path.lineTo(q.x, q.y)
+            }
+            path.close()
+            drawPath(path, Color(base.red * 0.32f, base.green * 0.34f, base.blue * 0.32f, al))
+            clipPath(path) { drawCircle(Color(base.red * 0.82f, base.green * 0.82f, base.blue * 0.78f, al * 0.75f), sz * 0.75f, Offset(p.x - sz * 0.3f, p.y - sz * 0.35f)) }
+        } else {
+            drawRect(base.copy(alpha = al * st.tone), Offset(p.x - sz / 2f, p.y - sz / 2f), Size(sz, sz))
         }
+        // Now and then a stone catches the light.
+        if (front && st.r > 0.8f && calm > 0f) {
+            val gl = max(0f, sin(t * 0.6f + st.glint)).pow(70f)
+            if (gl > 0.02f) {
+                val g = Color(1f, 1f, 0.94f, gl * 0.7f * alpha)
+                drawRect(g, Offset(p.x - 0.4f * s, p.y - 2f * s), Size(0.8f * s, 4f * s))
+                drawRect(g, Offset(p.x - 2f * s, p.y - 0.4f * s), Size(4f * s, 0.8f * s))
+            }
+        }
+    }
+    // The four hours; none right by the light (it already says now), none deep behind the plant.
+    RingHours.forEachIndexed { i, hm ->
+        val an = geo.theta((hm % 1440).toFloat())
+        val d = sin(an)
+        if ((d >= 0f) != front || d < -0.5f || d > 0.9f) return@forEachIndexed
+        val l = labels.getOrNull(i) ?: return@forEachIndexed
+        val p = geo.point(an, 1.1f, 0f)
+        val x = p.x.coerceIn(18f * s + l.size.width / 2f, size.width - 18f * s - l.size.width / 2f)
+        val y = p.y + (if (d > 0f) 15f else -6f) * s
+        drawText(l, color = Color.White.copy(alpha = (0.35f + 0.45f * (d + 1f) / 2f) * alpha), topLeft = Offset(x - l.size.width / 2f, y - l.size.height * 0.8f))
+    }
+    // The light, fixed at the front: that is now.
+    if (front) {
+        val b = geo.point(PI.toFloat() / 2f, 0.98f, 0f)
+        val pulse = 0.9f + 0.1f * sin(t * 2f) * calm
+        glow(b, 24f * s, Color(0xFFFFD68C).copy(alpha = 0.5f * pulse * alpha))
+        drawCircle(Color(0xFFFFF4D6).copy(alpha = alpha), 3.3f * s, b)
+        drawCircle(Color.White.copy(alpha = 0.7f * alpha), 5f * s, b, style = Stroke(0.8f * s))
     }
 }
 

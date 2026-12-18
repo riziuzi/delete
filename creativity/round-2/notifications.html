@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · notifications</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .lock { background: radial-gradient(120% 60% at 50% 0%, #10201c, #000 70%); padding: 46px 12px 0; }
+  .clock { text-align: center; font-size: 54px; font-weight: 200; color: #e8eeeb; }
+  .date { text-align: center; font-size: 12px; color: #9fb0a9; margin-bottom: 16px; }
+  .n { background: rgba(255,255,255,.08); border-radius: 16px; padding: 8px 11px; margin-bottom: 6px; display: flex; gap: 9px; align-items: flex-start; animation: in .5s both; }
+  .n i { width: 22px; height: 22px; border-radius: 50%; background: #2f9e73; flex: none; display: grid; place-items: center; font-style: normal; font-size: 12px; }
+  .n b { display: block; font-size: 12.5px; font-weight: 500; color: #e8eeeb; }
+  .n span { font-size: 11.5px; color: #9fb0a9; }
+  .n.bad { opacity: .8; }
+  @keyframes in { from { opacity: 0; transform: translateY(8px) } }
+  .dots { display: flex; gap: 6px; margin-top: 6px; }
+  .dots em { font-style: normal; font-size: 11px; padding: 3px 10px; border-radius: 99px; background: rgba(255,255,255,.1); color: #e8eeeb; }
+  td.k { width: 34%; } td.a { width: 22%; color: var(--soft); }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← all test pages</a>
+  <h1>Fewer notifications</h1>
+  <p class="lead">One rule: <b style="color:var(--ink);font-weight:500">notify only when you must act now.</b> Everything else becomes a mark in the app (green, red, a dot) that you see when you open it.</p>
+
+  <div class="vs" style="margin-top:18px">
+    <div>
+      <div class="phone lock">
+        <div class="clock">9:41</div><div class="date">a normal day, at night · now</div>
+        <div class="n bad" style="animation-delay:.1s"><i>🌿</i><div><b>Block stopped at 1 of 4 sessions</b><span>No answer came at the voice check. +10 coins…</span></div></div>
+        <div class="n bad" style="animation-delay:.2s"><i>🌿</i><div><b>Desk camera check</b><span>No face seen · again at 3:48</span></div></div>
+        <div class="n bad" style="animation-delay:.3s"><i>🌿</i><div><b>Desk camera check</b><span>At your desk</span></div></div>
+        <div class="n bad" style="animation-delay:.4s"><i>🌿</i><div><b>You ended the block</b><span>+20 coins for the sessions done.</span></div></div>
+        <div class="n bad" style="animation-delay:.5s"><i>🌿</i><div><b>Planned focus skipped</b><span>Another block was still running at its time.</span></div></div>
+        <div class="n bad" style="animation-delay:.6s"><i>🌿</i><div><b>3:00 – 3:30 pm</b><span>Did you really study?</span></div></div>
+        <div class="n bad" style="animation-delay:.7s"><i>🌿</i><div><b>5:00 – 5:30 pm</b><span>Did you really study?</span></div></div>
+      </div>
+      <div class="label"><span class="x">✕</span> now · 7 to read and swipe</div>
+    </div>
+    <div>
+      <div class="phone lock">
+        <div class="clock">9:41</div><div class="date">the same day · new</div>
+        <div class="n" style="animation-delay:.3s"><i>🌿</i><div><b>Night check · 2</b><div class="dots"><em>3:00 ✓</em><em>3:00 ✕</em><em>Open</em></div></div></div>
+      </div>
+      <div class="label"><span class="ok">✓</span> new · 1, and you can answer it right there</div>
+    </div>
+  </div>
+
+  <h2>Every notification, now and new</h2>
+  <table>
+    <tr><th>When</th><th>Now</th><th>New</th></tr>
+    <tr><td class="k">Focus running</td><td class="a">Ongoing, plus a second ongoing one for the camera</td><td>One silent ongoing notification with symbols only (⏱ 24:10 · 🎤 · 📷). The camera merges into it.</td></tr>
+    <tr><td class="k">Check-in time</td><td class="a">Full screen on the lock screen</td><td><span class="ok">Keep.</span> This is the one that must wake you.</td></tr>
+    <tr><td class="k">After each desk photo</td><td class="a">"At your desk" / "No face seen"</td><td><span class="x">Gone.</span> A green or red dot on the camera bubble, visible in the app.</td></tr>
+    <tr><td class="k">Check-in missed</td><td class="a">"Block stopped… No answer came…"</td><td><span class="x">Gone.</span> The red mark on the arc says it. It's asked again in the night check.</td></tr>
+    <tr><td class="k">You stop a block</td><td class="a">"You ended the block. +coins"</td><td><span class="x">Gone.</span> You did it yourself, so you already know.</td></tr>
+    <tr><td class="k">Block completed</td><td class="a">"Block complete · 4 of 4"</td><td><span class="x">Gone.</span> The lantern lights on the arc; coins fly in when you open the app.</td></tr>
+    <tr><td class="k">Planned block skipped</td><td class="a">"Planned focus skipped"</td><td><span class="x">Gone.</span> The lantern is drawn dim on the arc.</td></tr>
+    <tr><td class="k">Planned block starts</td><td class="a">A plan note</td><td>Only when you must act (start it or skip). Otherwise silent.</td></tr>
+    <tr><td class="k">Evening (9 pm or 30 min after the last block)</td><td class="a">One notification per missed half hour</td><td><b style="font-weight:500;color:var(--ink)">One "Night check"</b> with ✓ / ✕ for the first item and "Open" for the rest. Only if something is unanswered.</td></tr>
+    <tr><td class="k">Sleep / wake</td><td class="a">"Good morning", "Planned sleep skipped", "The alarm went unanswered"</td><td>The alarm screen itself stays; the notes after it go.</td></tr>
+  </table>
+
+  <div class="decide">
+    <h3>Decide</h3>
+    <div class="q">The rule "notify only when you must act now"</div>
+    <div class="picks" data-q="rule"><button>Yes</button><button>Keep "block complete" too</button></div>
+    <div class="q">Night check time</div>
+    <div class="picks" data-q="night time"><button>9 pm</button><button>30 min after my last block</button><button>Whichever is later</button></div>
+    <div class="q">If I don't answer the night check</div>
+    <div class="picks" data-q="unanswered"><button>Stays red, ask again tomorrow morning</button><button>Stays red, never ask again</button></div>
+    <p style="margin-top:12px"><button class="copy" onclick="Kit.copyPicks()">Copy my picks</button></p>
+  </div>
+</main>
+<script src="kit.js"></script>
+<script>Kit.bindPicks('Notifications');</script>
+</body>
+</html>

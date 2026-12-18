@@ -281,11 +281,12 @@ class VoiceRecognizer(
             // Wait longer before closing a phrase, so a short pause doesn't cut the sentence.
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
+            val settings = VoiceSettings.now(context)
             if (Build.VERSION.SDK_INT >= 33) {
-                putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
+                if (settings.punctuation) putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
                 // Subject and chapter names, so "Polity" or "electrochemistry" aren't heard as other words.
                 val words = VoiceWords.list(context)
-                if (words.isNotEmpty()) putStringArrayListExtra(VoiceWords.EXTRA_BIASING_STRINGS, words)
+                if (settings.soundAlikes && words.isNotEmpty()) putStringArrayListExtra(VoiceWords.EXTRA_BIASING_STRINGS, words)
             }
             if (sessionMs > 0) {
                 // One long session: the mic stays on through pauses (Google's recogniser honours dictation mode;

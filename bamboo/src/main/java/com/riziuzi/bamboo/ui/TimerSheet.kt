@@ -31,6 +31,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -86,47 +91,35 @@ fun TimerSheet(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp).navigationBarsPadding().testTag("timer-sheet"),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("Timer", style = androidx.compose.material3.MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = Bamboo.Ink)
-            Text(
-                if (minutes <= 0) "Count up, and stop when you are done" else "Set a duration and count down",
-                style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = Bamboo.InkSoft,
-            )
-            Spacer(Modifier.height(14.dp))
-            Text(
-                if (minutes <= 0) "Stopwatch" else lengthLabel(minutes),
-                style = TabularDigits.copy(fontSize = 34.sp, fontWeight = FontWeight.Light),
-                color = Bamboo.Ink,
-                modifier = Modifier.testTag("timer-readout"),
-            )
-            Text(
-                if (minutes <= 0) "The plant grows in ${Rules.STOPWATCH_GROW_MINUTES} min · a voice check every 30 min" else sessionsLabel(minutes),
-                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = Bamboo.InkSoft,
-            )
-            Spacer(Modifier.height(18.dp))
-            // The stopwatch sits at the left end of the ruler, as on the home's timer.
-            StepRuler(listOf(0) + Rules.FOCUS_STEPS, if (minutes <= 0) 0 else Rules.snapMinutes(minutes), ::rulerLabel, { minutes = it })
-            Spacer(Modifier.height(18.dp))
-            // The optional desk-camera check (Ch 2 and 8, from Utho).
-            androidx.compose.foundation.layout.Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Bamboo.Paper)
-                    .clickable { onDesk(!desk) }.padding(horizontal = 16.dp, vertical = 12.dp).testTag("desk-toggle"),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text("Desk camera check", style = androidx.compose.material3.MaterialTheme.typography.titleSmall, color = Bamboo.Ink)
-                    Text(
-                        "Prop the phone facing you. A photo 3–4 times an hour checks you're at the desk; it is checked on the phone and deleted at once. Verified sessions grow rarer plants.",
-                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = Bamboo.InkSoft,
-                    )
-                }
-                androidx.compose.material3.Switch(
-                    checked = desk, onCheckedChange = { onDesk(it) },
-                    colors = androidx.compose.material3.SwitchDefaults.colors(
-                        checkedTrackColor = Bamboo.Emerald, checkedThumbColor = androidx.compose.ui.graphics.Color.White,
-                    ),
-                )
+            // Round 3: no lines of text. Two modes with tiny labels, the same fixed-needle dial as the home, and the
+            // checks as round icons (hold one for a one-line hint).
+            androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp)) {
+                ModeTile("Stopwatch", minutes <= 0, "mode-stopwatch", { minutes = 0 }) { on -> StopwatchIcon(on) }
+                ModeTile("Timer", minutes > 0, "mode-timer", { if (minutes <= 0) minutes = 25 }) { on -> HourglassIcon(on) }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(6.dp))
+            com.riziuzi.bamboo.ui.home.TapeDial(
+                count = com.riziuzi.bamboo.ui.home.DialSteps.size,
+                index = com.riziuzi.bamboo.ui.home.dialIndex(minutes),
+                onIndex = { minutes = com.riziuzi.bamboo.ui.home.DialSteps[it] },
+                text = { com.riziuzi.bamboo.ui.home.timerText(com.riziuzi.bamboo.ui.home.DialSteps[it]) },
+                tall = { com.riziuzi.bamboo.ui.home.DialSteps[it] % 30 == 0 },
+                icon = { if (it == 0) com.riziuzi.bamboo.ui.home.DialIcon.STOPWATCH else null },
+                ink = Bamboo.Ink, marks = androidx.compose.ui.graphics.Color(0xFF788882), needle = Bamboo.Emerald,
+                alwaysRuler = true, digitSize = 52.sp, stepDp = 17.dp,
+                digitsTag = "timer-readout",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            var tip by remember { mutableStateOf<String?>(null) }
+            androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(20.dp)) {
+                CheckIcon(on = true, tag = "check-voice", onTap = null, onHold = { tip = "A voice check every 30 min · always on" }) { MicGlyph() }
+                CheckIcon(on = desk, tag = "desk-toggle", onTap = { onDesk(!desk) }, onHold = { tip = "Desk camera · a rarer plant" }, spark = desk) { FaceFrameGlyph(desk) }
+            }
+            LaunchedEffect(tip) { if (tip != null) { kotlinx.coroutines.delay(1800); tip = null } }
+            androidx.compose.animation.AnimatedContent(tip, label = "tip") { t ->
+                Text(t ?: "", fontSize = 13.sp, color = Bamboo.InkSoft, modifier = Modifier.height(30.dp).padding(top = 7.dp).testTag("sheet-tip"))
+            }
             Button(
                 onClick = {
                     // Once only (no double start, Ch 18.3 step 31). The block starts now while the sheet slides
@@ -136,14 +129,159 @@ fun TimerSheet(
                     onStart(minutes)
                     scope.launch { state.hide() }.invokeOnCompletion { onDismiss() }
                 },
-                modifier = Modifier.fillMaxWidth(0.7f).height(50.dp).testTag("sheet-start"),
+                modifier = Modifier.fillMaxWidth(0.7f).height(52.dp).testTag("sheet-start"),
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(containerColor = Bamboo.Emerald, contentColor = androidx.compose.ui.graphics.Color.White),
             ) {
-                Text("Start focus", style = androidx.compose.material3.MaterialTheme.typography.labelLarge)
+                Text(if (minutes <= 0) "Start stopwatch" else "Start focus", style = androidx.compose.material3.MaterialTheme.typography.labelLarge)
             }
             Spacer(Modifier.height(20.dp))
         }
+    }
+}
+
+private val SheetGreen = androidx.compose.ui.graphics.Color(0xFF2F9E73)
+private val SheetGrey = androidx.compose.ui.graphics.Color(0xFF7D8C86)
+
+/** A mode: a rounded tile with its symbol, and a tiny word under it. */
+@Composable
+private fun ModeTile(label: String, on: Boolean, tag: String, onClick: () -> Unit, icon: @Composable (Boolean) -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick).testTag(tag)) {
+        Box(
+            Modifier.size(96.dp, 72.dp).clip(RoundedCornerShape(22.dp))
+                .background(if (on) androidx.compose.ui.graphics.Color(0xFFEEF8F3) else androidx.compose.ui.graphics.Color.Transparent)
+                .border(2.dp, if (on) SheetGreen else androidx.compose.ui.graphics.Color(0xFFE3E8E5), RoundedCornerShape(22.dp)),
+            contentAlignment = Alignment.Center,
+        ) { icon(on) }
+        Text(label, fontSize = 12.sp, letterSpacing = 0.2.sp, color = if (on) SheetGreen else androidx.compose.ui.graphics.Color(0xFF8A9792), modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** A stopwatch whose hand goes round. */
+@Composable
+private fun StopwatchIcon(on: Boolean) {
+    val turn = if (Motion.calm) 0f else androidx.compose.animation.core.rememberInfiniteTransition(label = "hand").animateFloat(
+        0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(6000, easing = androidx.compose.animation.core.LinearEasing)), label = "a",
+    ).value
+    val c = if (on) SheetGreen else SheetGrey
+    Canvas(Modifier.size(45.dp, 48.dp)) {
+        val u = size.width / 36f
+        val ctr = Offset(18 * u, 22 * u)
+        drawCircle(c, 12 * u, ctr, style = androidx.compose.ui.graphics.drawscope.Stroke(2 * u))
+        drawLine(c, Offset(18 * u, 6 * u), Offset(18 * u, 10 * u), 2 * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawLine(c, Offset(15 * u, 6 * u), Offset(21 * u, 6 * u), 2 * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        val a = Math.toRadians(turn.toDouble() - 90)
+        drawLine(c, ctr, Offset(ctr.x + (8 * u * kotlin.math.cos(a)).toFloat(), ctr.y + (8 * u * kotlin.math.sin(a)).toFloat()), 2 * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    }
+}
+
+/** An hourglass with a thread of sand falling. */
+@Composable
+private fun HourglassIcon(on: Boolean) {
+    val flow = if (Motion.calm) 0f else androidx.compose.animation.core.rememberInfiniteTransition(label = "sand").animateFloat(
+        8f, 0f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(2400, easing = androidx.compose.animation.core.LinearEasing)), label = "s",
+    ).value
+    val c = if (on) SheetGreen else SheetGrey
+    val sand = androidx.compose.ui.graphics.Color(0xFFC9A35C)
+    Canvas(Modifier.size(37.dp, 48.dp)) {
+        val u = size.width / 30f
+        val st = androidx.compose.ui.graphics.drawscope.Stroke(2 * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawLine(c, Offset(6 * u, 4 * u), Offset(24 * u, 4 * u), 2 * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawLine(c, Offset(6 * u, 36 * u), Offset(24 * u, 36 * u), 2 * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        val glass = androidx.compose.ui.graphics.Path().apply {
+            moveTo(8 * u, 4 * u); cubicTo(8 * u, 14 * u, 22 * u, 14 * u, 22 * u, 20 * u); cubicTo(22 * u, 26 * u, 8 * u, 26 * u, 8 * u, 36 * u)
+            moveTo(22 * u, 4 * u); cubicTo(22 * u, 14 * u, 8 * u, 14 * u, 8 * u, 20 * u); cubicTo(8 * u, 26 * u, 22 * u, 26 * u, 22 * u, 36 * u)
+        }
+        drawPath(glass, c, style = st)
+        drawLine(
+            sand, Offset(15 * u, 18 * u), Offset(15 * u, 30 * u), 2 * u,
+            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2 * u, 2 * u), flow * u),
+        )
+        drawLine(sand, Offset(10 * u, 34 * u), Offset(20 * u, 34 * u), 2.5f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    }
+}
+
+/** A round check icon: a soft disc, a green ring when on; hold it for its hint. [spark] adds the gold star. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun CheckIcon(on: Boolean, tag: String, onTap: (() -> Unit)?, onHold: () -> Unit, spark: Boolean = false, glyph: @Composable () -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    val sparkK by androidx.compose.animation.core.animateFloatAsState(if (spark) 1f else 0f, Motion.noBounce(), label = "spark")
+    Box(Modifier.size(70.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(66.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(if (on) androidx.compose.ui.graphics.Color(0xFFE4F5EC) else androidx.compose.ui.graphics.Color(0xFFF2F5F4))
+                .border(2.dp, if (on) SheetGreen else androidx.compose.ui.graphics.Color.Transparent, androidx.compose.foundation.shape.CircleShape)
+                .combinedClickable(onClick = { onTap?.invoke() }, onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onHold() })
+                .testTag(tag),
+            contentAlignment = Alignment.Center,
+        ) { glyph() }
+        if (sparkK > 0.01f) {
+            Canvas(Modifier.align(Alignment.TopEnd).size(24.dp).graphicsLayer { scaleX = 0.5f + 0.5f * sparkK; scaleY = scaleX; alpha = sparkK; rotationZ = -30f * (1f - sparkK) }) {
+                drawCircle(androidx.compose.ui.graphics.Color.White, size.minDimension / 2f)
+                val u = size.width / 18f
+                val star = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(9 * u, 3 * u); lineTo(10.4f * u, 7.1f * u); lineTo(14.5f * u, 9 * u); lineTo(10.4f * u, 10.4f * u)
+                    lineTo(9 * u, 14.5f * u); lineTo(7.6f * u, 10.4f * u); lineTo(3.5f * u, 9 * u); lineTo(7.6f * u, 7.1f * u); close()
+                }
+                drawPath(star, androidx.compose.ui.graphics.Color(0xFFC9A35C))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MicGlyph() {
+    Canvas(Modifier.size(29.dp)) {
+        val u = size.width / 14f
+        drawRoundRect(SheetGreen, Offset(4.5f * u, 1 * u), androidx.compose.ui.geometry.Size(5 * u, 8 * u), androidx.compose.ui.geometry.CornerRadius(2.5f * u))
+        drawArc(SheetGreen, 0f, 180f, false, Offset(2.5f * u, 2.5f * u), androidx.compose.ui.geometry.Size(9 * u, 9 * u), style = androidx.compose.ui.graphics.drawscope.Stroke(1.3f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        drawLine(SheetGreen, Offset(7 * u, 11.5f * u), Offset(7 * u, 13 * u), 1.3f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    }
+}
+
+/** A face in a camera frame; while on, a green scan line moves over it. */
+@Composable
+private fun FaceFrameGlyph(on: Boolean) {
+    val scan = if (Motion.calm || !on) 0f else androidx.compose.animation.core.rememberInfiniteTransition(label = "scan").animateFloat(
+        -5f, 5f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1200, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "y",
+    ).value
+    val ink = androidx.compose.ui.graphics.Color(0xFF4B5A54)
+    Canvas(Modifier.size(35.dp)) {
+        val u = size.width / 26f
+        val st = androidx.compose.ui.graphics.drawscope.Stroke(1.6f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        val corners = androidx.compose.ui.graphics.Path().apply {
+            moveTo(3 * u, 8 * u); lineTo(3 * u, 4 * u); lineTo(7 * u, 4 * u)
+            moveTo(19 * u, 4 * u); lineTo(23 * u, 4 * u); lineTo(23 * u, 8 * u)
+            moveTo(23 * u, 18 * u); lineTo(23 * u, 22 * u); lineTo(19 * u, 22 * u)
+            moveTo(7 * u, 22 * u); lineTo(3 * u, 22 * u); lineTo(3 * u, 18 * u)
+        }
+        drawPath(corners, ink, style = st)
+        drawCircle(ink, 3.4f * u, Offset(13 * u, 11 * u))
+        val body = androidx.compose.ui.graphics.Path().apply {
+            moveTo(7.5f * u, 19 * u); cubicTo(8.3f * u, 16 * u, 10.5f * u, 14.6f * u, 13 * u, 14.6f * u)
+            cubicTo(15.5f * u, 14.6f * u, 17.7f * u, 16 * u, 18.5f * u, 19 * u); close()
+        }
+        drawPath(body, ink)
+        if (on) drawLine(SheetGreen, Offset(5 * u, (13 + scan) * u), Offset(21 * u, (13 + scan) * u), 1.3f * u)
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(widthDp = 300, heightDp = 110)
+@Composable
+private fun ModeTilesPreview() {
+    androidx.compose.foundation.layout.Row(Modifier.background(Bamboo.Card).padding(12.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp)) {
+        ModeTile("Stopwatch", true, "a", {}) { StopwatchIcon(it) }
+        ModeTile("Timer", false, "b", {}) { HourglassIcon(it) }
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(widthDp = 200, heightDp = 90)
+@Composable
+private fun CheckIconsPreview() {
+    androidx.compose.foundation.layout.Row(Modifier.background(Bamboo.Card).padding(8.dp)) {
+        CheckIcon(true, "v", null, {}) { MicGlyph() }
+        CheckIcon(true, "c", {}, {}, spark = true) { FaceFrameGlyph(true) }
     }
 }
 

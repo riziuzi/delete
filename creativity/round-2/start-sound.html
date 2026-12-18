@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · start sound</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .snd { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 14px; }
+  .snd div { border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; background: var(--card); cursor: pointer; transition: border-color .3s; }
+  .snd div:hover, .snd div.on { border-color: #3f7d5f; }
+  .snd b { font-weight: 500; display: block; }
+  .snd span { font-size: 12.5px; color: var(--soft); }
+  .wave { height: 26px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← all test pages</a>
+  <h1>A softer start</h1>
+  <p class="lead">Tap a sound. The phone plays the move into focus with it: the bubble opens into the clearing, and the light comes up with the sound. Use headphones or the phone speaker at normal volume.</p>
+
+  <div class="row" style="margin-top:16px">
+    <div><div class="phone"><canvas id="tr"></canvas></div><div class="label">tap a sound to play the start</div></div>
+    <div class="col">
+      <div class="snd" id="list">
+        <div data-s="now"><b>Now (the app today)</b><span>the chime file: bright, sudden</span></div>
+        <div data-s="bowl"><b>1 · Singing bowl</b><span>slow swell, warm hum that fades over 3 s</span></div>
+        <div data-s="breath"><b>2 · Breath and bell</b><span>a soft inhale of air, then one low bell</span></div>
+        <div data-s="wood"><b>3 · Two wood notes</b><span>soft marimba, low then high, muffled</span></div>
+        <div data-s="glass"><b>4 · Glass</b><span>a fifth that rises in gently, no click</span></div>
+        <div data-s="chime"><b>5 · Far wind chime</b><span>three notes falling, as if outside</span></div>
+        <div data-s="drop"><b>6 · Water drop</b><span>one drop in a still pond, with an echo</span></div>
+      </div>
+      <ul class="details" style="margin-top:18px">
+        <li>Every sound rises in (20–150 ms): no hard click at the start</li>
+        <li>High tones are cut above about 3 kHz, so nothing is sharp</li>
+        <li>Quiet: peaks around −18 dB, about half of today's</li>
+        <li>A small room echo makes it feel far away, not in your ear</li>
+        <li>The picture moves with the sound: 1.2 s for the bubble to open and the light to rise</li>
+        <li>On silent or vibrate: no sound, one soft buzz</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="decide">
+    <h3>Decide</h3>
+    <div class="q">The start sound</div>
+    <div class="picks" data-q="start sound"><button>Singing bowl</button><button>Breath and bell</button><button>Two wood notes</button><button>Glass</button><button>Far wind chime</button><button>Water drop</button></div>
+    <div class="q">Use the same family for the check-in mic on/off sounds?</div>
+    <div class="picks" data-q="same family"><button>Yes, match them</button><button>No, keep them separate</button></div>
+    <p style="margin-top:12px"><button class="copy" onclick="Kit.copyPicks()">Copy my picks</button></p>
+  </div>
+</main>
+<script src="kit.js"></script>
+<script>
+let AC, master, verb;
+function audio() {
+  if (AC) return;
+  AC = new AudioContext();
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
+  master = AC.createGain(); master.gain.value = 0.32; master.connect(lp); lp.connect(AC.destination);
+  // small room echo
+  const len = AC.sampleRate * 2.4, ir = AC.createBuffer(2, len, AC.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+  verb = AC.createConvolver(); verb.buffer = ir; const wet = AC.createGain(); wet.gain.value = 0.28; verb.connect(wet); wet.connect(lp);
+}
+function out() { const g = AC.createGain(); g.connect(master); g.connect(verb); return g; }
+function tone(f, t0, att, dec, amp, type = 'sine', dest) {
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(amp, t0 + att); g.gain.exponentialRampToValueAtTime(0.0001, t0 + att + dec);
+  o.connect(g); g.connect(dest || out()); o.start(t0); o.stop(t0 + att + dec + 0.05); return o;
+}
+const SOUNDS = {
+  bowl(t) { const d = out(); [[196, .5], [197.6, .35], [541, .18], [1058, .07]].forEach(([f, a]) => tone(f, t, 0.15, 3.4, a, 'sine', d)); },
+  breath(t) {
+    const n = AC.createBufferSource(), b = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = b.getChannelData(0);
+    let last = 0; for (let i = 0; i < d.length; i++) { last = last * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = last * 6; }
+    n.buffer = b; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 0.7;
+    const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.8); g.gain.linearRampToValueAtTime(0.0001, t + 1.8);
+    n.connect(bp); bp.connect(g); g.connect(out()); n.start(t);
+    tone(392, t + 0.75, 0.04, 2.6, 0.32); tone(784.5, t + 0.75, 0.04, 1.6, 0.08);
+  },
+  wood(t) { [[440, 0], [659, 0.16]].forEach(([f, dt]) => { tone(f, t + dt, 0.012, 0.9, 0.42); tone(f * 4, t + dt, 0.006, 0.12, 0.05); }); },
+  glass(t) { tone(784, t, 0.15, 2.4, 0.22); tone(1176, t + 0.06, 0.15, 2.2, 0.14); },
+  chime(t) { [1175, 988, 784].forEach((f, i) => { tone(f, t + i * 0.19, 0.02, 2.0, 0.16); tone(f * 2.4, t + i * 0.19, 0.01, 0.5, 0.03); }); },
+  drop(t) {
+    const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(1300, t); o.frequency.exponentialRampToValueAtTime(520, t + 0.09);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.4, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    o.connect(g); g.connect(out()); o.start(t); o.stop(t + 0.4);
+    tone(523, t + 0.05, 0.05, 1.8, 0.08);
+  },
+};
+const nowAudio = new Audio('img/now-start.ogg');
+let startAt = -10;
+function play(s) {
+  audio(); AC.resume();
+  if (s === 'now') { nowAudio.currentTime = 0; nowAudio.volume = 0.35 / 0.35; nowAudio.play(); }
+  else SOUNDS[s](AC.currentTime + 0.02);
+  startAt = performance.now() / 1000; HARD = s === 'now';
+}
+let HARD = false;
+document.querySelectorAll('#list div').forEach(d => d.onclick = () => { document.querySelectorAll('#list div').forEach(x => x.classList.toggle('on', x === d)); play(d.dataset.s); });
+
+// the move into focus: bubble opens into the clearing, light rises (1.2 s, eased)
+Kit.loop(document.getElementById('tr'), st => {
+  const { ctx, w, h, u, t } = st;
+  const e0 = clamp((performance.now() / 1000 - startAt) / (HARD ? 0.25 : 1.2));
+  const back = clamp((performance.now() / 1000 - startAt - 4) / 1.2);
+  const e = Kit.ease(e0) * (1 - Kit.ease(back));
+  // home sky -> darker forest
+  const top = [Kit.lerp(134, 34, e), Kit.lerp(187, 92, e), Kit.lerp(152, 66, e)], bot = [Kit.lerp(68, 16, e), Kit.lerp(127, 58, e), Kit.lerp(100, 40, e)];
+  const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, `rgb(${top})`); g.addColorStop(1, `rgb(${bot})`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  const cx = w / 2, cy = Kit.lerp(250, 380, e) * u;
+  // clearing light rising
+  ctx.save(); ctx.translate(cx, cy + 40 * u); ctx.scale(1, 0.32);
+  const cl = ctx.createRadialGradient(0, 0, 0, 0, 0, 150 * u); cl.addColorStop(0, `rgba(214,240,170,${0.55 * e})`); cl.addColorStop(1, 'rgba(214,240,170,0)');
+  ctx.fillStyle = cl; ctx.fillRect(-160 * u, -160 * u, 320 * u, 320 * u); ctx.restore();
+  // light shafts
+  ctx.globalAlpha = 0.12 * e;
+  for (let i = 0; i < 4; i++) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo((60 + i * 60) * u, 0); ctx.lineTo((90 + i * 60) * u, 0); ctx.lineTo((30 + i * 60) * u, h * 0.7); ctx.lineTo((10 + i * 60) * u, h * 0.7); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  // bubble opening
+  const br = Kit.lerp(110, 330, e) * u;
+  ctx.strokeStyle = `rgba(255,255,255,${0.45 * (1 - e)})`; ctx.lineWidth = 1.6 * u; ctx.beginPath(); ctx.arc(cx, Kit.lerp(250, 300, e) * u, br, 0, Math.PI * 2); ctx.stroke();
+  // sprout
+  ctx.strokeStyle = '#4caf62'; ctx.lineWidth = 2.4 * u; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx, cy + 40 * u); ctx.lineTo(cx, cy + 40 * u - Kit.lerp(60, 26, e) * u); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = `200 ${46 * u}px system-ui`; ctx.textAlign = 'center';
+  ctx.fillText(e > 0.5 ? '00:00' : '00:00', cx, Kit.lerp(470, 520, e) * u);
+  ctx.globalAlpha = 1 - e; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(cx - 80 * u, 540 * u, 160 * u, 40 * u, 20 * u); ctx.fill();
+  ctx.fillStyle = '#2f8a63'; ctx.font = `600 ${14 * u}px system-ui`; ctx.fillText('Start focus', cx, 565 * u);
+  ctx.globalAlpha = 1;
+});
+const clamp = Kit.clamp;
+Kit.bindPicks('Start sound');
+</script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 2 test pages</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; margin-top: 18px; }
+  .tile { display: block; text-decoration: none; color: var(--ink); border: 1px solid var(--line); border-radius: 20px; background: var(--card); padding: 14px 16px 16px; transition: border-color .3s, transform .2s; }
+  .tile:hover { border-color: #3f7d5f; transform: translateY(-2px); }
+  .tile .n { font-size: 12px; color: var(--warm); letter-spacing: 1px; }
+  .tile h3 { margin: 4px 0 6px; }
+  .tile p { font-size: 13px; margin: 0 0 8px; }
+  .tile svg { display: block; margin: 4px 0 10px; }
+  pre { white-space: pre-wrap; background: #070b09; border: 1px solid var(--line); border-radius: 14px; padding: 12px; font-size: 12.5px; color: var(--soft); min-height: 40px; }
+  td.f { color: var(--faint); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Round 2 · test pages</h1>
+  <p class="lead">One page per issue. Try each one and tap your choices. Nothing goes into the app until you approve; then it all goes in together, in the order below.</p>
+  <p><span class="chip ask">needs your choice</span><span class="chip fix">a fix: just confirm the feel</span><span class="chip done">already built</span></p>
+
+  <div class="tiles">
+    <a class="tile" href="checkin-art.html"><div class="n">01 · FIRST</div><h3>Check-in art</h3>
+      <svg width="64" height="40" viewBox="0 0 64 40"><circle cx="32" cy="20" r="15" fill="none" stroke="#e8eeeb" stroke-width="3" stroke-dasharray="80 20" stroke-linecap="round" transform="rotate(120 32 20)"/><rect x="44" y="28" width="7" height="7" fill="#b8342a"/></svg>
+      <p>Your 5 styles, live and far more detailed.</p><span class="chip ask">needs your choice</span></a>
+    <a class="tile" href="voice.html"><div class="n">02</div><h3>Voice hears English</h3>
+      <svg width="64" height="40" viewBox="0 0 64 40"><rect x="27" y="6" width="10" height="18" rx="5" fill="#9be8a8"/><path d="M22 20a10 10 0 0 0 20 0M32 30v5" stroke="#9be8a8" stroke-width="2" fill="none"/></svg>
+      <p>Why it mishears, the English default, settings, and 10 Utho features.</p><span class="chip ask">pick features</span></a>
+    <a class="tile" href="timer-drag.html"><div class="n">03</div><h3>Timer drag</h3>
+      <svg width="64" height="40" viewBox="0 0 64 40"><g stroke="#9fb0a9" stroke-width="1.4">
+        <path d="M8 28v-5M16 28v-5M24 28v-9M40 28v-5M48 28v-5M56 28v-9"/></g><path d="M32 30V12" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <p>The needle stays still and the ruler glides, as in Forest.</p><span class="chip fix">fix · confirm feel</span></a>
+    <a class="tile" href="timer-sheet.html"><div class="n">04</div><h3>Timer options</h3>
+      <svg width="64" height="40" viewBox="0 0 64 40"><circle cx="20" cy="22" r="10" fill="none" stroke="#9be8a8" stroke-width="2"/><path d="M20 22v-6" stroke="#9be8a8" stroke-width="2"/><path d="M40 12h14v14H40z" fill="none" stroke="#9fb0a9" stroke-width="2"/><circle cx="47" cy="18" r="2.5" fill="#9fb0a9"/></svg>
+      <p>Paragraphs become moving icons. The wrong "deleted at once" goes.</p><span class="chip ask">approve</span></a>
+    <a class="tile" href="start-sound.html"><div class="n">05</div><h3>Start sound</h3>
+      <svg width="64" height="40" viewBox="0 0 64 40"><path d="M6 20h6l4-8 6 16 6-12 4 6h26" stroke="#f2c46b" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
+      <p>6 soft sounds, each with the move into focus.</p><span class="chip ask">needs your choice</span></a>
+    <a class="tile" href="saturn-ring.html"><div class="n">06</div><h3>Saturn ring</h3>
+      <svg width="64" height="40" viewBox="0 0 64 40"><ellipse cx="32" cy="22" rx="28" ry="7" fill="none" stroke="#e8eeeb" stroke-width="1" stroke-dasharray="1 2.5"/><circle cx="32" cy="29" r="2.5" fill="#fff4d6"/><circle cx="32" cy="16" r="9" fill="none" stroke="#9fb0a9"/></svg>
+      <p>Small stones orbiting the plant; the light stays still and the ring turns.</p><span class="chip ask">approve</span></a>
+    <a class="tile" href="sleep.html"><div class="n">07</div><h3>Nap and sleep</h3>
+      <svg width="64" height="40" viewBox="0 0 64 40"><circle cx="32" cy="20" r="9" fill="none" stroke="#efe8cf" stroke-width="0"/><path d="M36 10a10 10 0 1 0 0 20 8 8 0 0 1 0-20z" fill="#efe8cf"/></svg>
+      <p>Three quiet moments, almost no words, and press-and-hold to end.</p><span class="chip ask">approve</span></a>
+    <a class="tile" href="notifications.html"><div class="n">08</div><h3>Notifications</h3>
+      <svg width="64" height="40" viewBox="0 0 64 40"><rect x="10" y="8" width="44" height="9" rx="4.5" fill="#55615d"/><rect x="10" y="20" width="44" height="9" rx="4.5" fill="#55615d" opacity=".5"/><path d="M8 34L56 4" stroke="#ff7468" stroke-width="1.6"/></svg>
+      <p>From 7 at night to 1. Notify only when you must act.</p><span class="chip ask">approve</span></a>
+    <a class="tile" href="night-check.html"><div class="n">09</div><h3>Night check</h3>
+      <svg width="64" height="40" viewBox="0 0 64 40"><path d="M6 34Q32 0 58 34" fill="none" stroke="#55615d" stroke-dasharray="2 3"/><path d="M20 20Q26 15 30 14" stroke="#ff7468" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M36 14Q40 15 44 18" stroke="#9be8a8" stroke-width="3" stroke-linecap="round" fill="none"/></svg>
+      <p>Answer missed half-hours in the app, with the desk photos beside them.</p><span class="chip ask">approve</span></a>
+    <a class="tile" href="rest-widget.html"><div class="n">10</div><h3>Rest widget</h3>
+      <svg width="64" height="40" viewBox="0 0 64 40"><rect x="6" y="12" width="52" height="18" rx="9" fill="#0a100e" stroke="#2a3431"/><rect x="33" y="15" width="22" height="12" rx="6" fill="#2a3431"/></svg>
+      <p>On / Off pill. Already in build 43; two small questions left.</p><span class="chip done">already built</span></a>
+  </div>
+
+  <h2>After you approve: what changes in the app</h2>
+  <table>
+    <tr><th>#</th><th>Change</th><th>Where</th></tr>
+    <tr><td>1</td><td>New check-in screen in the chosen style: rises from black over 1.4 s, the words chosen, the done moment</td><td class="f">CheckInActivity.kt, new ui/checkin/*Art.kt</td></tr>
+    <tr><td>2</td><td>English (India) by default; Settings › Voice with language, packs, mic test, your words; the Utho features you pick</td><td class="f">voice/VoiceShims.kt (VoiceLang), CheckInActivity (MIX → setting), new VoiceSettings.kt, ports from app/voice + core</td></tr>
+    <tr><td>3</td><td>Fixed-needle ruler with glide, settle, light flick, rolling digits; the same ruler for sleep</td><td class="f">home/HomeControls.kt TimerDial + DialRuler, GroveScreen sleep timer</td></tr>
+    <tr><td>4</td><td>Timer sheet in symbols; remove "deleted at once" and all the long lines</td><td class="f">TimerSheet.kt</td></tr>
+    <tr><td>5</td><td>The chosen start sound (made with tools/sounds.py) and the 1.2 s bubble-to-clearing move in time with it</td><td class="f">res/raw, ui/Calm.kt, GroveScreen dive</td></tr>
+    <tr><td>6</td><td>Ring of stones, the light fixed at the front, the day turning</td><td class="f">home/DayArc.kt saturnRing + RingGeo</td></tr>
+    <tr><td>7</td><td>Quiet nap and sleep screens</td><td class="f">GroveScreen sleep section, sleep/*</td></tr>
+    <tr><td>8</td><td>Cut notifications to the "act now" set; one Night check</td><td class="f">focus/Notifications.kt, desk/DeskCheckService, plan/DayPlan, sleep/SleepService, focus/Attendance</td></tr>
+    <tr><td>9</td><td>Night check screen with photos; red marks open it; a red dot on ☰</td><td class="f">new ui/NightCheckScreen.kt, Attendance, DayArc tap, MainActivity</td></tr>
+    <tr><td>10</td><td>Rest widget tweaks from your answers</td><td class="f">rest/Rest.kt</td></tr>
+  </table>
+  <p class="muted">Each change gets its Compose preview, a build, the unit tests and an emulator tour on CI, then one APK.</p>
+
+  <h2>Your picks so far</h2>
+  <pre id="sum">(none yet)</pre>
+  <p><button class="copy" onclick="Kit.copyPicks()">Copy all my picks</button></p>
+</main>
+<script src="kit.js"></script>
+<script>const s = Kit.summary(); if (s) document.getElementById('sum').textContent = s;</script>
+</body>
+</html>

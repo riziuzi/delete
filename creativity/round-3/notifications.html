@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · notifications</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Roboto:wght@300;400;500&family=Roboto+Flex:opsz,wght@8..144,200;8..144,300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  .lock { font-family: Roboto, system-ui, sans-serif; color: #fff; background: radial-gradient(120% 70% at 30% 0%, #1d3a33 0%, #0b1714 45%, #030605 100%); }
+  .lock .sb { display: flex; justify-content: space-between; padding: 12px 22px 0; font-size: 12px; color: rgba(255,255,255,.85); }
+  .lock .clock { font-family: 'Roboto Flex', Roboto, sans-serif; font-weight: 200; font-size: 76px; line-height: .95; text-align: center; margin-top: 40px; letter-spacing: -1px; font-variation-settings: "opsz" 144; }
+  .lock .date { text-align: center; font-size: 13.5px; color: rgba(255,255,255,.85); margin-top: 8px; }
+  .stack { position: absolute; left: 12px; right: 12px; top: 210px; display: grid; gap: 3px; }
+  .ntf { background: rgba(32,38,37,.92); border-radius: 22px; padding: 12px 14px 12px; backdrop-filter: blur(10px); transition: transform .5s cubic-bezier(.2,.8,.2,1), opacity .4s, max-height .5s; max-height: 260px; overflow: hidden; }
+  .ntf.gone { transform: translateX(110%); opacity: 0; max-height: 0; padding: 0 14px; }
+  .ntf .hd { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: rgba(255,255,255,.65); }
+  .ntf .hd .ic { width: 18px; height: 18px; border-radius: 50%; background: #2f9e73; display: grid; place-items: center; flex: none; }
+  .ntf .row1 { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .ntf .t { font-size: 14px; font-weight: 500; }
+  .ntf .s { font-size: 12.5px; color: rgba(255,255,255,.7); }
+  .bar { height: 4px; border-radius: 4px; background: rgba(255,255,255,.14); margin-top: 10px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #9be8a8; border-radius: 4px; }
+  .sym { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; color: #fff; font-variant-numeric: tabular-nums; }
+  .sym + .sym { margin-left: 10px; }
+  .acts { display: flex; gap: 8px; margin-top: 10px; }
+  .acts button { margin: 0; flex: 1; height: 34px; border-radius: 99px; border: 0; background: rgba(255,255,255,.09); color: #fff; font: 500 13px Roboto; display: grid; place-items: center; padding: 0; }
+  .acts button.y { background: rgba(155,232,168,.18); color: #b8f0c2; }
+  .acts button.n { background: rgba(255,116,104,.16); color: #ffb2aa; }
+  .photo { width: 54px; height: 54px; border-radius: 12px; flex: none; background: #2a2f2e center/cover; position: relative; overflow: hidden; }
+  .dots { display: flex; gap: 4px; margin-left: auto; }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.25); }
+  .dots i.on { background: #fff; }
+  .coin { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: #f2c46b; }
+  .fly { position: absolute; left: 50%; top: 44%; transform: translate(-50%,-50%); font: 500 15px Roboto; color: #f2c46b; opacity: 0; pointer-events: none; }
+  .fly.go { animation: fly 1.4s ease-out; }
+  @keyframes fly { 0% { opacity: 0; transform: translate(-50%,-30%) } 20% { opacity: 1 } 100% { opacity: 0; transform: translate(-50%,-160%) } }
+  .hint { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; font-size: 11px; color: rgba(255,255,255,.4); }
+  .full { position: absolute; inset: 0; background: #000; display: grid; place-items: center; }
+  .gonechips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .gonechips span { font-size: 12.5px; padding: 3px 11px; border-radius: 99px; border: 1px solid #3a2523; color: #c58c86; text-decoration: line-through; text-decoration-color: rgba(255,116,104,.6); }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← all pages</a>
+  <h1>Notifications</h1>
+  <p class="lead">One rule: Bamboo only notifies you when you have to do something right now. These are the three you will ever see on your lock screen.</p>
+
+  <section class="sec">
+    <div class="phones">
+      <div>
+        <div class="phone real lock">
+          <div class="sb"><span>3:12</span><span>▾ ▴ ▮ 64%</span></div>
+          <div class="clock">3:12</div><div class="date">Thu, 18 Dec</div>
+          <div class="stack">
+            <div class="ntf">
+              <div class="hd"><span class="ic"><svg width="11" height="11" viewBox="0 0 14 14"><path d="M7 13V6M7 7C7 4 9.5 2.5 12 2.5 12 5 10 7 7 7ZM7 9C7 6.5 5 5 2 5 2 7.5 4 9 7 9Z" fill="#fff"/></svg></span>Bamboo</div>
+              <div class="row1">
+                <span class="sym"><svg width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="9" r="5.6" fill="none" stroke="#fff" stroke-width="1.4"/><path d="M8 9V6M6.5 1.8h3" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg><b id="left" style="font-weight:500">24:10</b></span>
+                <span class="sym" title="voice check on"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="4.5" y="1" width="5" height="8" rx="2.5" fill="#fff"/><path d="M2.5 7a4.5 4.5 0 0 0 9 0M7 11.5V13" stroke="#fff" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg></span>
+                <span class="sym" title="desk camera on"><svg width="16" height="14" viewBox="0 0 26 22"><path d="M3 6V2h4M19 2h4v4M23 16v4h-4M7 20H3v-4" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="13" cy="9" r="3.4" fill="#fff"/><path d="M7.5 17c.8-3 3-4.4 5.5-4.4s4.7 1.4 5.5 4.4" fill="#fff"/></svg><i style="width:5px;height:5px;border-radius:50%;background:#9be8a8;display:inline-block"></i></span>
+              </div>
+              <div class="bar"><i id="prog" style="width:40%"></i></div>
+            </div>
+          </div>
+          <div class="hint">silent · no sound, no buzz</div>
+        </div>
+        <div class="cap"><b>1 · While you focus</b><br>One silent notification with symbols only. The camera's green dot means it last saw you at the desk.</div>
+      </div>
+
+      <div>
+        <div class="phone real lock" id="ci" style="background:#000 url(real/checkin-still.jpg) center/cover no-repeat"></div>
+        <div class="cap"><b>2 · Check-in time</b><br>Full screen, as before. It's the only one that wakes the screen. <a href="checkin.html">See the check-in →</a></div>
+      </div>
+
+      <div>
+        <div class="phone real lock" id="night">
+          <div class="sb"><span>9:40</span><span>▾ ▴ ▮ 31%</span></div>
+          <div class="clock">9:40</div><div class="date">Thu, 18 Dec</div>
+          <div class="stack">
+            <div class="ntf" id="nc">
+              <div class="hd"><span class="ic"><svg width="11" height="11" viewBox="0 0 14 14"><path d="M7 13V6M7 7C7 4 9.5 2.5 12 2.5 12 5 10 7 7 7ZM7 9C7 6.5 5 5 2 5 2 7.5 4 9 7 9Z" fill="#fff"/></svg></span>Bamboo · now<span class="dots" id="ndots"><i class="on"></i><i></i></span></div>
+              <div class="row1">
+                <div class="photo"><canvas id="ph" width="108" height="108" style="width:54px;height:54px"></canvas></div>
+                <div style="flex:1">
+                  <div class="t">Night check</div>
+                  <div class="s" id="slot">3:00 – 3:30 pm</div>
+                  <div class="coin"><svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="#f2c46b"/><circle cx="6" cy="6" r="3.2" fill="none" stroke="#b98a2e" stroke-width=".9"/></svg>½ if yes</div>
+                </div>
+              </div>
+              <div class="acts"><button class="y" id="yes">✓</button><button class="n" id="no">✕</button><button id="open">Open</button></div>
+            </div>
+          </div>
+          <div class="fly" id="fly">+5</div>
+          <div class="hint">30 min after your last block</div>
+        </div>
+        <div class="cap"><b>3 · Night check</b><br>One notification, 30 min after your last block, and only if a check went unanswered. Tap ✓ or ✕ right here. If you don't, it stays red and is never asked again.</div>
+      </div>
+    </div>
+
+    <h3 style="margin-top:30px">Gone</h3>
+    <div class="gonechips">
+      <span>Block stopped at 1 of 4…</span><span>Desk camera · At your desk</span><span>Desk camera · No face seen</span><span>You ended the block</span>
+      <span>Block complete</span><span>Planned focus skipped</span><span>One per missed half hour</span><span>Good morning</span><span>Planned sleep skipped</span><span>The alarm went unanswered</span>
+    </div>
+    <p class="muted" style="margin-top:8px">Each of these now shows as a mark in the app: the lantern lit, dim or red on the arc.</p>
+
+    <div class="decide">
+      <div class="q">Notifications</div>
+      <div class="picks" data-q="notifications"><button>Build it</button><button>No progress bar while focusing</button><button>No coin hint in the night check</button></div>
+      <div class="note"><label>Comments · notifications</label><textarea data-c="notifications" placeholder="Anything to change…"></textarea></div>
+      <p style="margin-top:12px"><button class="copy" data-copy>Copy my picks and comments</button></p>
+    </div>
+  </section>
+</main>
+<script src="kit.js"></script>
+<script>
+// 1 · the ongoing focus notification counts down
+let secs = 24 * 60 + 10;
+setInterval(() => { secs = secs > 0 ? secs - 1 : 30 * 60; document.getElementById('left').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`; document.getElementById('prog').style.width = (100 - secs / 1800 * 100) + '%'; }, 1000);
+
+// 3 · night check: two unanswered checks; ✓ gives half coins, ✕ leaves it red
+const ITEMS = [{ slot: '3:00 – 3:30 pm', seed: 4 }, { slot: '5:00 – 5:30 pm', seed: 9 }];
+let at = 0;
+function photo(seed) {
+  // a soft, blurred desk photo: lamp, a person at a desk
+  const c = document.getElementById('ph').getContext('2d'), R = Kit.rng(seed);
+  const g = c.createLinearGradient(0, 0, 0, 108); g.addColorStop(0, `hsl(${30 + R() * 20},25%,${22 + R() * 8}%)`); g.addColorStop(1, `hsl(${25 + R() * 15},20%,12%)`);
+  c.fillStyle = g; c.fillRect(0, 0, 108, 108);
+  const lg = c.createRadialGradient(20 + R() * 60, 18, 0, 30, 18, 60); lg.addColorStop(0, 'rgba(255,214,150,.55)'); lg.addColorStop(1, 'rgba(255,214,150,0)'); c.fillStyle = lg; c.fillRect(0, 0, 108, 108);
+  c.filter = 'blur(2.5px)'; const x = 46 + R() * 16;
+  c.fillStyle = 'rgba(30,26,24,.95)'; c.beginPath(); c.arc(x, 48, 15, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.ellipse(x, 100, 34, 32, 0, Math.PI, 0); c.fill();
+  c.fillStyle = 'rgba(70,60,52,.9)'; c.fillRect(0, 92, 108, 16); c.filter = 'none';
+}
+function show() {
+  const it = ITEMS[at]; document.getElementById('slot').textContent = it.slot; photo(it.seed);
+  document.querySelectorAll('#ndots i').forEach((d, i) => d.classList.toggle('on', i === at));
+}
+function answer(yes) {
+  if (yes) { const f = document.getElementById('fly'); f.textContent = '+5'; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
+  at++;
+  if (at >= ITEMS.length) { document.getElementById('nc').classList.add('gone'); setTimeout(() => { at = 0; show(); document.getElementById('nc').classList.remove('gone'); }, 3200); }
+  else show();
+}
+document.getElementById('yes').onclick = () => answer(true);
+document.getElementById('no').onclick = () => answer(false);
+document.getElementById('open').onclick = () => location.href = 'night-check.html';
+show();
+Kit.bind('Notifications');
+</script>
+</body>
+</html>

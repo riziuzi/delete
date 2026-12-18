@@ -19,8 +19,9 @@ class BambooApp : Application() {
         // The silent on-device speech model is fetched once in the background, so voice checks need no sound
         // from the phone's speech service. Until it is there, the phone's own recogniser is used.
         scope.launch {
-            if (SilentVoice.mlKitStatus(VoiceLang.MIX) == FeatureStatus.DOWNLOADABLE) {
-                SilentVoice.download(VoiceLang.MIX, scope, progress = {}, done = {})
+            val lang = com.riziuzi.bamboo.voice.VoiceSettings.lang(this@BambooApp)
+            if (SilentVoice.mlKitStatus(lang) == FeatureStatus.DOWNLOADABLE) {
+                SilentVoice.download(lang, scope, progress = {}, done = {})
             }
         }
     }

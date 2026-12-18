@@ -43,11 +43,11 @@ object Notifications {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    private fun stopAction(ctx: Context): PendingIntent = PendingIntent.getService(
-        ctx, 2, Intent(ctx, FocusService::class.java).setAction(FocusService.ACTION_STOP),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
-
+    /**
+     * Round 3: the focus notification is symbols only. ⏱ and the time left (a countdown chronometer), the mic,
+     * the camera with a green or red dot for what it last saw, and a thin bar for the sessions done. No buttons:
+     * the block is ended from the app.
+     */
     fun focus(ctx: Context, block: BlockRow?, active: ActiveRow?, listening: Boolean, paused: FocusEngine.Pause? = null): Notification {
         ensureChannels(ctx)
         val b = NotificationCompat.Builder(ctx, CH_FOCUS)
@@ -58,34 +58,52 @@ object Notifications {
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openApp(ctx))
+            .setShowWhen(false)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+        val v = android.widget.RemoteViews(ctx.packageName, R.layout.notif_focus)
+        val camOn = block != null && com.riziuzi.bamboo.desk.DeskCheck.blockId(ctx) == block.clientEventId
+        v.setViewVisibility(R.id.n_cam, if (camOn) android.view.View.VISIBLE else android.view.View.GONE)
+        val last = if (camOn) com.riziuzi.bamboo.desk.DeskCheck.log(ctx).lastOrNull()?.result else null
+        v.setViewVisibility(R.id.n_dot, if (last == null) android.view.View.GONE else android.view.View.VISIBLE)
+        v.setImageViewResource(R.id.n_dot, if (last == "yes") R.drawable.n_dot_green else R.drawable.n_dot_red)
         if (block == null || active == null) {
-            return b.setContentTitle("Focus block").setContentText("Getting ready…").build()
+            v.setViewVisibility(R.id.n_time, android.view.View.GONE)
+            v.setViewVisibility(R.id.n_still, android.view.View.VISIBLE)
+            v.setTextViewText(R.id.n_still, "···")
+            v.setProgressBar(R.id.n_bar, 1000, 0, false)
+            return b.setCustomContentView(v).build()
         }
-        val session = active.sessionIndex + 1
-        val title = "Session $session of ${block.targetSessions}"
+        val done = (1000L * active.sessionIndex / block.targetSessions.coerceAtLeast(1)).toInt()
+        v.setProgressBar(R.id.n_bar, 1000, done, false)
         if (listening) {
             val pop = PendingIntent.getActivity(
                 ctx, 6, com.riziuzi.bamboo.ui.CheckInActivity.timed(ctx, block.clientEventId, active.sessionIndex),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            b.setContentTitle(title).setContentText("Check-in: tap to answer which subject you worked on").setContentIntent(pop)
+            v.setImageViewResource(R.id.n_lead, R.drawable.ic_n_mic)
+            v.setViewVisibility(R.id.n_time, android.view.View.GONE)
+            v.setViewVisibility(R.id.n_still, android.view.View.VISIBLE)
+            v.setTextViewText(R.id.n_still, "···")
+            b.setContentIntent(pop)
         } else if (paused != null) {
-            b.setContentTitle("Paused · $title").setContentText("Carries on by itself in ${FocusEngine.PAUSE_LIMIT_MS / 60_000} minutes").setShowWhen(false)
+            v.setImageViewResource(R.id.n_lead, R.drawable.ic_n_pause)
+            v.setViewVisibility(R.id.n_time, android.view.View.GONE)
+            v.setViewVisibility(R.id.n_still, android.view.View.VISIBLE)
+            val left = (paused.leftMs.coerceAtLeast(0) / 1000).toInt()
+            v.setTextViewText(R.id.n_still, "%d:%02d".format(left / 60, left % 60))
         } else {
-            b.setContentTitle(title)
-                .setContentText("Voice check when this session ends")
-                .setWhen(active.sessionEndsAtUtc)
-                .setUsesChronometer(true)
-                .setShowWhen(true)
-            if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true)
+            val base = android.os.SystemClock.elapsedRealtime() + (active.sessionEndsAtUtc - System.currentTimeMillis())
+            v.setChronometer(R.id.n_time, base, null, true)
+            if (Build.VERSION.SDK_INT >= 24) v.setChronometerCountDown(R.id.n_time, true)
         }
-        b.addAction(0, "End block", stopAction(ctx))
-        return b.build()
+        return b.setCustomContentView(v).build()
     }
 
     fun update(ctx: Context, n: Notification) {
         ctx.getSystemService(NotificationManager::class.java).notify(FOCUS_ID, n)
     }
+
+    private const val RESULTS_AS_NOTIFICATIONS = false
 
     fun resultText(block: BlockRow): Pair<String, String> {
         if (block.blockType == "SLEEP_WAKE") {
@@ -122,7 +140,13 @@ object Notifications {
         else -> "${seconds / 3600} h ${(seconds % 3600) / 60} min"
     }
 
+    /**
+     * Round 3: block results are no longer notifications (only the focus one, the check-in and the night check
+     * are). The result shows in the app instead, as the lantern lit, dim or red on the arc.
+     */
+    @Suppress("UNUSED_PARAMETER")
     fun showResult(ctx: Context, block: BlockRow) {
+        if (!RESULTS_AS_NOTIFICATIONS) return
         ensureChannels(ctx)
         val (title, text) = resultText(block)
         val n = NotificationCompat.Builder(ctx, CH_RESULT)

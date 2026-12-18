@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · voice</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .pipe { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .pipe .bx { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; background: var(--card); font-size: 14px; }
+  .pipe .bx small { display: block; font-size: 11px; color: var(--faint); }
+  .pipe .ar { color: var(--faint); }
+  .bad { border-color: #5a2b28 !important; } .good { border-color: #2f5a46 !important; }
+  .set { background: #050807; padding: 36px 16px 0; color: #e8eeeb; }
+  .set h4 { font-weight: 400; font-size: 20px; margin: 0 0 16px; text-align: center; }
+  .seg { display: flex; background: #0f1714; border-radius: 99px; padding: 3px; margin-bottom: 18px; }
+  .seg span { flex: 1; text-align: center; padding: 8px 0; border-radius: 99px; font-size: 13px; color: #9fb0a9; cursor: pointer; transition: background .3s, color .3s; }
+  .seg span.on { background: #1d3a2d; color: #9be8a8; }
+  .pk { display: flex; align-items: center; justify-content: space-between; padding: 11px 4px; border-bottom: 1px solid #141c19; font-size: 14px; }
+  .ring { width: 26px; height: 26px; }
+  .mic { margin: 26px auto 8px; width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; position: relative; cursor: pointer; }
+  .mic canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .heard { text-align: center; min-height: 40px; font-size: 15px; font-weight: 300; color: #e8eeeb; padding: 0 8px; }
+  .feat { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin-top: 14px; }
+  .feat button { text-align: left; border-radius: 16px; padding: 12px 14px; margin: 0; display: flex; gap: 10px; align-items: flex-start; background: var(--card); line-height: 1.4; }
+  .feat button .ic { font-size: 20px; width: 28px; flex: none; }
+  .feat button b { display: block; font-weight: 500; font-size: 14px; margin-bottom: 2px; }
+  .feat button span { font-size: 12.5px; color: var(--soft); }
+  .feat button.on { background: #0b1912; }
+  .feat button .tag { float: right; font-size: 10.5px; color: var(--faint); border: 1px solid var(--line); border-radius: 99px; padding: 0 7px; margin-left: 6px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← all test pages</a>
+  <h1>Voice that hears English</h1>
+  <p class="lead">Why it mishears you: Bamboo's check-in is hard-wired to the <b style="color:var(--ink);font-weight:500">Hindi</b> model (<code style="color:var(--warm)">VoiceLang.MIX → hi-IN</code>), and there's no setting to change it. English words go through a Hindi ear.</p>
+
+  <div class="pipe">
+    <div class="bx">🗣 "polity, fundamental rights"<small>you say</small></div><div class="ar">→</div>
+    <div class="bx bad">Hindi model (hi-IN)<small>now, always</small></div><div class="ar">→</div>
+    <div class="bx bad">"पॉलिटी फंडामेंटल राइट्स" → "politi phandamental raits"<small>what comes out</small></div>
+  </div>
+  <div class="pipe">
+    <div class="bx">🗣 "polity, fundamental rights"<small>you say</small></div><div class="ar">→</div>
+    <div class="bx good">English (India) model, en-IN<small>new default</small></div><div class="ar">→</div>
+    <div class="bx good">"polity, fundamental rights"<small>what comes out</small></div>
+  </div>
+
+  <h2>Settings › Voice (new)</h2>
+  <div class="row" style="margin-top:12px">
+    <div>
+      <div class="phone set">
+        <h4>Voice</h4>
+        <div class="seg" id="seg"><span class="on" data-l="en">English</span><span data-l="mix">Hinglish</span><span data-l="hi">हिंदी</span></div>
+        <div class="pk">English (India)<svg class="ring" viewBox="0 0 26 26"><circle cx="13" cy="13" r="11" fill="#1d3a2d"/><path d="M8 13l3.5 3.5L18 10" stroke="#9be8a8" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div>
+        <div class="pk">Hindi + Hinglish<svg class="ring" viewBox="0 0 26 26" id="dl" style="cursor:pointer"><circle cx="13" cy="13" r="11" fill="none" stroke="#2a3532" stroke-width="2"/><circle id="dlp" cx="13" cy="13" r="11" fill="none" stroke="#9be8a8" stroke-width="2" stroke-dasharray="69" stroke-dashoffset="69" transform="rotate(-90 13 13)"/><path id="dla" d="M13 8v8M9.5 12.5L13 16l3.5-3.5" stroke="#9fb0a9" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div>
+        <div class="mic" id="mic"><canvas id="mc"></canvas><svg width="30" height="30" viewBox="0 0 14 14" style="position:relative"><rect x="4.5" y="1" width="5" height="8" rx="2.5" fill="#9be8a8"/><path d="M2.5 7a4.5 4.5 0 0 0 9 0M7 11.5V13" stroke="#9be8a8" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg></div>
+        <div class="heard" id="heard"><span style="color:#5f6f69">tap to test</span></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:14px">
+          <span class="chip">polity</span><span class="chip">preamble</span><span class="chip">Kotlin</span><span class="chip">+</span>
+        </div>
+      </div>
+      <div class="label">language · offline packs · a mic test · your words</div>
+    </div>
+    <div class="col">
+      <ul class="details">
+        <li>English (India) is the default for everyone</li>
+        <li>One switch picks the language: English, Hinglish or Hindi</li>
+        <li>Each offline pack shows ✓ when installed, or a ring that fills as it downloads</li>
+        <li>Mic test: tap, speak, and see what it heard (and how sure it was)</li>
+        <li>Your words: subjects and terms the recogniser should expect. Tags are added by themselves; + adds more</li>
+        <li>No Google beep: Bamboo records with its own mic, as Utho does</li>
+        <li>The check-in shows a small EN / हिं badge, and tapping it switches the language for that answer</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>10 features from Utho: pick what Bamboo should get</h2>
+  <p class="lead">These are from Utho's code (voice/, core/, the You tab). Tap to select.</p>
+  <div class="feat" data-q="Utho features" data-multi>
+    <button><span class="ic">🌐</span><div><b>Language switch</b><span>English / Hinglish for voice (and optionally the app text).</span></div></button>
+    <button><span class="ic">⬇</span><div><b>Offline voice packs</b><span>On-device models with a download ring; Android's own packs as backup, waiting for Wi-Fi.</span></div></button>
+    <button><span class="ic">🔇</span><div><b>Google voice fallback</b><span>If no silent pack is ready, use Google's (with its beep), only if you allow it.</span></div></button>
+    <button><span class="ic">🎙</span><div><b>Mic test</b><span>Speak and see what each engine heard. In Utho it's in Testing &amp; diagnostics.</span></div></button>
+    <button><span class="ic" style="font-size:13px;padding-top:3px">अ→a</span><div><b>Hinglish writing</b><span>Hindi speech written in English letters: "aaj maine polity padhi".</span></div></button>
+    <button><span class="ic">≈</span><div><b>Sound-alike fixing</b><span>English words the Hindi ear wrote in Devanagari are matched back by sound (मैथ्स → maths).</span></div></button>
+    <button><span class="ic">📚</span><div><b>Words it learns from you</b><span>A word that keeps showing up under one subject becomes that subject's word. There's a "What it learned" screen.</span></div></button>
+    <button><span class="ic">“.”</span><div><b>Auto punctuation</b><span>Each pause becomes a sentence with a full stop or question mark.</span></div></button>
+    <button><span class="ic">🗣</span><div><b>Voice commands</b><span>"break 10 minute", "aaj ke liye bas", "subject badlo History", "wapas aa gaya".</span></div></button>
+    <button><span class="ic">🔔</span><div><b>Mic on/off sound choice</b><span>Bowl, chime, drop or pad, each played once at open and close.</span></div></button>
+  </div>
+  <p class="muted" style="margin-top:14px">Also in Utho, outside voice: the night "Check today" review (sure / not sure / not counted), yes/no questions that tune the app to you ("count this app as study?"), mood from what you said, and dials for check-in interval and listen time.</p>
+  <div class="feat" data-q="Utho extras" data-multi>
+    <button><span class="ic">☾</span><div><b>Check today</b><span>The whole day's stretches, marked sure / not sure / not counted.</span></div></button>
+    <button><span class="ic">?</span><div><b>Tuning questions</b><span>Small yes/no questions; "No" means never again.</span></div></button>
+    <button><span class="ic">◔</span><div><b>Interval and listen-time dials</b><span>How often it asks, and how long it listens.</span></div></button>
+  </div>
+
+  <div class="decide">
+    <h3>Decide</h3>
+    <div class="q">Default language</div>
+    <div class="picks" data-q="default language"><button>English (India)</button><button>Hinglish</button></div>
+    <div class="q">Where Voice settings live</div>
+    <div class="picks" data-q="where"><button>☰ menu › Voice</button><button>Long-press the mic bubble</button><button>Both</button></div>
+    <p style="margin-top:12px"><button class="copy" onclick="Kit.copyPicks()">Copy my picks</button></p>
+  </div>
+</main>
+<script src="kit.js"></script>
+<script>
+document.querySelectorAll('#seg span').forEach(s => s.onclick = () => document.querySelectorAll('#seg span').forEach(x => x.classList.toggle('on', x === s)));
+// download ring
+document.getElementById('dl').onclick = () => {
+  const p = document.getElementById('dlp'), a = document.getElementById('dla'); let k = 0;
+  const iv = setInterval(() => { k = Math.min(1, k + 0.02); p.style.strokeDashoffset = 69 * (1 - k); if (k >= 1) { clearInterval(iv); a.setAttribute('d', 'M8 13l3.5 3.5L18 10'); a.setAttribute('stroke', '#9be8a8'); } }, 40);
+};
+// mic test: a halo that answers your voice, then the words
+let testing = 0;
+const lines = ['I worked on polity, fundamental rights', 'and the preamble'];
+document.getElementById('mic').onclick = () => {
+  testing = performance.now(); const h = document.getElementById('heard'); h.textContent = '';
+  setTimeout(() => h.textContent = lines[0], 1400); setTimeout(() => h.innerHTML = lines.join(' ') + ' <span style="color:#9be8a8;font-size:12px">· 96% sure</span>', 3000);
+};
+Kit.loop(document.getElementById('mc'), st => {
+  const { ctx, w, h, t } = st; const on = testing && (performance.now() - testing) < 3500;
+  const lv = on ? 0.4 + 0.6 * Math.abs(Math.sin(t * 9)) * Kit.noise(t * 3) : 0.08;
+  const g = ctx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2); g.addColorStop(0, `rgba(155,232,168,${0.12 + 0.3 * lv})`); g.addColorStop(1, 'rgba(155,232,168,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(155,232,168,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(w / 2, h / 2, 26 + 18 * lv, 0, Math.PI * 2); ctx.stroke();
+});
+Kit.bindPicks('Voice');
+</script>
+</body>
+</html>

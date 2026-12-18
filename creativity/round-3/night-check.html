@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · night check</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  .app { font-family: Roboto, system-ui, sans-serif; background: #123 center/cover no-repeat; }
+  .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.38); }
+  /* side panel, in the app's own colours */
+  .drawer { position: absolute; top: 0; bottom: 0; left: 0; width: 236px; background: #F7FAF8; border-radius: 0 22px 22px 0; padding: 30px 10px 0; color: #2E3A35; animation: slide .5s cubic-bezier(.2,.8,.2,1); }
+  @keyframes slide { from { transform: translateX(-100%) } }
+  .drawer .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 12px; }
+  .drawer .brand i { width: 30px; height: 30px; border-radius: 50%; background: #E4F3EB; display: grid; place-items: center; }
+  .drawer .brand b { font-weight: 400; font-size: 17px; display: block; }
+  .drawer .brand small { font-size: 11px; color: #687871; }
+  .it { display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 12px; border-radius: 99px; font-size: 12.5px; font-weight: 500; color: #2E3A35; }
+  .it svg { flex: none; }
+  .it.on { background: #E4F3EB; color: #257A57; }
+  .it .badge { margin-left: auto; min-width: 18px; height: 18px; border-radius: 9px; background: #ff7468; color: #fff; font-size: 10.5px; display: grid; place-items: center; padding: 0 5px; }
+  .it.new { animation: glow 2.4s ease-in-out infinite; }
+  @keyframes glow { 50% { background: #fdeeed } }
+  .div { height: 1px; background: #E4ECE8; margin: 6px 8px; }
+  /* night check sheet */
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 24px 24px 0 0; padding: 10px 16px 18px; color: #1d2a24; animation: up .55s cubic-bezier(.2,.85,.25,1); }
+  @keyframes up { from { transform: translateY(100%) } }
+  .handle { width: 34px; height: 4px; border-radius: 4px; background: #d5dbd8; margin: 0 auto 12px; }
+  .sh-top { display: flex; align-items: center; gap: 8px; margin: 0 4px 10px; }
+  .sh-top .moon { width: 22px; height: 22px; }
+  .sh-top .count { margin-left: auto; display: flex; gap: 4px; }
+  .sh-top .count i { width: 7px; height: 7px; border-radius: 50%; background: #ff7468; transition: background .4s; }
+  .sh-top .count i.y { background: #2f9e73; } .sh-top .count i.n { background: #c9cfcc; }
+  .card { margin: 0 0 8px; border: 1px solid #edf0ee; border-radius: 18px; padding: 10px; display: flex; gap: 10px; align-items: center; background: #fff; transition: background .4s, border-color .4s, opacity .4s, transform .4s; position: relative; }
+  .card.y { background: #eef8f3; border-color: #cfe9dc; }
+  .card.n { background: #fff3f2; border-color: #f6d3cf; }
+  .pics { display: flex; gap: 3px; }
+  .pics canvas { width: 40px; height: 52px; border-radius: 9px; display: block; }
+  .card .tm { font-size: 13px; font-weight: 500; }
+  .card .tm small { display: block; font-weight: 400; font-size: 11.5px; color: #8a9792; margin-top: 2px; }
+  .yn { margin-left: auto; display: flex; gap: 6px; }
+  .yn button { width: 36px; height: 36px; border-radius: 50%; margin: 0; padding: 0; display: grid; place-items: center; border: 0; font-size: 15px; }
+  .yn .y { background: #e4f5ec; color: #2f9e73; } .yn .n { background: #fdeceb; color: #d95b50; }
+  .card.y .yn, .card.n .yn { opacity: 0; pointer-events: none; }
+  .mark { position: absolute; right: 16px; top: 50%; transform: translateY(-50%) scale(.4); opacity: 0; transition: .4s cubic-bezier(.2,1.5,.4,1); font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 4px; }
+  .card.y .mark.y, .card.n .mark.n { opacity: 1; transform: translateY(-50%); }
+  .mark.y { color: #2f9e73; } .mark.n { color: #d95b50; }
+  .coinfly { position: absolute; font: 500 14px Roboto; color: #c9952e; pointer-events: none; animation: cf 1.2s ease-out forwards; }
+  @keyframes cf { from { opacity: 1; transform: translateY(0) } to { opacity: 0; transform: translateY(-46px) } }
+  .done { text-align: center; padding: 16px 0 8px; color: #2f9e73; font-size: 26px; display: none; }
+  /* check today, light settings style */
+  .light { background: #f4f5f2; color: #1d2a24; font-family: Roboto, system-ui, sans-serif; }
+  .bar { display: flex; align-items: center; gap: 14px; padding: 34px 18px 10px; font-size: 19px; }
+  .day { margin: 4px 14px 0; font-size: 11.5px; color: #6a7a73; }
+  .ci { background: #fff; margin: 8px 12px 0; border-radius: 18px; padding: 11px 14px; display: flex; gap: 11px; }
+  .ci .t { font-size: 11.5px; color: #6a7a73; width: 38px; flex: none; padding-top: 2px; }
+  .ci .said { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 16px; line-height: 1.25; color: #23302b; }
+  .ci .said u { text-decoration: none; background: #fff2cc; border-radius: 4px; padding: 0 2px; }
+  .st { margin-left: auto; flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; cursor: pointer; transition: .3s; }
+  .st.ok { background: #e4f5ec; color: #2f9e73; } .st.unsure { background: #fff2cc; color: #a77a14; } .st.off { background: #eceeed; color: #8a9792; }
+  .legend { display: flex; gap: 14px; justify-content: center; margin: 14px 0 0; font-size: 11px; color: #6a7a73; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← all pages</a>
+  <h1>Night check</h1>
+  <p class="lead">There's a place in the app to answer the night questions. Open it from the ☰ menu or from the one night notification. It shows only the half hours that went unanswered, each with its desk photos.</p>
+
+  <section class="sec">
+    <h2>Where it lives, and how it looks</h2>
+    <div class="phones">
+      <div>
+        <div class="phone real app" style="background-image:url(real/idle-5-night.jpg)">
+          <div class="scrim"></div>
+          <div class="drawer">
+            <div class="brand"><i><svg width="16" height="16" viewBox="0 0 14 14"><path d="M7 13V6M7 7C7 4 9.5 2.5 12 2.5 12 5 10 7 7 7ZM7 9C7 6.5 5 5 2 5 2 7.5 4 9 7 9Z" fill="#257A57"/></svg></i><div><b>Bamboo</b><small>Study · sleep · grow</small></div></div>
+            <div class="it on"><svg width="18" height="18" viewBox="0 0 14 14"><path d="M7 13V6M7 7C7 4 9.5 2.5 12 2.5 12 5 10 7 7 7ZM7 9C7 6.5 5 5 2 5 2 7.5 4 9 7 9Z" fill="#257A57"/></svg>Focus Grove</div>
+            <div class="it new"><svg width="18" height="18" viewBox="0 0 20 20"><path d="M13.5 3.5a7 7 0 1 0 3 9.6 5.6 5.6 0 0 1-3-9.6Z" fill="none" stroke="#687871" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 10.2l1.8 1.8L12 8.6" stroke="#687871" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Night check<span class="badge">2</span></div>
+            <div class="it new" style="animation-delay:1.2s"><svg width="18" height="18" viewBox="0 0 20 20"><path d="M4 10h12M4 6h9M4 14h6" stroke="#687871" stroke-width="1.6" stroke-linecap="round"/><path d="M15 12.5l1.5 1.5 2.5-3" stroke="#687871" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Check today</div>
+            <div class="it"><svg width="18" height="18" viewBox="0 0 20 20"><path d="M2 17l5-8 3 4 3-6 5 10Z" fill="none" stroke="#687871" stroke-width="1.6" stroke-linejoin="round"/></svg>Terraced Mountain</div>
+            <div class="it"><svg width="18" height="18" viewBox="0 0 20 20"><path d="M4 16V9M8.5 16V4M13 16v-5M17 16V7" stroke="#687871" stroke-width="1.8" stroke-linecap="round"/></svg>Habit Analytics</div>
+            <div class="it"><svg width="18" height="18" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="#687871" stroke-width="1.6"/><path d="M3 10h14M10 3c2.4 2.4 2.4 11.6 0 14M10 3c-2.4 2.4-2.4 11.6 0 14" fill="none" stroke="#687871" stroke-width="1.3"/></svg>World &amp; coins</div>
+            <div class="it"><svg width="18" height="18" viewBox="0 0 20 20"><rect x="3" y="4.5" width="14" height="12.5" rx="2.5" fill="none" stroke="#687871" stroke-width="1.6"/><path d="M3 8.5h14M7 2.5v3M13 2.5v3" stroke="#687871" stroke-width="1.6" stroke-linecap="round"/></svg>Schedule</div>
+            <div class="it"><svg width="18" height="18" viewBox="0 0 20 20"><rect x="2.5" y="5.5" width="15" height="11" rx="2.5" fill="none" stroke="#687871" stroke-width="1.6"/><circle cx="10" cy="11" r="3" fill="none" stroke="#687871" stroke-width="1.6"/><path d="M7 5.5l1.2-2h3.6l1.2 2" fill="none" stroke="#687871" stroke-width="1.6"/></svg>Desk photos</div>
+            <div class="div"></div>
+            <div class="it"><svg width="18" height="18" viewBox="0 0 14 14"><rect x="4.5" y="1" width="5" height="8" rx="2.5" fill="none" stroke="#687871" stroke-width="1.2"/><path d="M2.5 7a4.5 4.5 0 0 0 9 0M7 11.5V13" stroke="#687871" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg>Voice</div>
+            <div class="it"><svg width="18" height="18" viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6" fill="none" stroke="#687871" stroke-width="1.6"/><path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M4.7 15.3l1.6-1.6M13.7 6.3l1.6-1.6" stroke="#687871" stroke-width="1.6" stroke-linecap="round"/></svg>Settings</div>
+          </div>
+        </div>
+        <div class="cap"><b>☰ menu</b><br>Night check, with a red count, and Check today sit near the top. Voice sits next to Settings.</div>
+      </div>
+
+      <div>
+        <div class="phone real app" style="background-image:url(real/idle-5-night.jpg)">
+          <div class="scrim"></div>
+          <div class="sheet" id="sheet">
+            <div class="handle"></div>
+            <div class="sh-top">
+              <svg class="moon" viewBox="0 0 20 20"><path d="M13.5 3.5a7 7 0 1 0 3 9.6 5.6 5.6 0 0 1-3-9.6Z" fill="#2f3b36"/></svg>
+              <div class="count" id="count"><i></i><i></i><i></i></div>
+            </div>
+            <div id="cards"></div>
+            <div class="done" id="done">✓</div>
+          </div>
+        </div>
+        <div class="cap"><b>Night check</b><br>Did you study in this half hour? ✓ gives half the coins, because it wasn't checked live. ✕ leaves it red. Tap the buttons to try.</div>
+      </div>
+
+      <div>
+        <div class="phone real light">
+          <div class="bar"><svg width="18" height="14" viewBox="0 0 18 14"><path d="M1 1h16M1 7h16M1 13h16" stroke="#2E3A35" stroke-width="1.8" stroke-linecap="round"/></svg>Check today</div>
+          <div class="day">Thu 18 Dec · what the check-ins heard</div>
+          <div id="today"></div>
+          <div class="legend"><span><i style="background:#2f9e73"></i>counted</span><span><i style="background:#e0b23d"></i>not sure</span><span><i style="background:#b8c0bc"></i>not counted</span></div>
+        </div>
+        <div class="cap"><b>Check today</b> (from Utho)<br>Every check-in today, with the words it heard. Tap the dot to switch between counted, not sure and not counted. Words it was unsure of are shaded.</div>
+      </div>
+    </div>
+
+    <div class="decide">
+      <div class="q">Night check</div>
+      <div class="picks" data-q="night check"><button>Build it</button><button>One photo per card</button><button>Bigger ✓ ✕</button></div>
+      <div class="q">Check today</div>
+      <div class="picks" data-q="check today"><button>Keep it</button><button>Merge into the night check</button><button>Leave it out</button></div>
+      <div class="note"><label>Comments · menu</label><textarea data-c="menu" placeholder="Anything to change…"></textarea></div>
+      <div class="note"><label>Comments · night check</label><textarea data-c="night check" placeholder="Anything to change…"></textarea></div>
+      <div class="note"><label>Comments · check today</label><textarea data-c="check today" placeholder="Anything to change…"></textarea></div>
+      <p style="margin-top:12px"><button class="copy" data-copy>Copy my picks and comments</button></p>
+    </div>
+  </section>
+</main>
+<script src="kit.js"></script>
+<script>
+// ---- desk photos: soft, blurred, a person at a desk under a lamp (or an empty chair)
+function deskPhoto(cv, seed, empty) {
+  cv.width = 80; cv.height = 104; const c = cv.getContext('2d'), R = Kit.rng(seed);
+  const g = c.createLinearGradient(0, 0, 0, 104); g.addColorStop(0, `hsl(${28 + R() * 20},22%,${24 + R() * 8}%)`); g.addColorStop(1, `hsl(${24 + R() * 14},18%,11%)`);
+  c.fillStyle = g; c.fillRect(0, 0, 80, 104);
+  const lx = 10 + R() * 60, lg = c.createRadialGradient(lx, 14, 0, lx, 14, 58); lg.addColorStop(0, 'rgba(255,214,150,.6)'); lg.addColorStop(1, 'rgba(255,214,150,0)'); c.fillStyle = lg; c.fillRect(0, 0, 80, 104);
+  c.filter = 'blur(2.2px)';
+  if (!empty) { const x = 34 + R() * 14; c.fillStyle = 'rgba(28,24,22,.95)'; c.beginPath(); c.arc(x, 46, 12, 0, Math.PI * 2); c.fill(); c.beginPath(); c.ellipse(x, 98, 27, 30, 0, Math.PI, 0); c.fill(); }
+  else { c.fillStyle = 'rgba(40,34,30,.8)'; c.fillRect(22, 58, 36, 26); }
+  c.fillStyle = 'rgba(78,66,56,.95)'; c.fillRect(0, 88, 80, 16); c.filter = 'none';
+}
+const ITEMS = [
+  { tm: '10:30', sub: 'Maths', pics: [[3, 0], [5, 0]] },
+  { tm: '3:00', sub: 'Polity', pics: [[8, 0], [11, 1]] },
+  { tm: '5:00', sub: 'Maths', pics: [[14, 0], [17, 0]] },
+];
+const cards = document.getElementById('cards'), dots = [...document.querySelectorAll('#count i')];
+let answered = 0;
+ITEMS.forEach((it, i) => {
+  const d = document.createElement('div'); d.className = 'card';
+  d.innerHTML = `<div class="pics"></div><div class="tm">${it.tm}<small>${it.sub}</small></div>
+    <div class="yn"><button class="y">✓</button><button class="n">✕</button></div>
+    <div class="mark y"><svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="#f2c46b"/><circle cx="6" cy="6" r="3.2" fill="none" stroke="#b98a2e" stroke-width=".9"/></svg>+5</div><div class="mark n">✕</div>`;
+  it.pics.forEach(([s, e]) => { const cv = document.createElement('canvas'); deskPhoto(cv, s, e); d.querySelector('.pics').appendChild(cv); });
+  const set = yes => {
+    d.classList.add(yes ? 'y' : 'n'); dots[i].classList.add(yes ? 'y' : 'n');
+    if (yes) { const f = document.createElement('div'); f.className = 'coinfly'; f.textContent = '+5'; f.style.right = '28px'; f.style.top = '8px'; d.appendChild(f); setTimeout(() => f.remove(), 1300); }
+    if (++answered === ITEMS.length) setTimeout(() => { document.getElementById('done').style.display = 'block'; setTimeout(reset, 2600); }, 700);
+  };
+  d.querySelector('.y').onclick = () => set(true); d.querySelector('.n').onclick = () => set(false);
+  cards.appendChild(d);
+});
+function reset() { answered = 0; document.getElementById('done').style.display = 'none'; document.querySelectorAll('.card').forEach(c => c.classList.remove('y', 'n')); dots.forEach(d => d.classList.remove('y', 'n')); }
+
+// ---- check today
+const TODAY = [
+  ['9:30', 'the <u>polity</u> chapter, preamble and the fundamental rights', 'ok'],
+  ['10:30', '', 'off'],
+  ['11:30', 'integration by parts, <u>ten</u> questions from the book', 'unsure'],
+  ['2:30', 'history notes on the <u>Mauryan</u> empire', 'ok'],
+  ['4:00', 'dynamic programming and two leetcode problems', 'ok'],
+];
+const STATES = ['ok', 'unsure', 'off'], ICON = { ok: '✓', unsure: '?', off: '–' };
+const today = document.getElementById('today');
+TODAY.forEach(([t, said, st]) => {
+  const d = document.createElement('div'); d.className = 'ci';
+  d.innerHTML = `<div class="t">${t}</div><div class="said">${said || '<span style="color:#9aa6a1;font-family:Roboto;font-style:normal;font-size:12.5px">no answer</span>'}</div><div class="st ${st}">${ICON[st]}</div>`;
+  const b = d.querySelector('.st'); let k = STATES.indexOf(st);
+  b.onclick = () => { b.classList.remove(STATES[k]); k = (k + 1) % 3; b.classList.add(STATES[k]); b.textContent = ICON[STATES[k]]; };
+  today.appendChild(d);
+});
+Kit.bind('Night check');
+</script>
+</body>
+</html>

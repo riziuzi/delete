@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 3</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin-top: 22px; }
+  .grid a { display: block; text-decoration: none; color: var(--ink); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; background: var(--card); transition: border-color .25s, transform .25s; }
+  .grid a:hover { border-color: #3f7d5f; transform: translateY(-2px); }
+  .grid .th { height: 170px; background: #050706 center 38%/cover no-repeat; }
+  .grid .tx { padding: 12px 14px 14px; }
+  .grid b { font-weight: 500; display: block; }
+  .grid span { font-size: 12.5px; color: var(--faint); }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="../round-2/index.html">← round 2</a>
+  <h1>Round 3 · the real screens</h1>
+  <p class="lead">Everything you picked, drawn as the real interface. The check-in is the Starry swirl, refined. Each page has a box for comments next to the picks. Copy once at the end. Nothing goes into the app until you approve.</p>
+
+  <div class="grid">
+    <a href="checkin.html"><div class="th" style="background-image:url(real/checkin-still.jpg)"></div><div class="tx"><b>The check-in</b><span>Starry swirl · "I worked on …" · the week of skies</span></div></a>
+    <a href="timer.html"><div class="th" style="background-image:url(real/thumbs/timer.jpg);background-position:center 80%"></div><div class="tx"><b>The timer</b><span>fixed needle, flick, buzz + soft click · options sheet</span></div></a>
+    <a href="start-sound.html"><div class="th" style="background-image:url(real/thumbs/start.jpg);background-position:center 70%"></div><div class="tx"><b>Start sound</b><span>singing bowl, four softer versions</span></div></a>
+    <a href="saturn-ring.html"><div class="th" style="background-image:url(real/thumbs/ring.jpg);background-position:center 52%"></div><div class="tx"><b>Saturn ring</b><span>fewer stones · light fixed at the front</span></div></a>
+    <a href="sleep.html"><div class="th" style="background-image:url(real/thumbs/sleep.jpg);background-position:center 75%"></div><div class="tx"><b>Nap and sleep</b><span>the arc stays · two small symbols · hold ✕</span></div></a>
+    <a href="notifications.html"><div class="th" style="background-image:url(real/thumbs/notif.jpg);background-position:center 14%"></div><div class="tx"><b>Notifications</b><span>only three, ever · night check 30 min after the last block</span></div></a>
+    <a href="night-check.html"><div class="th" style="background-image:url(real/thumbs/night.jpg);background-position:center 85%"></div><div class="tx"><b>Night check</b><span>in the ☰ menu · ✓ half coins · Check today</span></div></a>
+    <a href="voice.html"><div class="th" style="background-image:url(real/thumbs/voice.jpg);background-position:center 0"></div><div class="tx"><b>Voice settings</b><span>English (India) default · Utho's features · ☰ › Voice</span></div></a>
+    <a href="widget.html"><div class="th" style="background-image:url(real/thumbs/widget.jpg);background-position:center 18%"></div><div class="tx"><b>Rest widget</b><span>% of today in the corner · Off until On</span></div></a>
+  </div>
+
+  <div class="decide">
+    <h3>When you're done</h3>
+    <p>This copies every pick and comment from all nine pages in one go. Paste it in the chat.</p>
+    <p style="margin-top:10px"><button class="copy" data-copy>Copy all my picks and comments</button></p>
+    <div class="note"><label>Anything else</label><textarea data-c="general" placeholder="Anything that isn't on a page…"></textarea></div>
+  </div>
+</main>
+<script src="kit.js"></script>
+<script>Kit.bind('General');</script>
+</body>
+</html>

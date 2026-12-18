@@ -171,8 +171,7 @@ internal fun HomeStage(
             val arcAlpha = geo.chrome
             var spot: LanternSpot? = null
             if (ring) {
-                saturnRing(RingGeo(geo.idleC, geo.r, geo.u), blocks, minute, t, arcAlpha, front = false, ringLabels)
-                missedOnRing(RingGeo(geo.idleC, geo.r, geo.u), missed, arcAlpha, front = false)
+                saturnRing(RingGeo(geo.idleC, geo.r, geo.u, minute), blocks, minute, t, arcAlpha, front = false, ringLabels, night, missed)
             } else {
                 spot = dayArc(
                     ArcGeo(size.width, size.height), blocks, minute, t, night, arcAlpha, geo.idleC, geo.r,
@@ -188,7 +187,7 @@ internal fun HomeStage(
 
             // The scheduled block's lantern leaves the arc (or ring) and glides down to hang over the land.
             if (focus != null && dive > 0.001f) {
-                val from = spot ?: LanternSpot(RingGeo(geo.idleC, geo.r, geo.u).at(focus.start.toFloat()), 0.3f)
+                val from = spot ?: LanternSpot(RingGeo(geo.idleC, geo.r, geo.u, minute).at(focus.start.toFloat()), 0.3f)
                 val k = geo.z
                 val top = Offset(from.top.x + (geo.focusLanternTop.x - from.top.x) * k, from.top.y + (geo.focusLanternTop.y - from.top.y) * k)
                 val sc = from.k + (geo.focusLanternK - from.k) * k
@@ -210,8 +209,7 @@ internal fun HomeStage(
 
         if (ring) {
             Canvas(Modifier.fillMaxSize()) {
-                saturnRing(RingGeo(geo.idleC, geo.r, geo.u), blocks, minute, time.floatValue, geo.chrome, front = true, ringLabels)
-                missedOnRing(RingGeo(geo.idleC, geo.r, geo.u), missed, geo.chrome, front = true)
+                saturnRing(RingGeo(geo.idleC, geo.r, geo.u, minute), blocks, minute, time.floatValue, geo.chrome, front = true, ringLabels, night, missed)
             }
         }
 

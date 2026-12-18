@@ -77,6 +77,14 @@ class DeskCheckService : Service(), LifecycleOwner {
                     setSound(null, null)
                 },
             )
+            // The camera service must show something while it runs; it sits folded at the bottom, no icon, no
+            // text, since the focus notification already shows the camera and its dot.
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL_MIN, "Desk camera (quiet)", NotificationManager.IMPORTANCE_MIN).apply {
+                    setSound(null, null)
+                    setShowBadge(false)
+                },
+            )
         }
     }
 
@@ -117,15 +125,21 @@ class DeskCheckService : Service(), LifecycleOwner {
             this, ONGOING_ID, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val id = DeskCheck.blockId(this)
-        val text = id?.let { DeskCheck.line(this, it) } ?: "Desk camera on"
-        return NotificationCompat.Builder(this, CHANNEL)
+        val v = android.widget.RemoteViews(packageName, R.layout.notif_focus)
+        v.setViewVisibility(R.id.n_lead, android.view.View.GONE)
+        v.setViewVisibility(R.id.n_time, android.view.View.GONE)
+        v.setViewVisibility(R.id.n_mic, android.view.View.GONE)
+        v.setViewVisibility(R.id.n_bar, android.view.View.GONE)
+        v.setViewVisibility(R.id.n_dot, android.view.View.GONE)
+        return NotificationCompat.Builder(this, CHANNEL_MIN)
             .setSmallIcon(R.drawable.ic_stat_bamboo)
-            .setContentTitle("Desk camera check")
-            .setContentText(text)
+            .setCustomContentView(v)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setShowWhen(false)
             .setContentIntent(open)
             .setOngoing(true)
             .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .build()
     }
@@ -271,6 +285,7 @@ class DeskCheckService : Service(), LifecycleOwner {
             null -> if (why == "dark") "dark" else "error"
         }
         DeskCheck.add(this, DeskCheck.Entry(now, result))
+        com.riziuzi.bamboo.focus.FocusService.refresh(this)
         val block = DeskCheck.blockId(this)
         val app = applicationContext
         Thread { DeskPhotos.save(app, now, result, block, photo, face) }.start()
@@ -294,6 +309,9 @@ class DeskCheckService : Service(), LifecycleOwner {
     // ---- notifications
 
     private fun note(text: String, timeoutMs: Long) {
+        // Round 3: what the camera saw shows as the green or red dot on the camera bubble and in the focus
+        // notification, not as notes of its own.
+        if (!NOTES) return
         val n = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_bamboo)
             .setContentTitle(text)
@@ -305,6 +323,8 @@ class DeskCheckService : Service(), LifecycleOwner {
             .build()
         runCatching { getSystemService(NotificationManager::class.java).notify(NOTE_ID, n) }
     }
+
+    private val NOTES = false
 
     private fun cancelNote() {
         runCatching { getSystemService(NotificationManager::class.java).cancel(NOTE_ID) }
@@ -329,6 +349,7 @@ class DeskCheckService : Service(), LifecycleOwner {
 
     companion object {
         private const val CHANNEL = "desk"
+        private const val CHANNEL_MIN = "desk_min"
         private const val ONGOING_ID = 44
         private const val NOTE_ID = 45
     }

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · Saturn ring</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← all test pages</a>
+  <h1>Saturn ring: a ring of small rocks</h1>
+  <p class="lead">Hundreds of small stones orbit the plant, and the inner ones move faster, as in a real ring. The light stays still at the front. The day turns under it, so the light always shows now.</p>
+
+  <div class="row" style="margin-top:16px">
+    <div class="vs">
+      <div><div class="phone"><canvas id="ring"></canvas></div><div class="label" id="lbl">new</div></div>
+    </div>
+    <div class="col">
+      <p><button class="on" data-mode="new">New: rocks, light fixed</button><button data-mode="old">Now: line, light moves</button></p>
+      <p><button data-sky="day" class="on">Day</button><button data-sky="night">Night</button></p>
+      <p><button id="lapse">▶ Run a day in 24 s</button></p>
+      <ul class="details">
+        <li>About 1500 stones of mixed size: dust, pebbles and a few bigger chunks</li>
+        <li>Big chunks are lit from the top left with a shadow side, and slowly tumble</li>
+        <li>Inner stones orbit faster than outer ones (Kepler), which gives depth</li>
+        <li>The back half passes behind the plant and the front half in front of it</li>
+        <li>Near stones are bigger and brighter; far ones are small and dim</li>
+        <li>A faint dust haze sits along the band</li>
+        <li>Now and then a stone catches the light and glints</li>
+        <li>Today's blocks are coloured zones on the ring, and stones drifting through them take the colour</li>
+        <li>The light is fixed at the front, and the day turns so now sits at the light</li>
+        <li>A missed check-in is a red zone, same as on the arc</li>
+        <li>4 hour marks ride the ring; the far ones hide behind the plant</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="decide">
+    <h3>Decide</h3>
+    <div class="q">The ring</div>
+    <div class="picks" data-q="ring"><button>Good, build it</button><button>Fewer stones (calmer)</button><button>More stones (denser)</button></div>
+    <div class="q">Stone speed</div>
+    <div class="picks" data-q="speed"><button>As shown</button><button>Slower</button><button>Faster</button></div>
+    <p style="margin-top:12px"><button class="copy" onclick="Kit.copyPicks()">Copy my picks</button></p>
+  </div>
+</main>
+<script src="kit.js"></script>
+<script>
+const { clamp, rng, lerp } = Kit; const TAU = Math.PI * 2;
+let MODE = 'new', SKY = 'day', lapse = 0;
+const BLOCKS = [{ s: 9 * 60, e: 10.5 * 60, c: [242, 196, 107] }, { s: 14 * 60, e: 15.5 * 60, c: [155, 232, 168] }, { s: 23 * 60, e: 30 * 60, c: [170, 180, 255] }];
+const MISSED = [[10 * 60, 10.5 * 60]];
+const nowMinute = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
+// angle on the ring for a minute; the front (bottom of the ellipse) is PI/2
+const dayAngle = (m, now) => Math.PI / 2 + (m - now) / 1440 * TAU;
+
+const R = rng(17), STONES = [];
+for (let i = 0; i < 1500; i++) {
+  const band = R(), k = 0.84 + band * 0.26;                       // radius factor
+  const big = R() < 0.025, mid = !big && R() < 0.2;
+  STONES.push({ k, a: R() * TAU, z: (R() - 0.5) * 2, r: big ? 1.3 + R() * 1.1 : mid ? 0.7 + R() * 0.6 : 0.3 + R() * 0.55, big, spin: R() * TAU, sp: (R() - 0.5) * 1.5, tone: 0.75 + R() * 0.35, glint: R() * 40, sides: 5 + Math.floor(R() * 3), jag: Array.from({ length: 8 }, () => 0.7 + R() * 0.45) });
+}
+
+function draw(st) {
+  const { ctx, w, h, u, t, dt } = st;
+  const now = (nowMinute() + lapse) % 1440;
+  if (lapseOn) lapse += dt * 60; // 1 s = 1 h
+  // sky
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  if (SKY === 'day') { g.addColorStop(0, '#86bb98'); g.addColorStop(0.6, '#5f9e7c'); g.addColorStop(1, '#447f64'); }
+  else { g.addColorStop(0, '#0d2a2e'); g.addColorStop(0.6, '#0a1f24'); g.addColorStop(1, '#06141a'); }
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  const B = { x: w / 2, y: 330 * u }, C = { x: w / 2, y: 300 * u }, rx = 142 * u, ry = 36 * u, tilt = -8 * Math.PI / 180, ct = Math.cos(tilt), sn = Math.sin(tilt);
+  const P = (a, k, z) => { const x = rx * k * Math.cos(a), y = ry * k * Math.sin(a) + z * 3.2 * u; return [C.x + x * ct - y * sn, C.y + x * sn + y * ct]; };
+  const light = SKY === 'day' ? 255 : 220;
+
+  // dust haze (two halves drawn with the stones)
+  const haze = front => {
+    ctx.save(); ctx.translate(C.x, C.y); ctx.rotate(tilt); ctx.scale(1, ry / rx);
+    ctx.beginPath(); ctx.arc(0, 0, rx * 1.1, front ? 0 : Math.PI, front ? Math.PI : TAU); ctx.arc(0, 0, rx * 0.82, front ? Math.PI : TAU, front ? 0 : Math.PI, true); ctx.closePath();
+    ctx.fillStyle = `rgba(${light},${light},${light - 10},${front ? 0.06 : 0.035})`; ctx.fill(); ctx.restore();
+  };
+  // zones on the ring
+  const zones = (front) => {
+    const arc = (m1, m2, col, a, wdt) => {
+      ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${a})`; ctx.lineWidth = wdt; ctx.lineCap = 'round'; ctx.beginPath(); let pen = false;
+      for (let m = m1; m <= m2; m += 3) { const an = dayAngle(m, now), inF = Math.sin(an) >= 0; if (inF !== front) { pen = false; continue; } const [x, y] = P(an, 0.97, 0); pen ? ctx.lineTo(x, y) : ctx.moveTo(x, y); pen = true; }
+      ctx.stroke();
+    };
+    BLOCKS.forEach(b => arc(b.s, b.e, b.c, front ? 0.2 : 0.1, 10 * u));
+    MISSED.forEach(([a, b]) => arc(a, b, [255, 116, 104], front ? 0.32 : 0.16, 10 * u));
+  };
+  const zoneTint = an => {
+    for (const b of MISSED) { const d = ((an - dayAngle((b[0] + b[1]) / 2, now)) % TAU + TAU) % TAU, half = (b[1] - b[0]) / 2880 * TAU; if (d < half || d > TAU - half) return [255, 116, 104]; }
+    for (const b of BLOCKS) { const d = ((an - dayAngle((b.s + b.e) / 2, now)) % TAU + TAU) % TAU, half = (b.e - b.s) / 2880 * TAU; if (d < half || d > TAU - half) return b.c; }
+    return null;
+  };
+  const stones = front => {
+    for (const s of STONES) {
+      const an = s.a, depth = Math.sin(an);
+      if ((depth >= 0) !== front) continue;
+      const [x, y] = P(an, s.k, s.z), dk = (depth + 1) / 2, sz = s.r * u * (0.65 + 0.6 * dk);
+      const tint = zoneTint(an), base = tint || [light - 30, light - 36, light - 50];
+      const al = (0.35 + 0.55 * dk) * (tint ? 1 : 0.85);
+      if (s.big) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(s.spin);
+        ctx.beginPath();
+        for (let i = 0; i < s.sides; i++) { const a = i / s.sides * TAU, rr = sz * s.jag[i]; i ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+        ctx.closePath();
+        ctx.fillStyle = `rgba(${base[0] * 0.32 | 0},${base[1] * 0.32 | 0},${base[2] * 0.3 | 0},${al})`; ctx.fill();
+        // lit facet towards the top left, kept inside the stone
+        ctx.clip(); ctx.rotate(-s.spin); ctx.translate(-sz * 0.3, -sz * 0.35);
+        ctx.beginPath(); ctx.arc(0, 0, sz * 0.75, 0, TAU); ctx.fillStyle = `rgba(${base[0] * 0.8 | 0},${base[1] * 0.8 | 0},${base[2] * 0.76 | 0},${al * 0.75})`; ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.fillStyle = `rgba(${base[0]},${base[1]},${base[2]},${al * s.tone})`;
+        ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+      }
+      // glint
+      const gl = Math.max(0, Math.sin(t * 0.7 + s.glint)) ** 60;
+      if (gl > 0.02 && front && s.r > 0.7) { ctx.fillStyle = `rgba(255,255,240,${gl * 0.8})`; ctx.fillRect(x - 0.4 * u, y - 2.2 * u, 0.8 * u, 4.4 * u); ctx.fillRect(x - 2.2 * u, y - 0.4 * u, 4.4 * u, 0.8 * u); }
+    }
+  };
+  const hours = front => {
+    ctx.font = `500 ${10 * u}px system-ui`; ctx.textAlign = 'center';
+    [[360, '6 am'], [720, '12 pm'], [1080, '6 pm'], [0, '12 am']].forEach(([m, l]) => {
+      const an = dayAngle(m, now), d = Math.sin(an); if ((d >= 0) !== front || d < -0.55) return;
+      const [x, y] = P(an, 1.08, 0); ctx.fillStyle = `rgba(255,255,255,${0.35 + 0.45 * (d + 1) / 2})`; ctx.fillText(l, Math.max(18 * u, Math.min(w - 18 * u, x)), y + 16 * u);
+    });
+  };
+
+  // advance the stones (inner faster)
+  for (const s of STONES) { s.a += dt * 0.07 * Math.pow(s.k, -1.5); s.spin += dt * s.sp; }
+
+  const bubble = () => {
+    ctx.strokeStyle = 'rgba(255,255,255,.42)'; ctx.lineWidth = 1.6 * u; ctx.beginPath(); ctx.arc(B.x, B.y, 96 * u, 0, TAU); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fill();
+    ctx.fillStyle = '#6a4a35'; ctx.beginPath(); ctx.moveTo(B.x - 40 * u, B.y + 34 * u); ctx.quadraticCurveTo(B.x, B.y + 90 * u, B.x + 40 * u, B.y + 34 * u); ctx.fill();
+    ctx.fillStyle = '#6fbf63'; ctx.beginPath(); ctx.ellipse(B.x, B.y + 34 * u, 40 * u, 6 * u, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#3e9a52'; ctx.lineWidth = 2.2 * u; ctx.lineCap = 'round';
+    for (const [x, top] of [[-9, -40], [0, -62], [10, -30]]) { ctx.beginPath(); ctx.moveTo(B.x + x * u, B.y + 32 * u); ctx.lineTo(B.x + x * u * 1.3, B.y + top * u); ctx.stroke(); }
+  };
+
+  if (MODE === 'old') {
+    const oA = m => Math.PI + (m - 360) / 1440 * TAU;   // fixed ring: 6 am left
+    const line = front => { for (let m = 0; m < 1440; m += 4) { const a = oA(m + 2); if ((Math.sin(a) >= 0) !== front) continue; const [x1, y1] = P(oA(m), 1, 0), [x2, y2] = P(oA(m + 4), 1, 0); ctx.strokeStyle = `rgba(255,255,255,${0.3 + 0.3 * (Math.sin(a) + 1) / 2})`; ctx.lineWidth = 1.4 * u; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); } };
+    line(false); bubble(); line(true);
+    const [bx, by] = P(oA(now), 1, 0);
+    ctx.fillStyle = 'rgba(255,214,140,.35)'; ctx.beginPath(); ctx.arc(bx, by, 12 * u, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#fff4d6'; ctx.beginPath(); ctx.arc(bx, by, 3.5 * u, 0, TAU); ctx.fill();
+    return;
+  }
+  haze(false); zones(false); stones(false); hours(false);
+  bubble();
+  haze(true); zones(true); stones(true); hours(true);
+  // the light: fixed at the front
+  const [bx, by] = P(Math.PI / 2, 0.97, 0);
+  const pulse = 0.9 + 0.1 * Math.sin(t * 2);
+  let gg = ctx.createRadialGradient(bx, by, 0, bx, by, 26 * u); gg.addColorStop(0, `rgba(255,214,140,${0.55 * pulse})`); gg.addColorStop(1, 'rgba(255,214,140,0)');
+  ctx.fillStyle = gg; ctx.fillRect(bx - 26 * u, by - 26 * u, 52 * u, 52 * u);
+  ctx.fillStyle = '#fff4d6'; ctx.beginPath(); ctx.arc(bx, by, 3.6 * u, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 0.8 * u; ctx.beginPath(); ctx.arc(bx, by, 5.4 * u, 0, TAU); ctx.stroke();
+}
+let lapseOn = false;
+Kit.loop(document.getElementById('ring'), draw);
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { MODE = b.dataset.mode; document.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === b)); document.getElementById('lbl').textContent = MODE === 'new' ? 'new' : 'now (as in the app)'; });
+document.querySelectorAll('[data-sky]').forEach(b => b.onclick = () => { SKY = b.dataset.sky; document.querySelectorAll('[data-sky]').forEach(x => x.classList.toggle('on', x === b)); });
+document.getElementById('lapse').onclick = e => { lapseOn = !lapseOn; e.target.textContent = lapseOn ? '❚❚ Stop the time-lapse' : '▶ Run a day in 24 s'; if (!lapseOn) lapse = 0; };
+Kit.bindPicks('Saturn ring');
+</script>
+</body>
+</html>

@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · the timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  .phone.real canvas { cursor: grab; }
+  .plate { background: #3f8f6a center/cover no-repeat; }
+  .dim { position: absolute; inset: 0; background: rgba(0,0,0,.32); opacity: 0; transition: opacity .45s; }
+  .open .dim { opacity: 1; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 362px; background: #fff; border-radius: 26px 26px 0 0; padding: 10px 20px 0; color: #1d2a24; font-family: Roboto, system-ui, sans-serif; transform: translateY(102%); transition: transform .55s cubic-bezier(.2,.85,.25,1); }
+  .open .sheet { transform: none; }
+  .handle { width: 34px; height: 4px; border-radius: 4px; background: #d5dbd8; margin: 0 auto 14px; }
+  .modes { display: flex; gap: 14px; justify-content: center; }
+  .mode { text-align: center; cursor: pointer; }
+  .mode .tile { width: 72px; height: 54px; border-radius: 17px; border: 1.5px solid #e3e8e5; display: grid; place-items: center; transition: border-color .25s, background .25s; }
+  .mode.on .tile { border-color: #2f9e73; background: #eef8f3; }
+  .mode small { display: block; font-size: 10.5px; letter-spacing: .2px; color: #8a9792; margin-top: 4px; transition: color .25s; }
+  .mode.on small { color: #2f9e73; }
+  .sheet canvas { display: block; width: 100%; height: 92px; margin: 2px 0 0; touch-action: none; cursor: grab; }
+  .checks { display: flex; gap: 16px; justify-content: center; margin: 4px 0 0; }
+  .bub { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; position: relative; cursor: pointer; transition: background .3s, box-shadow .3s; background: #f2f5f4; -webkit-touch-callout: none; }
+  .bub.on { background: #e4f5ec; box-shadow: 0 0 0 1.5px #2f9e73 inset; }
+  .bub .spark { position: absolute; right: -5px; top: -5px; opacity: 0; transform: scale(.5) rotate(-30deg); transition: .4s cubic-bezier(.2,1.4,.4,1); }
+  .bub.on .spark { opacity: 1; transform: none; }
+  .scan { animation: scan 2.4s ease-in-out infinite; opacity: 0; transition: opacity .3s; }
+  .bub.on .scan { opacity: 1; }
+  @keyframes scan { 0%,100% { transform: translateY(-5px) } 50% { transform: translateY(5px) } }
+  .hand { transform-origin: 18px 22px; animation: spin 6s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg) } }
+  .sand { animation: sand 2.4s linear infinite; }
+  @keyframes sand { from { stroke-dashoffset: 8 } to { stroke-dashoffset: 0 } }
+  .tip { font-size: 11.5px; color: #6a7a73; text-align: center; height: 22px; line-height: 22px; opacity: 0; transition: opacity .3s; }
+  .go { display: block; margin: 0 auto; width: 200px; height: 46px; border-radius: 99px; background: #2f9e73; color: #fff; border: 0; font: 500 15px Roboto, system-ui; padding: 0; }
+  .go:active { transform: scale(.97); }
+  .tools { margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← all pages</a>
+  <h1>The timer</h1>
+  <p class="lead">This is the real home screen. Drag the time left or right. When you leave it alone, it shows you how.</p>
+
+  <section class="sec">
+    <h2>Set the time</h2>
+    <div class="row" style="margin-top:14px">
+      <div>
+        <div class="phone real"><canvas id="home"></canvas></div>
+        <div class="tools"><button id="snd">🔈 Sound off</button><button id="buzz" class="on">〰 Buzz</button></div>
+      </div>
+      <div class="col" style="max-width:440px">
+        <ul class="details" style="grid-template-columns:1fr">
+          <li>The needle stays still and the ruler slides under it, as in Forest</li>
+          <li>Drag left for longer and right for shorter</li>
+          <li>Flick it and it glides on, then settles on a 5-minute mark</li>
+          <li>The ruler shows only while you touch it, then fades out</li>
+          <li>Each mark gives a tiny buzz and a very soft click. Turn the sound on to hear it</li>
+          <li>The digits roll to each new value</li>
+          <li>Start focus dims while you drag</li>
+          <li>All the way right, a stopwatch counts up</li>
+        </ul>
+        <div class="decide" style="margin-top:18px">
+          <div class="q">Set the time</div>
+          <div class="picks" data-q="drag"><button>Build it</button><button>Ruler always visible</button><button>Bigger gaps between marks</button></div>
+          <div class="q">Click</div>
+          <div class="picks" data-q="click"><button>As soft as this</button><button>Even softer</button><button>Buzz only</button></div>
+          <div class="note"><label>Comments · set the time</label><textarea data-c="set the time" placeholder="Anything to change…"></textarea></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>Timer options</h2>
+    <p class="lead">Tap the time on the home screen to open this. The 30-minute leaf chip is gone. The two modes have tiny labels. Hold any round icon for a one-line hint.</p>
+    <div class="row" style="margin-top:14px">
+      <div>
+        <div class="phone real plate open" id="sheetPhone" style="background-image:url(real/idle-2-noon.jpg)">
+          <div class="dim" id="dim"></div>
+          <div class="sheet">
+            <div class="handle"></div>
+            <div class="modes">
+              <div class="mode on" data-m="up">
+                <div class="tile"><svg width="34" height="36" viewBox="0 0 36 40"><circle cx="18" cy="22" r="12" fill="none" stroke="#2f9e73" stroke-width="2"/><path d="M18 6v4M15 6h6" stroke="#2f9e73" stroke-width="2" stroke-linecap="round"/><g class="hand"><path d="M18 22 L18 14" stroke="#2f9e73" stroke-width="2" stroke-linecap="round"/></g></svg></div>
+                <small>Stopwatch</small>
+              </div>
+              <div class="mode" data-m="down">
+                <div class="tile"><svg width="28" height="36" viewBox="0 0 30 40"><path d="M6 4h18M6 36h18M8 4c0 10 14 10 14 16S8 26 8 36M22 4c0 10-14 10-14 16s14 6 14 16" fill="none" stroke="#7d8c86" stroke-width="2" stroke-linecap="round"/><path class="sand" d="M15 18v12" stroke="#c9a35c" stroke-width="2" stroke-dasharray="2 2"/><path d="M10 34h10" stroke="#c9a35c" stroke-width="2.5" stroke-linecap="round"/></svg></div>
+                <small>Timer</small>
+              </div>
+            </div>
+            <canvas id="sdial"></canvas>
+            <div class="checks">
+              <div class="bub on" data-tip="A voice check every 30 min · always on">
+                <svg width="22" height="22" viewBox="0 0 14 14"><rect x="4.5" y="1" width="5" height="8" rx="2.5" fill="#2f9e73"/><path d="M2.5 7a4.5 4.5 0 0 0 9 0M7 11.5V13" stroke="#2f9e73" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>
+              </div>
+              <div class="bub" id="cam" data-tip="Desk camera · a rarer plant">
+                <svg width="26" height="26" viewBox="0 0 26 26"><path d="M3 8V4h4M19 4h4v4M23 18v4h-4M7 22H3v-4" stroke="#4b5a54" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="13" cy="11" r="3.4" fill="#4b5a54"/><path d="M7.5 19c.8-3 3-4.4 5.5-4.4s4.7 1.4 5.5 4.4" fill="#4b5a54"/><path class="scan" d="M5 13h16" stroke="#2f9e73" stroke-width="1.3"/></svg>
+                <svg class="spark" width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="8.5" fill="#fff"/><path d="M9 3l1.4 4.1L14.5 9l-4.1 1.4L9 14.5l-1.4-4.1L3.5 9l4.1-1.9Z" fill="#c9a35c"/></svg>
+              </div>
+            </div>
+            <div class="tip" id="tip"></div>
+            <button class="go">Start focus</button>
+          </div>
+        </div>
+        <div class="tools"><button id="reopen">↺ Open again</button></div>
+      </div>
+      <div class="col" style="max-width:440px">
+        <ul class="details" style="grid-template-columns:1fr">
+          <li><b>Gone:</b> the green 30-minute leaf chip, and both lines of text</li>
+          <li><b>Stopwatch / Timer:</b> tiny labels under the two modes</li>
+          <li>The same fixed-needle ruler as the home screen. Dragging it to the stopwatch switches the mode</li>
+          <li><b>Mic:</b> the voice check, always on</li>
+          <li><b>Face in a frame:</b> the desk camera. Tap it on and a gold spark means a rarer plant</li>
+          <li>Hold an icon and its hint fades in for a moment</li>
+        </ul>
+        <div class="decide" style="margin-top:18px">
+          <div class="q">Timer options</div>
+          <div class="picks" data-q="sheet"><button>Build it</button><button>Labels bigger</button><button>No ruler in the sheet</button></div>
+          <div class="note"><label>Comments · timer options</label><textarea data-c="timer options" placeholder="Anything to change…"></textarea></div>
+          <p style="margin-top:12px"><button class="copy" data-copy>Copy my picks and comments</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="kit.js"></script>
+<script>
+const { clamp, easeOut } = Kit;
+const STEPS = [0]; for (let m = 10; m <= 240; m += 5) STEPS.push(m);
+const fmt = m => m <= 0 ? '00:00' : (m >= 100 ? m : String(m).padStart(2, '0')) + ':00';
+
+// ---------- sound: a buzz and a very soft click (a few ms of filtered noise)
+let ac = null, soundOn = false, buzzOn = true, touched = false;
+function click() {
+  if (!soundOn || !ac) return;
+  const t = ac.currentTime, n = Math.round(ac.sampleRate * 0.014), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ac.sampleRate * 0.0016));
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  f.type = 'bandpass'; f.frequency.value = 2300 + Math.random() * 300; f.Q.value = 1.1; g.gain.value = 0.045;
+  s.buffer = b; s.connect(f).connect(g).connect(ac.destination); s.start(t);
+}
+function tick() { click(); if (buzzOn && touched && navigator.vibrate) navigator.vibrate(4); }
+document.getElementById('snd').onclick = e => {
+  if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+  ac.resume(); soundOn = !soundOn; e.target.textContent = soundOn ? '🔉 Sound on' : '🔈 Sound off'; e.target.classList.toggle('on', soundOn);
+};
+document.getElementById('buzz').onclick = e => { buzzOn = !buzzOn; e.target.classList.toggle('on', buzzOn); };
+
+// ---------- a fixed-needle dial: the ruler slides, the needle stays
+function Dial(tickPx, start, onChange) {
+  const D = { off: start * tickPx, vel: 0, drag: null, target: null, value: start, show: 0, hideAt: 0, roll: { from: start, to: start, k: 1 }, tick: tickPx };
+  const maxOff = (STEPS.length - 1) * tickPx;
+  let lastX = 0, lastT = 0;
+  D.down = (x, k) => { D.drag = { x, off: D.off, k }; D.vel = 0; D.target = null; lastX = x; lastT = performance.now(); };
+  D.move = x => {
+    if (!D.drag) return;
+    let o = D.drag.off - (x - D.drag.x) * D.drag.k;
+    if (o < 0) o *= 0.35; if (o > maxOff) o = maxOff + (o - maxOff) * 0.35;
+    const now = performance.now(), dtm = Math.max(8, now - lastT);
+    D.vel = -(x - lastX) * D.drag.k / dtm * 1000; lastX = x; lastT = now; D.off = o;
+  };
+  D.up = () => { if (!D.drag) return; D.drag = null; D.hideAt = performance.now() / 1000 + 0.9; D.vel = clamp(D.vel * 0.15, -3 * tickPx / 0.25, 3 * tickPx / 0.25); D.target = null; };
+  D.set = v => { D.target = v * tickPx; D.vel = 0; };
+  D.step = dt => {
+    if (!D.drag) {
+      if (Math.abs(D.vel) > 20) { D.off += D.vel * dt; D.vel *= Math.pow(0.004, dt); }
+      else if (D.target === null) { D.target = Math.round(clamp(D.off, 0, maxOff) / tickPx) * tickPx; D.vel = 0; }
+      if (D.target !== null) D.off += (D.target - D.off) * (1 - Math.exp(-dt * 16));
+      if (D.off < 0 || D.off > maxOff) D.off += ((D.off < 0 ? 0 : maxOff) - D.off) * (1 - Math.exp(-dt * 14));
+    }
+    const v = Math.round(clamp(D.off, 0, maxOff) / tickPx);
+    if (v !== D.value) { D.roll = { from: D.value, to: v, k: 0 }; D.value = v; tick(); onChange && onChange(v); }
+    D.roll.k = Math.min(1, D.roll.k + dt / 0.14);
+    const want = D.drag || performance.now() / 1000 < D.hideAt ? 1 : 0;
+    D.show += (want - D.show) * (1 - Math.exp(-dt * (want ? 28 : 5)));
+  };
+  return D;
+}
+function stopwatch(ctx, x, y, u, col) {
+  ctx.strokeStyle = col; ctx.lineWidth = 1.2 * u;
+  ctx.beginPath(); ctx.arc(x, y, 4.5 * u, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x, y - 6.8 * u); ctx.lineTo(x, y - 4.5 * u); ctx.moveTo(x, y); ctx.lineTo(x + 2.3 * u, y - 2.3 * u); ctx.stroke();
+}
+// digits that roll up or down to the new value
+function digits(ctx, D, cx, base, size, u, col, alpha = 1) {
+  ctx.save(); ctx.beginPath(); ctx.rect(0, base - size * 1.05, ctx.canvas.width, size * 1.35); ctx.clip();
+  ctx.fillStyle = col; ctx.font = `300 ${size}px Roboto, system-ui`; ctx.textAlign = 'center';
+  const r = D.roll, dir = r.to > r.from ? 1 : -1, e = easeOut(r.k), dy = size * 0.42;
+  if (r.k < 1) { ctx.globalAlpha = alpha * (1 - e); ctx.fillText(fmt(STEPS[r.from]), cx, base - dir * dy * e); }
+  ctx.globalAlpha = alpha * (r.k < 1 ? e : 1); ctx.fillText(fmt(STEPS[r.to]), cx, base + dir * dy * (1 - e));
+  ctx.restore();
+}
+function ruler(ctx, D, cx, y, w, u, rgb, needle, always) {
+  const vis = always ? Math.max(always, D.show) : D.show;
+  if (vis < 0.01) return;
+  ctx.save(); ctx.globalAlpha = vis; ctx.lineCap = 'round';
+  for (let i = 0; i < STEPS.length; i++) {
+    const x = cx + (i * D.tick - D.off) * u; if (x < -10 || x > w + 10) continue;
+    const edge = clamp(Math.min(x, w - x) / (70 * u)), near = 1 - clamp(Math.abs(x - cx) / (90 * u));
+    const a = edge * (0.3 + 0.5 * near);
+    if (i === 0) { stopwatch(ctx, x, y - 5 * u, u, `rgba(${rgb},${a})`); continue; }
+    const tall = STEPS[i] % 30 === 0;
+    ctx.strokeStyle = `rgba(${rgb},${a})`; ctx.lineWidth = (tall ? 1.4 : 1) * u;
+    ctx.beginPath(); ctx.moveTo(x, y - (tall ? 11 : 6) * u); ctx.lineTo(x, y); ctx.stroke();
+  }
+  ctx.strokeStyle = needle; ctx.lineWidth = 2.2 * u; ctx.beginPath(); ctx.moveTo(cx, y - 17 * u); ctx.lineTo(cx, y + 3 * u); ctx.stroke();
+  ctx.restore();
+}
+
+// ---------- the home screen
+const PLATE = 'real/idle-2-noon.jpg';
+const home = document.getElementById('home');
+const HD = Dial(17, STEPS.indexOf(25));
+let userAt = -1e9, finger = null;
+const H = Kit.loop(home, st => {
+  const { ctx, w, h, u, dt, t } = st;
+  // a slow demo while nobody is touching it
+  if (performance.now() - userAt > 6000) demo(t, u);
+  HD.step(dt);
+  Kit.plate(ctx, PLATE, w, h);
+  Kit.patch(ctx, PLATE, w, h, 466, 548);
+  Kit.patch(ctx, PLATE, w, h, 548, 592);              // the pill is redrawn so it can dim
+  digits(ctx, HD, w / 2, 511.5 * u, 44 * u, u, '#fff');
+  // the old ruler is a faint row; the new one appears only while you drag
+  ruler(ctx, HD, w / 2, 540 * u, w, u, '255,255,255', '#fff', 0);
+  const pa = 1 - 0.55 * HD.show;
+  ctx.save(); ctx.globalAlpha = pa; ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.roundRect(w / 2 - 78.6 * u, 550.5 * u, 157.2 * u, 38.6 * u, 19.3 * u); ctx.fill();
+  ctx.fillStyle = '#2b9466'; ctx.font = `500 ${14.5 * u}px Roboto, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(HD.value === 0 ? 'Start stopwatch' : 'Start focus', w / 2, 570 * u); ctx.restore();
+  if (finger && finger.a > 0.01) {
+    ctx.fillStyle = `rgba(255,255,255,${0.28 * finger.a})`; ctx.beginPath(); ctx.arc(finger.x * u, finger.y * u, 15 * u, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = `rgba(255,255,255,${0.55 * finger.a})`; ctx.lineWidth = 1.2 * u; ctx.stroke();
+  }
+});
+// demo: drag left (longer) with a small flick, rest, then drag right back
+let demoState = { phase: -1 };
+function demo(t, u) {
+  const c = t % 8;
+  const P = c < 0.4 ? 0 : c < 1.7 ? 1 : c < 4 ? 2 : c < 4.4 ? 3 : c < 5.6 ? 4 : 5;
+  const fx = P <= 1 ? 200 - 95 * easeOut(clamp((c - 0.4) / 1.3)) : P >= 3 && P <= 4 ? 105 + 85 * Kit.ease(clamp((c - 4.4) / 1.2)) : null;
+  if (P === 1 || P === 4) { if (demoState.phase !== P) HD.down(P === 1 ? 200 : 105, 1); HD.move(fx); }
+  if ((P === 2 || P === 5) && demoState.phase !== P) HD.up();
+  demoState.phase = P;
+  const fa = P === 0 ? c / 0.4 : P === 1 || P === 4 ? 1 : P === 3 ? (c - 4) / 0.4 : P === 2 ? 1 - clamp((c - 1.7) / 0.3) : 1 - clamp((c - 5.6) / 0.3);
+  finger = { x: fx ?? (P === 2 ? 105 : 190), y: 500, a: clamp(fa) };
+}
+function pos(e) { const r = home.getBoundingClientRect(); return { x: (e.clientX - r.left) * 300 / r.width, y: (e.clientY - r.top) * 300 / r.width, k: 300 / r.width }; }
+home.addEventListener('pointerdown', e => {
+  const p = pos(e); if (p.y < 440 || p.y > 548) return;
+  touched = true; userAt = performance.now(); finger = null; HD.up(); HD.down(e.clientX, p.k); home.setPointerCapture(e.pointerId);
+});
+home.addEventListener('pointermove', e => { if (!HD.drag || userAt < 0) return; userAt = performance.now(); HD.move(e.clientX); });
+['pointerup', 'pointercancel'].forEach(ev => home.addEventListener(ev, () => { if (performance.now() - userAt < 6000) HD.up(); }));
+
+// ---------- the timer sheet
+const sd = document.getElementById('sdial');
+const modes = [...document.querySelectorAll('.mode')];
+const setMode = m => modes.forEach(x => x.classList.toggle('on', x.dataset.m === m));
+const SD = Dial(13, 0, v => setMode(v === 0 ? 'up' : 'down'));
+Kit.loop(sd, st => {
+  const { ctx, w, u, dt } = st; const k = w / 260;           // the dial canvas is 260 px wide in css
+  SD.step(dt);
+  digits(ctx, SD, w / 2, 46 * k, 40 * k, k, '#1d2a24');
+  ruler(ctx, SD, w / 2, 80 * k, w, k, '120,136,130', '#2f9e73', 1);
+});
+let sdK = 1;
+sd.addEventListener('pointerdown', e => { const r = sd.getBoundingClientRect(); touched = true; SD.down(e.clientX, 260 / r.width); sd.setPointerCapture(e.pointerId); });
+sd.addEventListener('pointermove', e => SD.move(e.clientX));
+['pointerup', 'pointercancel'].forEach(ev => sd.addEventListener(ev, () => SD.up()));
+modes.forEach(m => m.onclick = () => { setMode(m.dataset.m); SD.set(m.dataset.m === 'up' ? 0 : STEPS.indexOf(25)); });
+document.getElementById('cam').addEventListener('click', e => e.currentTarget.classList.toggle('on'));
+const tip = document.getElementById('tip'); let hold, tipOff;
+document.querySelectorAll('.bub').forEach(b => {
+  b.addEventListener('pointerdown', () => { hold = setTimeout(() => { tip.textContent = b.dataset.tip; tip.style.opacity = 1; clearTimeout(tipOff); tipOff = setTimeout(() => tip.style.opacity = 0, 1800); }, 420); });
+  ['pointerup', 'pointerleave'].forEach(ev => b.addEventListener(ev, () => clearTimeout(hold)));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+const sp = document.getElementById('sheetPhone');
+document.getElementById('reopen').onclick = () => { sp.classList.remove('open'); setTimeout(() => sp.classList.add('open'), 500); };
+// show one hint by itself the first time, so you see what holding does
+setTimeout(() => { tip.textContent = 'Hold an icon for a hint'; tip.style.opacity = 1; setTimeout(() => tip.style.opacity = 0, 2200); }, 1400);
+Kit.bind('Timer');
+</script>
+</body>
+</html>

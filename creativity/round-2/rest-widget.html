@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · rest widget</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .home { background: linear-gradient(160deg, #1d2b3a, #0b1118 70%); padding: 70px 20px 0; }
+  .apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 10px; margin-top: 30px; }
+  .apps i { width: 46px; height: 46px; border-radius: 14px; background: rgba(255,255,255,.12); display: block; margin: 0 auto; }
+  .w { margin: 0 auto; width: 170px; height: 56px; border-radius: 28px; background: rgba(10,16,14,.86); display: flex; padding: 5px; gap: 4px; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+  .w span { flex: 1; border-radius: 23px; display: grid; place-items: center; font-size: 15px; color: #8a9893; cursor: pointer; transition: background .35s, color .35s; }
+  .w span.lit-on { background: #9be8a8; color: #0b1a12; }
+  .w span.lit-off { background: #2a3431; color: #e8eeeb; }
+  .moon { font-size: 11px; color: #9fb0a9; text-align: center; margin-top: 8px; height: 16px; transition: opacity .4s; }
+  .steps { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
+  .steps div { border: 1px solid var(--line); border-radius: 16px; padding: 12px; width: 180px; background: var(--card); font-size: 13px; color: var(--soft); text-align: center; }
+  .steps svg { display: block; margin: 0 auto 8px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← all test pages</a>
+  <h1>Rest widget <span class="chip done">already in build 43</span></h1>
+  <p class="lead">This one is built: a small On / Off pill. Off ends the running session, silences check-ins and skips planned focus until 6 am; sleep still runs. On brings it all back.</p>
+
+  <div class="row" style="margin-top:16px">
+    <div>
+      <div class="phone home">
+        <div style="text-align:center;color:#e8eeeb;font-size:48px;font-weight:200">9:41</div>
+        <div style="margin-top:40px"><div class="w" id="w"><span id="on" class="lit-on">On</span><span id="off">Off</span></div><div class="moon" id="mn"></div></div>
+        <div class="apps"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="label">tap On / Off</div>
+    </div>
+    <div class="col">
+      <h3>Add it in 3 steps</h3>
+      <div class="steps">
+        <div><svg width="60" height="60" viewBox="0 0 60 60"><rect x="12" y="4" width="36" height="52" rx="6" fill="none" stroke="#9fb0a9" stroke-width="2"/><circle cx="30" cy="30" r="6" fill="#9be8a8"><animate attributeName="r" values="4;8;4" dur="1.4s" repeatCount="indefinite"/></circle></svg>Long-press an empty spot on the home screen</div>
+        <div><svg width="60" height="60" viewBox="0 0 60 60"><rect x="10" y="12" width="16" height="16" rx="4" fill="#9fb0a9"/><rect x="34" y="12" width="16" height="16" rx="4" fill="#9fb0a9"/><rect x="10" y="34" width="40" height="14" rx="7" fill="#9be8a8"/></svg>Widgets › Bamboo</div>
+        <div><svg width="60" height="60" viewBox="0 0 60 60"><rect x="8" y="22" width="44" height="16" rx="8" fill="#0a100e" stroke="#9be8a8"/><rect x="11" y="25" width="19" height="10" rx="5" fill="#9be8a8"/></svg>Drag "Bamboo rest" onto the screen</div>
+      </div>
+      <ul class="details" style="margin-top:16px">
+        <li>The lit half shows the current state: green for On, grey for Off</li>
+        <li>When Off, a tiny ☾ 6:00 shows when it turns back on</li>
+        <li>It also updates after a reboot</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="decide">
+    <h3>Decide</h3>
+    <div class="q">Off lasts</div>
+    <div class="picks" data-q="off lasts"><button>Until 6 am (as built)</button><button>Until I tap On</button><button>Ask: 1 h / 3 h / until morning</button></div>
+    <div class="q">Off also stops sleep and the wake alarm?</div>
+    <div class="picks" data-q="sleep too"><button>No, sleep still runs</button><button>Yes, everything</button></div>
+    <p style="margin-top:12px"><button class="copy" onclick="Kit.copyPicks()">Copy my picks</button></p>
+  </div>
+</main>
+<script src="kit.js"></script>
+<script>
+const on = document.getElementById('on'), off = document.getElementById('off'), mn = document.getElementById('mn');
+on.onclick = () => { on.className = 'lit-on'; off.className = ''; mn.textContent = ''; };
+off.onclick = () => { off.className = 'lit-off'; on.className = ''; mn.textContent = '☾ 6:00'; };
+Kit.bindPicks('Rest widget');
+</script>
+</body>
+</html>

@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · check-in art, round 2</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .bar { position: sticky; top: 0; z-index: 5; background: rgba(0,0,0,.88); backdrop-filter: blur(6px); padding: 10px 0 2px; border-bottom: 1px solid var(--line); margin-top: 14px; }
+  .bar .grp { display: inline-block; margin-right: 14px; }
+  .bar .grp span { font-size: 11px; color: var(--faint); margin-right: 6px; text-transform: uppercase; letter-spacing: .6px; }
+  section { margin-top: 44px; }
+  .states { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .states div { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; font-size: 12.5px; color: var(--soft); }
+  .states b { display: block; font-size: 11px; color: var(--faint); font-weight: 500; text-transform: uppercase; letter-spacing: .5px; }
+  .num { font-size: 12px; color: var(--warm); letter-spacing: 1px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← all test pages</a>
+  <h1>Check-in art · round 2</h1>
+  <p class="lead">Your five picks, each drawn in much finer detail. Every screen rises slowly out of black, listens, then settles. Use the pretend voice, or your own mic (the mic only works over https).</p>
+
+  <div class="bar">
+    <div class="grp" data-ctl="tag"><span>tag</span><button class="on" data-v="polity">Polity</button><button data-v="code">Code</button><button data-v="reading">Reading</button></div>
+    <div class="grp" data-ctl="voice"><span>voice</span><button class="on" data-v="sim">Pretend voice</button><button data-v="mic">My mic</button><button data-v="silent">Silence</button></div>
+    <div class="grp"><button id="replay">↺ Replay from black</button></div>
+  </div>
+
+  <!-- 1 -->
+  <section id="pahari">
+    <div class="row">
+      <div><div class="phone"><canvas data-scene="pahari"></canvas></div></div>
+      <div class="col">
+        <div class="num">01</div>
+        <h3>Pahari night: the art of listening</h3>
+        <div class="ref" style="background-image:url(../check-in-art/img/nainsukh-night.jpg)"></div>
+        <p class="muted">Nainsukh of Guler, c. 1750. A man sits still at night by one small lamp and listens to music.</p>
+        <p><b style="color:var(--ink);font-weight:500">The idea:</b> the screen listens. Your voice drifts in as gold specks and feeds the lamp.</p>
+        <ul class="details">
+          <li>Double gold border (<i>hashiya</i>) with a dotted flower band, as in miniature paintings</li>
+          <li>A thin red inner rule, the classic Pahari frame colour</li>
+          <li>A cusped <i>jharokha</i> arch with stars and a thin crescent moon inside</li>
+          <li>A railing of small balusters under the arch</li>
+          <li>A clay diya: the flame leans and grows while you speak, with a blue root and a white core</li>
+          <li>Gold specks fly from the dark into the flame: that's your voice being heard</li>
+          <li>In silence, a thin smoke curl rises from the flame</li>
+          <li>Five fireflies blink slowly near the floor</li>
+          <li>When you finish, the specks form a small garland round the lamp</li>
+        </ul>
+        <div class="states"><div><b>at rest</b>small flame, smoke</div><div><b>you speak</b>flame grows, specks fly in</div><div><b>done</b>a garland of light</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section id="friedrich">
+    <div class="row">
+      <div><div class="phone"><canvas data-scene="friedrich"></canvas></div></div>
+      <div class="col">
+        <div class="num">02</div>
+        <h3>Rückenfigur: facing the moon</h3>
+        <div class="ref" style="background-image:url(../check-in-art/img/friedrich-moon.jpg)"></div>
+        <p class="muted">Caspar David Friedrich, 1819–20. We see the figures from behind, so we stand where they stand.</p>
+        <p><b style="color:var(--ink);font-weight:500">The idea:</b> the moon grows from a thin crescent towards full as you talk. Speaking fills it, with no numbers.</p>
+        <ul class="details">
+          <li>The dark part of the moon shows faintly (earthshine), as Friedrich painted it</li>
+          <li>Venus as one bright point beside the moon</li>
+          <li>A warm olive dusk at the horizon fading to pure black at the top</li>
+          <li>A bare, gnarled oak whose branches cross the moon's glow</li>
+          <li>The branches sway a little more while you speak, as if in wind</li>
+          <li>One small figure seen from behind, edged with moonlight on the moon's side</li>
+          <li>Slow bands of mist drift past and light up near the moon</li>
+          <li>A far ridge, slightly lighter than the near rocks, gives depth</li>
+          <li>Your words sit on the black rock like a caption</li>
+        </ul>
+        <div class="states"><div><b>at rest</b>thin crescent, still</div><div><b>you speak</b>moon fills, glow widens</div><div><b>done</b>full moon, one soft pulse</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section id="enso">
+    <div class="row">
+      <div><div class="phone"><canvas data-scene="enso"></canvas></div></div>
+      <div class="col">
+        <div class="num">03</div>
+        <h3>The circle: moon pine and ensō</h3>
+        <div class="ref" style="background-image:url(../check-in-art/img/hiroshige-moonpine.jpg)"></div>
+        <p class="muted">Hiroshige, Moon Pine at Ueno, 1857, plus the Zen ensō: a circle drawn in one breath. Here it is silver on black, like <i>maki-e</i> lacquer.</p>
+        <p><b style="color:var(--ink);font-weight:500">The idea:</b> the brush draws the circle as you speak. Loud is a wet, thick stroke; quiet is dry and broken. Every check-in leaves a different circle.</p>
+        <ul class="details">
+          <li>The brush is split into 16 bristles, so dry patches (<i>kasure</i>) show</li>
+          <li>The stroke starts with a heavy press and ends in a split, dry tail</li>
+          <li>The circle stays open, leaving the traditional gap</li>
+          <li>A pine branch loops through, with fans of needles</li>
+          <li>Where the branch crosses the moon it turns to silhouette</li>
+          <li>Faint gold dust drifts (<i>nashiji</i>, as on lacquer boxes)</li>
+          <li>The circle is the timer: when it closes, listening ends</li>
+          <li>When done, a small red seal stamps the tag's first letter</li>
+          <li>Later: your week of circles as a small gallery</li>
+        </ul>
+        <div class="states"><div><b>at rest</b>brush waits, gold dust</div><div><b>you speak</b>wet, thick ink</div><div><b>done</b>circle closes, red seal</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section id="ink">
+    <div class="row">
+      <div><div class="phone"><canvas data-scene="ink"></canvas></div></div>
+      <div class="col">
+        <div class="num">04</div>
+        <h3>Splashed ink: say it in a stroke</h3>
+        <div class="ref" style="background-image:url(../check-in-art/img/liangkai-ink.jpg);background-position:center 20%"></div>
+        <p class="muted">Liang Kai, Immortal in Splashed Ink, 13th century. A whole person in a few fast, wet strokes.</p>
+        <p><b style="color:var(--ink);font-weight:500">The idea:</b> your words are the art. Each word blooms like ink touching paper, over one broad stroke your voice lays down.</p>
+        <ul class="details">
+          <li>A faint paper grain (fibres) on the black</li>
+          <li>One broad brush sweep follows your voice, wide when loud and thin when soft</li>
+          <li>Dry bristle streaks at the stroke's edges</li>
+          <li>Loud moments flick small ink drops</li>
+          <li>Each word blooms from a blur into sharp ink</li>
+          <li>Wet words keep a soft bleed halo, which dries away when you finish</li>
+          <li>Misty mountains in pale wash at the bottom, Song-style</li>
+          <li>Here the text carries the picture, so no lamp and no moon</li>
+        </ul>
+        <div class="states"><div><b>at rest</b>paper, mist</div><div><b>you speak</b>stroke and words bloom</div><div><b>done</b>ink dries, drops fade</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section id="swirl">
+    <div class="row">
+      <div><div class="phone"><canvas data-scene="swirl"></canvas></div></div>
+      <div class="col">
+        <div class="num">05</div>
+        <h3>Starry swirl, made dark</h3>
+        <div class="ref" style="background-image:url(../check-in-art/img/vangogh-starry.jpg)"></div>
+        <p class="muted">Van Gogh, The Starry Night, 1889. A sky that moves. In round 1 it was too bright and busy, so here it's mostly black.</p>
+        <p><b style="color:var(--ink);font-weight:500">The idea:</b> your voice stirs the sky. The swirls speed up and widen while you speak, then calm into rings.</p>
+        <ul class="details">
+          <li>About 400 short brush dashes flow along three whirls and a wind</li>
+          <li>Rings of dashes round the moon and stars, his star halos</li>
+          <li>Deep cobalt and teal at low brightness: about 80% of the screen stays black</li>
+          <li>A black cypress like a flame on the left, with dim green curls inside</li>
+          <li>A sleeping village with a spire and six warm windows: others still awake</li>
+          <li>The dashes thin out behind your words, so the text stays readable</li>
+          <li>When done, the swirl slows and settles</li>
+        </ul>
+        <div class="states"><div><b>at rest</b>slow drift</div><div><b>you speak</b>swirls speed up, rings widen</div><div><b>done</b>settles into rings</div></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="decide">
+    <h3>Decide (round 2)</h3>
+    <div class="q">Which style? Pick one, or two to blend.</div>
+    <div class="picks" data-q="style" data-multi><button>Pahari night</button><button>Facing the moon</button><button>Ensō circle</button><button>Splashed ink</button><button>Starry swirl</button></div>
+    <div class="q">The words on screen</div>
+    <div class="picks" data-q="words"><button>Verb from the tag (I studied / I built / I read)</button><button>Always "I worked on …"</button><button>No words, only the caret</button></div>
+    <div class="q">After you answer</div>
+    <div class="picks" data-q="after"><button>Show the done moment 2 s, then fade to the lock screen</button><button>Fade at once</button></div>
+    <div class="q">Keep a week of your ensō circles as a small gallery?</div>
+    <div class="picks" data-q="gallery"><button>Yes</button><button>No</button></div>
+    <p style="margin-top:12px"><button class="copy" onclick="Kit.copyPicks()">Copy my picks</button><span class="muted">Your picks from every test page are copied together.</span></p>
+  </div>
+</main>
+
+<script src="kit.js"></script>
+<script>
+const V = Kit.voice();
+let TAG = 'polity';
+const { clamp, noise, noise2, rng, lerp, easeOut } = Kit;
+const TAU = Math.PI * 2;
+const smooth = (a, b, dt, k) => a + (b - a) * (1 - Math.exp(-dt * k));
+const rgba = (r, g, b, a) => `rgba(${r},${g},${b},${Math.max(0, a).toFixed(3)})`;
+
+// The only chrome on every screen: a small keyboard (type instead) and a cross (skip).
+function chrome(ctx, w, h, u, a) {
+  ctx.save(); ctx.globalAlpha = a * 0.32; ctx.strokeStyle = '#cfd8d4'; ctx.lineWidth = 1.1 * u; ctx.lineCap = 'round';
+  const y = h - 46 * u;
+  ctx.strokeRect(46 * u, y - 6 * u, 20 * u, 12 * u);
+  for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(50 * u + i * 4 * u, y - 2 * u); ctx.lineTo(50.6 * u + i * 4 * u, y - 2 * u); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(51 * u, y + 2.5 * u); ctx.lineTo(61 * u, y + 2.5 * u); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(w - 62 * u, y - 5 * u); ctx.lineTo(w - 52 * u, y + 5 * u); ctx.moveTo(w - 52 * u, y - 5 * u); ctx.lineTo(w - 62 * u, y + 5 * u); ctx.stroke();
+  ctx.restore();
+}
+
+// Prompt + what was said, centred. Returns the y under the text.
+function words(ctx, S, x, y, u, maxW, o) {
+  const a = clamp((S.enter - 0.35) / 0.65) * (1 - S.exit);
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.font = o.promptFont; ctx.fillStyle = o.promptColor; ctx.globalAlpha = a;
+  ctx.fillText(S.said ? S.prompt : S.prompt + ' …', x, y);
+  let yy = y + o.gap;
+  if (S.said) {
+    ctx.font = o.saidFont; ctx.fillStyle = o.saidColor;
+    const lines = Kit.wrap(ctx, S.said, maxW);
+    lines.forEach((l, i) => { ctx.fillText(l, x, yy); if (i < lines.length - 1) yy += o.lh; });
+    // caret while still listening
+    if (S.listen < 1 && S.done < 0.05 && Math.sin(S.lt * 6) > 0) {
+      const last = lines[lines.length - 1], wl = ctx.measureText(last).width;
+      ctx.fillRect(x + wl / 2 + 3 * u, yy - o.lh * 0.62, 1.2 * u, o.lh * 0.72);
+    }
+    yy += o.lh;
+  }
+  ctx.restore();
+  return yy;
+}
+
+// ------------------------------------------------------------------ 1 Pahari night
+function pahari(st, S, m) {
+  const { ctx, w, h, u, t, dt } = st;
+  const A = S.enter * (1 - S.exit);
+  m.lv = smooth(m.lv || 0, S.level, dt, 9); const lv = m.lv;
+  m.quiet = lv < 0.08 ? (m.quiet || 0) + dt : 0;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = A;
+  let g = ctx.createRadialGradient(w / 2, h * 0.5, 0, w / 2, h * 0.5, h * 0.62);
+  g.addColorStop(0, '#0a0e1d'); g.addColorStop(0.55, '#05070f'); g.addColorStop(1, '#000');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+
+  // border (hashiya): double gold rule, dotted flower band, red inner rule
+  const m1 = 12 * u, m2 = 19 * u, gb = 0.30 + 0.25 * S.done;
+  ctx.lineWidth = 1 * u;
+  ctx.strokeStyle = rgba(201, 165, 92, gb); ctx.strokeRect(m1, m1, w - 2 * m1, h - 2 * m1);
+  ctx.strokeStyle = rgba(201, 165, 92, gb * 0.55); ctx.strokeRect(m2, m2, w - 2 * m2, h - 2 * m2);
+  ctx.strokeStyle = rgba(176, 72, 58, 0.32); ctx.lineWidth = 0.8 * u; ctx.strokeRect(m2 + 4 * u, m2 + 4 * u, w - 2 * (m2 + 4 * u), h - 2 * (m2 + 4 * u));
+  const md = (m1 + m2) / 2, step = 9 * u;
+  ctx.fillStyle = rgba(201, 165, 92, gb * 0.75);
+  const dotAt = (x, y, i) => {
+    if (i % 4 === 0) { for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(x + Math.cos(k * TAU / 4) * 1.4 * u, y + Math.sin(k * TAU / 4) * 1.4 * u, 0.9 * u, 0, TAU); ctx.fill(); } }
+    else { ctx.beginPath(); ctx.arc(x, y, 0.55 * u, 0, TAU); ctx.fill(); }
+  };
+  let i = 0;
+  for (let x = md + step; x < w - md - step / 2; x += step) { dotAt(x, md, i); dotAt(x, h - md, i); i++; }
+  i = 0;
+  for (let y = md + step; y < h - md - step / 2; y += step) { dotAt(md, y, i); dotAt(w - md, y, i); i++; }
+
+  // jharokha arch with sky, stars, crescent
+  const cx = w / 2, spring = 300 * u, apex = 104 * u, hw = 74 * u;
+  const arch = new Path2D();
+  const pts = [];
+  for (let k = 0; k <= 60; k++) {
+    const s = k / 60, x0 = cx - hw, y0 = spring, x1 = cx - hw, y1 = apex + 24 * u, x2 = cx, y2 = apex;
+    const bx = (1 - s) * (1 - s) * x0 + 2 * (1 - s) * s * x1 + s * s * x2, by = (1 - s) * (1 - s) * y0 + 2 * (1 - s) * s * y1 + s * s * y2;
+    const tx = 2 * (1 - s) * (x1 - x0) + 2 * s * (x2 - x1), ty = 2 * (1 - s) * (y1 - y0) + 2 * s * (y2 - y1);
+    const len = Math.hypot(tx, ty), nx = ty / len, ny = -tx / len; // inward normal
+    const sc = s > 0.12 ? 4.5 * u * Math.abs(Math.sin((s - 0.12) / 0.88 * Math.PI * 4)) : 0;
+    pts.push([bx + nx * sc, by + ny * sc]);
+  }
+  arch.moveTo(cx - hw, spring + 28 * u); arch.lineTo(pts[0][0], pts[0][1]);
+  pts.forEach(p => arch.lineTo(p[0], p[1]));
+  for (let k = pts.length - 1; k >= 0; k--) arch.lineTo(2 * cx - pts[k][0], pts[k][1]);
+  arch.lineTo(cx + hw, spring + 28 * u); arch.closePath();
+  ctx.save(); ctx.clip(arch);
+  g = ctx.createLinearGradient(0, apex, 0, spring + 28 * u);
+  g.addColorStop(0, '#0b1433'); g.addColorStop(1, '#060a19');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  const r = rng(11);
+  for (let k = 0; k < 18; k++) {
+    const sx = cx - hw + r() * hw * 2, sy = apex + 10 * u + r() * (spring - apex), tw = 0.25 + 0.6 * (0.5 + 0.5 * Math.sin(t * (0.6 + r()) + k * 2.1));
+    ctx.fillStyle = rgba(230, 225, 205, tw * 0.7); ctx.beginPath(); ctx.arc(sx, sy, (0.5 + r() * 0.7) * u, 0, TAU); ctx.fill();
+  }
+  const mx = cx + 30 * u, my = 152 * u, mr = 9 * u;
+  ctx.fillStyle = rgba(236, 214, 160, 0.85); ctx.beginPath(); ctx.arc(mx, my, mr, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#0a1330'; ctx.beginPath(); ctx.arc(mx - 3.6 * u, my - 1.8 * u, mr * 0.92, 0, TAU); ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = rgba(201, 165, 92, 0.24); ctx.lineWidth = 1 * u; ctx.stroke(arch);
+  // railing
+  const ry = spring + 28 * u;
+  ctx.strokeStyle = rgba(201, 165, 92, 0.16); ctx.lineWidth = 1 * u;
+  ctx.beginPath(); ctx.moveTo(cx - hw - 16 * u, ry); ctx.lineTo(cx + hw + 16 * u, ry); ctx.moveTo(cx - hw - 16 * u, ry + 16 * u); ctx.lineTo(cx + hw + 16 * u, ry + 16 * u); ctx.stroke();
+  for (let x = cx - hw - 10 * u; x <= cx + hw + 10 * u; x += 8 * u) {
+    ctx.beginPath(); ctx.moveTo(x, ry + 2 * u); ctx.quadraticCurveTo(x + 2.2 * u, ry + 8 * u, x, ry + 14 * u); ctx.stroke();
+  }
+
+  // floor light and halo
+  const ly = 424 * u, fx = cx + 12 * u, fy = ly - 7 * u;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.save(); ctx.translate(cx, ly + 12 * u); ctx.scale(1, 0.2);
+  g = ctx.createRadialGradient(0, 0, 0, 0, 0, 130 * u);
+  g.addColorStop(0, rgba(255, 170, 80, 0.16 + 0.14 * lv)); g.addColorStop(1, rgba(255, 170, 80, 0));
+  ctx.fillStyle = g; ctx.fillRect(-140 * u, -140 * u, 280 * u, 280 * u); ctx.restore();
+  const hr = (72 + 70 * lv + 10 * S.done) * u;
+  g = ctx.createRadialGradient(fx, fy - 10 * u, 0, fx, fy - 10 * u, hr);
+  g.addColorStop(0, rgba(255, 200, 120, 0.30 + 0.25 * lv)); g.addColorStop(0.35, rgba(255, 150, 60, 0.10 + 0.08 * lv)); g.addColorStop(1, rgba(255, 140, 50, 0));
+  ctx.fillStyle = g; ctx.fillRect(fx - hr, fy - 10 * u - hr, hr * 2, hr * 2);
+  ctx.globalCompositeOperation = 'source-over';
+
+  // smoke in silence
+  const sa = clamp(m.quiet - 0.8) * 0.08 * (1 - S.done);
+  if (sa > 0.002) {
+    ctx.strokeStyle = rgba(200, 200, 205, sa); ctx.lineWidth = 1.4 * u; ctx.beginPath();
+    for (let k = 0; k <= 30; k++) { const yy = k * 2.6 * u; const x = fx + Math.sin(yy * 0.07 - t * 1.3) * yy * 0.12; k ? ctx.lineTo(x, fy - 26 * u - yy) : ctx.moveTo(x, fy - 26 * u - yy); }
+    ctx.stroke();
+  }
+
+  // diya
+  ctx.beginPath();
+  ctx.moveTo(cx - 22 * u, ly - 4 * u);
+  ctx.bezierCurveTo(cx - 20 * u, ly + 11 * u, cx + 6 * u, ly + 13 * u, cx + 17 * u, ly);
+  ctx.lineTo(cx + 14 * u, ly - 6 * u);
+  ctx.quadraticCurveTo(cx + 4 * u, ly - 3 * u, cx - 4 * u, ly - 5 * u);
+  ctx.quadraticCurveTo(cx - 14 * u, ly - 7 * u, cx - 22 * u, ly - 4 * u);
+  g = ctx.createLinearGradient(0, ly - 6 * u, 0, ly + 12 * u);
+  g.addColorStop(0, '#5a2f18'); g.addColorStop(1, '#1a0c06');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = rgba(255, 180, 100, 0.35 + 0.3 * lv); ctx.lineWidth = 0.9 * u;
+  ctx.beginPath(); ctx.moveTo(cx - 21 * u, ly - 4.5 * u); ctx.quadraticCurveTo(cx - 6 * u, ly - 7 * u, cx + 14 * u, ly - 6 * u); ctx.stroke();
+  ctx.fillStyle = '#120804'; ctx.beginPath(); ctx.ellipse(cx, ly + 13 * u, 10 * u, 2.2 * u, 0, 0, TAU); ctx.fill();
+
+  // flame
+  const steady = 1 - 0.7 * S.done;
+  const H = (19 + 17 * lv + 3 * S.done) * u * (1 + 0.07 * (noise(t * 11) - 0.5) * 2 * steady);
+  const lean = ((noise(t * 1.3 + 4) - 0.5) * 3.2 * u + lv * 2.4 * u * Math.sin(t * 3)) * steady;
+  const W = (5.2 + 1.6 * lv) * u;
+  const flame = (k, yoff) => {
+    const tx = fx + lean * k, ty = fy - H * k + yoff, ww = W * k;
+    const p = new Path2D();
+    p.moveTo(fx, fy + 2 * u);
+    p.bezierCurveTo(fx - ww, fy - H * k * 0.18, tx - ww * 0.35, ty + H * k * 0.38, tx, ty);
+    p.bezierCurveTo(tx + ww * 0.35, ty + H * k * 0.38, fx + ww, fy - H * k * 0.18, fx, fy + 2 * u);
+    return p;
+  };
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = rgba(255, 120, 30, 0.55); ctx.fill(flame(1, 0));
+  ctx.fillStyle = rgba(255, 196, 110, 0.8); ctx.fill(flame(0.72, 0));
+  ctx.fillStyle = rgba(255, 248, 225, 0.95); ctx.fill(flame(0.4, 0));
+  ctx.fillStyle = rgba(80, 120, 255, 0.35); ctx.beginPath(); ctx.ellipse(fx, fy, 2.2 * u, 3 * u, 0, 0, TAU); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+
+  // specks of voice flying into the flame
+  m.motes = m.motes || [];
+  if (S.done < 0.05) { m.acc = (m.acc || 0) + lv * 46 * dt; while (m.acc > 1) { m.acc--; const a = -Math.PI * (0.1 + 0.8 * Math.random()), rr = (120 + 60 * Math.random()) * u; m.motes.push({ x: fx + Math.cos(a) * rr * 1.1, y: fy - 20 * u + Math.sin(a) * rr * 0.9, k: 0, d: 1.6 + Math.random(), c: (Math.random() - 0.5) * 60 * u, r: (0.6 + Math.random() * 0.9) * u }); } }
+  ctx.globalCompositeOperation = 'lighter';
+  m.motes = m.motes.filter(p => (p.k += dt / p.d) < 1);
+  for (const p of m.motes) {
+    const e = easeOut(p.k), tx = fx + lean * 0.6, ty = fy - H * 0.5;
+    const x = lerp(p.x, tx, e) + Math.sin(e * Math.PI) * p.c, y = lerp(p.y, ty, e);
+    ctx.fillStyle = rgba(255, 214, 140, 0.85 * Math.sin(Math.PI * p.k)); ctx.beginPath(); ctx.arc(x, y, p.r, 0, TAU); ctx.fill();
+  }
+  // garland when done
+  if (S.done > 0) {
+    const n = 26, shown = Math.floor(S.done * n);
+    for (let k = 0; k < shown; k++) {
+      const a = -Math.PI / 2 + k / n * TAU, x = cx + 2 * u + Math.cos(a) * 40 * u, y = ly - 14 * u + Math.sin(a) * 30 * u;
+      ctx.fillStyle = rgba(255, 214, 140, 0.55 + 0.2 * Math.sin(t * 3 + k)); ctx.beginPath(); ctx.arc(x, y, 1.1 * u, 0, TAU); ctx.fill();
+    }
+  }
+  // fireflies
+  const fr = rng(5);
+  for (let k = 0; k < 5; k++) {
+    const bx = (40 + fr() * 220) * u, by = (350 + fr() * 110) * u;
+    const x = bx + (noise(t * 0.25 + k * 9) - 0.5) * 50 * u, y = by + (noise(t * 0.21 + k * 5 + 40) - 0.5) * 36 * u;
+    const bl = 0.15 + 0.85 * Math.pow(Math.max(0, Math.sin(t * 0.9 + k * 2.3)), 3);
+    g = ctx.createRadialGradient(x, y, 0, x, y, 7 * u); g.addColorStop(0, rgba(217, 245, 138, 0.8 * bl)); g.addColorStop(0.3, rgba(217, 245, 138, 0.2 * bl)); g.addColorStop(1, rgba(217, 245, 138, 0));
+    ctx.fillStyle = g; ctx.fillRect(x - 7 * u, y - 7 * u, 14 * u, 14 * u);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  words(ctx, S, cx, 500 * u, u, 220 * u, { promptFont: `300 ${17 * u}px Georgia, 'Noto Serif', serif`, promptColor: 'rgba(214,196,158,.6)', saidFont: `italic 300 ${19 * u}px Georgia, 'Noto Serif', serif`, saidColor: '#f3e6c8', gap: 30 * u, lh: 25 * u });
+  chrome(ctx, w, h, u, A);
+}
+
+// ------------------------------------------------------------------ 2 Facing the moon
+function treeSegs(u, h) {
+  const segs = [], r = rng(23);
+  function br(x, y, a, len, wd, d) {
+    if (d > 8 || len < 3 * u) return;
+    const bend = (r() - 0.5) * 0.5;
+    const x2 = x + Math.cos(a + bend) * len, y2 = y + Math.sin(a + bend) * len;
+    const mx = (x + x2) / 2 + (r() - 0.5) * len * 0.25, my = (y + y2) / 2 + (r() - 0.5) * len * 0.25;
+    segs.push({ x, y, mx, my, x2, y2, wd, d });
+    const n = d < 2 ? 2 : (r() < 0.3 ? 3 : 2);
+    for (let k = 0; k < n; k++) {
+      const spread = (k - (n - 1) / 2) * (0.5 + r() * 0.35) - 0.12;
+      br(x2, y2, a + bend + spread, len * (0.66 + r() * 0.16), wd * 0.64, d + 1);
+    }
+  }
+  br(64 * u, h * 0.645, -1.18, 62 * u, 9 * u, 0);
+  return segs;
+}
+function groundY(x, w, h, u) {
+  const k = x / w;
+  return h * (0.655 + 0.07 * Math.min(1, Math.max(0, (k - 0.08) / 0.32)) - 0.012 * Math.max(0, k - 0.55) / 0.45) + (noise(x / u * 0.08) - 0.5) * 7 * u;
+}
+function friedrich(st, S, m) {
+  const { ctx, w, h, u, t, dt } = st;
+  const A = S.enter * (1 - S.exit);
+  m.lv = smooth(m.lv || 0, S.level, dt, 6); const lv = m.lv;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = A;
+  let g = ctx.createLinearGradient(0, 0, 0, h * 0.72);
+  g.addColorStop(0, '#000'); g.addColorStop(0.55, '#05060a'); g.addColorStop(1, '#14140c');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h * 0.75);
+  const mx = 206 * u, my = 188 * u, mr = 15 * u;
+  // wide glow + halo
+  ctx.globalCompositeOperation = 'lighter';
+  g = ctx.createRadialGradient(mx, my, 0, mx, my, 220 * u); g.addColorStop(0, rgba(220, 210, 170, 0.07)); g.addColorStop(1, rgba(220, 210, 170, 0));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  const hr = (56 + 74 * lv + 30 * S.done * (1 - S.done) * 4) * u;
+  g = ctx.createRadialGradient(mx, my, mr * 0.8, mx, my, hr); g.addColorStop(0, rgba(238, 230, 198, 0.18 + 0.16 * lv)); g.addColorStop(1, rgba(238, 230, 198, 0));
+  ctx.fillStyle = g; ctx.fillRect(mx - hr, my - hr, hr * 2, hr * 2);
+  ctx.globalCompositeOperation = 'source-over';
+  // stars
+  const r = rng(7);
+  for (let k = 0; k < 34; k++) {
+    const sx = r() * w, sy = r() * h * 0.5, d = Math.hypot(sx - mx, sy - my);
+    const tw = 0.15 + 0.45 * (0.5 + 0.5 * Math.sin(t * (0.5 + r()) + k));
+    if (d < 60 * u) continue;
+    ctx.fillStyle = rgba(225, 225, 215, tw); ctx.beginPath(); ctx.arc(sx, sy, (0.4 + r() * 0.6) * u, 0, TAU); ctx.fill();
+  }
+  // Venus
+  g = ctx.createRadialGradient(152 * u, 146 * u, 0, 152 * u, 146 * u, 6 * u); g.addColorStop(0, 'rgba(255,250,230,.9)'); g.addColorStop(0.25, 'rgba(255,250,230,.25)'); g.addColorStop(1, 'rgba(255,250,230,0)');
+  ctx.fillStyle = g; ctx.fillRect(140 * u, 134 * u, 24 * u, 24 * u);
+  // moon: earthshine + lit part
+  ctx.fillStyle = rgba(220, 215, 190, 0.10); ctx.beginPath(); ctx.arc(mx, my, mr, 0, TAU); ctx.fill();
+  const ph = Math.min(1, 0.16 + 0.5 * S.listen + 0.5 * S.done);
+  ctx.beginPath();
+  ctx.arc(mx, my, mr, -Math.PI / 2, Math.PI / 2, false);
+  ctx.ellipse(mx, my, Math.max(0.01, mr * Math.abs(1 - 2 * ph)), mr, 0, Math.PI / 2, ph < 0.5 ? -Math.PI / 2 : Math.PI * 1.5, ph < 0.5);
+  ctx.fillStyle = '#efe8cf'; ctx.fill();
+  // mist bands
+  for (let k = 0; k < 3; k++) {
+    const yy = (236 + k * 58) * u, span = w + 260 * u, x = ((t * (4 + k * 2) * u + k * 140 * u) % span) - 130 * u;
+    const near = 1 - clamp(Math.abs(yy - my) / (200 * u));
+    ctx.save(); ctx.translate(x, yy); ctx.scale(1, 0.16);
+    g = ctx.createRadialGradient(0, 0, 0, 0, 0, 130 * u); g.addColorStop(0, rgba(190, 185, 160, 0.04 + 0.05 * near + 0.03 * lv)); g.addColorStop(1, rgba(190, 185, 160, 0));
+    ctx.fillStyle = g; ctx.fillRect(-130 * u, -130 * u, 260 * u, 260 * u); ctx.restore();
+  }
+  // far ridge
+  ctx.fillStyle = '#07080a'; ctx.beginPath(); ctx.moveTo(0, h * 0.68);
+  for (let x = 0; x <= w; x += 4 * u) ctx.lineTo(x, h * 0.655 - (noise(x / u * 0.02 + 3) * 22 + noise(x / u * 0.07) * 6) * u);
+  ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.fill();
+  // tree (sways a little more while you speak)
+  if (!m.segs || m.w !== w) { m.segs = treeSegs(u, h); m.w = w; }
+  const sway = d => d * d * 0.07 * u * Math.sin(t * 0.8 + d * 0.35) * (0.5 + 1.6 * lv);
+  ctx.strokeStyle = '#000'; ctx.lineCap = 'round';
+  for (const s of m.segs) {
+    ctx.lineWidth = Math.max(0.6 * u, s.wd);
+    ctx.beginPath(); ctx.moveTo(s.x + sway(s.d), s.y); ctx.quadraticCurveTo(s.mx + sway(s.d + 0.5), s.my, s.x2 + sway(s.d + 1), s.y2); ctx.stroke();
+  }
+  // near rocks
+  ctx.beginPath(); ctx.moveTo(0, h);
+  for (let x = 0; x <= w + 2; x += 3 * u) ctx.lineTo(x, groundY(x, w, h, u));
+  ctx.lineTo(w, h); ctx.closePath(); ctx.fillStyle = '#000'; ctx.fill();
+  ctx.strokeStyle = rgba(230, 220, 190, 0.09 + 0.06 * lv); ctx.lineWidth = 0.9 * u;
+  ctx.beginPath(); for (let x = 0; x <= w + 2; x += 3 * u) { const y = groundY(x, w, h, u); x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
+  // the figure, from behind
+  const fx = 150 * u, fy = groundY(150 * u, w, h, u) + 1 * u;
+  const fig = new Path2D();
+  fig.moveTo(fx - 6 * u, fy); fig.lineTo(fx - 5 * u, fy - 16 * u); fig.quadraticCurveTo(fx - 5.5 * u, fy - 24 * u, fx - 1 * u, fy - 25 * u);
+  fig.lineTo(fx + 1 * u, fy - 25 * u); fig.quadraticCurveTo(fx + 5.5 * u, fy - 24 * u, fx + 5 * u, fy - 16 * u); fig.lineTo(fx + 6.5 * u, fy); fig.closePath();
+  ctx.fillStyle = '#000'; ctx.fill(fig);
+  ctx.beginPath(); ctx.arc(fx, fy - 28.5 * u, 3.6 * u, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(fx, fy - 31 * u, 4.4 * u, 1.4 * u, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = rgba(236, 228, 196, 0.28 * (0.6 + lv)); ctx.lineWidth = 0.8 * u;
+  ctx.beginPath(); ctx.moveTo(fx + 1 * u, fy - 25 * u); ctx.quadraticCurveTo(fx + 5.5 * u, fy - 24 * u, fx + 5 * u, fy - 16 * u); ctx.lineTo(fx + 6.5 * u, fy); ctx.stroke();
+  ctx.beginPath(); ctx.arc(fx, fy - 28.5 * u, 3.6 * u, -1.2, 0.6); ctx.stroke();
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 1 * u; ctx.beginPath(); ctx.moveTo(fx + 7 * u, fy - 14 * u); ctx.lineTo(fx + 10 * u, fy); ctx.stroke();
+  ctx.globalAlpha = 1;
+  words(ctx, S, w / 2, h * 0.835, u, 230 * u, { promptFont: `300 ${16 * u}px Georgia, 'Noto Serif', serif`, promptColor: 'rgba(200,198,184,.55)', saidFont: `italic 300 ${19 * u}px Georgia, 'Noto Serif', serif`, saidColor: '#ece6d2', gap: 28 * u, lh: 24 * u });
+  chrome(ctx, w, h, u, A);
+}
+
+// ------------------------------------------------------------------ 3 Ensō + moon pine
+function enso(st, S, m) {
+  const { ctx, w, h, u, t, dt } = st;
+  const A = S.enter * (1 - S.exit);
+  m.lv = smooth(m.lv || 0, S.level, dt, 10); const lv = m.lv;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = A;
+  const C = { x: 150 * u, y: 290 * u }, R = 98 * u;
+  // gold dust
+  const r = rng(3);
+  for (let k = 0; k < 70; k++) {
+    const x = r() * w, y = ((r() * h + t * (2 + r() * 3) * u) % h), s = 0.4 + 0.6 * Math.sin(t * (0.7 + r()) + k);
+    ctx.fillStyle = rgba(201, 163, 92, 0.05 + 0.13 * s * s); ctx.fillRect(x, y, 0.9 * u, 0.9 * u);
+  }
+  // moon
+  const mx = C.x + 32 * u, my = C.y - 40 * u, mr = 22 * u;
+  ctx.globalCompositeOperation = 'lighter';
+  let g = ctx.createRadialGradient(mx, my, mr, mx, my, (70 + 40 * lv) * u); g.addColorStop(0, rgba(236, 222, 186, 0.08 + 0.08 * lv)); g.addColorStop(1, rgba(236, 222, 186, 0));
+  ctx.fillStyle = g; ctx.fillRect(mx - 120 * u, my - 120 * u, 240 * u, 240 * u);
+  ctx.globalCompositeOperation = 'source-over';
+  g = ctx.createRadialGradient(mx - 6 * u, my - 6 * u, 0, mx, my, mr); g.addColorStop(0, 'rgba(240,229,198,.62)'); g.addColorStop(1, 'rgba(220,205,170,.42)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(mx, my, mr, 0, TAU); ctx.fill();
+  // pine branch: black underlay (silhouette on the moon), then dim ink
+  const bez = [[-12 * u, 150 * u], [70 * u, 128 * u], [150 * u, 196 * u], [228 * u, 206 * u]];
+  const at = s => { const [a, b, c, d] = bez, q = 1 - s; return [q * q * q * a[0] + 3 * q * q * s * b[0] + 3 * q * s * s * c[0] + s * s * s * d[0], q * q * q * a[1] + 3 * q * q * s * b[1] + 3 * q * s * s * c[1] + s * s * s * d[1]]; };
+  const sw = Math.sin(t * 0.6) * 1.5 * u;
+  const drawBranch = (col, extra) => {
+    ctx.strokeStyle = col; ctx.lineCap = 'round';
+    ctx.lineWidth = 3.4 * u + extra; ctx.beginPath(); ctx.moveTo(bez[0][0], bez[0][1]); ctx.bezierCurveTo(bez[1][0], bez[1][1], bez[2][0], bez[2][1] + sw, bez[3][0], bez[3][1] + sw); ctx.stroke();
+    ctx.lineWidth = 1.8 * u + extra; ctx.beginPath(); const p = at(0.55); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(p[0] + 30 * u, p[1] - 40 * u + sw, p[0] + 58 * u, p[1] - 66 * u + sw); ctx.stroke();
+    ctx.lineWidth = 0.9 * u + extra * 0.6;
+    for (const s of [0.28, 0.42, 0.62, 0.78, 0.95, 1.12]) {
+      const p = s <= 1 ? at(s) : [at(0.55)[0] + 52 * u, at(0.55)[1] - 60 * u + sw];
+      for (let k = 0; k < 15; k++) {
+        const a = -Math.PI * (0.05 + 0.9 * k / 14) + Math.sin(t * 0.8 + s * 5) * 0.03, len = (9 + 4 * Math.sin(k * 1.7)) * u;
+        ctx.beginPath(); ctx.moveTo(p[0], p[1] + sw * s); ctx.lineTo(p[0] + Math.cos(a) * len, p[1] + sw * s + Math.sin(a) * len * 0.8); ctx.stroke();
+      }
+    }
+  };
+  drawBranch('#000', 2.2 * u);
+  drawBranch('rgba(120,140,122,.34)', 0);
+
+  // the ensō: drawn as you speak, from the voice history
+  m.ink = m.ink || [];
+  const prog = Math.min(1, S.listen * 0.92 + S.done * 0.08);
+  if (prog < (m.last || 0) - 0.01) m.ink = [];
+  // Fill any gap (page scrolled away, slow frames) from the voice itself, so the circle never breaks.
+  const lastP = m.ink.length ? m.ink[m.ink.length - 1].p : 0;
+  for (let p = lastP + 0.0015; p < prog - 0.0015; p += 0.0015) m.ink.push({ p, lv: smooth(0, V.level(Math.min(1, p / 0.92) * V.LEN), 1, 3) });
+  if (!m.ink.length || prog - m.ink[m.ink.length - 1].p > 0.0015) m.ink.push({ p: prog, lv: S.done > 0 ? 0.25 : lv });
+  m.last = prog;
+  const PHI = TAU * 0.915, th0 = Math.PI * 0.66;
+  const ink = m.ink;
+  if (ink.length > 1) {
+    const geo = s => {
+      const press = s.p < 0.04 ? 1.5 - s.p / 0.04 * 0.5 : 1, taper = s.p > 0.9 ? Math.max(0.25, 1 - (s.p - 0.9) / 0.1 * 0.75) : 1;
+      const wv = (3.5 + 11 * s.lv) * u * press * taper;
+      const rr = R + (noise(s.p * 4 + 2) - 0.5) * 4 * u, a = th0 + s.p * PHI;
+      return { wv, rr, a, dry: clamp(s.p * 0.75 - s.lv * 0.7 + 0.12) };
+    };
+    const G = ink.map(geo);
+    // soft wet core
+    ctx.beginPath();
+    G.forEach((q, i) => { const x = C.x + Math.cos(q.a) * (q.rr + q.wv / 2), y = C.y + Math.sin(q.a) * (q.rr + q.wv / 2); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    for (let i = G.length - 1; i >= 0; i--) { const q = G[i]; ctx.lineTo(C.x + Math.cos(q.a) * (q.rr - q.wv / 2), C.y + Math.sin(q.a) * (q.rr - q.wv / 2)); }
+    ctx.closePath(); ctx.fillStyle = 'rgba(236,232,220,.26)'; ctx.fill();
+    // bristles with dry gaps
+    const N = 16;
+    ctx.lineCap = 'round';
+    for (let k = 0; k < N; k++) {
+      const o = k / (N - 1) - 0.5, edge = Math.abs(o) * 2;
+      ctx.strokeStyle = rgba(238, 234, 222, 0.5 + 0.35 * (1 - edge)); ctx.lineWidth = 1.15 * u;
+      ctx.beginPath(); let pen = false;
+      G.forEach((q, i) => {
+        const show = noise2(k * 3.7, ink[i].p * 46) > q.dry * 0.95 + edge * 0.25;
+        const rr = q.rr + o * q.wv, x = C.x + Math.cos(q.a) * rr, y = C.y + Math.sin(q.a) * rr;
+        if (show) { pen ? ctx.lineTo(x, y) : ctx.moveTo(x, y); pen = true; } else pen = false;
+      });
+      ctx.stroke();
+    }
+  }
+  // brush tip glow while listening
+  if (S.done < 0.05 && S.listen > 0) {
+    const a = th0 + prog * PHI, x = C.x + Math.cos(a) * R, y = C.y + Math.sin(a) * R;
+    g = ctx.createRadialGradient(x, y, 0, x, y, 14 * u); g.addColorStop(0, rgba(255, 250, 235, 0.18 + 0.3 * lv)); g.addColorStop(1, 'rgba(255,250,235,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - 14 * u, y - 14 * u, 28 * u, 28 * u);
+  }
+  // red seal
+  if (S.done > 0.35) {
+    const k = clamp((S.done - 0.35) / 0.4), sc = 1 + 0.35 * (1 - easeOut(k)), sx = C.x + R * 0.78, sy = C.y + R * 0.86, s = 17 * u * sc;
+    ctx.save(); ctx.globalAlpha = A * k; ctx.translate(sx, sy); ctx.rotate(-0.06);
+    ctx.fillStyle = '#b8342a'; ctx.beginPath();
+    ctx.moveTo(-s / 2, -s / 2 + 1 * u); ctx.lineTo(s / 2 - 1 * u, -s / 2); ctx.lineTo(s / 2, s / 2 - 1.2 * u); ctx.lineTo(-s / 2 + 0.8 * u, s / 2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#000'; ctx.font = `700 ${11 * u * sc}px Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(TAG[0].toUpperCase(), 0, 0.5 * u);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  words(ctx, S, C.x, C.y + 14 * u, u, 150 * u, { promptFont: `300 ${14 * u}px system-ui, sans-serif`, promptColor: 'rgba(200,206,200,.5)', saidFont: `300 ${17 * u}px Georgia, serif`, saidColor: '#efece2', gap: 25 * u, lh: 21 * u });
+  chrome(ctx, w, h, u, A);
+}
+
+// ------------------------------------------------------------------ 4 Splashed ink
+function paper(m, w, h, u) {
+  if (m.paper && m.pw === w) return m.paper;
+  const c = document.createElement('canvas'), d = Math.min(window.devicePixelRatio || 1, 2);
+  c.width = w * d; c.height = h * d; const x = c.getContext('2d'); x.scale(d, d);
+  const r = rng(99);
+  x.strokeStyle = 'rgba(255,255,255,.022)'; x.lineWidth = 0.6;
+  for (let k = 0; k < 520; k++) {
+    const sx = r() * w, sy = r() * h, a = r() * TAU, l = (6 + r() * 22) * u;
+    x.beginPath(); x.moveTo(sx, sy); x.quadraticCurveTo(sx + Math.cos(a + 0.6) * l * 0.5, sy + Math.sin(a + 0.6) * l * 0.5, sx + Math.cos(a) * l, sy + Math.sin(a) * l); x.stroke();
+  }
+  // mountains in pale wash
+  [[0.80, 0.045, 0.6], [0.85, 0.06, 1.3], [0.9, 0.08, 2.1]].forEach(([base, al, seed]) => {
+    x.beginPath(); x.moveTo(0, h);
+    for (let px = 0; px <= w; px += 3) x.lineTo(px, h * base - (noise(px / u * 0.012 + seed * 7) * 70 + noise(px / u * 0.05 + seed) * 16) * u);
+    x.lineTo(w, h); x.closePath();
+    const g = x.createLinearGradient(0, h * base - 90 * u, 0, h);
+    g.addColorStop(0, `rgba(190,200,195,${al})`); g.addColorStop(0.45, `rgba(190,200,195,${al * 0.35})`); g.addColorStop(1, 'rgba(190,200,195,0)');
+    x.fillStyle = g; x.fill();
+  });
+  m.paper = c; m.pw = w; return c;
+}
+function ink(st, S, m) {
+  const { ctx, w, h, u, t, dt } = st;
+  const A = S.enter * (1 - S.exit);
+  m.lv = smooth(m.lv || 0, S.level, dt, 12); const lv = m.lv;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = A;
+  ctx.drawImage(paper(m, w, h, u), 0, 0, w, h);
+  const cy = h * 0.47;
+  // the broad stroke your voice lays down
+  m.tr = m.tr || [];
+  const x = (34 + 232 * S.listen) * u;
+  if (S.listen < (m.lastL || 0)) { m.tr = []; m.drops = []; m.wt = []; }
+  m.lastL = S.listen;
+  if (S.listen > 0) {
+    const lastX = m.tr.length ? m.tr[m.tr.length - 1].x : 34 * u;
+    for (let px = lastX + 1.2 * u; px < x - 1.2 * u; px += 1.2 * u) m.tr.push({ x: px, lv: smooth(0, V.level((px / u - 34) / 232 * V.LEN), 1, 4) });
+    if (!m.tr.length || x - m.tr[m.tr.length - 1].x > 1.2 * u) m.tr.push({ x, lv });
+  }
+  const T = m.tr;
+  if (T.length > 1) {
+    const yAt = px => cy + 6 * u + Math.sin(px / u * 0.021) * 7 * u;
+    const wAt = q => (5 + 40 * q.lv) * u;
+    ctx.beginPath();
+    T.forEach((q, i) => { const y = yAt(q.x) - wAt(q) / 2; i ? ctx.lineTo(q.x, y) : ctx.moveTo(q.x, y); });
+    for (let i = T.length - 1; i >= 0; i--) ctx.lineTo(T[i].x, yAt(T[i].x) + wAt(T[i]) / 2);
+    ctx.closePath(); ctx.fillStyle = rgba(205, 212, 208, 0.12 * (1 - 0.3 * S.done)); ctx.fill();
+    ctx.lineWidth = 0.9 * u;
+    for (let k = 0; k < 22; k++) {
+      const o = k / 21 - 0.5, edge = Math.abs(o) * 2;
+      ctx.strokeStyle = rgba(215, 220, 215, (0.10 + 0.2 * (1 - edge)) * (1 - 0.4 * S.done)); ctx.beginPath(); let pen = false;
+      T.forEach(q => { const show = noise2(k * 5.1, q.x / u * 0.09) > 0.35 + edge * 0.35 - q.lv * 0.3; const y = yAt(q.x) + o * wAt(q); if (show) { pen ? ctx.lineTo(q.x, y) : ctx.moveTo(q.x, y); pen = true; } else pen = false; });
+      ctx.stroke();
+    }
+  }
+  // drops on loud moments
+  m.drops = m.drops || [];
+  if (lv > 0.72 && Math.random() < dt * 9 && S.done < 0.02) for (let k = 0; k < 1 + Math.floor(Math.random() * 3); k++) m.drops.push({ x: x + (Math.random() - 0.4) * 40 * u, y: cy + (Math.random() - 0.5) * 70 * u, r: (0.8 + Math.random() * 3) * u, b: t });
+  for (const d of m.drops) {
+    const age = t - d.b, a = clamp(1 - (age - 3) / 3) * (1 - 0.8 * S.done);
+    ctx.fillStyle = rgba(220, 224, 220, 0.22 * a); ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, TAU); ctx.fill();
+  }
+  // prompt, then words that bloom like ink
+  const ta = clamp((S.enter - 0.35) / 0.65) * (1 - S.exit);
+  ctx.globalAlpha = ta; ctx.textAlign = 'center';
+  ctx.font = `400 ${12 * u}px system-ui, sans-serif`; ctx.fillStyle = 'rgba(170,180,175,.55)';
+  ctx.fillText(S.prompt.toUpperCase().split('').join(String.fromCharCode(8202)), w / 2, cy - 50 * u);
+  ctx.font = `italic 300 ${23 * u}px Georgia, 'Noto Serif', serif`;
+  m.wt = m.wt || [];
+  const list = S.said ? S.said.split(' ') : [];
+  for (let k = 0; k < list.length; k++) if (m.wt[k] === undefined) m.wt[k] = t;
+  if (!list.length) {
+    ctx.fillStyle = 'rgba(200,205,200,.35)'; ctx.fillText('…', w / 2, cy);
+  } else {
+    const lines = Kit.wrap(ctx, S.said, 230 * u); let idx = 0;
+    lines.forEach((ln, li) => {
+      const y = cy + li * 30 * u, lw = ctx.measureText(ln).width; let px = w / 2 - lw / 2;
+      ctx.textAlign = 'left';
+      for (const wd of ln.split(' ')) {
+        const k = clamp((t - m.wt[idx]) / 0.9), ww = ctx.measureText(wd).width;
+        ctx.save();
+        ctx.globalAlpha = ta * 0.28 * k * (1 - 0.85 * S.done); ctx.filter = 'blur(2.5px)'; ctx.fillStyle = '#dfe6f0'; ctx.fillText(wd, px, y);
+        ctx.filter = `blur(${((1 - k) * 5).toFixed(1)}px)`; ctx.globalAlpha = ta * k;
+        const c = Math.round(lerp(150, 242, k)); ctx.fillStyle = `rgb(${c},${c - 2},${c - 8})`;
+        ctx.fillText(wd, px, y + (1 - k) * 2 * u);
+        ctx.restore();
+        px += ww + ctx.measureText(' ').width; idx++;
+      }
+    });
+    ctx.textAlign = 'center';
+  }
+  ctx.globalAlpha = 1;
+  chrome(ctx, w, h, u, A);
+}
+
+// ------------------------------------------------------------------ 5 Starry swirl, dark
+function swirl(st, S, m) {
+  const { ctx, w, h, u, t, dt } = st;
+  const A = S.enter * (1 - S.exit);
+  m.lv = smooth(m.lv || 0, S.level, dt, 5); const lv = m.lv;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = A;
+  let g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#02040c'); g.addColorStop(0.7, '#01020a'); g.addColorStop(1, '#000');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  const V0 = [{ x: 150 * u, y: 250 * u, s: 1, r: 105 * u }, { x: 58 * u, y: 118 * u, s: -0.7, r: 70 * u }, { x: 246 * u, y: 150 * u, s: 0.65, r: 64 * u }];
+  const field = (x, y) => {
+    let vx = 0.45, vy = 0.04 * Math.sin(x / u * 0.02);
+    for (const v of V0) { const dx = x - v.x, dy = y - v.y, d = Math.hypot(dx, dy) / v.r + 0.25; vx += -dy / (v.r * d * d) * v.s * 1.4; vy += dx / (v.r * d * d) * v.s * 1.4; }
+    const l = Math.hypot(vx, vy) || 1; return [vx / l, vy / l];
+  };
+  const speed = (0.22 + 1.2 * lv) * (1 - 0.75 * S.done);
+  const pal = [[29, 58, 120], [42, 86, 168], [59, 111, 194], [27, 79, 107], [90, 130, 210]];
+  if (!m.p || m.w !== w) {
+    m.w = w; m.p = [];
+    for (let k = 0; k < 420; k++) m.p.push({ x: Math.random() * w, y: Math.random() * h * 0.78, c: pal[k % pal.length], a: 0.14 + Math.random() * 0.24, l: (4 + Math.random() * 5) * u, age: Math.random() * 6, life: 4 + Math.random() * 5 });
+  }
+  const textTop = h * 0.66, textBot = h * 0.79;
+  ctx.lineCap = 'round'; ctx.lineWidth = 1.7 * u;
+  for (const p of m.p) {
+    const [fx, fy] = field(p.x, p.y);
+    p.x += fx * speed * 22 * u * dt; p.y += fy * speed * 22 * u * dt; p.age += dt;
+    if (p.x < -10 || p.x > w + 10 || p.y < -10 || p.y > h * 0.8 || p.age > p.life) { p.x = Math.random() * w; p.y = Math.random() * h * 0.78; p.age = 0; }
+    const fade = Math.sin(Math.PI * clamp(p.age / p.life)), calm = (p.y > textTop && p.y < textBot) ? 0.25 : 1;
+    ctx.strokeStyle = rgba(p.c[0], p.c[1], p.c[2], p.a * fade * calm * (0.8 + 0.5 * lv));
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - fx * p.l, p.y - fy * p.l); ctx.stroke();
+  }
+  // rings round the moon and stars
+  const rings = (x, y, n, base, gap, col, rot, k) => {
+    for (let i = 0; i < n; i++) {
+      const rr = (base + i * gap) * u * (1 + 0.22 * lv * k), cnt = 16 + i * 7, dir = i % 2 ? 1 : -1;
+      ctx.strokeStyle = rgba(col[0], col[1], col[2], (0.5 - i * 0.1) * (0.7 + 0.5 * lv));
+      for (let j = 0; j < cnt; j++) {
+        const a = j / cnt * TAU + rot * dir * (1 + i * 0.3), a2 = a + 0.13;
+        ctx.beginPath(); ctx.arc(x, y, rr, a, a2); ctx.stroke();
+      }
+    }
+  };
+  m.rot = (m.rot || 0) + dt * (0.08 + 0.5 * lv) * (1 - 0.7 * S.done);
+  ctx.globalCompositeOperation = 'lighter';
+  const mx = 150 * u, my = 250 * u;
+  g = ctx.createRadialGradient(mx, my, 0, mx, my, (40 + 30 * lv) * u); g.addColorStop(0, 'rgba(243,227,160,.35)'); g.addColorStop(1, 'rgba(243,227,160,0)');
+  ctx.fillStyle = g; ctx.fillRect(mx - 80 * u, my - 80 * u, 160 * u, 160 * u);
+  ctx.lineWidth = 1.8 * u;
+  rings(mx, my, 4, 15, 9, [243, 227, 160], m.rot, 1);
+  ctx.fillStyle = 'rgba(245,232,170,.85)'; ctx.beginPath(); ctx.arc(mx, my, 7 * u, 0, TAU); ctx.fill();
+  const sr = rng(41); ctx.lineWidth = 1.2 * u;
+  for (let k = 0; k < 7; k++) {
+    const sx = (20 + sr() * 260) * u, sy = (40 + sr() * 260) * u; if (Math.hypot(sx - mx, sy - my) < 60 * u) continue;
+    ctx.fillStyle = 'rgba(240,228,170,.7)'; ctx.beginPath(); ctx.arc(sx, sy, 1.6 * u, 0, TAU); ctx.fill();
+    rings(sx, sy, 2, 4, 4, [220, 210, 150], m.rot * 1.4 + k, 0.4);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  // hills, village, windows
+  ctx.fillStyle = '#030714'; ctx.beginPath(); ctx.moveTo(0, h);
+  for (let x = 0; x <= w; x += 4 * u) ctx.lineTo(x, h * 0.8 - (noise(x / u * 0.015 + 8) * 30) * u);
+  ctx.lineTo(w, h); ctx.fill();
+  ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(0, h);
+  const roofs = [[70, 0.86], [92, 0.85], [112, 0.855], [134, 0.845], [160, 0.86], [184, 0.85], [206, 0.855], [232, 0.86], [258, 0.85]];
+  ctx.lineTo(60 * u, h * 0.87);
+  roofs.forEach(([x, y]) => { ctx.lineTo((x - 8) * u, h * y + 4 * u); ctx.lineTo(x * u, h * y - 4 * u); ctx.lineTo((x + 8) * u, h * y + 4 * u); });
+  ctx.lineTo(w, h * 0.87); ctx.lineTo(w, h); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(176 * u, h * 0.86); ctx.lineTo(180 * u, h * 0.79); ctx.lineTo(184 * u, h * 0.86); ctx.fill();
+  const wr = rng(13);
+  for (let k = 0; k < 6; k++) { const wx = (76 + wr() * 180) * u, wy = h * (0.865 + wr() * 0.012); ctx.fillStyle = rgba(242, 196, 107, 0.45 + 0.25 * Math.sin(t * 0.5 + k * 3) ** 2); ctx.fillRect(wx, wy, 1.8 * u, 1.8 * u); }
+  // cypress
+  ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(26 * u, h);
+  for (let k = 0; k <= 40; k++) { const s = k / 40, y = h - s * h * 0.66, wv = Math.sin(s * Math.PI) ** 0.7 * (1 - s * 0.6) * 22 * u; ctx.lineTo(48 * u - wv + Math.sin(s * 14 + t * 0.6) * 1.5 * u, y); }
+  for (let k = 40; k >= 0; k--) { const s = k / 40, y = h - s * h * 0.66, wv = Math.sin(s * Math.PI) ** 0.7 * (1 - s * 0.6) * 22 * u; ctx.lineTo(48 * u + wv + Math.sin(s * 11 + t * 0.6) * 1.5 * u, y); }
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(40,74,52,.38)'; ctx.lineWidth = 1 * u;
+  for (let k = 0; k < 9; k++) { const y = h * (0.45 + k * 0.05); ctx.beginPath(); ctx.moveTo(42 * u, y); ctx.quadraticCurveTo(52 * u, y - 10 * u, 46 * u, y - 22 * u); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+  words(ctx, S, w / 2 + 14 * u, h * 0.70, u, 200 * u, { promptFont: `300 ${16 * u}px system-ui, sans-serif`, promptColor: 'rgba(170,186,214,.6)', saidFont: `300 ${19 * u}px system-ui, sans-serif`, saidColor: '#eef0f6', gap: 27 * u, lh: 23 * u });
+  chrome(ctx, w, h, u, A);
+}
+
+// ------------------------------------------------------------------ run
+const SCENES = { pahari, friedrich, enso, ink, swirl };
+const loops = [];
+document.querySelectorAll('canvas[data-scene]').forEach(c => {
+  const draw = SCENES[c.dataset.scene], mem = {};
+  const L = Kit.loop(c, st => { const S = Kit.cycle(st.t, V, TAG); draw(st, S, mem); });
+  L.mem = mem; loops.push(L);
+});
+function replay() { loops.forEach(L => { L.restart(); for (const k in L.mem) delete L.mem[k]; }); }
+document.getElementById('replay').onclick = replay;
+document.querySelectorAll('[data-ctl]').forEach(gr => gr.querySelectorAll('button').forEach(b => b.onclick = async () => {
+  gr.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on');
+  if (gr.dataset.ctl === 'tag') { TAG = b.dataset.v; replay(); }
+  else {
+    const ok = await V.setMode(b.dataset.v);
+    if (!ok) { Kit.toast('The mic needs https or localhost. Using the pretend voice.'); gr.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.v === 'sim')); }
+    replay();
+  }
+}));
+Kit.bindPicks('Check-in art');
+</script>
+</body>
+</html>

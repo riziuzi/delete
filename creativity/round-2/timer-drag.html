@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · timer drag</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← all test pages</a>
+  <h1>Set the timer by dragging</h1>
+  <p class="lead">Drag sideways on the time in both phones. On the right, the needle stays still and the ruler slides under it, as in Forest.</p>
+
+  <div class="vs" style="margin-top:18px">
+    <div><div class="phone"><canvas id="old"></canvas></div><div class="label"><span class="x">✕</span> now · the needle moves, drag right = longer, jumps step by step</div></div>
+    <div><div class="phone"><canvas id="new"></canvas></div><div class="label"><span class="ok">✓</span> new · needle fixed, ruler glides, drag left = longer</div></div>
+  </div>
+
+  <div class="card">
+    <h3>What the new one does (copied from your Forest recording)</h3>
+    <ul class="details">
+      <li>The needle is fixed at the centre, taller and brighter than the ticks</li>
+      <li>The ruler follows your finger smoothly, pixel by pixel, with no jumps</li>
+      <li>Drag left for longer, as if pulling the ruler</li>
+      <li>One tick = 5 min, a tall tick every 30 min, and a stopwatch at the left end</li>
+      <li>The ruler shows only while you touch it: it fades in over 0.12 s and out 0.9 s after you let go</li>
+      <li>Its edges fade out, so it never ends in a hard line</li>
+      <li>Ticks near the needle are brighter</li>
+      <li>On release it eases onto the nearest tick (0.22 s, no bounce)</li>
+      <li>A light flick carries it on a little, at most 3 ticks</li>
+      <li>Each tick passing the needle gives a tiny buzz (on phones)</li>
+      <li>The digits roll: the old value slides up and out as the new one comes in</li>
+      <li>Start fades to half while you drag, so it can't be hit by mistake</li>
+      <li>Past either end, the ruler stretches and springs back</li>
+    </ul>
+  </div>
+
+  <div class="decide">
+    <h3>Decide</h3>
+    <div class="q">The feel</div>
+    <div class="picks" data-q="feel"><button>Good, build it</button><button>Slower ruler (more finger per tick)</button><button>Faster ruler</button></div>
+    <div class="q">A flick carries it on a little</div>
+    <div class="picks" data-q="flick"><button>Keep</button><button>No flick, exact only</button></div>
+    <div class="q">A soft tick sound as it passes ticks</div>
+    <div class="picks" data-q="tick sound"><button>Buzz only</button><button>Buzz and a very soft click</button></div>
+    <p style="margin-top:12px"><button class="copy" onclick="Kit.copyPicks()">Copy my picks</button></p>
+  </div>
+</main>
+<script src="kit.js"></script>
+<script>
+const { clamp, lerp } = Kit;
+const STEPS = [0]; for (let m = 10; m <= 240; m += 5) STEPS.push(m);
+const fmt = m => m <= 0 ? '00:00' : String(m).padStart(2, '0') + ':00';
+
+function scene(ctx, w, h, u) {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#7fb894'); g.addColorStop(0.55, '#5c9c7a'); g.addColorStop(1, '#3f7f62');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  // the bubble with a simple bamboo, only for context
+  ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.6 * u;
+  ctx.beginPath(); ctx.arc(w / 2, 230 * u, 112 * u, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fill();
+  ctx.fillStyle = '#6a4a35'; ctx.beginPath(); ctx.moveTo(w / 2 - 44 * u, 268 * u); ctx.quadraticCurveTo(w / 2, 330 * u, w / 2 + 44 * u, 268 * u); ctx.fill();
+  ctx.fillStyle = '#6fbf63'; ctx.beginPath(); ctx.ellipse(w / 2, 268 * u, 44 * u, 7 * u, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#3e9a52'; ctx.lineWidth = 2.2 * u;
+  for (const [x, top] of [[-8, 170], [0, 150], [9, 180]]) { ctx.beginPath(); ctx.moveTo(w / 2 + x * u, 266 * u); ctx.lineTo(w / 2 + x * u * 1.3, top * u); ctx.stroke(); }
+}
+function pill(ctx, w, u, y, a) {
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = '#fff'; const pw = 160 * u, ph = 40 * u;
+  ctx.beginPath(); ctx.roundRect(w / 2 - pw / 2, y, pw, ph, ph / 2); ctx.fill();
+  ctx.fillStyle = '#2f8a63'; ctx.font = `600 ${14 * u}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('Start focus', w / 2, y + ph / 2 + 0.5 * u); ctx.restore();
+}
+function stopwatch(ctx, x, y, u, a) {
+  ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 1.2 * u;
+  ctx.beginPath(); ctx.arc(x, y, 4.5 * u, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x, y - 6.5 * u); ctx.lineTo(x, y - 4.5 * u); ctx.moveTo(x, y); ctx.lineTo(x + 2.3 * u, y - 2.3 * u); ctx.stroke();
+}
+
+// ------------------------------------------------ now (as in the app today)
+(() => {
+  const c = document.getElementById('old'); let idx = 6, drag = null;
+  const L = Kit.loop(c, st => {
+    const { ctx, w, h, u } = st; scene(ctx, w, h, u);
+    ctx.fillStyle = '#fff'; ctx.font = `300 ${50 * u}px system-ui`; ctx.textAlign = 'center';
+    ctx.fillText(fmt(STEPS[idx]), w / 2, 450 * u);
+    const step = 5 * u, x0 = w / 2 - step * (STEPS.length - 1) / 2, y = 490 * u, a = drag ? 1 : 0.55;
+    for (let i = 1; i < STEPS.length; i++) { const tall = STEPS[i] % 60 === 0; ctx.strokeStyle = `rgba(255,255,255,${a * 0.6})`; ctx.lineWidth = 1 * u; ctx.beginPath(); ctx.moveTo(x0 + i * step, y - (tall ? 10 : 5) * u); ctx.lineTo(x0 + i * step, y); ctx.stroke(); }
+    stopwatch(ctx, x0, y - 5 * u, u, a);
+    if (idx > 0) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * u; ctx.beginPath(); ctx.moveTo(x0 + idx * step, y - 16 * u); ctx.lineTo(x0 + idx * step, y + 3 * u); ctx.stroke(); }
+    pill(ctx, w, u, 530 * u, 1);
+  });
+  c.addEventListener('pointerdown', e => { drag = { x: e.clientX, i: idx }; c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', e => { if (!drag) return; const r = c.getBoundingClientRect(), step = 5 * r.width / 300; idx = clamp(drag.i + Math.round((e.clientX - drag.x) / step), 0, STEPS.length - 1); });
+  const up = () => drag = null; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+})();
+
+// ------------------------------------------------ new (fixed needle)
+(() => {
+  const c = document.getElementById('new');
+  const TICK = 17;               // css px between ticks at 300 px width (~ Forest)
+  let off = 6 * TICK, vel = 0, drag = null, target = null, show = 0, hideAt = 0, value = 6;
+  let roll = { from: 6, to: 6, k: 1 };
+  const maxOff = (STEPS.length - 1) * TICK;
+  function setValue(v) { if (v !== value) { roll = { from: value, to: v, k: 0 }; value = v; if (navigator.vibrate) navigator.vibrate(4); } }
+  Kit.loop(c, st => {
+    const { ctx, w, h, u, dt, t } = st; scene(ctx, w, h, u);
+    // physics: momentum, then settle on a tick
+    if (!drag) {
+      if (Math.abs(vel) > 20) { off += vel * dt; vel *= Math.pow(0.004, dt); }
+      else if (target === null) { target = Math.round(clamp(off, 0, maxOff) / TICK) * TICK; vel = 0; }
+      if (target !== null) off += (target - off) * (1 - Math.exp(-dt * 16));
+      if (off < 0 || off > maxOff) { off += ((off < 0 ? 0 : maxOff) - off) * (1 - Math.exp(-dt * 14)); }
+    }
+    setValue(Math.round(clamp(off, 0, maxOff) / TICK));
+    const want = drag || performance.now() / 1000 < hideAt ? 1 : 0;
+    show += (want - show) * (1 - Math.exp(-dt * (want ? 28 : 6)));
+    roll.k = Math.min(1, roll.k + dt / 0.14);
+    // digits (rolling)
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 400 * u, w, 64 * u); ctx.clip();
+    ctx.fillStyle = '#fff'; ctx.font = `300 ${50 * u}px system-ui`; ctx.textAlign = 'center';
+    const dir = roll.to > roll.from ? 1 : -1, e = Kit.easeOut(roll.k);
+    if (roll.k < 1) { ctx.globalAlpha = 1 - e; ctx.fillText(fmt(STEPS[roll.from]), w / 2, 450 * u - dir * 22 * u * e); }
+    ctx.globalAlpha = roll.k < 1 ? e : 1; ctx.fillText(fmt(STEPS[roll.to]), w / 2, 450 * u + dir * 22 * u * (1 - e));
+    ctx.restore();
+    // ruler
+    const y = 492 * u, cx = w / 2;
+    ctx.save(); ctx.globalAlpha = show;
+    for (let i = 0; i < STEPS.length; i++) {
+      const x = cx + (i * TICK - off) * u; if (x < -10 || x > w + 10) continue;
+      const edge = clamp(Math.min(x, w - x) / (70 * u)), near = 1 - clamp(Math.abs(x - cx) / (90 * u));
+      const a = edge * (0.32 + 0.5 * near);
+      if (i === 0) { stopwatch(ctx, x, y - 5 * u, u, a); continue; }
+      const tall = STEPS[i] % 30 === 0;
+      ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = (tall ? 1.4 : 1) * u; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x, y - (tall ? 11 : 6) * u); ctx.lineTo(x, y); ctx.stroke();
+    }
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.2 * u; ctx.beginPath(); ctx.moveTo(cx, y - 17 * u); ctx.lineTo(cx, y + 3 * u); ctx.stroke();
+    ctx.restore();
+    pill(ctx, w, u, 530 * u, 1 - 0.5 * show * (drag ? 1 : 0.6));
+  });
+  let lastX = 0, lastT = 0;
+  c.addEventListener('pointerdown', e => {
+    const r = c.getBoundingClientRect(); if (e.clientY - r.top < 380 * r.width / 300) return;
+    drag = { x: e.clientX, off, k: 300 / r.width }; vel = 0; target = null; lastX = e.clientX; lastT = performance.now(); c.setPointerCapture(e.pointerId);
+  });
+  c.addEventListener('pointermove', e => {
+    if (!drag) return;
+    let o = drag.off - (e.clientX - drag.x) * drag.k;
+    if (o < 0) o *= 0.35; if (o > maxOff) o = maxOff + (o - maxOff) * 0.35;
+    const now = performance.now(), dtm = Math.max(1, now - lastT);
+    vel = -(e.clientX - lastX) * drag.k / dtm * 1000; lastX = e.clientX; lastT = now; off = o;
+  });
+  const up = () => {
+    if (!drag) return; drag = null; hideAt = performance.now() / 1000 + 0.9;
+    vel = clamp(vel * 0.15, -3 * TICK / 0.25, 3 * TICK / 0.25); target = null;
+  };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+})();
+Kit.bindPicks('Timer drag');
+</script>
+</body>
+</html>

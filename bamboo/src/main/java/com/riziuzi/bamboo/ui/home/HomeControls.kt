@@ -48,7 +48,10 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -196,104 +199,256 @@ internal fun TitleField(title: String, onTitle: (String) -> Unit, modifier: Modi
 
 // ---------------------------------------------------------------- the timer
 
-/** Space between two ticks of the ruler; the marker moves this far per step, so it stays under the finger. */
-internal val DialStepDp = 9.dp
+/** Space between two marks of the sliding ruler. */
+internal val DialStepDp = 22.dp
 
 /**
- * The big timer on the home (D5–D9). Under it, a still ruler (the stopwatch at its left end, 4 hours at its right)
- * with a marker at the chosen length. Press and slide: the marker follows the finger step by step with a haptic tick
- * (left = shorter, all the way left = the stopwatch). Tap: the timer sheet.
+ * The big timer on the home (D5–D9, round 3). Press and slide sideways: a ruler appears under the time and slides
+ * under a needle that stays still (finger left = longer, all the way right = the stopwatch). A flick glides on and
+ * settles on a mark; every mark gives a light buzz and a very soft click, and the digits roll. The ruler fades out a
+ * moment after the finger lifts. Tap the time: the timer sheet. [below] is drawn under the ruler and gets how much
+ * the ruler shows (0..1), so the Start pill can step back while it does.
  */
 @Composable
-internal fun TimerDial(minutes: Int, onChange: (Int) -> Unit, onTap: () -> Unit, modifier: Modifier = Modifier) {
+internal fun TimerDial(
+    minutes: Int,
+    onChange: (Int) -> Unit,
+    onTap: () -> Unit,
+    modifier: Modifier = Modifier,
+    below: @Composable (show: Float) -> Unit = {},
+) {
+    TapeDial(
+        count = DialSteps.size,
+        index = dialIndex(minutes),
+        onIndex = { onChange(DialSteps[it]) },
+        text = { timerText(DialSteps[it]) },
+        tall = { DialSteps[it] % 30 == 0 },
+        icon = { if (it == 0) DialIcon.STOPWATCH else null },
+        onTap = onTap,
+        modifier = modifier.testTag("timer-dial"),
+        digitsTag = "planned-length",
+        below = below,
+    )
+}
+
+/** A small symbol drawn on a mark of the ruler instead of a line. */
+internal enum class DialIcon { STOPWATCH }
+
+/**
+ * A fixed-needle dial: the big digits for step [index] of [count], and under them a ruler that slides under a still
+ * needle while dragged. [wrap] makes the ends meet (a clock). Drag left = the next steps come under the needle.
+ */
+@Composable
+internal fun TapeDial(
+    count: Int,
+    index: Int,
+    onIndex: (Int) -> Unit,
+    text: (Int) -> String,
+    tall: (Int) -> Boolean,
+    modifier: Modifier = Modifier,
+    icon: (Int) -> DialIcon? = { null },
+    wrap: Boolean = false,
+    onTap: (() -> Unit)? = null,
+    digitsTag: String = "dial-digits",
+    suffix: ((Int) -> String)? = null,
+    rest: @Composable () -> Unit = {},
+    ink: Color = Color.White,
+    marks: Color = Color.White,
+    needle: Color = Color.White,
+    alwaysRuler: Boolean = false,
+    digitSize: androidx.compose.ui.unit.TextUnit = 58.sp,
+    stepDp: Dp = DialStepDp,
+    below: @Composable (show: Float) -> Unit = {},
+) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val view = LocalView.current
-    val density = LocalDensity.current
-    val stepPx = with(density) { DialStepDp.toPx() }
-    val latest by rememberUpdatedState(minutes)
-    val change by rememberUpdatedState(onChange)
+    val stepPx = with(LocalDensity.current) { stepDp.toPx() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val latest by rememberUpdatedState(index)
+    val pick by rememberUpdatedState(onIndex)
+    // The ruler's offset in px: step i sits under the needle when off = i * stepPx.
+    val off = remember { androidx.compose.animation.core.Animatable(index * stepPx) }
     var dragging by remember { mutableStateOf(false) }
-    var startIdx by remember { mutableIntStateOf(0) }
-    var acc by remember { mutableFloatStateOf(0f) }
-    val ruler by animateFloatAsState(if (dragging) 1f else 0.55f, tween(if (dragging) 140 else 480), label = "ruler")
-    val lift by animateFloatAsState(if (dragging) 1.06f else 1f, tween(160), label = "lift")
+    var lingering by remember { mutableStateOf(false) }
+    var shown by remember { mutableIntStateOf(index) }
+    val maxOff = (count - 1) * stepPx
+    fun stepAt(o: Float): Int {
+        val i = (o / stepPx).roundToInt()
+        return if (wrap) Math.floorMod(i, count) else i.coerceIn(0, count - 1)
+    }
+
+    // Each mark that passes the needle (while dragged or gliding): a buzz, a soft click, and the new value.
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow { stepAt(off.value) }.collect { i ->
+            if (i != shown) {
+                shown = i
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                UiSoundsTick(ctx)
+                if (i != latest) pick(i)
+            }
+        }
+    }
+    // A change from elsewhere (the sheet, a planned block) moves the ruler without sound.
+    LaunchedEffect(index) {
+        if (dragging || off.isRunning || stepAt(off.value) == index) return@LaunchedEffect
+        val here = (off.value / stepPx).roundToInt()
+        val target = if (wrap) here + (Math.floorMod(index - Math.floorMod(here, count) + count / 2, count) - count / 2) else index
+        shown = index
+        off.snapTo(target * stepPx)
+    }
+    LaunchedEffect(dragging, off.isRunning) {
+        if (dragging || off.isRunning) lingering = true
+        else { kotlinx.coroutines.delay(900); lingering = false }
+    }
+    val show by animateFloatAsState(
+        if (dragging || lingering) 1f else 0f,
+        if (dragging || lingering) tween(90) else tween(520, easing = FastOutSlowInEasing), label = "ruler",
+    )
 
     Column(
-        modifier.pointerInput(stepPx) {
+        modifier.pointerInput(stepPx, count, wrap) {
+            val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+            var start = 0f
+            var x = 0f
             detectHorizontalDragGestures(
                 onDragStart = {
                     dragging = true
-                    startIdx = dialIndex(latest)
-                    acc = 0f
-                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    tracker.resetTracking()
+                    scope.launch { off.stop() }
+                    start = off.value
+                    x = 0f
                 },
-                onDragEnd = { dragging = false },
-                onDragCancel = { dragging = false },
+                onDragEnd = {
+                    dragging = false
+                    // A flick carries on a little (at most about two marks), then settles on the nearest mark.
+                    val v = -tracker.calculateVelocity().x
+                    val glide = (v * 0.03f).coerceIn(-2.5f * stepPx, 2.5f * stepPx)
+                    var target = ((off.value + glide) / stepPx).roundToInt() * stepPx
+                    if (!wrap) target = target.coerceIn(0f, maxOff)
+                    scope.launch {
+                        off.animateTo(
+                            target,
+                            androidx.compose.animation.core.spring(dampingRatio = 0.92f, stiffness = 260f),
+                            initialVelocity = if (target == off.value) 0f else v.coerceIn(-4000f, 4000f),
+                        )
+                    }
+                },
+                onDragCancel = {
+                    dragging = false
+                    val near = (off.value / stepPx).roundToInt() * stepPx
+                    scope.launch { off.animateTo(if (wrap) near else near.coerceIn(0f, maxOff)) }
+                },
             ) { c, dx ->
                 c.consume()
-                acc += dx
-                val i = dialStep(startIdx, acc, stepPx)
-                if (DialSteps[i] != latest) {
-                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    change(DialSteps[i])
-                }
+                tracker.addPosition(c.uptimeMillis, c.position)
+                x += dx
+                var o = start - x
+                // Past either end it gives like a rubber band.
+                if (!wrap) { if (o < 0f) o *= 0.35f; if (o > maxOff) o = maxOff + (o - maxOff) * 0.35f }
+                scope.launch { off.snapTo(o) }
             }
-        }.testTag("timer-dial"),
+        },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             Modifier.clip(RoundedCornerShape(20.dp))
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onTap)
+                .then(if (onTap != null) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onTap) else Modifier)
                 .padding(horizontal = 18.dp)
-                .testTag("length-pill"),
+                .testTag(if (onTap != null) "length-pill" else "dial-box"),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                timerText(minutes),
-                style = TabularDigits.copy(fontSize = (58 * lift).sp, fontWeight = FontWeight.Light, shadow = Shade),
-                color = Color.White,
-                modifier = Modifier.testTag("planned-length"),
-            )
+            // The digits roll: up to a larger value, down to a smaller one.
+            androidx.compose.animation.AnimatedContent(
+                targetState = shown,
+                transitionSpec = {
+                    val up = if (wrap) Math.floorMod(targetState - initialState, count) < count / 2 else targetState > initialState
+                    val d = if (up) 1 else -1
+                    (androidx.compose.animation.slideInVertically(tween(140)) { d * it * 2 / 5 } + fadeIn(tween(140))) togetherWith
+                        (androidx.compose.animation.slideOutVertically(tween(140)) { -d * it * 2 / 5 } + fadeOut(tween(140)))
+                },
+                contentAlignment = Alignment.Center,
+                label = "digits",
+            ) { i ->
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text(i),
+                        style = TabularDigits.copy(fontSize = digitSize, fontWeight = FontWeight.Light, shadow = if (ink == Color.White) Shade else null),
+                        color = ink,
+                        modifier = Modifier.testTag(digitsTag),
+                    )
+                    val s = suffix?.invoke(i)
+                    if (!s.isNullOrEmpty()) {
+                        Text(
+                            s, fontSize = 19.sp, color = ink.copy(alpha = 0.8f), style = TextStyle(shadow = if (ink == Color.White) Shade else null),
+                            modifier = Modifier.padding(start = 6.dp, bottom = 12.dp),
+                        )
+                    }
+                }
+            }
         }
         Box(Modifier.fillMaxWidth().height(30.dp), contentAlignment = Alignment.Center) {
-            // The marker sits on the step the finger has reached (it snaps, so it never sits between two ticks).
-            val pos = if (dragging) dialStep(startIdx, acc, stepPx).toFloat() else dialIndex(minutes).toFloat()
-            DialRuler(pos, Modifier.width(DialStepDp * DialSteps.lastIndex + 24.dp).height(26.dp).alpha(ruler))
+            // What sits here while still (the sleep's symbols) gives way to the ruler while it is dragged.
+            val vis = if (alwaysRuler) 1f else show
+            if (vis < 0.99f) Box(Modifier.alpha(1f - vis)) { rest() }
+            if (vis > 0.01f) SlidingRuler(off.value / stepPx, count, wrap, tall, icon, Modifier.fillMaxSize().alpha(vis), marks, needle, stepDp)
         }
+        below(show)
     }
 }
 
+/** Plays the dial's soft click (kept apart so previews and tests never reach the sound pool). */
+private fun UiSoundsTick(ctx: android.content.Context) {
+    if (com.riziuzi.bamboo.ui.Motion.calm) return
+    runCatching { com.riziuzi.bamboo.ui.UiSounds.tick(ctx) }
+}
+
 /**
- * The still ruler under the timer: the stopwatch at the left end, then a tick per step (tall every 30 minutes) up
- * to 4 hours at the right; the marker stands at [pos] (a step index). Like a slider: the marker moves, not the ticks.
+ * The ruler that slides under the still needle: a mark per step (taller every [tall] step), brightest by the needle
+ * and fading towards both edges. [pos] is the step under the needle (fractional while it moves).
  */
 @Composable
-internal fun DialRuler(pos: Float, modifier: Modifier = Modifier) {
+internal fun SlidingRuler(
+    pos: Float,
+    count: Int,
+    wrap: Boolean,
+    tall: (Int) -> Boolean,
+    icon: (Int) -> DialIcon?,
+    modifier: Modifier = Modifier,
+    marks: Color = Color.White,
+    needle: Color = Color.White,
+    stepDp: Dp = DialStepDp,
+) {
     val density = LocalDensity.current
-    val stepPx = with(density) { DialStepDp.toPx() }
+    val stepPx = with(density) { stepDp.toPx() }
     Canvas(modifier) {
-        val x0 = (size.width - stepPx * DialSteps.lastIndex) / 2f
-        val base = size.height * 0.8f
-        val markX = x0 + pos * stepPx
-        for (i in DialSteps.indices) {
-            val x = x0 + i * stepPx
-            val m = DialSteps[i]
-            // Ticks near the marker are a little brighter.
-            val a = 0.35f + 0.5f * (1f - (abs(x - markX) / (stepPx * 6f)).coerceIn(0f, 1f))
-            if (m == 0) {
-                // A small stopwatch.
-                val c = Offset(x, base - 7.dp.toPx())
-                val r = 4.5.dp.toPx()
-                drawCircle(Color.White.copy(alpha = a), r, c, style = Stroke(1.3.dp.toPx()))
-                drawLine(Color.White.copy(alpha = a), Offset(c.x, c.y - r - 2.dp.toPx()), Offset(c.x, c.y - r), 1.5.dp.toPx())
-                drawLine(Color.White.copy(alpha = a), c, Offset(c.x + r * 0.5f, c.y - r * 0.5f), 1.1.dp.toPx(), cap = StrokeCap.Round)
+        val cx = size.width / 2f
+        val base = size.height * 0.75f
+        val fadeW = 92.dp.toPx()
+        val nearW = 120.dp.toPx()
+        val reach = (size.width / 2f / stepPx).toInt() + 2
+        val p0 = kotlin.math.floor(pos).toInt()
+        for (k in (p0 - reach)..(p0 + reach)) {
+            if (!wrap && (k < 0 || k >= count)) continue
+            val i = Math.floorMod(k, count)
+            val x = cx + (k - pos) * stepPx
+            if (x < -8f || x > size.width + 8f) continue
+            val edge = (minOf(x, size.width - x) / fadeW).coerceIn(0f, 1f)
+            val near = 1f - (abs(x - cx) / nearW).coerceIn(0f, 1f)
+            val a = edge * (0.3f + 0.5f * near)
+            val col = marks.copy(alpha = a)
+            if (icon(i) == DialIcon.STOPWATCH) {
+                val c = Offset(x, base - 6.dp.toPx())
+                val r = 6.dp.toPx()
+                drawCircle(col, r, c, style = Stroke(1.6.dp.toPx()))
+                drawLine(col, Offset(c.x, c.y - r - 3.dp.toPx()), Offset(c.x, c.y - r), 1.6.dp.toPx())
+                drawLine(col, c, Offset(c.x + r * 0.5f, c.y - r * 0.5f), 1.6.dp.toPx(), cap = StrokeCap.Round)
                 continue
             }
-            val tall = m % 60 == 0
-            val len = (if (tall) 12 else 6).dp.toPx()
-            drawLine(Color.White.copy(alpha = a * (if (tall) 1f else 0.7f)), Offset(x, base - len), Offset(x, base), (if (tall) 1.5f else 1.1f).dp.toPx(), cap = StrokeCap.Round)
+            val t = tall(i)
+            val len = (if (t) 14.5f else 8f).dp.toPx()
+            drawLine(col, Offset(x, base - len), Offset(x, base), (if (t) 1.9f else 1.3f).dp.toPx(), cap = StrokeCap.Round)
         }
-        if (pos > 0.5f) drawLine(Color.White, Offset(markX, base - 18.dp.toPx()), Offset(markX, base + 3.dp.toPx()), 2.2.dp.toPx(), cap = StrokeCap.Round)
-        else drawCircle(Color.White.copy(alpha = 0.22f), 9.dp.toPx(), Offset(markX, base - 7.dp.toPx()))
+        drawLine(needle, Offset(cx, base - 22.dp.toPx()), Offset(cx, base + 4.dp.toPx()), 2.9.dp.toPx(), cap = StrokeCap.Round)
     }
 }
 
@@ -608,8 +763,10 @@ private fun TimerDialPreview() {
 
 @Preview(widthDp = 400, heightDp = 40)
 @Composable
-private fun DialRulerPreview() {
-    Box(Modifier.background(Bamboo.IdleBottom)) { DialRuler(3f, Modifier.fillMaxWidth().height(26.dp)) }
+private fun SlidingRulerPreview() {
+    Box(Modifier.background(Bamboo.IdleBottom)) {
+        SlidingRuler(4.4f, DialSteps.size, false, { DialSteps[it] % 30 == 0 }, { if (it == 0) DialIcon.STOPWATCH else null }, Modifier.fillMaxWidth().height(30.dp))
+    }
 }
 
 @Preview(widthDp = 300, heightDp = 80)

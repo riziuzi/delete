@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,12 +50,15 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -91,10 +95,18 @@ import kotlinx.coroutines.launch
 /** The side panel's destinations (handbook Ch 18.7, step 10), named as the handbook names them. */
 enum class Tab(val label: String, val icon: ImageVector) {
     GROVE("Focus Grove", Icons.Rounded.Spa),
+    /** The half hours whose check-in went unanswered, to answer ✓ or ✕ (round 3). */
+    NIGHT_CHECK("Night check", Icons.Rounded.Bedtime),
+    /** Every check-in today with the words it heard (round 3, from Utho). */
+    CHECK_TODAY("Check today", Icons.Rounded.Checklist),
+    /** The week of skies, one per day of check-ins (opened from Check today, not listed in the side panel). */
+    SKIES("Skies", Icons.Rounded.AutoAwesome),
     MOUNTAIN("Terraced Mountain", Icons.Rounded.Landscape),
     STATS("Habit Analytics", Icons.Rounded.BarChart),
     WORLD("World & coins", Icons.Rounded.Public),
     SCHEDULE("Schedule", Icons.Rounded.CalendarMonth),
+    /** Voice settings: language, packs, mic test, writing, commands, mic sound, timing (round 3). */
+    VOICE("Voice", Icons.Rounded.Mic),
     /** How the home draws the day (lantern arc or Saturn ring), and the focus sound. */
     SETTINGS("Settings", Icons.Rounded.Settings),
     /** The desk camera's photos of the last week, each with its time and whether a face was found. */
@@ -134,6 +146,18 @@ class MainActivity : ComponentActivity() {
         }
         setContent { BambooTheme { BambooRoot() } }
     }
+
+    /** Bamboo was already open: a notification asking for a screen (the night check) switches to it. */
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra("open")?.let { OpenRequest.tab.value = it }
+    }
+}
+
+/** A screen asked for while Bamboo is open (by name of its [Tab]). */
+object OpenRequest {
+    val tab = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 }
 
 /**
@@ -149,6 +173,12 @@ fun BambooRoot() {
         (ctx as? android.app.Activity)?.intent?.getStringExtra("open")?.let { n -> Tab.entries.firstOrNull { it.name == n } }
     }
     var tab by rememberSaveable { mutableStateOf(startTab ?: Tab.GROVE) }
+    val asked by OpenRequest.tab.collectAsState()
+    LaunchedEffect(asked) {
+        val n = asked ?: return@LaunchedEffect
+        Tab.entries.firstOrNull { it.name == n }?.let { tab = it }
+        OpenRequest.tab.value = null
+    }
     // Started from last time's look, so a reopened Bamboo shows the right screen and colours from the first frame.
     val lastLook = remember { savedLook(ctx) }
     var running by rememberSaveable { mutableStateOf(lastLook == Look.FOCUS || lastLook == Look.SLEEP) }
@@ -181,7 +211,7 @@ fun BambooRoot() {
 
     // Status bar icons: light over the green grove and the gate, dark over the light panel and pages (step 8).
     val view = LocalView.current
-    val darkIcons = !reviewGate && (panel.targetValue > 0.5f || (!running && tab != Tab.GROVE && tab != Tab.TREE_LAB && tab != Tab.TEST_HOME && tab != Tab.LANTERN_SKY && tab != Tab.DESK_PHOTOS))
+    val darkIcons = !reviewGate && (panel.targetValue > 0.5f || (!running && tab != Tab.GROVE && tab != Tab.TREE_LAB && tab != Tab.TEST_HOME && tab != Tab.LANTERN_SKY && tab != Tab.DESK_PHOTOS && tab != Tab.NIGHT_CHECK && tab != Tab.SKIES))
     LaunchedEffect(darkIcons) {
         val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
         WindowCompat.getInsetsController(window, view).apply {
@@ -207,6 +237,10 @@ fun BambooRoot() {
                     Tab.WORLD -> WorldScreen()
                     Tab.SCHEDULE -> ScheduleScreen()
                     Tab.SETTINGS -> com.riziuzi.bamboo.ui.home.SettingsScreen()
+                    Tab.NIGHT_CHECK -> NightCheckScreen(onClose = { tab = Tab.GROVE })
+                    Tab.CHECK_TODAY -> CheckTodayScreen()
+                    Tab.SKIES -> com.riziuzi.bamboo.ui.checkin.SkiesScreen()
+                    Tab.VOICE -> com.riziuzi.bamboo.ui.home.VoiceScreen()
                     Tab.DESK_PHOTOS -> DeskPhotosScreen(onClose = { tab = Tab.GROVE })
                     Tab.TEST -> TestScreen()
                     Tab.TREE_LAB -> TreeLabScreen()
@@ -277,11 +311,14 @@ fun BambooRoot() {
                 // Under Terraced Mountain: its tier and plots, read from the phone (Ch 18.7 step 42).
                 val world = rememberLocal("world") { com.riziuzi.bamboo.world.WorldEngine.flow(ctx) }?.value
                 val mountainSub = world?.let { "Tier ${it.islandTier} · ${it.planted} plot${if (it.planted == 1) "" else "s"}" }
-                Tab.entries.filter { it != Tab.TEST && it != Tab.TREE_LAB && it != Tab.TEST_HOME && it != Tab.LANTERN_SKY }.forEach { t ->
+                // The Night check's red count: the half hours still waiting for ✓ or ✕.
+                val nightCount = remember(panelShown, tab) { com.riziuzi.bamboo.focus.Attendance.open(ctx).size }
+                Tab.entries.filter { it != Tab.TEST && it != Tab.TREE_LAB && it != Tab.TEST_HOME && it != Tab.LANTERN_SKY && it != Tab.SKIES }.forEach { t ->
                     PanelRow(
                         t.label, t.icon, selected = t == tab, tag = "nav-${t.name.lowercase()}",
                         // The line's space is kept from the start, so the panel never shifts when it arrives (Ch 18.5 step 17).
                         sub = if (t == Tab.MOUNTAIN) mountainSub ?: " " else null,
+                        badge = if (t == Tab.NIGHT_CHECK) nightCount else 0,
                     ) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         tab = t
@@ -348,7 +385,7 @@ private fun ReviewGateOverlay(visible: Boolean, onClose: () -> Unit) {
 }
 
 @Composable
-private fun PanelRow(label: String, icon: ImageVector, selected: Boolean, tag: String, sub: String? = null, onClick: () -> Unit) {
+private fun PanelRow(label: String, icon: ImageVector, selected: Boolean, tag: String, sub: String? = null, badge: Int = 0, onClick: () -> Unit) {
     Row(
         Modifier.padding(horizontal = 12.dp, vertical = 2.dp).fillMaxWidth().heightIn(min = 48.dp)
             .clip(RoundedCornerShape(12.dp))
@@ -363,6 +400,13 @@ private fun PanelRow(label: String, icon: ImageVector, selected: Boolean, tag: S
         Column(Modifier.padding(vertical = if (sub == null) 12.dp else 8.dp)) {
             Text(label, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = if (selected) Drawer.ActiveText else Drawer.Text)
             if (sub != null) Text(sub, fontSize = 12.sp, color = Drawer.Footer, modifier = Modifier.testTag("$tag-sub"))
+        }
+        if (badge > 0) {
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.heightIn(min = 19.dp).widthIn(min = 19.dp).clip(CircleShape).background(Color(0xFFFF7468)).padding(horizontal = 5.dp).testTag("$tag-badge"),
+                contentAlignment = Alignment.Center,
+            ) { Text("$badge", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Medium) }
         }
     }
 }

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · rest widget</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&family=Roboto+Flex:opsz,wght@8..144,300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  .hs { font-family: Roboto, system-ui, sans-serif; color: #fff; }
+  .hs.a { background: radial-gradient(90% 60% at 80% 10%, #3a6a5a 0%, transparent 60%), radial-gradient(80% 60% at 10% 90%, #1f3d52 0%, transparent 60%), linear-gradient(170deg, #1a2f2c, #0c1618); }
+  .hs.b { background: radial-gradient(90% 60% at 20% 15%, #5c4a6e 0%, transparent 60%), radial-gradient(80% 60% at 90% 85%, #24465a 0%, transparent 60%), linear-gradient(170deg, #241f33, #0e1119); }
+  .sb { display: flex; justify-content: space-between; padding: 12px 22px 0; font-size: 12px; color: rgba(255,255,255,.9); }
+  .glance { padding: 30px 24px 0; }
+  .glance b { font-family: 'Roboto Flex', Roboto; font-weight: 300; font-size: 22px; display: block; }
+  .glance span { font-size: 12.5px; color: rgba(255,255,255,.8); }
+  /* the widget: 2 x 1 cells */
+  .wd { position: absolute; left: 22px; top: 140px; width: 150px; height: 74px; border-radius: 24px; background: rgba(14,20,18,.78); backdrop-filter: blur(14px); box-shadow: 0 8px 24px rgba(0,0,0,.28); padding: 9px 10px 8px; transition: background .5s; }
+  .wd .pc { position: absolute; left: 13px; top: 8px; font-size: 11px; font-weight: 500; color: rgba(255,255,255,.85); font-variant-numeric: tabular-nums; letter-spacing: .2px; transition: opacity .4s; }
+  .wd .tg { position: absolute; left: 9px; right: 9px; bottom: 9px; height: 36px; border-radius: 18px; background: rgba(255,255,255,.08); display: flex; padding: 3px; cursor: pointer; }
+  .wd .tg span { flex: 1; display: grid; place-items: center; font-size: 13px; font-weight: 500; color: rgba(255,255,255,.55); position: relative; z-index: 1; transition: color .35s; }
+  .wd .tg::before { content: ""; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 15px; background: #9be8a8; transition: transform .45s cubic-bezier(.3,1.3,.5,1), background .4s; }
+  .wd .tg span.on { color: #0b1a12; }
+  .wd.off .tg::before { transform: translateX(100%); background: #3a4542; }
+  .wd.off .tg span.off { color: #fff; }
+  .wd.off .tg span.on { color: rgba(255,255,255,.5); }
+  .wd.off .pc { opacity: .45; }
+  .apps { position: absolute; left: 18px; right: 18px; bottom: 96px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 0; }
+  .ap { text-align: center; font-size: 10.5px; color: rgba(255,255,255,.9); }
+  .ap i { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 5px; background: #dfe9e4; }
+  .dock { position: absolute; left: 18px; right: 18px; bottom: 28px; height: 46px; border-radius: 23px; background: rgba(230,240,236,.18); display: flex; align-items: center; padding: 0 16px; gap: 10px; color: rgba(255,255,255,.7); font-size: 13px; backdrop-filter: blur(10px); }
+  .nav { position: absolute; bottom: 8px; left: 50%; width: 100px; height: 4px; margin-left: -50px; border-radius: 4px; background: rgba(255,255,255,.75); }
+  .zoom { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 18px; }
+  .zoom .wd { position: relative; left: 0; top: 0; transform: scale(1.7); transform-origin: top left; margin: 0 110px 56px 0; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← all pages</a>
+  <h1>Rest widget</h1>
+  <p class="lead">A real home screen with the widget. The top-left corner shows how much of today you've done: blocks, check-ins and sleep. Tap Off and everything stops, sleep and the alarm too, until you tap On.</p>
+
+  <section class="sec">
+    <div class="phones">
+      <div><div class="phone real hs a" data-home><div class="sb"><span>4:20</span><span>▾ ▴ ▮ 58%</span></div><div class="glance"><b>Thu, Dec 18</b><span>☁ 21°</span></div></div><div class="cap">Daytime: on, 62% of today done</div></div>
+      <div><div class="phone real hs b" data-home data-off><div class="sb"><span>8:05</span><span>▾ ▴ ▮ 77%</span></div><div class="glance"><b>Sat, Dec 20</b><span>☀ 24°</span></div></div><div class="cap">A day off: Off, until you tap On</div></div>
+    </div>
+    <h3 style="margin-top:28px">The widget, larger</h3>
+    <div class="zoom" id="zoom"></div>
+
+    <div class="decide">
+      <div class="q">Rest widget</div>
+      <div class="picks" data-q="widget"><button>Build it</button><button>Show the % as a thin ring instead</button><button>Smaller (1 x 1)</button></div>
+      <div class="note"><label>Comments · widget</label><textarea data-c="widget" placeholder="Anything to change…"></textarea></div>
+      <p style="margin-top:12px"><button class="copy" data-copy>Copy my picks and comments</button></p>
+    </div>
+  </section>
+</main>
+<script src="kit.js"></script>
+<script>
+const ICONS = [
+  ['Phone', '<path d="M6 3.5c1 0 2 2.2 2 3s-1.2 1.2-1 2c.5 1.6 2 3 3.5 3.5.8.2 1.2-1 2-1s3 1 3 2c0 1.4-1.2 2.5-2.5 2.5C8 15.5 4.5 12 4.5 6 4.5 4.7 5 3.5 6 3.5Z" fill="#2c5446"/>'],
+  ['Messages', '<path d="M4 5.5h12v8H9l-3 2.5v-2.5H4Z" fill="#2c5446"/>'],
+  ['Camera', '<rect x="3.5" y="6" width="13" height="9.5" rx="2.5" fill="#2c5446"/><circle cx="10" cy="10.8" r="2.6" fill="#dfe9e4"/><path d="M7.5 6l1-1.8h3L12.5 6" fill="#2c5446"/>'],
+  ['Browser', '<circle cx="10" cy="10" r="6.5" fill="none" stroke="#2c5446" stroke-width="1.6"/><path d="M12.5 7.5 11 11l-3.5 1.5L9 9Z" fill="#2c5446"/>'],
+  ['Clock', '<circle cx="10" cy="10" r="6.5" fill="none" stroke="#2c5446" stroke-width="1.6"/><path d="M10 6.5V10l2.5 1.5" stroke="#2c5446" stroke-width="1.6" fill="none" stroke-linecap="round"/>'],
+  ['Notes', '<rect x="5" y="3.5" width="10" height="13" rx="2" fill="none" stroke="#2c5446" stroke-width="1.6"/><path d="M7.5 7.5h5M7.5 10.5h5M7.5 13.5h3" stroke="#2c5446" stroke-width="1.4" stroke-linecap="round"/>'],
+  ['Bamboo', '<path d="M10 17V8M10 9.5C10 6 13 4 16 4c0 3-2.5 5.5-6 5.5ZM10 12C10 9 7.5 7 4 7c0 3 2.5 5 6 5Z" fill="#fff"/>', '#2f9e73'],
+  ['Utho', '<circle cx="10" cy="10" r="3.2" fill="#fff"/><path d="M10 3v2M10 15v2M3 10h2M15 10h2M5 5l1.4 1.4M13.6 13.6 15 15M5 15l1.4-1.4M13.6 6.4 15 5" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>', '#c98a3a'],
+];
+function widget(off, pct) {
+  const w = document.createElement('div'); w.className = 'wd' + (off ? ' off' : '');
+  w.innerHTML = `<div class="pc">${pct}%</div><div class="tg"><span class="on">On</span><span class="off">Off</span></div>`;
+  w.querySelector('.tg').onclick = () => w.classList.toggle('off');
+  return w;
+}
+document.querySelectorAll('[data-home]').forEach((h, i) => {
+  h.appendChild(widget(h.hasAttribute('data-off'), i ? 0 : 62));
+  const apps = document.createElement('div'); apps.className = 'apps';
+  ICONS.forEach(([n, svg, bg]) => apps.insertAdjacentHTML('beforeend', `<div class="ap"><i style="${bg ? 'background:' + bg : ''}"><svg width="22" height="22" viewBox="0 0 20 20">${svg}</svg></i>${n}</div>`));
+  h.appendChild(apps);
+  h.insertAdjacentHTML('beforeend', '<div class="dock"><svg width="16" height="16" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Search</div><div class="nav"></div>');
+});
+const z = document.getElementById('zoom'); z.appendChild(widget(false, 62)); z.appendChild(widget(true, 0));
+// the day fills in slowly on the first widget, to show the % moving
+let p = 62; setInterval(() => { p = p >= 100 ? 62 : p + 1; document.querySelectorAll('.wd:not(.off) .pc').forEach(e => e.textContent = p + '%'); }, 900);
+Kit.bind('Rest widget');
+</script>
+</body>
+</html>

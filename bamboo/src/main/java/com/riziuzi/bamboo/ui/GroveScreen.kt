@@ -116,6 +116,11 @@ import com.riziuzi.bamboo.ui.home.StartPill
 import com.riziuzi.bamboo.ui.home.StopPause
 import com.riziuzi.bamboo.ui.home.TagLine
 import com.riziuzi.bamboo.ui.home.TimerDial
+import com.riziuzi.bamboo.ui.home.TapeDial
+import com.riziuzi.bamboo.ui.home.SleepSymbols
+import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import com.riziuzi.bamboo.ui.home.TitleField
 import com.riziuzi.bamboo.ui.lanterns.LanternArt.smooth
 import com.riziuzi.bamboo.ui.lanterns.LanternDay
@@ -460,7 +465,10 @@ fun GroveScreen(
                         prefs.edit().putInt("minutes", it).apply()
                     },
                     onTimerTap = { showSheet = true },
-                    onSleepPlan = { showSleepSheet = true },
+                    onPlan = { p ->
+                        plan = p
+                        prefs.edit().putBoolean("nap", p.nap).putInt("wakeMinute", p.wakeMinuteOfDay).putInt("napMinutes", p.napMinutes).apply()
+                    },
                     onStartFocus = { if (interactive) requestStart(minutes) },
                     onStartSleep = { if (interactive) requestSleep(plan) },
                     modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp),
@@ -529,14 +537,13 @@ fun GroveScreen(
 
         // ----- sleep running: the night grove with its own controls -----
         if (part == Part.SLEEP) {
-            val b = shownBlock
-            Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.40f).navigationBarsPadding(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                if (b != null) SleepRunning(b, now, onEnd = { endSheet = true }) else Spacer(Modifier.weight(1f))
+            // No top bar while it runs; press and hold the ✕ to end it (no question: holding is the question).
+            shownBlock?.let { b ->
+                SleepNight(b, now, onEnd = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    SleepService.stop(ctx)
+                })
             }
-            Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 10.dp)) { CoinChip(coinsL?.value) }
         }
 
         // ----- the result over the land (F10, F11) -----
@@ -616,9 +623,6 @@ fun GroveScreen(
                 DeskCheck.setWanted(ctx, it)
             },
         )
-    }
-    if (showSleepSheet) {
-        SleepSheet(plan, onDismiss = { showSleepSheet = false }, onStart = { requestSleep(it) })
     }
     TagsSheet(
         visible = showTags,
@@ -734,7 +738,17 @@ internal fun IdleTopBar(
     }
 }
 
-/** The idle controls at the bottom (D5–D10): the timer (or the wake-up time), Start, and a small Focus · Sleep switch. */
+/** A nap's lengths on the sleep dial: 5 minutes to 2 hours. */
+internal val NapSteps: List<Int> = (5..120 step 5).toList()
+
+/** "7 h 50 m" (or "20 m"): a short length for the sleep tab's symbol row. */
+internal fun shortLength(minutes: Int): String = if (minutes < 60) "$minutes m" else "${minutes / 60} h ${"%02d".format(minutes % 60)} m"
+
+/**
+ * The idle controls at the bottom (D5–D10, round 3): the timer dial and Start, or on the sleep tab ☾ / zZ, the
+ * wake-up time (or nap length) on the same kind of dial, its length and the ×10 push-ups as symbols, and Start;
+ * then a small Focus · Sleep switch.
+ */
 @Composable
 internal fun IdleBottom(
     mode: String,
@@ -744,32 +758,54 @@ internal fun IdleBottom(
     minutes: Int,
     onMinutes: (Int) -> Unit,
     onTimerTap: () -> Unit,
-    onSleepPlan: () -> Unit,
+    onPlan: (SleepPlan) -> Unit,
     onStartFocus: () -> Unit,
     onStartSleep: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (mode == BlockType.SLEEP_WAKE.name) {
-            val wakeAt = plan.wakeAt(now)
-            Text(clockTime(wakeAt), style = TabularDigits.copy(fontSize = 52.sp, fontWeight = FontWeight.Light), color = Color.White, modifier = Modifier.testTag("wake-time"))
-            Text(
-                if (plan.nap) "${lengthLabel(plan.napMinutes)} nap · wake with ${Rules.WAKE_PUSHUPS} push-ups"
-                else "${untilLabel(now, wakeAt)} of sleep · wake with ${Rules.WAKE_PUSHUPS} push-ups",
-                fontSize = 13.sp, color = Color.White.copy(alpha = 0.75f),
-            )
-            Spacer(Modifier.height(12.dp))
-            Pill(
-                text = if (plan.nap) "Nap · ${lengthLabel(plan.napMinutes)}" else "Night · wake ${clockTime(wakeAt)}",
-                modifier = Modifier.testTag("sleep-pill"),
-                onClick = onSleepPlan,
-            )
-            Spacer(Modifier.height(14.dp))
-            StartPill(if (plan.nap) "Start nap" else "Start sleep", Bamboo.NightBottom, Modifier.testTag("start-sleep"), onStartSleep)
+            NightNapSwitch(plan.nap) { onPlan(plan.copy(nap = it)) }
+            val startPill: @Composable (Float) -> Unit = { show ->
+                Spacer(Modifier.height(8.dp))
+                StartPill(if (plan.nap) "Start nap" else "Start sleep", Bamboo.NightBottom, Modifier.alpha(1f - 0.55f * show).testTag("start-sleep"), onStartSleep)
+            }
+            key(plan.nap) {
+                if (plan.nap) {
+                    val i = NapSteps.indexOf(NapSteps.minBy { kotlin.math.abs(it - plan.napMinutes) })
+                    TapeDial(
+                        count = NapSteps.size, index = i,
+                        onIndex = { onPlan(plan.copy(napMinutes = NapSteps[it])) },
+                        text = { "%02d:00".format(NapSteps[it]) },
+                        tall = { NapSteps[it] % 30 == 0 },
+                        digitsTag = "wake-time",
+                        modifier = Modifier.fillMaxWidth(),
+                        rest = { SleepSymbols(true, shortLength(plan.napMinutes), Rules.WAKE_PUSHUPS) },
+                        below = startPill,
+                    )
+                } else {
+                    val wakeAt = plan.wakeAt(now)
+                    TapeDial(
+                        count = 24 * 12, index = (plan.wakeMinuteOfDay / 5) % (24 * 12), wrap = true,
+                        onIndex = { onPlan(plan.copy(wakeMinuteOfDay = it * 5)) },
+                        text = { val m = it * 5; "${(m / 60 + 11) % 12 + 1}:${"%02d".format(m % 60)}" },
+                        suffix = { if (it * 5 < 720) "AM" else "PM" },
+                        tall = { (it * 5) % 60 == 0 },
+                        digitsTag = "wake-time",
+                        modifier = Modifier.fillMaxWidth(),
+                        rest = { SleepSymbols(false, shortLength(((wakeAt - now) / 60_000L).toInt().coerceAtLeast(0)), Rules.WAKE_PUSHUPS) },
+                        below = startPill,
+                    )
+                }
+            }
         } else {
-            TimerDial(minutes, onMinutes, onTimerTap, Modifier.fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
-            StartPill("Start focus", Bamboo.IdleBottom, Modifier.testTag("start"), onStartFocus)
+            TimerDial(minutes, onMinutes, onTimerTap, Modifier.fillMaxWidth()) { show ->
+                Spacer(Modifier.height(8.dp))
+                StartPill(
+                    if (minutes <= 0) "Start stopwatch" else "Start focus", Bamboo.IdleBottom,
+                    Modifier.alpha(1f - 0.55f * show).testTag("start"), onStartFocus,
+                )
+            }
         }
         Spacer(Modifier.height(16.dp))
         Box(Modifier.alpha(0.9f)) {
@@ -836,6 +872,24 @@ internal fun BoxScope.FocusHud(
                     if (inGrace) Box(Modifier.padding(top = 4.dp)) { GraceCancel(graceLeft, onCancel) }
                     else StopPause(paused, onStop, onPause, onResume)
                 }
+            }
+        }
+    }
+}
+
+/** ☾ night or zZ nap: two small round choices above the sleep dial. */
+@Composable
+internal fun NightNapSwitch(nap: Boolean, onNap: (Boolean) -> Unit) {
+    Row(Modifier.padding(bottom = 2.dp).testTag("night-nap"), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf(false, true).forEach { isNap ->
+            val on = nap == isNap
+            val col = if (on) Color.White else Color.White.copy(alpha = 0.45f)
+            Box(
+                Modifier.size(32.dp).clip(CircleShape).background(Color.White.copy(alpha = if (on) 0.16f else 0f))
+                    .clickable { onNap(isNap) }.testTag(if (isNap) "seg-nap" else "seg-night-sleep"),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isNap) com.riziuzi.bamboo.ui.home.ZzGlyph(17.dp, col) else com.riziuzi.bamboo.ui.home.MoonGlyph(17.dp, col)
             }
         }
     }
@@ -1003,77 +1057,79 @@ private fun DragToShorten(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         content(if (dragging) preview else leftMs, dragging)
-        Spacer(Modifier.height(10.dp))
-        // A small handle under the time, so it is clear it can be dragged.
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("‹", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.titleMedium)
-            Box(Modifier.width(44.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = if (dragging) 0.9f else 0.45f)))
-        }
-        Text("Drag left to shorten", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.6f))
     }
 }
 
-/** The sleep block while it runs: wind-down countdown, then the wake time; pick-ups are shown gently. */
+/**
+ * The sleep block while it runs (round 3, "during the night"): the wind-down as a countdown with the phone tipping
+ * face down under it; then a black screen with only a faint moon drifting (it saves the screen); at the alarm, the
+ * push-up figure, which opens the push-up gate. Press and hold the ✕ to end it. No words.
+ */
 @Composable
-private fun ColumnScope.SleepRunning(block: BlockRow, tick: Long, onEnd: () -> Unit) {
+private fun BoxScope.SleepNight(block: BlockRow, tick: Long, onEnd: () -> Unit) {
     val ctx = LocalContext.current
     // Tests stop the one-second ticker (calm mode); then the time is read whenever the screen redraws.
     val now = if (Motion.calm) System.currentTimeMillis() else tick
-    val s = SleepEngine.state(ctx)
-    if (s == null) {
-        Spacer(Modifier.weight(1f)); return
-    }
-    when {
-        s.ringing -> {
-            Text("Time to wake up", style = MaterialTheme.typography.headlineMedium, color = Color.White)
-            Spacer(Modifier.height(16.dp))
-            BigButton("Do the push-ups", Bamboo.NightBottom, Modifier.testTag("open-gate")) {
-                ctx.startActivity(PushupGateActivity.intent(ctx).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    val s = SleepEngine.state(ctx) ?: return
+    val asleep = !s.ringing && !s.windingDown(now)
+    if (asleep) {
+        // Black, with a faint moon that drifts slowly so no pixel stays lit.
+        val drift = if (Motion.calm) 0f else breathe(-1f, 1f, 40_000, "moon-drift").value
+        val glow = if (Motion.calm) 0.14f else breathe(0.10f, 0.16f, 7_800, "moon-glow").value
+        Box(Modifier.fillMaxSize().background(Color.Black).testTag("sleep-dark")) {
+            com.riziuzi.bamboo.ui.home.MoonGlyph(
+                22.dp, Color(0xFFC8D2E6).copy(alpha = glow),
+                Modifier.align(Alignment.Center).offset(x = (drift * 26).dp, y = (-60).dp),
+            )
+            // The time can still be made shorter (for trying the alarm), by dragging where the moon is.
+            Box(Modifier.align(Alignment.Center).fillMaxWidth().height(200.dp)) {
+                DragToShorten(s.wakeAtUtc - now, "sleep-wake-at", onCommit = { left -> shortenSleep(ctx, left) }) { shown, dragging ->
+                    if (dragging) Text(clockTime(now + shown), style = TabularDigits.copy(fontSize = 38.sp, fontWeight = FontWeight.Light), color = Color.White.copy(alpha = 0.6f))
+                    else Spacer(Modifier.height(50.dp))
+                }
             }
+            if (block.lockBreachCount > 0) PickUps(block.lockBreachCount, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 18.dp))
+            com.riziuzi.bamboo.ui.home.HoldToEnd(onEnd, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp), alpha = 0.35f)
         }
-        s.windingDown(now) -> DragToShorten(s.windDownEndsAtUtc - now, "wind-down", onCommit = { left -> shortenSleep(ctx, left) }) { shown, dragging ->
-            Text(
-                clock(shown),
-                style = TabularDigits.copy(fontSize = 38.sp, fontWeight = FontWeight.Light),
-                color = Color.White,
-            )
-            Text(
-                if (dragging) "Let go to set it" else "to wind down, then put the phone face-down",
-                style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f),
-            )
-        }
-        else -> DragToShorten(s.wakeAtUtc - now, "sleep-wake-at", onCommit = { left -> shortenSleep(ctx, left) }) { shown, dragging ->
-            Text(
-                clockTime(now + shown),
-                style = TabularDigits.copy(fontSize = 38.sp, fontWeight = FontWeight.Light),
-                color = Color.White,
-            )
-            Text(
-                if (dragging) "Alarm in ${leftLabel(shown)} · let go to set it" else "Phone face-down until then · alarm in ${leftLabel(shown)}",
-                style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f),
-            )
+        return
+    }
+    Column(
+        Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (s.ringing) {
+            Box(
+                Modifier.size(120.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f))
+                    .clickable { ctx.startActivity(PushupGateActivity.intent(ctx).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .testTag("open-gate"),
+                contentAlignment = Alignment.Center,
+            ) { com.riziuzi.bamboo.ui.home.PushupGlyph(84.dp) }
+            Spacer(Modifier.height(10.dp))
+            Text("×${Rules.WAKE_PUSHUPS}", style = TabularDigits.copy(fontSize = 18.sp), color = Color.White.copy(alpha = 0.85f))
+            Spacer(Modifier.height(64.dp))
+        } else {
+            DragToShorten(s.windDownEndsAtUtc - now, "wind-down", onCommit = { left -> shortenSleep(ctx, left) }) { shown, _ ->
+                Text(clock(shown), style = TabularDigits.copy(fontSize = 58.sp, fontWeight = FontWeight.Light), color = Color.White)
+            }
+            com.riziuzi.bamboo.ui.home.PhoneDownGlyph(46.dp)
+            if (block.lockBreachCount > 0) PickUps(block.lockBreachCount)
+            Spacer(Modifier.height(8.dp))
+            com.riziuzi.bamboo.ui.home.HoldToEnd(onEnd)
         }
     }
-    Spacer(Modifier.height(14.dp))
-    Text(
-        (if (s.nap) "Nap" else "Sleep") + " · wake with ${Rules.WAKE_PUSHUPS} push-ups",
-        style = MaterialTheme.typography.labelLarge,
-        color = Color.White.copy(alpha = 0.85f),
-    )
-    if (block.lockBreachCount > 0) {
-        Spacer(Modifier.height(10.dp))
-        Text(
-            "Phone picked up ${block.lockBreachCount} time${if (block.lockBreachCount == 1) "" else "s"}",
-            style = MaterialTheme.typography.labelMedium,
-            color = Bamboo.Moon,
-            modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 6.dp),
-        )
+}
+
+/** How often the phone was picked up in the night: a small phone and ×n, in moonlight. */
+@Composable
+private fun PickUps(n: Int, modifier: Modifier = Modifier) {
+    Row(
+        modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 6.dp).testTag("pickups"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.PhoneAndroid, contentDescription = "Picked up", tint = Bamboo.Moon, modifier = Modifier.size(14.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("×$n", style = MaterialTheme.typography.labelMedium, color = Bamboo.Moon)
     }
-    Spacer(Modifier.weight(1f))
-    TextButton(onClick = onEnd, modifier = Modifier.testTag("end-block")) {
-        Text("End sleep", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelLarge)
-    }
-    Spacer(Modifier.height(24.dp))
 }
 
 // ---------------------------------------------------------------- previews
@@ -1091,6 +1147,14 @@ private fun IdleTopBarPreview() {
 private fun IdleBottomPreview() {
     Box(Modifier.background(Bamboo.IdleBottom)) {
         IdleBottom(BlockType.FOCUS.name, {}, SleepPlan(false, 390, 30), 0L, 25, {}, {}, {}, {}, {})
+    }
+}
+
+@Preview(widthDp = 400, heightDp = 300)
+@Composable
+private fun IdleBottomSleepPreview() {
+    Box(Modifier.background(Bamboo.NightBottom)) {
+        IdleBottom(BlockType.SLEEP_WAKE.name, {}, SleepPlan(false, 390, 30), 0L, 25, {}, {}, {}, {}, {})
     }
 }
 

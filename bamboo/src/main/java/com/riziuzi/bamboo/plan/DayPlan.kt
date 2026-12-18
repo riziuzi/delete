@@ -185,6 +185,8 @@ object DayPlan {
     }
 
     private fun note(ctx: Context, title: String, text: String) {
+        // Round 3: planned-block notes are gone; the lanterns on the arc show what was planned, skipped or done.
+        if (!NOTES) return
         ensureChannel(ctx)
         val open = PendingIntent.getActivity(
             ctx, NOTE_ID, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -201,6 +203,8 @@ object DayPlan {
             .build()
         runCatching { ctx.getSystemService(NotificationManager::class.java).notify(NOTE_ID, n) }
     }
+
+    private const val NOTES = false
 
     suspend fun onRemind(ctx: Context, itemId: String?, startUtc: Long) {
         val item = itemId?.let { BambooDb.get(ctx).dao().planItem(it) } ?: return
