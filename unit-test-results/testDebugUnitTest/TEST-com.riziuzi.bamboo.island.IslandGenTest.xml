@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.island.IslandGenTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-18T16:00:01.460Z" hostname="runnervmdxvd2" time="3.025">
+  <properties/>
+  <testcase name="theRiverRunsFromHighUpToTheSea" classname="com.riziuzi.bamboo.island.IslandGenTest" time="1.16"/>
+  <testcase name="theSameSeedMakesTheSameIsland" classname="com.riziuzi.bamboo.island.IslandGenTest" time="0.476"/>
+  <testcase name="theCameraNeverFailsOnAnyScreenSizeOrZoom" classname="com.riziuzi.bamboo.island.IslandGenTest" time="0.111"/>
+  <testcase name="theMountainHasAllItsTerracesAndTheTempleOnTop" classname="com.riziuzi.bamboo.island.IslandGenTest" time="0.416"/>
+  <testcase name="onePlotPerDayClimbingTheTerracesOnLand" classname="com.riziuzi.bamboo.island.IslandGenTest" time="0.554"/>
+  <testcase name="plantedPlotsAreDrawnAndFuturePlotsAreNot" classname="com.riziuzi.bamboo.island.IslandGenTest" time="0.122"/>
+  <testcase name="thePictureIsTheSameEveryTimeAndShowsSkySeaAndLand" classname="com.riziuzi.bamboo.island.IslandGenTest" time="0.161"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

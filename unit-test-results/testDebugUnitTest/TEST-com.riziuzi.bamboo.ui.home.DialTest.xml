@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.ui.home.DialTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-18T16:00:04.569Z" hostname="runnervmdxvd2" time="0.063">
+  <properties/>
+  <testcase name="fingerLeftIsShorterAndPastFiveMinutesIsTheStopwatch" classname="com.riziuzi.bamboo.ui.home.DialTest" time="0.031"/>
+  <testcase name="theTimerReads" classname="com.riziuzi.bamboo.ui.home.DialTest" time="0.02"/>
+  <testcase name="theDialRunsFromTheStopwatchThroughFiveMinutesToFourHours" classname="com.riziuzi.bamboo.ui.home.DialTest" time="0.004"/>
+  <testcase name="aLengthSitsOnItsStep" classname="com.riziuzi.bamboo.ui.home.DialTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

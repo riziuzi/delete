@@ -1,0 +1,35 @@
+16:04:07
+device
+Mem:           15983        4498        1165          50       10716       11485
+MemTotal:        2534552 kB
+MemFree:          211180 kB
+MemAvailable:     987036 kB
+
+16:05:07
+device
+Mem:           15983        4863         575          50       10942       11120
+MemTotal:        2534552 kB
+MemFree:          103732 kB
+MemAvailable:     839936 kB
+
+16:06:07
+device
+Mem:           15983        4927         478          50       10974       11056
+MemTotal:        2534552 kB
+MemFree:          155472 kB
+MemAvailable:     872852 kB
+
+16:07:07
+device
+Mem:           15983        5058         327          50       10995       10925
+MemTotal:        2534552 kB
+MemFree:          185200 kB
+MemAvailable:     843788 kB
+
+16:08:07
+device
+Mem:           15983        5101         275          51       11003       10882
+MemTotal:        2534552 kB
+MemFree:          205176 kB
+MemAvailable:     883296 kB
+
