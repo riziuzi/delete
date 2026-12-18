@@ -17,29 +17,33 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,26 +54,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.riziuzi.bamboo.core.Rules
 import com.riziuzi.bamboo.pose.Body
-import com.riziuzi.bamboo.pose.Hint
+import com.riziuzi.bamboo.pose.Joint
 import com.riziuzi.bamboo.pose.PoseFrameAnalyzer
+import com.riziuzi.bamboo.pose.Pt
 import com.riziuzi.bamboo.pose.PushUpCounter
 import com.riziuzi.bamboo.sleep.SleepEngine
 import com.riziuzi.bamboo.sleep.SleepService
+import com.riziuzi.bamboo.ui.home.HoldToEnd
+import com.riziuzi.bamboo.ui.home.PushupGlyph
+import com.riziuzi.bamboo.ui.home.ZzGlyph
 import java.util.concurrent.Executors
 
 /**
@@ -104,14 +113,12 @@ class PushupGateActivity : ComponentActivity() {
     }
 }
 
-private fun hintText(h: Hint): String = when (h) {
-    Hint.NOT_VISIBLE -> "Step back until the camera sees your arms"
-    Hint.GET_IN_POSITION -> "Get into the push-up position"
-    Hint.STRAIGHTEN_ARMS -> "Straighten your arms"
-    Hint.GO_DOWN -> "Go down"
-    Hint.PUSH_UP -> "Push up"
-}
+private val Mint = Color(0xFF9BE8A8)
 
+/**
+ * Round 4, B: the front camera fills the screen so you see yourself. Dots on the shoulders, elbows and wrists show
+ * what it tracks; the count and ten dots sit low, where the day view's digits are. Hold ✕ to end. No words.
+ */
 @Composable
 private fun GateScreen(onClose: () -> Unit) {
     val ctx = LocalContext.current
@@ -122,8 +129,8 @@ private fun GateScreen(onClose: () -> Unit) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasCamera = it }
     val counter = remember { PushUpCounter() }
     var count by remember { mutableIntStateOf(0) }
-    var hint by remember { mutableStateOf(Hint.NOT_VISIBLE) }
-    var depth by remember { mutableStateOf(0f) }
+    var depth by remember { mutableFloatStateOf(0f) }
+    var joints by remember { mutableStateOf<Map<Joint, Pt>>(emptyMap()) }
     var done by remember { mutableStateOf(false) }
     val target = Rules.WAKE_PUSHUPS
     // The quiet minute ("I'm waking up") is kept by the sleep engine; read it twice a second.
@@ -139,10 +146,10 @@ private fun GateScreen(onClose: () -> Unit) {
     val ringing = live?.ringing == true
     val quietLeft = live?.quietUntilUtc?.let { it - now }?.takeIf { it > 0 }
 
-    fun onBody(b: Body?, t: Long) {
+    fun onBody(b: Body?, view: Map<Joint, Pt>, t: Long) {
+        joints = view
         if (done) return
         val s = counter.update(b, t)
-        hint = s.hint
         depth = s.progress
         if (s.count != count) {
             if (count == 0 && s.count > 0) SleepService.firstRep(ctx)
@@ -154,152 +161,204 @@ private fun GateScreen(onClose: () -> Unit) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Bamboo.ActiveBottom).testTag("gate")) {
-        if (state == null) {
-            Column(
-                Modifier.fillMaxSize().padding(32.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text("No alarm is ringing", style = MaterialTheme.typography.titleLarge, color = Color.White)
-                Spacer(Modifier.height(16.dp))
-                GateButton("Open Bamboo", onClose)
-            }
-            return@Box
+    if (state == null) {
+        Box(Modifier.fillMaxSize().background(Color.Black).testTag("gate"), contentAlignment = Alignment.Center) {
+            RoundGlyph(onClose, Modifier.testTag("gate-open")) { Text("✓", fontSize = 26.sp, color = Color.White) }
         }
-        if (hasCamera) {
-            CameraWithPose { b, t -> onBody(b, t) }
-        }
-        // Soft bamboo-green shade so the words read clearly over the camera picture.
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    listOf(Bamboo.NightTop.copy(alpha = 0.85f), Bamboo.ActiveBottom.copy(alpha = 0.25f), Bamboo.NightBottom.copy(alpha = 0.9f)),
-                ),
-            ),
+        return
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black).testTag("gate")) {
+        if (hasCamera) CameraWithPose { b, v, t -> onBody(b, v, t) }
+        GateOverlay(
+            hasCamera = hasCamera,
+            joints = joints,
+            count = count,
+            target = target,
+            depth = depth,
+            done = done,
+            onAskCamera = { ask.launch(Manifest.permission.CAMERA) },
+            onEnd = { SleepService.stop(ctx) },
+            waking = when {
+                done || count > 0 || !ringing -> null
+                quietLeft != null -> ((quietLeft + 999) / 1000).toInt()
+                else -> 0
+            },
+            onWaking = {
+                SleepService.quiet(ctx)
+                now = System.currentTimeMillis()
+            },
         )
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Good morning", style = MaterialTheme.typography.headlineMedium, color = Color.White)
-            Text(
-                "Wake-up time ${SleepService.timeText(state.wakeAtUtc)}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.8f),
-            )
-            Spacer(Modifier.weight(1f))
-            if (!hasCamera) {
-                Text(
-                    "Bamboo counts your push-ups with the camera. Nothing is recorded or saved.",
-                    style = MaterialTheme.typography.bodyLarge, color = Color.White, textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(16.dp))
-                GateButton("Allow camera") { ask.launch(Manifest.permission.CAMERA) }
-            } else if (done) {
-                Text("Alarm off", style = MaterialTheme.typography.headlineMedium, color = Color.White)
-                Spacer(Modifier.height(16.dp))
-                GateButton("Open Bamboo", onClose)
-            } else {
-                CountRing(count, target, depth)
-                Spacer(Modifier.height(14.dp))
-                Text(hintText(hint), style = MaterialTheme.typography.titleMedium, color = Color.White, modifier = Modifier.testTag("gate-hint"))
-                Text(
-                    "${target - count} more to stop the alarm",
-                    style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f),
-                )
-            }
-            if (!done && count == 0 && ringing) {
-                Spacer(Modifier.height(20.dp))
-                if (quietLeft != null) {
-                    Text(
-                        "Quiet minute · ${(quietLeft + 999) / 1000} s",
-                        style = MaterialTheme.typography.titleMedium, color = Color.White, modifier = Modifier.testTag("gate-quiet"),
-                    )
-                    Text(
-                        "Get into position. The alarm rings again unless the push-ups start.",
-                        style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center,
-                    )
-                } else {
-                    Box(
-                        Modifier.fillMaxWidth(0.7f).height(50.dp).clip(RoundedCornerShape(50))
-                            .background(Color.White.copy(alpha = 0.14f))
-                            .border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(50))
-                            .clickable {
-                                SleepService.quiet(ctx)
-                                now = System.currentTimeMillis()
-                            }
-                            .testTag("gate-waking"),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("I'm waking up", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "One quiet minute to get out of bed and set the phone down. Not a snooze: the alarm rings again after it.",
-                        style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center,
-                    )
-                }
-            }
-            Spacer(Modifier.height(24.dp))
-        }
     }
     var closed by remember { mutableStateOf(false) }
     val closeOnce = { if (!closed) { closed = true; onClose() } }
     LaunchedEffect(done) { if (done) kotlinx.coroutines.delay(1500).also { closeOnce() } }
-    // The block may also end elsewhere (from the notification, or the ring limit): close then too.
+    // The block may also end elsewhere (from the notification, the ✕, or the ring limit): close then too.
     DisposableEffect(Unit) {
         val p = ctx.getSharedPreferences("sleep", Context.MODE_PRIVATE)
         val l = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, _ ->
             now = System.currentTimeMillis()
-            if (state != null && sp.getString("blockId", null) == null) closeOnce()
+            if (sp.getString("blockId", null) == null) closeOnce()
         }
         p.registerOnSharedPreferenceChangeListener(l)
         onDispose { p.unregisterOnSharedPreferenceChangeListener(l) }
     }
 }
 
+/**
+ * Everything drawn over the camera. [waking] is null when the quiet minute can't be asked for, 0 when it can,
+ * and the seconds left while it runs.
+ */
 @Composable
-private fun GateButton(text: String, onClick: () -> Unit) {
+private fun BoxScope.GateOverlay(
+    hasCamera: Boolean,
+    joints: Map<Joint, Pt>,
+    count: Int,
+    target: Int,
+    depth: Float,
+    done: Boolean,
+    onAskCamera: () -> Unit,
+    onEnd: () -> Unit,
+    waking: Int?,
+    onWaking: () -> Unit,
+) {
+    // Dark at the top and the bottom only, so the middle of the picture stays clear.
     Box(
-        Modifier.fillMaxWidth(0.7f).height(50.dp).clip(RoundedCornerShape(50)).background(Color.White).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                0f to Color.Black.copy(alpha = 0.35f), 0.25f to Color.Transparent,
+                0.68f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.6f),
+            ),
+        ),
+    )
+    Skeleton(joints, Modifier.fillMaxSize())
+    val wash by animateFloatAsState(if (done) 0.18f else 0f, tween(600), label = "wash")
+    if (wash > 0f) Box(Modifier.fillMaxSize().background(Color(0xFFFFF0C8).copy(alpha = wash)))
+
+    // No body seen yet: the push-up figure shows what to do.
+    AnimatedVisibility(
+        hasCamera && joints.isEmpty() && !done, Modifier.align(Alignment.Center),
+        enter = fadeIn(tween(400)), exit = fadeOut(tween(300)),
+    ) { PushupGlyph(110.dp, Color.White.copy(alpha = 0.7f)) }
+
+    if (!hasCamera) {
+        RoundGlyph(onAskCamera, Modifier.align(Alignment.Center).testTag("gate-camera"), size = 96) { CameraGlyph(Modifier.size(40.dp)) }
+    }
+
+    // The quiet minute, top centre: zZ to ask for it, then its seconds.
+    if (waking != null) {
+        Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 20.dp)) {
+            if (waking > 0) {
+                Text("$waking", style = TabularDigits.copy(fontSize = 22.sp, fontWeight = FontWeight.Light), color = Color.White.copy(alpha = 0.85f), modifier = Modifier.testTag("gate-quiet"))
+            } else {
+                RoundGlyph(onWaking, Modifier.testTag("gate-waking"), size = 52) { ZzGlyph(24.dp, Color.White) }
+            }
+        }
+    }
+
+    Column(
+        Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(text, color = Bamboo.IdleBottom, style = MaterialTheme.typography.labelLarge)
+        Count(count, target, depth, done)
+        Spacer(Modifier.height(44.dp))
+        if (!done) HoldToEnd(onEnd, alpha = 0.85f) else Spacer(Modifier.height(64.dp))
     }
 }
 
-/** The count in the middle of a ring that fills with each push-up; the inner arc shows how deep this one is. */
+/** The lines and dots of what the camera tracks: shoulders, elbows, wrists, and a point for the head. */
 @Composable
-private fun CountRing(count: Int, target: Int, depth: Float) {
-    val filled by animateFloatAsState(count / target.toFloat(), Motion.noBounce(), label = "reps")
-    Box(Modifier.size(190.dp).testTag("gate-count"), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = 12.dp.toPx()
-            val inset = w / 2
-            val s = Size(size.width - w, size.height - w)
-            drawArc(Color.White.copy(alpha = 0.18f), -90f, 360f, false, Offset(inset, inset), s, style = Stroke(w))
-            drawArc(Bamboo.BeamLight, -90f, 360f * filled, false, Offset(inset, inset), s, style = Stroke(w, cap = StrokeCap.Round))
-            val w2 = 5.dp.toPx()
-            val inner = w + 10.dp.toPx()
-            drawArc(
-                Bamboo.Gold.copy(alpha = 0.9f), -90f, 360f * depth, false,
-                Offset(inner, inner), Size(size.width - 2 * inner, size.height - 2 * inner), style = Stroke(w2, cap = StrokeCap.Round),
-            )
+private fun Skeleton(joints: Map<Joint, Pt>, modifier: Modifier) {
+    Canvas(modifier) {
+        if (joints.isEmpty()) return@Canvas
+        fun at(j: Joint) = joints[j]?.let { Offset(it.x, it.y) }
+        val line = Color.White.copy(alpha = 0.55f)
+        val w = 1.6.dp.toPx()
+        listOf(
+            Joint.L_SHOULDER to Joint.R_SHOULDER,
+            Joint.L_SHOULDER to Joint.L_ELBOW, Joint.L_ELBOW to Joint.L_WRIST,
+            Joint.R_SHOULDER to Joint.R_ELBOW, Joint.R_ELBOW to Joint.R_WRIST,
+        ).forEach { (a, b) ->
+            val p = at(a); val q = at(b)
+            if (p != null && q != null) drawLine(line, p, q, w, StrokeCap.Round)
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("$count", style = TabularDigits.copy(fontSize = 64.sp, fontWeight = FontWeight.Light), color = Color.White)
-            Text("of $target push-ups", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f))
+        val r = 4.dp.toPx()
+        listOf(Joint.L_SHOULDER, Joint.R_SHOULDER, Joint.L_ELBOW, Joint.R_ELBOW, Joint.L_WRIST, Joint.R_WRIST).forEach { j ->
+            val p = at(j) ?: return@forEach
+            drawCircle(Mint, r, p)
+            drawCircle(Color.Black.copy(alpha = 0.35f), r, p, style = Stroke(1.dp.toPx()))
+        }
+        at(Joint.NOSE)?.let { drawCircle(Color.White.copy(alpha = 0.9f), 3.dp.toPx(), it) }
+    }
+}
+
+/** The count, and ten dots that light one by one; the next dot grows as you go down. A ✓ when all are done. */
+@Composable
+private fun Count(count: Int, target: Int, depth: Float, done: Boolean) {
+    val tick by animateFloatAsState(if (done) 1f else 0f, tween(700), label = "tick")
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.testTag("gate-count")) {
+        Box(Modifier.height(64.dp), contentAlignment = Alignment.Center) {
+            if (!done) {
+                Text("$count", style = TabularDigits.copy(fontSize = 56.sp, fontWeight = FontWeight.Light), color = Color.White)
+            } else {
+                Canvas(Modifier.size(46.dp, 38.dp)) {
+                    val p = Path().apply {
+                        moveTo(size.width * 0.06f, size.height * 0.55f)
+                        lineTo(size.width * 0.38f, size.height * 0.86f)
+                        lineTo(size.width * 0.94f, size.height * 0.12f)
+                    }
+                    drawPath(p, Color.White.copy(alpha = tick), style = Stroke(4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Canvas(Modifier.size((target * 13).dp, 10.dp)) {
+            val gap = size.width / target
+            for (i in 0 until target) {
+                val c = Offset(gap * (i + 0.5f), size.height / 2)
+                when {
+                    i < count -> drawCircle(Color.White, 2.8.dp.toPx(), c)
+                    i == count && !done -> drawCircle(Color.White.copy(alpha = 0.3f + 0.5f * depth), (2.2f + 1.2f * depth).dp.toPx(), c)
+                    else -> drawCircle(Color.White.copy(alpha = 0.3f), 2.2.dp.toPx(), c)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun CameraWithPose(onFrame: (Body?, Long) -> Unit) {
+private fun RoundGlyph(onClick: () -> Unit, modifier: Modifier = Modifier, size: Int = 72, content: @Composable () -> Unit) {
+    Box(
+        modifier.size(size.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+/** A camera, drawn in lines. */
+@Composable
+private fun CameraGlyph(modifier: Modifier) {
+    Canvas(modifier) {
+        val s = size.minDimension
+        val w = 2.dp.toPx()
+        drawRoundRect(
+            Color.White, topLeft = Offset(s * 0.08f, s * 0.28f), size = androidx.compose.ui.geometry.Size(s * 0.84f, s * 0.58f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(s * 0.12f), style = Stroke(w),
+        )
+        drawLine(Color.White, Offset(s * 0.34f, s * 0.28f), Offset(s * 0.42f, s * 0.16f), w, StrokeCap.Round)
+        drawLine(Color.White, Offset(s * 0.42f, s * 0.16f), Offset(s * 0.58f, s * 0.16f), w, StrokeCap.Round)
+        drawLine(Color.White, Offset(s * 0.58f, s * 0.16f), Offset(s * 0.66f, s * 0.28f), w, StrokeCap.Round)
+        drawCircle(Color.White, s * 0.15f, Offset(s * 0.5f, s * 0.57f), style = Stroke(w))
+    }
+}
+
+@Composable
+private fun CameraWithPose(onFrame: (Body?, Map<Joint, Pt>, Long) -> Unit) {
     val ctx = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val latest by rememberUpdatedState(onFrame)
     val controller = remember { LifecycleCameraController(ctx) }
     val previewView = remember { PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
     val executor = remember { Executors.newSingleThreadExecutor() }
-    val analyzer = remember { PoseFrameAnalyzer(previewView) { b, _, t -> latest(b, t) } }
+    val analyzer = remember { PoseFrameAnalyzer(previewView) { b, v, t -> latest(b, v, t) } }
 
     DisposableEffect(Unit) {
         controller.cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
@@ -316,4 +375,45 @@ private fun CameraWithPose(onFrame: (Body?, Long) -> Unit) {
         }
     }
     AndroidView(modifier = Modifier.fillMaxSize(), factory = { previewView })
+}
+
+private val sampleJoints = mapOf(
+    Joint.NOSE to Pt(540f, 820f),
+    Joint.L_SHOULDER to Pt(400f, 1000f), Joint.R_SHOULDER to Pt(680f, 1000f),
+    Joint.L_ELBOW to Pt(300f, 1180f), Joint.R_ELBOW to Pt(780f, 1180f),
+    Joint.L_WRIST to Pt(330f, 1380f), Joint.R_WRIST to Pt(750f, 1380f),
+)
+
+@Preview(widthDp = 360, heightDp = 760)
+@Composable
+private fun GateOverlayPreview() {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF4B4F55), Color(0xFF2F3236), Color(0xFF1D1C1B))))) {
+        GateOverlay(
+            hasCamera = true, joints = sampleJoints, count = 4, target = 10, depth = 0.5f, done = false,
+            onAskCamera = {}, onEnd = {}, waking = 0, onWaking = {},
+        )
+    }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Composable
+private fun GateOverlayNoCameraPreview() {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        GateOverlay(
+            hasCamera = false, joints = emptyMap(), count = 0, target = 10, depth = 0f, done = false,
+            onAskCamera = {}, onEnd = {}, waking = 42, onWaking = {},
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun CountPreview() {
+    Box(Modifier.background(Color.Black).padding(16.dp)) { Count(7, 10, 0.6f, false) }
+}
+
+@Preview
+@Composable
+private fun CameraGlyphPreview() {
+    Box(Modifier.background(Color.Black).padding(16.dp)) { CameraGlyph(Modifier.size(40.dp)) }
 }

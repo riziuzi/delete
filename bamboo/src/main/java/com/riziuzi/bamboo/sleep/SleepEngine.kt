@@ -198,6 +198,7 @@ object SleepEngine {
         )
         dao.updateBlock(ended)
         dao.enqueue(Letters.blockEnded(ended, now))
+        runCatching { com.riziuzi.bamboo.rest.RestWidget.refresh(ctx) }
         return ended
     }
 

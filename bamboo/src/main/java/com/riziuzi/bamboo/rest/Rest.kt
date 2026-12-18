@@ -6,8 +6,16 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.widget.RemoteViews
 import com.riziuzi.bamboo.R
+import com.riziuzi.bamboo.core.BlockStatus
+import com.riziuzi.bamboo.core.BlockType
+import com.riziuzi.bamboo.core.Rules
 import com.riziuzi.bamboo.data.BambooDb
 import com.riziuzi.bamboo.focus.CheckIns
 import com.riziuzi.bamboo.focus.FocusEngine
@@ -15,6 +23,7 @@ import com.riziuzi.bamboo.focus.FocusService
 import com.riziuzi.bamboo.core.EndReason
 import com.riziuzi.bamboo.plan.DayPlan
 import com.riziuzi.bamboo.voice.VoiceLog
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -70,19 +79,63 @@ object Rest {
     }
 }
 
-/** A small On / Off widget: the lit half is the state now. */
+/**
+ * How much of today is done, 0..100: check-ins and sleeps done today out of those the plan holds for today. With no
+ * plan, today's started blocks stand in for it. Extra check-ins never push it past 100.
+ */
+object DayShare {
+    fun percent(plannedCheckIns: Int, plannedSleeps: Int, doneCheckIns: Int, doneSleeps: Int): Int {
+        val planned = plannedCheckIns + plannedSleeps
+        if (planned <= 0) return 0
+        val done = minOf(doneCheckIns, plannedCheckIns) + minOf(doneSleeps, plannedSleeps)
+        return (done * 100 / planned).coerceIn(0, 100)
+    }
+
+    suspend fun today(ctx: Context, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): Int {
+        val dao = BambooDb.get(ctx).dao()
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val start = today.atStartOfDay(zone).toInstant().toEpochMilli()
+        val checkIns = dao.sessionsSince(today.minusDays(1).toString()).first().count { it.completedAtUtc >= start }
+        val blocks = dao.blocksSince(today.minusDays(1).toString()).first()
+        val sleeps = blocks.count { it.blockType == BlockType.SLEEP_WAKE.name && it.status == BlockStatus.COMPLETED.name && (it.endedAtUtc ?: 0L) >= start }
+        val plan = dao.plan()
+        var plannedCheckIns = plan.filter { it.blockType == BlockType.FOCUS.name }.sumOf { Rules.sessionsFor(it.minutes) }
+        var plannedSleeps = plan.count { it.blockType != BlockType.FOCUS.name }
+        if (plannedCheckIns + plannedSleeps == 0) {
+            plannedCheckIns = blocks.filter { it.blockType == BlockType.FOCUS.name && it.startedAtUtc >= start }.sumOf { it.targetSessions }
+            plannedSleeps = sleeps
+        }
+        return percent(plannedCheckIns, plannedSleeps, checkIns, sleeps)
+    }
+}
+
+/** The 1 × 1 rest widget (round 4, B with the ring): one button that flips On / Off, today's % in a pinhole. */
 class RestWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        ids.forEach { manager.updateAppWidget(it, views(context)) }
+        val pending = goAsync()
+        CheckIns.scope.launch {
+            try {
+                val v = views(context, runCatching { DayShare.today(context) }.getOrDefault(0))
+                ids.forEach { manager.updateAppWidget(it, v) }
+            } finally {
+                pending.finish()
+            }
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            ACTION_ON, ACTION_OFF -> {
+            ACTION_ON, ACTION_OFF, ACTION_FLIP -> {
                 val pending = goAsync()
+                val app = context.applicationContext
                 CheckIns.scope.launch {
                     try {
-                        if (intent.action == ACTION_OFF) Rest.off(context.applicationContext) else Rest.on(context.applicationContext)
+                        val off = when (intent.action) {
+                            ACTION_OFF -> true
+                            ACTION_ON -> false
+                            else -> !Rest.resting(app)
+                        }
+                        if (off) Rest.off(app) else Rest.on(app)
                     } finally {
                         pending.finish()
                     }
@@ -95,29 +148,67 @@ class RestWidget : AppWidgetProvider() {
     companion object {
         const val ACTION_ON = "com.riziuzi.bamboo.REST_ON"
         const val ACTION_OFF = "com.riziuzi.bamboo.REST_OFF"
+        const val ACTION_FLIP = "com.riziuzi.bamboo.REST_FLIP"
 
         private fun tap(ctx: Context, action: String, code: Int) = PendingIntent.getBroadcast(
             ctx, code, Intent(ctx, RestWidget::class.java).setAction(action),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        fun views(ctx: Context): RemoteViews {
+        fun views(ctx: Context, pct: Int): RemoteViews {
             val resting = Rest.resting(ctx)
             return RemoteViews(ctx.packageName, R.layout.widget_rest).apply {
-                setInt(R.id.rest_on, "setBackgroundResource", if (resting) 0 else R.drawable.widget_rest_lit_on)
-                setInt(R.id.rest_off, "setBackgroundResource", if (resting) R.drawable.widget_rest_lit_off else 0)
-                setTextColor(R.id.rest_on, if (resting) 0x80FFFFFF.toInt() else 0xFF06140F.toInt())
-                setTextColor(R.id.rest_off, if (resting) 0xFFFFFFFF.toInt() else 0x80FFFFFF.toInt())
-                setOnClickPendingIntent(R.id.rest_on, tap(ctx, ACTION_ON, 4601))
-                setOnClickPendingIntent(R.id.rest_off, tap(ctx, ACTION_OFF, 4602))
+                setInt(R.id.rest_btn, "setBackgroundResource", if (resting) R.drawable.widget_rest_lit_off else R.drawable.widget_rest_lit_on)
+                setTextViewText(R.id.rest_label, if (resting) "Off" else "On")
+                setTextColor(R.id.rest_label, if (resting) 0xD9FFFFFF.toInt() else 0xFF0B1A12.toInt())
+                setImageViewBitmap(R.id.rest_hole, pinhole(ctx, pct, dim = resting))
+                setContentDescription(R.id.rest_btn, (if (resting) "Off" else "On") + ", $pct% of today")
+                setOnClickPendingIntent(R.id.rest_btn, tap(ctx, ACTION_FLIP, 4603))
             }
         }
 
-        /** Redraws every placed widget (after On / Off, a reboot, or the morning). */
+        /** The pinhole: a tiny dark circle with today's %, and a hairline ring that fills with it. */
+        fun pinhole(ctx: Context, pct: Int, dim: Boolean): Bitmap {
+            val d = ctx.resources.displayMetrics.density
+            val px = (18 * d).toInt().coerceAtLeast(18)
+            val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            val k = px / 17f
+            val alpha = if (dim) 128 else 255
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0C1411.toInt(); this.alpha = alpha }
+            c.drawCircle(px / 2f, px / 2f, px / 2f, fill)
+            val r = 7.6f * k
+            val oval = RectF(px / 2f - r, px / 2f - r, px / 2f + r, px / 2f + r)
+            val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f * k; color = 0x24FFFFFF }
+            c.drawArc(oval, 0f, 360f, false, track)
+            if (pct > 0) {
+                val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE; strokeWidth = 1.1f * k; strokeCap = Paint.Cap.ROUND
+                    color = 0xFF9BE8A8.toInt(); this.alpha = alpha
+                }
+                c.drawArc(oval, -90f, 360f * pct.coerceIn(0, 100) / 100f, false, arc)
+            }
+            val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xEBFFFFFF.toInt(); this.alpha = if (dim) 128 else 235
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                textSize = (if (pct >= 100) 6.4f else 7.5f) * k
+            }
+            val y = px / 2f - (text.descent() + text.ascent()) / 2f
+            c.drawText(pct.toString(), px / 2f, y, text)
+            return bmp
+        }
+
+        /** Redraws every placed widget (after On / Off, a check-in, a sleep, a reboot, or the morning). */
         fun refresh(ctx: Context) {
-            val m = AppWidgetManager.getInstance(ctx) ?: return
-            val ids = runCatching { m.getAppWidgetIds(ComponentName(ctx, RestWidget::class.java)) }.getOrNull() ?: return
-            if (ids.isNotEmpty()) m.updateAppWidget(ids, views(ctx))
+            val app = ctx.applicationContext
+            val m = AppWidgetManager.getInstance(app) ?: return
+            val ids = runCatching { m.getAppWidgetIds(ComponentName(app, RestWidget::class.java)) }.getOrNull() ?: return
+            if (ids.isEmpty()) return
+            CheckIns.scope.launch {
+                val pct = runCatching { DayShare.today(app) }.getOrDefault(0)
+                runCatching { m.updateAppWidget(ids, views(app, pct)) }
+            }
         }
     }
 }

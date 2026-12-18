@@ -255,6 +255,8 @@ object FocusEngine {
             if (complete) add(Letters.blockEnded(updated, now))
         }
         if (!dao.recordSession(session, coin, updated, letters)) return null
+        // The widget's pinhole shows how much of today is done.
+        runCatching { com.riziuzi.bamboo.rest.RestWidget.refresh(ctx) }
 
         if (complete) {
             com.riziuzi.bamboo.desk.DeskCheck.stopFor(ctx, blockId)

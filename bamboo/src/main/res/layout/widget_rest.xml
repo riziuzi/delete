@@ -1,33 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The rest widget: one dark pill, On | Off. The lit half is the state now. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- The 1 x 1 rest widget (round 4, B with the ring): one button that flips On / Off.
+     Today's % sits in a pinhole in its top-left corner. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:gravity="center">
+    android:layout_height="match_parent">
 
-    <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="44dp"
+    <FrameLayout
+        android:layout_width="60dp"
+        android:layout_height="60dp"
+        android:layout_gravity="center"
         android:background="@drawable/widget_rest_bg"
-        android:orientation="horizontal"
-        android:padding="4dp">
+        android:padding="5dp">
 
-        <TextView
-            android:id="@+id/rest_on"
-            android:layout_width="56dp"
+        <FrameLayout
+            android:id="@+id/rest_btn"
+            android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:gravity="center"
-            android:text="On"
-            android:textSize="14sp"
-            android:fontFamily="sans-serif-medium" />
+            android:background="@drawable/widget_rest_lit_on">
 
-        <TextView
-            android:id="@+id/rest_off"
-            android:layout_width="56dp"
-            android:layout_height="match_parent"
-            android:gravity="center"
-            android:text="Off"
-            android:textSize="14sp"
-            android:fontFamily="sans-serif-medium" />
-    </LinearLayout>
-</LinearLayout>
+            <TextView
+                android:id="@+id/rest_label"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:paddingTop="10dp"
+                android:text="On"
+                android:textColor="#FF0B1A12"
+                android:textSize="12sp"
+                android:fontFamily="sans-serif-medium" />
+
+            <ImageView
+                android:id="@+id/rest_hole"
+                android:layout_width="17dp"
+                android:layout_height="17dp"
+                android:layout_gravity="top|start"
+                android:layout_marginStart="4dp"
+                android:layout_marginTop="4dp"
+                android:importantForAccessibility="no" />
+        </FrameLayout>
+    </FrameLayout>
+</FrameLayout>

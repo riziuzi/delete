@@ -40,8 +40,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import com.riziuzi.bamboo.R
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,6 +79,9 @@ object TodayMarkStore {
     fun get(ctx: Context, key: String): TodayMark? = prefs(ctx).getString(key, null)?.let { n -> TodayMark.entries.firstOrNull { it.name == n } }
     fun set(ctx: Context, key: String, m: TodayMark) = prefs(ctx).edit().putString(key, m.name).apply()
 }
+
+/** The heard words: Roboto Flex cut at slant -8, width 104, optical size 14, weight 340. */
+private val SaidFont = FontFamily(Font(R.font.roboto_flex_slant, FontWeight.Normal))
 
 private val hm = DateTimeFormatter.ofPattern("h:mm", Locale.ENGLISH)
 private val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
@@ -161,8 +166,8 @@ private fun TodayRow(item: TodayItem, onMark: (String, TodayMark) -> Unit) {
         Spacer(Modifier.width(8.dp))
         Box(Modifier.weight(1f)) {
             if (item.said.isBlank()) Text("–", fontSize = 14.sp, color = C.None)
-            // Round 4 picks the font; until then a light italic close to the app's own Roboto.
-            else Text(item.said, fontSize = 16.sp, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Light, lineHeight = 21.sp, color = C.Said)
+            // Round 4: Roboto Flex, a little wider and slanted: the app's own letters, with a voice of their own.
+            else Text(item.said, fontSize = 15.sp, fontFamily = SaidFont, lineHeight = 20.sp, color = C.Said)
         }
         Spacer(Modifier.width(10.dp))
         val bg by animateColorAsState(item.mark.bg, tween(300), label = "mark")
