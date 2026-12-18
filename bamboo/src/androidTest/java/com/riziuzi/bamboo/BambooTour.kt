@@ -339,7 +339,9 @@ class BambooTour {
         tag("menu").performClick()
         tag("nav-permissions").performScrollTo().performClick()
         shot("13d-permissions")
-        tag("gate-done").performClick()
+        // Done is at the end of the page, under the navigation bar on a small screen: scroll to it first.
+        tag("gate-done").performScrollTo().performClick()
+        pumpUntil("the permissions page to close", 5_000) { !has("gate") }
 
         // Tags: add "Maths" with a colour and choose it from the grove's tag pill.
         tag("menu").performClick()
