@@ -18,13 +18,30 @@ adb install -r -g "$APK"
 adb install -r "$TEST"
 adb shell pm clear $PKG
 adb logcat -c
+# While the tests run: the log as it happens, and once a minute the time, the emulator's state and memory
+# (so if the emulator dies, the last lines before it are kept).
+adb logcat -v time "*:I" > "$OUT/logcat-live.txt" 2>&1 &
+LOGCAT_PID=$!
+( while true; do
+    { date -u +%T; timeout 10 adb get-state 2>&1; free -m | sed -n 2p; timeout 10 adb shell cat /proc/meminfo 2>/dev/null | head -3; echo; } >> "$OUT/heartbeat.txt"
+    sleep 60
+  done ) &
+HEART_PID=$!
 # At most 40 minutes, so a stuck test still leaves the logs below (and the job fails instead of timing out).
 timeout 2400 adb shell am instrument -w -r $PKG.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/instrument.txt" 2>&1
 TOUR_EXIT=$?
+kill $HEART_PID $LOGCAT_PID 2>/dev/null || true
+echo "instrument exit $TOUR_EXIT at $(date -u +%T)" >> "$OUT/instrument.txt"
 if [ "$TOUR_EXIT" = "124" ]; then
   echo "TOUR TIMED OUT after 40 minutes" >> "$OUT/instrument.txt"
-  adb shell am force-stop $PKG.test || true
-  adb shell am force-stop $PKG || true
+fi
+if [ "$(timeout 10 adb get-state 2>/dev/null)" != "device" ]; then
+  echo "EMULATOR OFFLINE after the tests" >> "$OUT/instrument.txt"
+  exit 1
+fi
+if [ "$TOUR_EXIT" = "124" ]; then
+  timeout 20 adb shell am force-stop $PKG.test || true
+  timeout 20 adb shell am force-stop $PKG || true
 fi
 adb shell dumpsys activity activities > "$OUT/activities.txt" 2>&1 || true
 adb pull /sdcard/Android/data/$PKG/files/screens "$OUT/" || true
