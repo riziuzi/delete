@@ -1,0 +1,13 @@
+     0 ms  guard:mute
+     2 ms  guard:hold
+     2 ms  voice:start
+   236 ms  engine:PLATFORM_SOURCE
+   390 ms  mic:open
+   434 ms  earcon:open
+   463 ms  engine:failed:PLATFORM_SOURCE:LANGUAGE_MISSING
+   494 ms  mic:close
+   495 ms  earcon:close
+   536 ms  voice:end
+   536 ms  guard:release
+  8587 ms  guard:unmute
+other sounds: []
