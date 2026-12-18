@@ -71,6 +71,10 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Free the runner's memory for the emulator
+        if: steps.build.outcome == 'success'
+        run: ./gradlew --stop || true
+
       - name: Screen tour on an emulator
         id: tour
         if: steps.build.outcome == 'success'
@@ -81,11 +85,6 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          # More room than the profile's default: round 3's drawing (starry sky, Saturn ring) plus the island
-          # pushed the 2 GB emulator into memory trouble, and it went offline mid-tour.
-          ram-size: 4096M
-          heap-size: 512M
-          disk-size: 6000M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated -camera-back emulated
           script: bash ci/bamboo-tour.sh

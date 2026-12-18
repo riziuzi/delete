@@ -37,6 +37,9 @@ if [ "$TOUR_EXIT" = "124" ]; then
 fi
 if [ "$(timeout 10 adb get-state 2>/dev/null)" != "device" ]; then
   echo "EMULATOR OFFLINE after the tests" >> "$OUT/instrument.txt"
+  # Why the emulator died, seen from the runner: the kernel log (OOM kills) and the biggest processes.
+  sudo dmesg -T 2>/dev/null | tail -60 > "$OUT/host-dmesg.txt" || true
+  ps aux --sort=-rss | head -15 > "$OUT/host-ps.txt" || true
   exit 1
 fi
 if [ "$TOUR_EXIT" = "124" ]; then
