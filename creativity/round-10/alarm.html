@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 10 · The alarm, final look</title>
+<link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,200;0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="r10.css">
+<style>
+  .phone.tall { aspect-ratio: 400 / 860; border-radius: 36px; }
+  .player { display: grid; grid-template-columns: 1fr; gap: 18px; margin-top: 14px; align-items: start; }
+  @media (min-width: 820px) { .player { grid-template-columns: 360px 1fr; } }
+  .player .phone { max-width: 360px; margin: 0 auto; }
+  .ctl { display: flex; align-items: center; gap: 10px; margin: 12px auto 0; max-width: 360px; }
+  .ctl input[type=range] { flex: 1; accent-color: var(--acc); }
+  .ctl button { margin: 0; min-width: 48px; }
+  .ctl .tm { font-size: 13px; color: var(--faint); min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
+  .live { max-width: 360px; margin: 8px auto 0; text-align: center; }
+  .live .st { font-size: 15px; color: var(--ink); font-weight: 500; }
+  .stepchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .stepchips button { margin: 0; font-size: 13px; padding: 6px 12px; }
+  .moment { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 12px; align-items: start; }
+  @media (min-width: 760px) { .moment { grid-template-columns: 300px 1fr; } }
+  .moment .phone { max-width: 300px; margin: 0 auto; }
+  .say div { font-size: 15px; color: var(--soft); margin: 6px 0; }
+  .say b { color: var(--ink); font-weight: 500; margin-right: 4px; }
+  .sec h2 .n { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accBg); color: var(--acc); font-size: 15px; font-weight: 600; margin-right: 8px; vertical-align: 2px; }
+  .nudges { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 12px; margin-top: 14px; }
+  @media (min-width: 900px) { .nudges { grid-template-columns: repeat(4, 1fr); } }
+  .side { display: grid; grid-template-columns: 1fr; gap: 22px; margin-top: 14px; }
+  @media (min-width: 760px) { .side { grid-template-columns: 1fr 1fr; } }
+  .side .phone { max-width: 280px; margin: 0 auto; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .kept { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 14px; }
+  @media (min-width: 760px) { .kept { grid-template-columns: repeat(3, 1fr); } }
+  .kept div { font-size: 15px; color: var(--soft); }
+  .kept b { display: block; color: var(--ink); font-weight: 500; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>The alarm, final look</h1>
+<p class="lead">This is the screen the app will show, drawn as it will look. It uses your round-9 picks: <b>Sun on the horizon</b>, a whisper of birds while it sees your face, the sound coming back over a minute when you walk away, and zZ kept. The sun now moves at every knock and a hand shows where to tap, so a sleepy person can't miss it.</p>
+
+<section class="sec" id="film">
+  <h2>The whole morning, one film</h2>
+  <p>About 30 seconds: from 6:30 to the home screen. Use the steps to jump, or drag the bar.</p>
+  <div class="player">
+    <div>
+      <div class="phone tall"><canvas id="big"></canvas></div>
+      <div class="ctl"><button id="pp" aria-label="Pause">❚❚</button><input id="bar" type="range" min="0" max="30" step="0.02" value="0" aria-label="Time"><span class="tm" id="tm">0.0 s</span></div>
+      <div class="live"><div class="st" id="stepName"></div><div class="chips" id="chips" style="justify-content:center"></div></div>
+    </div>
+    <div>
+      <div class="stepchips" id="steps"></div>
+      <div class="kept">
+        <div class="card"><b>Camera off while it rings</b>The camera starts only when you tap the sun, and it opens out of the sun.</div>
+        <div class="card"><b>Your face makes it quiet</b>While the camera sees you, the birds drop to a whisper. The bamboos stop.</div>
+        <div class="card"><b>Walk away and it comes back</b>No face for 3 seconds: the sound comes back soft and reaches full in a minute.</div>
+        <div class="card"><b>The first push-up ends it</b>Every sound stops for good. The ring around the edge fills, one part per push-up, with a soft click.</div>
+        <div class="card"><b>No ✕ anywhere</b>Only zZ (the quiet minute) and the push-ups. zZ stays at the top in the same place the whole time.</div>
+        <div class="card"><b>Day and night</b>Use the switch at the top: dawn colours by day, a dark sea for AMOLED at night. The camera part is the same in both.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="moments"></div>
+
+<section class="sec" id="nudge">
+  <h2>Making the tap obvious</h2>
+  <p>You asked for the button to move so a half-asleep person knows where to tap. Four ways, all at the same knocks. The film above uses the last one.</p>
+  <div class="nudges" id="nudges"></div>
+</section>
+
+<section class="sec" id="other">
+  <h2>The two other paths</h2>
+  <div class="side">
+    <div><div class="phone tall"><canvas id="zzFilm"></canvas></div>
+      <div class="cap"><b>zZ: the quiet minute</b>Tap zZ. The sound stops, the sun sinks back to the line, and the ring round zZ counts down the minute. Then the knocks come back soft and the sun rises again.</div></div>
+    <div><div class="phone tall"><canvas id="darkFilm"></canvas></div>
+      <div class="cap"><b>A dark room: Bring the light</b>If the camera sees only dark, it shows the sun and "Bring the light" with the warm edge, as the app does now. Turn on a light and it finds your face.</div></div>
+  </div>
+</section>
+
+<section class="sec" id="sound">
+  <h2>The sound, minute by minute</h2>
+  <div class="card chart"><div id="chart"></div></div>
+</section>
+
+<div class="decide">
+  <h3>Your picks · the alarm</h3>
+  <div class="q">Build the alarm like this?</div>
+  <div class="picks" data-q="build"><button>Yes, build it</button><button>Yes, with my changes below</button><button>Not yet</button></div>
+  <div class="q">How the sun calls you</div>
+  <div class="picks" data-q="nudge"><button>Hop + hand (as in the film)</button><button>Hop</button><button>Shake</button><button>Hand only</button></div>
+  <div class="q">The date under the time</div>
+  <div class="picks" data-q="date"><button>Keep it</button><button>Drop it</button></div>
+  <div class="q">After the ten push-ups</div>
+  <div class="picks" data-q="end"><button>The sun rises, then the home</button><button>Straight to the home</button></div>
+  <div class="note"><label>Comments · the alarm</label><textarea data-c="Alarm" placeholder="Anything to change…"></textarea></div>
+  <p class="muted" style="margin-top:10px">Your picks reach me by themselves <span data-sent class="sent">✓</span>. You can also tap ✎ Edit at the top and write anywhere on this page.</p>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>
+const { clamp, lerp, ease, easeOut } = Kit; const TAU = Math.PI * 2;
+const W = 400, H = 860, HZ = 600, R = 48;
+const easeIO = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const bell = u => (u <= 0 || u >= 1) ? 0 : Math.sin(Math.PI * u);
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(',');
+
+// ---------------------------------------------------------------- the morning, in seconds
+const KN = [0.3, 1.45, 2.6, 3.75, 4.9];           // each knock: one more bamboo joins
+const T = { hint: 4.0, taps: [4.6, 5.3], tap: 6.0, rise: 6.25, reveal: 7.05, cam: 8.2, found: 9.2, away: 11.0, gone: 11.8,
+  back: 14.6, found2: 15.4, toPush: 16.2, push: 17.0, rep: .68, done: 23.8, flood: 24.6, risen: 26.0, home: 27.2, end: 29.4, L: 30 };
+const STEPS = [
+  ['It rings', 0, 3.0, 'Birds start soft and one bamboo knocks. The sun sits on the line, and it rises a little for each bamboo that joins.', 'Nothing yet.'],
+  ['It calls you', 2.4, 6.2, 'At every knock the sun hops and sends a ring across the water. After a few seconds a hand shows where to tap.', 'Wake up, look.'],
+  ['Tap the sun', 5.8, 8.6, 'The sun rises to the middle and opens, and the camera comes in through it. This is the only time the camera starts.', 'Tap the sun.'],
+  ['It sees you', 8.2, 11.0, 'A soft green frame finds your face, and the birds drop to a whisper. The edge ring and the 0 are ready.', 'Look at the phone.'],
+  ['You walk away', 10.8, 14.8, 'Your face is gone. After 3 seconds the sound comes back, soft at first, and grows over a minute (the warm edge shows it).', 'Walk away.'],
+  ['Back, and the first push-up', 14.4, 18.6, 'It finds you again and whispers. Lie down for push-ups: the two lines and the glow come in. The first push-up stops every sound.', 'Come back, get down.'],
+  ['Ten push-ups', 16.8, 24.4, 'The line on your shoulders goes between the two lines. Each push-up fills a tenth of the ring, with a soft click.', 'Ten push-ups.'],
+  ['The day begins', 23.6, 30, 'The ring closes and the sun rises over the sea with a tick. Then the home screen.', 'Nothing.'],
+];
+
+function P() {
+  const n = Kit.theme() === 'night';
+  return n ? { night: true, sky: ['#000000', '#05070A', '#1A1411'], hz0: [40, 28, 22], hzWarm: [104, 64, 38], sea: ['#0A0B0C', '#000000'], line: '255,214,170',
+    ink: '#EDE5D7', ink2: 'rgba(237,229,215,.6)', core: '#FFDDA0', edge: '#EEA457', glow: '255,170,90', rip: '255,190,130', chip: 'rgba(255,255,255,.12)', chipInk: '#EDE5D7',
+    brightSky: ['#03060A', '#151A20', '#5E3E2A'] }
+    : { night: false, sky: ['#ABC2CD', '#D2DBD9', '#EADBC4'], hz0: [236, 220, 198], hzWarm: [252, 225, 184], sea: ['#8DA3A8', '#5B737A'], line: '255,255,255',
+    ink: '#24312B', ink2: 'rgba(36,49,43,.6)', core: '#FFE9AE', edge: '#F5B456', glow: '255,212,140', rip: '255,255,255', chip: 'rgba(36,49,43,.08)', chipInk: '#24312B',
+    brightSky: ['#9EC3DA', '#D6E4E6', '#FBE6C4'] };
+}
+
+// ---------------------------------------------------------------- shared pieces
+const grain = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), id = g.createImageData(128, 128), r = Kit.rng(7);
+  for (let i = 0; i < id.data.length; i += 4) { const v = 90 + r() * 80; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; } g.putImageData(id, 0, 0); return c; })();
+function grainy(ctx, a) { ctx.save(); ctx.globalAlpha = a; ctx.globalCompositeOperation = 'overlay'; ctx.fillStyle = ctx.createPattern(grain, 'repeat'); ctx.fillRect(0, 0, W, H); ctx.restore(); }
+
+function statusBar(ctx, col) {
+  ctx.save(); ctx.fillStyle = col; ctx.strokeStyle = col; ctx.font = '500 13px Roboto'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  ctx.fillText('6:30', 24, 19);
+  for (let i = 0; i < 4; i++) { rr(ctx, 314 + i * 4.6, 25 - (i + 1) * 2.7, 3, (i + 1) * 2.7, 1); ctx.fill(); }
+  ctx.lineWidth = 1.8; ctx.lineCap = 'round'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(344, 26, 2.6 + i * 3.4, -Math.PI * .76, -Math.PI * .24); ctx.stroke(); }
+  ctx.lineWidth = 1.3; rr(ctx, 357, 13.5, 21, 11, 3); ctx.stroke(); rr(ctx, 359, 15.5, 14, 7, 1.5); ctx.fill(); ctx.fillRect(379, 17, 2, 4);
+  ctx.restore();
+}
+function navBar(ctx, col) { ctx.save(); ctx.fillStyle = col; ctx.globalAlpha = .45; rr(ctx, 146, 845, 108, 4, 2); ctx.fill(); ctx.restore(); }
+function zz(ctx, p, a = 1, dark = false, prog = null) { // top centre, where the real push-up screen has it
+  if (a <= 0) return; const x = 200, y = 60;
+  ctx.save(); ctx.globalAlpha *= a;
+  ctx.fillStyle = dark ? 'rgba(255,255,255,.16)' : p.chip; ctx.beginPath(); ctx.arc(x, y, 22, 0, TAU); ctx.fill();
+  const ink = dark ? '#fff' : p.chipInk;
+  if (prog != null) { ctx.strokeStyle = ink; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(x, y, 26, -Math.PI / 2, -Math.PI / 2 + TAU * prog); ctx.stroke(); }
+  ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '500 14px Roboto'; ctx.fillText('z', x - 4, y + 3); ctx.font = '500 10px Roboto'; ctx.fillText('z', x + 5, y - 4);
+  ctx.restore();
+}
+function pushup(ctx, x, y, s, k, col) { // the app's own push-up figure (SleepGlyphs.pushup), baseline at y
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.globalAlpha *= .45; ctx.strokeStyle = col; ctx.lineWidth = s * .06; ctx.beginPath(); ctx.moveTo(x - s * .8, y); ctx.lineTo(x + s * .8, y); ctx.stroke();
+  ctx.globalAlpha /= .45;
+  const hand = [x - s * .42, y], foot = [x + s * .72, y - s * .02];
+  const sh = [x - s * .42 + k * s * .05, y - lerp(.44, .15, k) * s], head = [sh[0] - s * .17, sh[1] - s * .05];
+  const el = [lerp(hand[0], sh[0], .5) + k * s * .17, lerp(hand[1], sh[1], .5) - k * s * .02];
+  ctx.strokeStyle = col; ctx.lineWidth = s * .13;
+  ctx.beginPath(); ctx.moveTo(...sh); ctx.lineTo(...foot); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(...hand); ctx.lineTo(...el); ctx.lineTo(...sh); ctx.stroke();
+  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(head[0], head[1], s * .13, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+const bob = t => .55 * (Math.sin(t * TAU / 1.6) + 1) / 2;
+function hand(ctx, x, y, a, press = 0) { // a pointing hand; (x, y) is the fingertip
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y + press * 5); ctx.rotate(-.32); const k = 1 - .07 * press; ctx.scale(k, k);
+  ctx.shadowColor = 'rgba(0,0,0,.28)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4; ctx.fillStyle = 'rgba(255,255,255,.95)';
+  rr(ctx, -7.5, 0, 15, 48, 7.5); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(-10, 32, 44, 50, [10, 14, 18, 20]); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-12, 56, 7.5, 16, -.5, 0, TAU); ctx.fill();
+  ctx.shadowColor = 'transparent'; ctx.strokeStyle = 'rgba(40,50,45,.16)'; ctx.lineWidth = 1.2;
+  [[8, 42], [17, 44], [26, 48]].forEach(([fx, fy]) => { ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy + 13); ctx.stroke(); });
+  ctx.restore();
+}
+function tapRing(ctx, x, y, u, col) { if (u <= 0 || u >= 1) return; ctx.save(); ctx.strokeStyle = col; ctx.globalAlpha = .85 * (1 - u); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 12 + u * 40, 0, TAU); ctx.stroke(); ctx.restore(); }
+
+// ---------------------------------------------------------------- the sea and the sun (Sugimoto: sky, sea and one line)
+function seascape(ctx, p, t, warm, bright = 0) {
+  const top = bright ? p.brightSky : p.sky, hz = mix(p.hz0, p.hzWarm, clamp(warm));
+  const g = ctx.createLinearGradient(0, 0, 0, HZ);
+  g.addColorStop(0, top[0]); g.addColorStop(.55, top[1]); g.addColorStop(1, bright ? top[2] : `rgb(${hz})`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, HZ);
+  const hg = ctx.createLinearGradient(0, HZ - 100, 0, HZ); hg.addColorStop(0, 'rgba(255,240,220,0)'); hg.addColorStop(1, `rgba(255,236,210,${p.night ? .08 : .40})`);
+  ctx.fillStyle = hg; ctx.fillRect(0, HZ - 100, W, 100);
+  const sg = ctx.createLinearGradient(0, HZ, 0, H); sg.addColorStop(0, p.sea[0]); sg.addColorStop(1, p.sea[1]);
+  ctx.fillStyle = sg; ctx.fillRect(0, HZ, W, H - HZ);
+  for (let i = 0; i < 36; i++) {
+    const y = HZ + 3 + Math.pow(i, 1.5) * 1.12; if (y > H) break;
+    ctx.fillStyle = `rgba(${p.line},${(p.night ? .04 : .11) * (1 - i / 42)})`;
+    ctx.fillRect(0, y + Math.sin(t * .7 + i * 1.3) * .8, W, i < 8 ? 1 : 1.6);
+  }
+  ctx.fillStyle = p.night ? 'rgba(255,200,150,.12)' : 'rgba(255,255,255,.45)'; ctx.fillRect(0, HZ - .5, W, 1);
+}
+function ripples(ctx, p, t, times, k = 1) {
+  ctx.save(); ctx.beginPath(); ctx.rect(0, HZ + 1, W, H - HZ); ctx.clip();
+  times.forEach(t0 => { const a = (t - t0) / 2.4; if (a < 0 || a > 1) return; const rx = 46 + a * 240;
+    ctx.strokeStyle = `rgba(${p.rip},${(p.night ? .55 : .8) * Math.pow(1 - a, 1.6) * k})`; ctx.lineWidth = 1.9 * (1 - a * .5);
+    ctx.beginPath(); ctx.ellipse(200, HZ + 12 + a * 30, rx, rx * .13, 0, 0, TAU); ctx.stroke(); });
+  ctx.restore();
+}
+function airRings(ctx, p, x, y, r, t, times) {
+  times.forEach(t0 => { const a = (t - t0) / 1.1; if (a < 0 || a > 1) return;
+    ctx.save(); ctx.strokeStyle = `rgba(${p.glow},${.7 * (1 - a)})`; ctx.lineWidth = 2.2 * (1 - a) + .6; ctx.beginPath(); ctx.arc(x, y, r + 6 + a * 50, 0, TAU); ctx.stroke(); ctx.restore(); });
+}
+function sun(ctx, p, t, x, y, r, o = {}) {
+  const halo = o.halo ?? .6;
+  const g = ctx.createRadialGradient(x, y, r * .5, x, y, r * 4.4);
+  g.addColorStop(0, `rgba(${p.glow},${.6 * halo})`); g.addColorStop(.35, `rgba(${p.glow},${.2 * halo})`); g.addColorStop(1, `rgba(${p.glow},0)`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // its path of light on the water
+  for (let i = 0; i < 20; i++) {
+    const yy = HZ + 6 + i * 12.5; if (yy > H - 20) break;
+    const ww = r * 1.6 * (1 - i / 22) * (.72 + .28 * Math.sin(t * 1.7 + i * 2.1));
+    ctx.fillStyle = `rgba(${p.glow},${((p.night ? .34 : .6) * halo + .06) * (1 - i / 20)})`;
+    rr(ctx, x - ww / 2 + Math.sin(t * 1.1 + i * 1.7) * 4, yy, ww, 2.8, 1.4); ctx.fill();
+  }
+  ctx.save();
+  if (!o.free) { ctx.beginPath(); ctx.rect(0, 0, W, HZ); ctx.clip(); }
+  ctx.translate(x, y); ctx.scale(o.sx || 1, o.sy || 1);
+  const d = ctx.createRadialGradient(-r * .28, -r * .34, r * .06, 0, 0, r);
+  d.addColorStop(0, p.core); d.addColorStop(1, p.edge);
+  ctx.fillStyle = d; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, 0, r - .6, 0, TAU); ctx.stroke();
+  if ((o.fig ?? 1) > 0) { ctx.globalAlpha *= o.fig ?? 1; pushup(ctx, 3, r * .32, r * .8, bob(t), '#fff'); ctx.globalAlpha = 1; }
+  if (o.check) { ctx.globalAlpha = o.check; ctx.strokeStyle = '#fff'; ctx.lineWidth = r * .12; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(-r * .36, r * .02); ctx.lineTo(-r * .1, r * .28); ctx.lineTo(r * .4, -r * .26); ctx.stroke(); }
+  ctx.restore();
+}
+function clock(ctx, p, a = 1, dy = 0) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.fillStyle = p.ink;
+  ctx.font = '200 110px Roboto'; ctx.fillText('6:30', 200, 262 + dy);
+  ctx.fillStyle = p.ink2; ctx.font = '400 17px Roboto'; ctx.fillText('Wed 23 Dec', 200, 300 + dy);
+  ctx.restore();
+}
+
+// one knock after another: how much has joined, and the sun's hop or shake
+function ringing(t, nudge) {
+  const lvS = KN.reduce((s, k) => s + easeOut(seg(t, k, k + .9)), 0);
+  let hop = 0, sx = 1, sy = 1, shake = 0, last = -9;
+  KN.forEach((k, i) => {
+    if (t >= k) last = k;
+    if (i === 0) return;
+    if (nudge === 'hop' || nudge === 'film') {
+      const u = (t - k) / .5; if (u >= 0 && u <= 1) { hop = Math.max(hop, bell(u)); sy = 1 + .05 * bell(u); sx = 1 - .03 * bell(u); }
+      const v = (t - k - .5) / .24; if (v >= 0 && v <= 1) { sx = 1 + .09 * bell(v); sy = 1 - .09 * bell(v); }
+    }
+    if (nudge === 'shake') { const u = (t - k) / .65; if (u >= 0 && u <= 1) shake = Math.sin(u * TAU * 3.5) * 8 * (1 - u); }
+  });
+  const halo = .55 + .35 * Math.exp(-(t - last) * 2.6) + .06 * Math.sin(t * 2.2);
+  return { lvS, warm: lvS / 5, hop, sx, sy, shake, halo, y: HZ - 16 - lvS * 9 - hop * 20 };
+}
+const landings = (t, nudge) => (nudge === 'hop' || nudge === 'film') ? KN.slice(1).map(k => k + .5).filter(x => x <= t) : [];
+
+// the ringing screen; nudge = film | hop | shake | hand
+function ringScreen(ctx, p, t, nudge, extra = {}) {
+  const S = ringing(t, nudge);
+  seascape(ctx, p, t, S.warm + (extra.warm || 0));
+  ripples(ctx, p, t, [...KN.filter(k => k <= t), ...landings(t, nudge)]);
+  const sx = 200 + S.shake + (extra.dx || 0), sy = extra.y ?? S.y, r = (extra.r ?? R);
+  airRings(ctx, p, sx, sy, r, t, [...KN.slice(1).filter(k => k <= t), ...(extra.rings || [])]);
+  sun(ctx, p, t, sx, sy, r, { halo: S.halo + (extra.halo || 0), sx: S.sx * (extra.k || 1), sy: S.sy * (extra.k || 1), fig: extra.fig ?? 1 });
+  clock(ctx, p, extra.clock ?? 1, extra.clockDy || 0);
+  zz(ctx, p, 1);
+  statusBar(ctx, p.ink); navBar(ctx, p.ink);
+  return { x: sx, y: sy, r };
+}
+
+// ---------------------------------------------------------------- the camera (a dim bedroom at 6:30, you)
+function room(ctx, floorK) {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#3e3530'); g.addColorStop(.6, '#29221f'); g.addColorStop(1, '#151110');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.filter = 'blur(10px)';
+  const cg = ctx.createLinearGradient(290, 0, 400, 0); cg.addColorStop(0, 'rgba(150,170,195,0)'); cg.addColorStop(1, 'rgba(150,170,195,.30)');
+  ctx.fillStyle = cg; ctx.fillRect(280, 50, 150, 440);
+  const lg = ctx.createRadialGradient(36, 210, 0, 36, 210, 330); lg.addColorStop(0, 'rgba(255,196,128,.45)'); lg.addColorStop(1, 'rgba(255,196,128,0)');
+  ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(255,228,182,.8)'; ctx.beginPath(); ctx.ellipse(30, 198, 26, 18, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(158, 118, 98, 72);
+  ctx.fillStyle = '#1a1513'; rr(ctx, -60, 600, 210, 330, 30); ctx.fill();
+  ctx.fillStyle = 'rgba(232,222,206,.10)'; rr(ctx, -40, 588, 172, 62, 26); ctx.fill();
+  ctx.restore();
+  if (floorK > 0) { // the floor the phone lies on, for the push-ups
+    ctx.save(); ctx.globalAlpha = floorK;
+    const fg = ctx.createLinearGradient(0, 560, 0, H); fg.addColorStop(0, '#2c2420'); fg.addColorStop(1, '#4b3d33');
+    ctx.fillStyle = fg; ctx.fillRect(0, 560, W, H - 560);
+    ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = 1.5;
+    for (let i = -7; i <= 7; i++) { ctx.beginPath(); ctx.moveTo(200 + i * 16, 560); ctx.lineTo(200 + i * 92, H); ctx.stroke(); }
+    ctx.restore();
+  }
+}
+function personFace(ctx, dx, dy = 0) {
+  ctx.save(); ctx.translate(dx, dy); ctx.filter = 'blur(1.3px)';
+  const tg = ctx.createLinearGradient(0, 580, 0, H); tg.addColorStop(0, '#4c403a'); tg.addColorStop(1, '#241d1a');
+  ctx.fillStyle = tg; ctx.beginPath(); ctx.moveTo(8, H); ctx.bezierCurveTo(14, 660, 92, 590, 200, 586); ctx.bezierCurveTo(308, 590, 386, 660, 392, H); ctx.closePath(); ctx.fill();
+  const ng = ctx.createLinearGradient(0, 512, 0, 600); ng.addColorStop(0, '#5a3f31'); ng.addColorStop(1, '#7b5a47');
+  ctx.fillStyle = ng; ctx.beginPath(); ctx.moveTo(162, 598); ctx.bezierCurveTo(168, 570, 166, 540, 170, 512); ctx.lineTo(230, 512); ctx.bezierCurveTo(234, 540, 232, 570, 238, 598); ctx.quadraticCurveTo(200, 616, 162, 598); ctx.fill();
+  ctx.fillStyle = '#87604b'; ctx.beginPath(); ctx.ellipse(135, 442, 11, 21, -.1, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(265, 442, 11, 21, .1, 0, TAU); ctx.fill();
+  const hg = ctx.createRadialGradient(170, 400, 8, 200, 432, 102); hg.addColorStop(0, '#c49b7f'); hg.addColorStop(.55, '#9a7058'); hg.addColorStop(1, '#5c4032');
+  ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(200, 434, 66, 87, 0, 0, TAU); ctx.fill();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(38,22,16,.55)'; ctx.lineWidth = 4.5;
+  ctx.beginPath(); ctx.moveTo(166, 406); ctx.quadraticCurveTo(178, 400, 190, 403); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(210, 403); ctx.quadraticCurveTo(222, 400, 234, 406); ctx.stroke();
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(30,18,14,.6)';
+  ctx.beginPath(); ctx.ellipse(179, 425, 10, 3.5, 0, 0, Math.PI); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(221, 425, 10, 3.5, 0, 0, Math.PI); ctx.stroke();
+  ctx.strokeStyle = 'rgba(60,36,26,.35)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(203, 430); ctx.lineTo(207, 460); ctx.lineTo(198, 464); ctx.stroke();
+  ctx.strokeStyle = 'rgba(86,42,34,.55)'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(185, 492); ctx.quadraticCurveTo(200, 497, 215, 492); ctx.stroke();
+  ctx.fillStyle = '#1b1411'; ctx.beginPath();
+  ctx.moveTo(132, 444); ctx.bezierCurveTo(122, 360, 160, 332, 202, 332); ctx.bezierCurveTo(246, 332, 280, 362, 268, 444);
+  ctx.bezierCurveTo(264, 408, 252, 390, 234, 385); ctx.bezierCurveTo(214, 394, 186, 388, 170, 383); ctx.bezierCurveTo(150, 394, 140, 412, 132, 444); ctx.fill();
+  ctx.strokeStyle = '#1b1411'; ctx.lineWidth = 3; [[176, 336, 166, 322], [204, 333, 210, 318], [230, 338, 244, 328]].forEach(([a, b, c, d]) => { ctx.beginPath(); ctx.moveTo(a, b); ctx.quadraticCurveTo((a + c) / 2 + 6, (b + d) / 2 - 4, c, d); ctx.stroke(); });
+  ctx.restore();
+}
+function personPush(ctx, d, glow = 0) { // seen from the floor in front: head, shoulders, arms to the hands
+  const sy = 499 + 46 * d, hy = sy + 12 + 24 * d, col = c => glow ? 'rgb(90,230,160)' : c;
+  ctx.save();
+  if (glow) { ctx.filter = 'blur(22px)'; ctx.globalAlpha *= .5 * glow; } else ctx.filter = 'blur(1.2px)';
+  ctx.fillStyle = col('#3d322c'); ctx.beginPath(); ctx.ellipse(200, sy - 28 - 8 * d, 122, 58, 0, 0, TAU); ctx.fill();
+  [-1, 1].forEach(side => {
+    const s = [200 + side * 100, sy + 6], h = [200 + side * 112, 792], e = [200 + side * (128 + 46 * d), lerp(sy + 6, 792, .5) + 12 * d];
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = col('#8a654f'); ctx.lineWidth = 34; ctx.beginPath(); ctx.moveTo(...s); ctx.lineTo(...e); ctx.stroke();
+    ctx.strokeStyle = col('#94705a'); ctx.lineWidth = 30; ctx.beginPath(); ctx.moveTo(...e); ctx.lineTo(...h); ctx.stroke();
+    ctx.strokeStyle = col('#3f342e'); ctx.lineWidth = 46; ctx.beginPath(); ctx.moveTo(...s); ctx.lineTo(lerp(s[0], e[0], .42), lerp(s[1], e[1], .42)); ctx.stroke();
+    ctx.fillStyle = col('#a07a62'); ctx.beginPath(); ctx.ellipse(h[0], h[1] + 12, 34, 15, 0, 0, TAU); ctx.fill();
+  });
+  ctx.fillStyle = col('#453931'); [-1, 1].forEach(side => { ctx.beginPath(); ctx.ellipse(200 + side * 90, sy + 2, 40, 30, 0, 0, TAU); ctx.fill(); });
+  ctx.save(); ctx.translate(200, hy); const k = 1 + .12 * d; ctx.scale(k, k);
+  if (glow) { ctx.fillStyle = col(''); ctx.beginPath(); ctx.ellipse(0, 6, 54, 62, 0, 0, TAU); ctx.fill(); }
+  else {
+    const fg = ctx.createRadialGradient(-12, 4, 4, 0, 16, 60); fg.addColorStop(0, '#b38a6e'); fg.addColorStop(1, '#6a4a3a');
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.ellipse(0, 14, 48, 54, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#1b1411'; ctx.beginPath(); ctx.moveTo(-50, 8); ctx.bezierCurveTo(-58, -46, -24, -52, 0, -52); ctx.bezierCurveTo(26, -52, 58, -46, 50, 8);
+    ctx.bezierCurveTo(40, -10, 22, -14, 0, -12); ctx.bezierCurveTo(-22, -14, -40, -10, -50, 8); ctx.fill();
+    ctx.strokeStyle = 'rgba(30,18,14,.55)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-26, 16); ctx.quadraticCurveTo(-17, 20, -8, 16); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(8, 16); ctx.quadraticCurveTo(17, 20, 26, 16); ctx.stroke();
+    ctx.strokeStyle = 'rgba(60,36,26,.35)'; ctx.beginPath(); ctx.moveTo(2, 22); ctx.lineTo(5, 42); ctx.lineTo(-2, 45); ctx.stroke();
+    ctx.strokeStyle = 'rgba(86,42,34,.5)'; ctx.beginPath(); ctx.moveTo(-12, 56); ctx.quadraticCurveTo(0, 59, 12, 56); ctx.stroke();
+  }
+  ctx.restore();
+  ctx.restore();
+}
+function brackets(ctx, x, y, f) {
+  if (f <= 0) return; const m = 1 + .3 * (1 - f);
+  ctx.save(); ctx.globalAlpha = f; ctx.strokeStyle = '#9BE8A8'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  const x0 = x - 80 * m, y0 = y - 100 * m, x1 = x + 80 * m, y1 = y + 100 * m, c = 22;
+  [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]].forEach(([a, b, sx, sy]) => { ctx.beginPath(); ctx.moveTo(a, b + sy * c); ctx.lineTo(a, b); ctx.lineTo(a + sx * c, b); ctx.stroke(); });
+  ctx.restore();
+}
+function soundEdge(ctx, v, col = '255,176,96') { // while the alarm sounds, the edges glow warm
+  if (v <= .01) return;
+  ctx.save(); ctx.filter = 'blur(18px)'; ctx.strokeStyle = `rgba(${col},${.62 * v})`; ctx.lineWidth = 40; rr(ctx, -8, -8, W + 16, H + 16, 44); ctx.stroke(); ctx.restore();
+}
+// the edge ring you picked: it fills clockwise from the top centre, one tenth per push-up
+const RING = (() => {
+  const pts = [], x0 = 7, y0 = 7, x1 = W - 7, y1 = H - 7, r = 34, add = (x, y) => pts.push([x, y]);
+  const line = (ax, ay, bx, by) => { const n = Math.max(2, Math.round(Math.hypot(bx - ax, by - ay) / 3)); for (let i = 0; i < n; i++) add(lerp(ax, bx, i / n), lerp(ay, by, i / n)); };
+  const corner = (cx, cy, a0) => { for (let i = 0; i < 18; i++) { const a = a0 + i / 18 * Math.PI / 2; add(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } };
+  line(W / 2, y0, x1 - r, y0); corner(x1 - r, y0 + r, -Math.PI / 2); line(x1, y0 + r, x1, y1 - r); corner(x1 - r, y1 - r, 0);
+  line(x1 - r, y1, x0 + r, y1); corner(x0 + r, y1 - r, Math.PI / 2); line(x0, y1 - r, x0, y0 + r); corner(x0 + r, y0 + r, Math.PI); line(x0 + r, y0, W / 2, y0); add(W / 2, y0);
+  return pts;
+})();
+function edgeRing(ctx, fill, a = 1, done = 0) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 3.5; rr(ctx, 7, 7, W - 14, H - 14, 34); ctx.stroke();
+  const n = Math.round(RING.length * clamp(fill));
+  if (n > 1) {
+    if (done) { ctx.shadowColor = `rgba(155,232,168,${done})`; ctx.shadowBlur = 22 * done; }
+    ctx.strokeStyle = done ? `rgb(${Math.round(lerp(255, 155, done))},${Math.round(lerp(255, 232, done))},${Math.round(lerp(255, 168, done))})` : '#fff'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(...RING[0]); for (let i = 1; i < n; i++) ctx.lineTo(...RING[i]); ctx.stroke();
+  }
+  ctx.restore();
+}
+function pushLines(ctx, d, a) { // the up and down lines, and the line on your shoulders
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 5]);
+  [499, 545].forEach(y => { ctx.beginPath(); ctx.moveTo(10, y); ctx.lineTo(W - 10, y); ctx.stroke(); });
+  ctx.setLineDash([]); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+  const y = 499 + 46 * d; ctx.beginPath(); ctx.moveTo(132, y); ctx.lineTo(268, y); ctx.stroke();
+  ctx.restore();
+}
+function count(ctx, n, a, pop = 0) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.translate(200, 724); const k = 1 + .08 * pop; ctx.scale(k, k); ctx.font = '300 66px Roboto'; ctx.fillText(String(n), 0, 0); ctx.restore();
+}
+
+// where everything is, at time t
+function soundAt(t) {
+  if (t < T.found + .1) return 1;
+  if (t < T.gone + .8) return lerp(1, .12, ease(seg(t, T.found + .1, T.found + 1.1)));
+  if (t < T.found2 + .2) return lerp(.12, .95, ease(seg(t, T.gone + .8, T.back)));
+  if (t < T.push + T.rep) return lerp(.95, .12, ease(seg(t, T.found2 + .2, T.found2 + .9)));
+  return lerp(.12, 0, seg(t, T.push + T.rep, T.push + T.rep + .4));
+}
+function camState(t) {
+  const s = {};
+  s.light = .5 + .5 * easeOut(seg(t, T.reveal, T.cam + .6));
+  s.away = easeIO(seg(t, T.away, T.gone)) * (1 - easeIO(seg(t, T.back, T.found2)));
+  s.found = t < T.back ? seg(t, T.found, T.found + .45) * (1 - seg(t, T.away, T.away + .3)) : seg(t, T.found2, T.found2 + .4) * (1 - seg(t, T.toPush, T.toPush + .4));
+  s.push = easeIO(seg(t, T.toPush, T.push));
+  const r = Math.max(0, (t - T.push) / T.rep), n = Math.floor(r), f = r - n;
+  s.depth = n < 10 && t >= T.push ? Math.pow(Math.sin(Math.PI * f), 2) : 0;
+  s.count = Math.min(10, Math.floor(r + .12));
+  s.fill = r >= 10 ? 1 : (n + easeOut(clamp((f - .88) / .12))) / 10;
+  s.pop = n < 10 && t >= T.push ? bell(clamp((f - .88) / .3)) : 0;
+  s.lines = seg(t, T.toPush + .3, T.push) * (1 - seg(t, T.done, T.done + .4));
+  s.done = seg(t, T.done, T.done + .5);
+  return s;
+}
+function cameraLayer(ctx, p, t) {
+  const s = camState(t);
+  room(ctx, s.push);
+  // you lie down: the face view goes, then the push-up view comes (never both at once)
+  const fOut = clamp(s.push * 2), pIn = clamp(s.push * 2 - 1);
+  if (fOut < 1) { ctx.save(); ctx.globalAlpha = 1 - fOut; personFace(ctx, s.away * 300, fOut * 120); ctx.restore(); }
+  if (pIn > 0) { ctx.save(); ctx.globalAlpha = pIn; personPush(ctx, s.depth, s.lines); personPush(ctx, s.depth); ctx.restore(); }
+  ctx.fillStyle = `rgba(0,0,0,${(1 - s.light) * .8})`; ctx.fillRect(0, 0, W, H);
+  const vg = ctx.createRadialGradient(200, 430, 160, 200, 430, 560); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.5)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  grainy(ctx, .18);
+  if (s.push < 1) brackets(ctx, 200 + s.away * 300, 432, s.found * (1 - s.push));
+  soundEdge(ctx, soundAt(t));
+  pushLines(ctx, s.depth, s.lines);
+  edgeRing(ctx, s.fill, seg(t, T.reveal + .4, T.cam), s.done);
+  count(ctx, s.count, seg(t, T.reveal + .4, T.cam) * (1 - seg(t, T.done + .3, T.flood)), s.pop);
+  // the click on each push-up: a small ring from the count
+  if (s.pop > 0) { ctx.save(); ctx.strokeStyle = `rgba(255,255,255,${.5 * s.pop})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(200, 700, 50 + 20 * (1 - s.pop), 0, TAU); ctx.stroke(); ctx.restore(); }
+  zz(ctx, p, 1 - seg(t, T.done, T.done + .4), true);
+  statusBar(ctx, '#fff'); navBar(ctx, '#fff');
+}
+
+// ---------------------------------------------------------------- the film
+function handFilm(ctx, t, sun) {
+  const a = seg(t, T.hint, T.hint + .4) * (1 - seg(t, T.rise + .1, T.rise + .45));
+  if (a <= 0) return;
+  const come = easeOut(seg(t, T.hint, T.hint + .5));
+  const tx = sun.x + 14 + (1 - come) * 70, ty = sun.y + 10 + (1 - come) * 130;
+  let press = 0;
+  [...T.taps, T.tap].forEach(k => { press = Math.max(press, bell(seg(t, k, k + .28))); tapRing(ctx, sun.x + 14, sun.y + 10, seg(t, k + .1, k + .8), 'rgba(255,255,255,1)'); });
+  hand(ctx, tx, ty, a, press);
+}
+function film(ctx, p, t) {
+  t = ((t % T.L) + T.L) % T.L;
+  if (t < T.cam) {
+    const up = easeIO(seg(t, T.rise, T.reveal)), press = bell(seg(t, T.tap, T.rise + .1));
+    const S = ringing(Math.min(t, T.tap), 'film');
+    const y = lerp(S.y, 430, up), r = lerp(R, 62, up) * (1 - .08 * press);
+    const sunAt = ringScreen(ctx, p, t, 'film', { y, r, halo: up * .5, warm: up * .3, clock: 1 - seg(t, T.rise, T.rise + .55), clockDy: -up * 30, rings: t >= T.tap ? [T.tap, T.tap + .15] : [] });
+    handFilm(ctx, t, sunAt);
+    if (t >= T.reveal) {
+      const k = easeIO(seg(t, T.reveal, T.cam)), rad = lerp(r, 540, k);
+      ctx.save(); ctx.beginPath(); ctx.arc(200, 430, rad, 0, TAU); ctx.clip(); cameraLayer(ctx, p, t); ctx.restore();
+      ctx.save(); ctx.filter = 'blur(5px)'; ctx.strokeStyle = `rgba(${p.glow},${.85 * (1 - k)})`; ctx.lineWidth = 16 * (1 - k) + 2; ctx.beginPath(); ctx.arc(200, 430, rad, 0, TAU); ctx.stroke(); ctx.restore();
+    }
+    grainy(ctx, p.night ? .05 : .07);
+  } else {
+    cameraLayer(ctx, p, t);
+  }
+  if (t >= T.flood) { // the ring closes, and the sun rises over the sea
+    const k = easeIO(seg(t, T.flood, T.risen));
+    ctx.save(); ctx.globalAlpha = k;
+    seascape(ctx, p, t, 1, 1);
+    const sy = lerp(HZ - 30, 330, easeOut(seg(t, T.flood, T.risen + .6)));
+    sun(ctx, p, t, 200, sy, 56, { halo: 1.1, fig: 0, check: seg(t, T.risen - .3, T.risen + .3), free: true });
+    airRings(ctx, p, 200, sy, 56, t, [T.risen, T.risen + .35]);
+    statusBar(ctx, p.ink); navBar(ctx, p.ink);
+    grainy(ctx, p.night ? .05 : .07);
+    ctx.restore();
+    const flash = bell(seg(t, T.flood, T.flood + .9)); if (flash > 0) { ctx.fillStyle = `rgba(255,236,200,${.45 * flash})`; ctx.fillRect(0, 0, W, H); }
+  }
+  if (t >= T.home) { const k = easeIO(seg(t, T.home, T.home + 1.1)); ctx.save(); ctx.globalAlpha = k; Kit.plate(ctx, `../round-9/day-night/img/home-${p.night ? 'night' : 'day'}.webp`, W, H); ctx.restore(); }
+  if (t >= T.end) { ctx.fillStyle = `rgba(0,0,0,${seg(t, T.end, T.L)})`; ctx.fillRect(0, 0, W, H); }
+}
+function caption(t) {
+  t = ((t % T.L) + T.L) % T.L;
+  const step = STEPS.reduce((s, x, i) => t >= x[1] ? i : s, 0);
+  const cam = t < T.tap ? 'camera off' : t < T.done ? 'camera on' : 'camera off';
+  let snd;
+  if (t < T.tap) { const n = Math.max(1, KN.filter(k => t >= k).length); snd = `birds + ${n} bamboo${n > 1 ? 's' : ''}`; }
+  else if (t < T.found + .1) snd = 'still ringing';
+  else if (t < T.away) snd = 'a whisper of birds';
+  else if (t < T.gone + .8) snd = 'whisper · face gone…';
+  else if (t < T.found2) snd = 'coming back, over a minute';
+  else if (t < T.push + T.rep) snd = 'a whisper of birds';
+  else snd = 'silent for good';
+  return { step, cam, snd };
+}
+
+// ---------------------------------------------------------------- the other two paths
+function zzFilm(ctx, p, t) { // 12 s: rings, tap zZ, the quiet minute (shown fast), then it comes back soft
+  t = t % 12;
+  const quiet = seg(t, 2.25, 3.0) * (1 - seg(t, 8.4, 9.6));
+  const back = [8.7, 9.9, 11.1].filter(k => k <= t);
+  const S = ringing(Math.min(t, 2.2), 'film');
+  const lift = back.reduce((s, k) => s + easeOut(seg(t, k, k + 1.2)), 0);
+  const y = lerp(S.y, HZ + 8, quiet) - lift * 7 * (1 - quiet);
+  seascape(ctx, p, t, S.warm * (1 - quiet * .8) + lift * .08);
+  ripples(ctx, p, t, [...KN.filter(k => k <= Math.min(t, 2.2)), ...back], t > 8 ? .6 : 1);
+  sun(ctx, p, t, 200, y, R, { halo: lerp(S.halo, .2, quiet) + (t > 8.4 ? .1 * lift : 0), sx: S.sx, sy: S.sy });
+  clock(ctx, p, 1);
+  zz(ctx, p, 1, false, quiet > 0 || (t > 2.2 && t < 9) ? 1 - seg(t, 2.4, 8.4) : null);
+  statusBar(ctx, p.ink); navBar(ctx, p.ink);
+  hand(ctx, 214, 72, seg(t, 1.3, 1.6) * (1 - seg(t, 2.6, 2.9)), bell(seg(t, 2.0, 2.3)));
+  tapRing(ctx, 200, 60, seg(t, 2.1, 2.8), p.night ? '#fff' : 'rgba(36,49,43,1)');
+  grainy(ctx, p.night ? .05 : .07);
+  if (t > 11.6) { ctx.fillStyle = `rgba(0,0,0,${seg(t, 11.6, 12)})`; ctx.fillRect(0, 0, W, H); }
+}
+function darkFilm(ctx, p, t) { // 9 s: only dark, Bring the light, a lamp goes on, it finds you
+  t = t % 9;
+  const on = easeIO(seg(t, 4.0, 4.9));
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  if (on > 0) {
+    ctx.save(); ctx.globalAlpha = on; room(ctx, 0); personFace(ctx, 0);
+    const vg = ctx.createRadialGradient(200, 430, 160, 200, 430, 560); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.5)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    grainy(ctx, .18); ctx.restore();
+  }
+  const dark = 1 - on;
+  if (dark > 0) {
+    ctx.save(); ctx.globalAlpha = dark; ctx.filter = 'blur(24px)'; ctx.strokeStyle = '#F3E3C3'; ctx.lineWidth = 70; rr(ctx, -12, -12, W + 24, H + 24, 40); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.globalAlpha = dark * (.85 + .15 * Math.sin(t * 2.4)); ctx.strokeStyle = '#F6D9A0'; ctx.fillStyle = '#F6D9A0'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(200, 400, 15, 0, TAU); ctx.fill();
+    for (let i = 0; i < 8; i++) { const a = i * TAU / 8; ctx.beginPath(); ctx.moveTo(200 + Math.cos(a) * 23, 400 + Math.sin(a) * 23); ctx.lineTo(200 + Math.cos(a) * 31, 400 + Math.sin(a) * 31); ctx.stroke(); }
+    ctx.fillStyle = '#E9E1D2'; ctx.font = 'italic 300 21px Roboto'; ctx.textAlign = 'center'; ctx.fillText('Bring the light', 200, 462); ctx.restore();
+  }
+  brackets(ctx, 200, 432, seg(t, 5.6, 6.05));
+  soundEdge(ctx, t < 5.8 ? 1 : lerp(1, .12, ease(seg(t, 5.8, 6.8))));
+  edgeRing(ctx, 0, 1); count(ctx, 0, 1);
+  zz(ctx, p, 1, true); statusBar(ctx, '#fff'); navBar(ctx, '#fff');
+  if (t > 8.6) { ctx.fillStyle = `rgba(0,0,0,${seg(t, 8.6, 9)})`; ctx.fillRect(0, 0, W, H); }
+}
+
+// ---------------------------------------------------------------- canvases
+function fit(canvas) {
+  const r = canvas.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2.5);
+  if (!r.width) return null;
+  canvas.width = Math.round(r.width * d); canvas.height = Math.round(r.height * d);
+  const ctx = canvas.getContext('2d'); ctx.setTransform(d * r.width / W, 0, 0, d * r.width / W, 0, 0); return ctx;
+}
+function live(canvas, paint) { Kit.loop(canvas, st => { const c = st.ctx; c.scale(st.w / W, st.w / W); paint(c, st.t, P()); }); }
+
+// the big player: its own clock, so it can pause and jump
+(function player() {
+  const cv = document.getElementById('big'), bar = document.getElementById('bar'), pp = document.getElementById('pp'), tm = document.getElementById('tm');
+  const name = document.getElementById('stepName'), chips = document.getElementById('chips');
+  const at = parseFloat(new URLSearchParams(location.search).get('at'));
+  let t = isNaN(at) ? 0 : at, playing = isNaN(at), last = performance.now(), visible = false, ctx = null, raf = 0;
+  document.getElementById('steps').innerHTML = STEPS.map((s, i) => `<button data-go="${s[1]}">${i + 1} · ${s[0]}</button>`).join('');
+  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { t = +b.dataset.go + .01; playing = true; draw(); }));
+  pp.addEventListener('click', () => { playing = !playing; draw(); });
+  bar.addEventListener('input', () => { t = +bar.value; playing = false; draw(); });
+  let lastStep = -1;
+  function draw() {
+    if (!ctx) ctx = fit(cv); if (!ctx) return;
+    ctx.save(); film(ctx, P(), t); ctx.restore();
+    bar.value = t; tm.textContent = t.toFixed(1) + ' s'; pp.textContent = playing ? '❚❚' : '▶'; pp.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    const c = caption(t);
+    if (c.step !== lastStep) { lastStep = c.step; name.textContent = `${c.step + 1} · ${STEPS[c.step][0]}`; document.querySelectorAll('[data-go]').forEach((b, i) => b.classList.toggle('on', i === c.step)); }
+    chips.innerHTML = `<span class="${c.cam === 'camera on' ? 'cam' : 'off'}">camera</span><span class="snd">${c.snd}</span>`;
+  }
+  function frame(now) { raf = 0; const dt = Math.min(.05, (now - last) / 1000); last = now; if (playing) t = (t + dt) % T.L; draw(); if (visible) raf = requestAnimationFrame(frame); }
+  new IntersectionObserver(es => { visible = es[0].isIntersecting; if (visible && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }, { rootMargin: '80px' }).observe(cv);
+  window.addEventListener('resize', () => { ctx = null; draw(); });
+  window.addEventListener('themechange', draw);
+  document.fonts && document.fonts.ready.then(draw);
+  draw();
+})();
+
+// one section per moment, each playing only its own part of the film
+document.getElementById('moments').innerHTML = STEPS.map((s, i) => `<section class="sec" id="m${i + 1}"><h2><span class="n">${i + 1}</span>${s[0]}</h2>
+  <div class="moment"><div class="phone tall"><canvas data-m="${i}"></canvas></div>
+  <div class="say"><div><b>You:</b>${s[4]}</div><div><b>It:</b>${s[3]}</div><div class="chips" id="mc${i}"></div></div></div></section>`).join('');
+STEPS.forEach((s, i) => {
+  const mid = caption((s[1] + s[2]) / 2);
+  document.getElementById('mc' + i).innerHTML = `<span class="${mid.cam === 'camera on' ? 'cam' : 'off'}">camera</span><span class="snd">${mid.snd}</span>`;
+});
+document.querySelectorAll('[data-m]').forEach(cv => { const s = STEPS[+cv.dataset.m], len = s[2] - s[1]; live(cv, (ctx, t, p) => film(ctx, p, s[1] + (t % len))); });
+
+// the four ways the sun calls you
+const NUDGES = [['Hop', 'hop', 'At each knock the sun hops, lands with a little squash, and a ring runs across the water.'],
+  ['Shake', 'shake', 'At each knock the sun shakes side to side, like a bell.'],
+  ['Hand only', 'hand', 'The sun only glows with the knocks; a hand keeps tapping it.'],
+  ['Hop + hand', 'film', 'The hop at every knock, and after 4 seconds the hand. This is what the film uses.']];
+document.getElementById('nudges').innerHTML = NUDGES.map((n, i) => `<div><div class="phone tall"><canvas data-n="${i}"></canvas></div><div class="cap"><b>${n[0]}</b>${n[2]}</div></div>`).join('');
+document.querySelectorAll('[data-n]').forEach(cv => {
+  const mode = NUDGES[+cv.dataset.n][1];
+  live(cv, (ctx, t, p) => {
+    t = t % 6.4;
+    const sun = ringScreen(ctx, p, t, mode === 'hand' ? 'none' : mode);
+    if (mode === 'hand' || mode === 'film') {
+      const t0 = mode === 'hand' ? 1.0 : 4.0, taps = mode === 'hand' ? [1.6, 2.8, 4.0, 5.2] : [4.6, 5.4];
+      const a = seg(t, t0, t0 + .4) * (1 - seg(t, 6.0, 6.3)), come = easeOut(seg(t, t0, t0 + .5));
+      let press = 0; taps.forEach(k => { press = Math.max(press, bell(seg(t, k, k + .28))); tapRing(ctx, sun.x + 14, sun.y + 10, seg(t, k + .1, k + .8), '#fff'); });
+      hand(ctx, sun.x + 14 + (1 - come) * 70, sun.y + 10 + (1 - come) * 130, a, press);
+    }
+    grainy(ctx, p.night ? .05 : .07);
+    if (t > 6.0) { ctx.fillStyle = `rgba(0,0,0,${seg(t, 6.0, 6.4)})`; ctx.fillRect(0, 0, W, H); }
+  });
+});
+live(document.getElementById('zzFilm'), (ctx, t, p) => zzFilm(ctx, p, t));
+live(document.getElementById('darkFilm'), (ctx, t, p) => darkFilm(ctx, p, t));
+
+// the sound over the first minutes
+(function chart() {
+  const Wc = 900, Hc = 270, x = m => 40 + m / 4 * (Wc - 60), y = v => 34 + (1 - v) * 150;
+  const f = m => m < 1 ? .2 + .55 * Math.min(1, m) : m < 1.05 ? lerp(.75, .1, (m - 1) / .05) : m < 1.6 ? .1 : m < 1.65 ? .1 : m < 2.65 ? lerp(.12, .7, (m - 1.65)) : m < 2.7 ? lerp(.7, .1, (m - 2.65) / .05) : m < 2.95 ? .1 : 0;
+  const pts = []; for (let m = 0; m <= 4.001; m += .01) pts.push(`${x(m).toFixed(1)},${y(f(m)).toFixed(1)}`);
+  const ev = [[0, '6:30 rings'], [.8, 'tap the sun'], [1, 'face seen'], [1.6, 'face gone'], [2.65, 'face back'], [2.95, 'first push-up']];
+  document.getElementById('chart').innerHTML = `<svg viewBox="0 0 ${Wc} ${Hc}" role="img" aria-label="Sound over the first four minutes">
+    <style>.ax{stroke:var(--line);stroke-width:1}.lb{fill:var(--faint);font-size:13px}.ev{fill:var(--soft);font-size:13px}.vl{stroke:var(--acc);stroke-width:3;fill:none}.ar{fill:var(--acc);opacity:.12}</style>
+    <line class="ax" x1="40" y1="${y(0)}" x2="${Wc - 20}" y2="${y(0)}"/>
+    <polygon class="ar" points="${x(0)},${y(0)} ${pts.join(' ')} ${x(4)},${y(0)}"/>
+    <polyline class="vl" points="${pts.join(' ')}"/>
+    ${[0, 1, 2, 3, 4].map(m => `<text class="lb" x="${x(m)}" y="${y(0) + 18}" text-anchor="middle">6:3${m}</text>`).join('')}
+    ${ev.map(([m, t], i) => `<line class="ax" x1="${x(m)}" y1="22" x2="${x(m)}" y2="${y(0)}" stroke-dasharray="3 4"/><text class="ev" x="${x(m) + 4}" y="${i % 2 ? 38 : 22}">${t}</text>`).join('')}
+    <text class="lb" x="40" y="${y(0) + 46}">camera</text>
+    <rect x="${x(0)}" y="${y(0) + 54}" width="${x(.8) - x(0)}" height="14" rx="7" fill="var(--line)"/>
+    <text class="lb" x="${x(.08)}" y="${y(0) + 65}">off</text>
+    <rect x="${x(.8)}" y="${y(0) + 54}" width="${x(4) - x(.8)}" height="14" rx="7" fill="var(--acc)" opacity=".55"/>
+    <text class="lb" x="${x(.85)}" y="${y(0) + 65}" style="fill:var(--ink)">on from the tap until the tenth push-up</text>
+    <text class="lb" x="${x(1.1)}" y="${y(.1) - 8}">whisper</text>
+  </svg>`;
+})();
+Kit.bind('Alarm');
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

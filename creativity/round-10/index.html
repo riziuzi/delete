@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 10 · Everything</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r10.css">
+<style>
+  .answer { margin-top: 14px; }
+  .answer li { margin: 6px 0; color: var(--soft); }
+  .answer b { color: var(--ink); font-weight: 500; }
+  .how { margin-top: 14px; font-size: 15px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; }
+  .filters button { margin: 0; font-size: 14px; }
+  .filters .k { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 11px; background: var(--accBg); color: var(--acc); font-size: 12px; margin-left: 6px; padding: 0 6px; }
+  .tally { font-size: 14px; color: var(--faint); margin-top: 8px; }
+  .group { margin-top: 38px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .group > h2 { margin-bottom: 2px; }
+  .group > p { margin-top: 2px; }
+  .item { margin-top: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 16px; }
+  .item.closed { border-color: var(--acc); }
+  .item.closed .shots, .item.closed .what, .item.closed .you { opacity: .55; }
+  .pill { display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: 99px; border: 1px solid; margin-bottom: 6px; }
+  .pill.close { color: #a0670b; border-color: #e0b452; background: #fff5dc; }
+  html[data-theme="night"] .pill.close { color: #f2c46b; border-color: #6b5318; background: #2a2310; }
+  .pill.pick { color: #2f6fa8; border-color: #8db7dc; background: #eaf3fb; }
+  html[data-theme="night"] .pill.pick { color: #9cc8f0; border-color: #2d4a63; background: #0d1a26; }
+  .pill.app { color: var(--acc); border-color: var(--acc); background: var(--accBg); }
+  .pill.later { color: var(--faint); border-color: var(--line); }
+  .item h3 { font-size: 18px; font-weight: 500; margin: 2px 0 6px; }
+  .you { font-size: 14.5px; color: var(--soft); border-left: 3px solid var(--line); padding-left: 10px; margin: 8px 0; font-style: italic; }
+  .you b { font-style: normal; color: var(--faint); font-weight: 500; }
+  .what { font-size: 15px; margin: 8px 0; }
+  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  @media (min-width: 700px) { .shots { grid-template-columns: repeat(5, 1fr); } }
+  .shots figure { margin: 0; }
+  .shots img { display: block; width: 100%; border-radius: 12px; border: 1px solid var(--line); cursor: zoom-in; background: var(--bg); }
+  .shots figcaption { font-size: 12px; color: var(--faint); margin-top: 4px; line-height: 1.3; }
+  .links { margin-top: 10px; font-size: 15px; }
+  .links a { margin-right: 14px; display: inline-block; }
+  .act { margin-top: 12px; display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .act button { margin: 0; justify-self: start; font-size: 15px; padding: 9px 18px; }
+  .act textarea { width: 100%; min-height: 54px; resize: vertical; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 9px 12px; font: 15px/1.4 system-ui, sans-serif; }
+  .sym { display: flex; gap: 10px; align-items: center; margin-top: 10px; font-size: 15px; color: var(--soft); flex-wrap: wrap; }
+  .sym span { border: 1px solid var(--line); border-radius: 99px; padding: 4px 12px; }
+  details.old { margin-top: 16px; }
+  details.old summary { cursor: pointer; font-size: 16px; color: var(--ink); }
+  details.old ul { margin: 10px 0 0 18px; padding: 0; }
+  details.old li { margin: 5px 0; color: var(--soft); font-size: 15px; }
+  .lbx { position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 300; display: none; place-items: center; padding: 16px; }
+  .lbx.on { display: grid; }
+  .lbx img { max-width: 100%; max-height: 92vh; border-radius: 18px; }
+  .hide { display: none !important; }
+</style>
+</head>
+<body><main>
+<a class="back" href="../round-9/index.html">← round 9</a>
+<h1>Everything you asked for, in one place</h1>
+<p class="lead">Every request from round 5 to now, each with how it looks: the real app screen if it's built, or the final look if it isn't built yet.</p>
+
+<div class="card answer">
+  <h3>Where the other updates are</h3>
+  <ul>
+    <li><b>2 final looks are ready for you to close:</b> the alarm (redrawn as the real screen, with the moving sun you asked for) and the lantern arc on the full screen.</li>
+    <li><b>6 designs from round 8 are waiting for your pick:</b> Night check, Home arc, Habit Analytics, Sounds, Logo and the night look. I should have brought them back in round 9. They're all below now.</li>
+    <li><b>14 things are already in the app.</b> Each one shows the real screen, drawn by the app's own code.</li>
+    <li><b>1 is for later:</b> the World, as you said.</li>
+  </ul>
+</div>
+<p class="how"><b>Close ✓</b> means it's right. For a final look it also means "build it", and nothing gets built until you close it. Write in the box under anything to change it. <b>✎ Edit</b> at the top lets you change or write on any page, and it saves by itself.</p>
+
+<div class="filters" id="filters">
+  <button data-f="all" class="on">All</button>
+  <button data-f="close">Ready to close<span class="k" data-n="close"></span></button>
+  <button data-f="pick">Waiting for your pick<span class="k" data-n="pick"></span></button>
+  <button data-f="app">In the app<span class="k" data-n="app"></span></button>
+  <button data-f="later">Later<span class="k" data-n="later"></span></button>
+</div>
+<p class="tally" id="tally"></p>
+
+<!-- ============================================================ ready to close -->
+<section class="group" data-g="close">
+  <h2>Ready for you to close</h2>
+  <p>The final looks. Close one and I build it exactly like this.</p>
+
+  <article class="item" data-item="alarm-final" data-s="close" data-title="The alarm, final look">
+    <span class="pill close">Final look · not built yet</span>
+    <h3>The alarm, final look</h3>
+    <p class="you"><b>You, round 9:</b> "the button to be tapped should be shaking, or doing some animations to tap it… Draw it neatly (no wireframe, the true one that is going to be there)"</p>
+    <p class="you"><b>You, round 8:</b> "If the guy wakes up and then taps to do pushups, then only the cameras should come with an animation… as soon as it goes away, the alarm should again start slowly"</p>
+    <p class="what">Sun on the horizon. The sun hops at every knock, and a hand shows where to tap. The camera starts only when you tap, opening out of the sun. Birds whisper while it sees your face, and the sound comes back over a minute when you walk away. zZ stays. Then the push-ups you already have, and the sun rises.</p>
+    <div class="shots">
+      <figure><img data-t="img/alarm-ring-%.webp" alt=""><figcaption>Rings, the sun calls</figcaption></figure>
+      <figure><img data-t="img/alarm-open-%.webp" alt=""><figcaption>Tap: the camera opens</figcaption></figure>
+      <figure><img data-t="img/alarm-face-%.webp" alt=""><figcaption>It sees you: whisper</figcaption></figure>
+      <figure><img data-t="img/alarm-push-%.webp" alt=""><figcaption>Push-ups</figcaption></figure>
+      <figure><img data-t="img/alarm-risen-%.webp" alt=""><figcaption>Done: the sun rises</figcaption></figure>
+    </div>
+    <div class="links"><a href="alarm.html">Open the alarm, playing →</a></div>
+    <div class="act"><button data-close>✓ Close · build it</button><textarea data-comment placeholder="Or tell me what to change…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="lantern-arc" data-s="close" data-title="Lantern arc on the full screen">
+    <span class="pill close">Final look · not built yet</span>
+    <h3>Lantern arc on the full screen</h3>
+    <p class="you"><b>You, round 9:</b> "Yes, build it"</p>
+    <p class="you"><b>You, round 7:</b> "Again show me full wireframe before building. Also the empty string should cover the redo button"</p>
+    <p class="what">All 15 steps on the real home: tap a lantern, hold and slide (the string leans), pull it down to start now, tap the empty arc to add, drag the now light, answer a red gap, slide the arc down, tilt, swipe off (the empty string is the undo), and finished lanterns rising to three depths. Every change writes the same plan that Schedule shows.</p>
+    <div class="shots">
+      <figure><img data-t="img/arc-hold-%.webp" alt=""><figcaption>Hold and slide</figcaption></figure>
+      <figure><img data-t="img/arc-add-%.webp" alt=""><figcaption>Tap the empty arc</figcaption></figure>
+      <figure><img data-t="img/arc-undo-%.webp" alt=""><figcaption>Skipped: the string stays</figcaption></figure>
+      <figure><img data-t="img/arc-rise-%.webp" alt=""><figcaption>A block ends, it rises</figcaption></figure>
+    </div>
+    <div class="links"><a href="lantern-arc.html">Open all 15 steps →</a></div>
+    <div class="act"><button data-close>✓ Close · build it</button><textarea data-comment placeholder="Or tell me what to change…"></textarea></div>
+  </article>
+</section>
+
+<!-- ============================================================ waiting for a pick -->
+<section class="group" data-g="pick">
+  <h2>Waiting for your pick</h2>
+  <p>Designed, not built. Open the page, pick, and close it here (or just write which one in the box).</p>
+
+  <article class="item" data-item="night-look" data-s="pick" data-title="Night look for the whole app">
+    <span class="pill pick">In the app's code · no switch yet</span>
+    <h3>Night look for the whole app</h3>
+    <p class="you"><b>You, round 7:</b> "build night and day mode of whole app, let's go into each one again and check how they look"</p>
+    <p class="what">Every screen now has a night look in the code, but the app has no switch for it yet, so the APK still looks the same. The round-9 pages show all 14 screens in both looks, each with its colour table. Tell me how it should switch (with the phone's dark mode, by the clock, or a switch in Settings) and any screen that looks wrong. Closing it means "add the switch".</p>
+    <div class="shots">
+      <figure><img src="../round-9/day-night/img/home-day.webp" alt=""><figcaption>Home · day</figcaption></figure>
+      <figure><img src="../round-9/day-night/img/home-night.webp" alt=""><figcaption>Home · night</figcaption></figure>
+      <figure><img src="../round-9/day-night/img/check-today-day.webp" alt=""><figcaption>Check today · day</figcaption></figure>
+      <figure><img src="../round-9/day-night/img/check-today-night.webp" alt=""><figcaption>Check today · night</figcaption></figure>
+      <figure><img src="../round-9/day-night/img/settings-night.webp" alt=""><figcaption>Settings · night</figcaption></figure>
+    </div>
+    <div class="links"><a href="../round-9/day-night/index.html">Every screen, day and night →</a></div>
+    <div class="act"><button data-close>✓ Close · add the switch</button><textarea data-comment placeholder="How it should switch, and anything that looks wrong…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="night-check" data-s="pick" data-title="Night check, design 1 in the app's colours">
+    <span class="pill pick">Round 8 · waiting for you</span>
+    <h3>Night check: design 1 in the app's colours</h3>
+    <p class="you"><b>You, round 7:</b> "I like the one, but can you show this in the next round again because the ui color is not matching with overall theme of the app."</p>
+    <p class="what">"The gap opens, the day steps back", redrawn in the app's own greens and paper colours, by evening and by day. Left: the night check in the app now. Right: the design.</p>
+    <div class="shots">
+      <figure><img data-t="../round-9/day-night/img/night-check-%.webp" alt=""><figcaption>In the app now</figcaption></figure>
+      <figure><img data-t="img/nc-r8-%.webp" alt=""><figcaption>Round-8 design 1</figcaption></figure>
+    </div>
+    <div class="links"><a href="../round-8/night-check.html">Open and pick →</a></div>
+    <div class="act"><button data-close>✓ Close · build it</button><textarea data-comment placeholder="Or tell me what to change…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="home-arc" data-s="pick" data-title="Home: the sun and the now light on one arc">
+    <span class="pill pick">Round 8 · waiting for you</span>
+    <h3>Home: the sun and the now light on one arc</h3>
+    <p class="you"><b>You, round 7:</b> "I liked the 2nd, but the problem is how can I show two moving things on the arc? … create 10 ideas"</p>
+    <p class="what">Ten ways for the sun (the sky's time) and the now light (your plan's time) to share the arc without looking like two "nows". Two of them below. Each one plays through the day on its page.</p>
+    <div class="shots">
+      <figure><img data-t="img/hm-r8a-%.webp" alt=""><figcaption>Idea 2</figcaption></figure>
+      <figure><img data-t="img/hm-r8b-%.webp" alt=""><figcaption>Idea 5</figcaption></figure>
+    </div>
+    <div class="links"><a href="../round-8/home.html">All ten ideas →</a></div>
+    <div class="act"><button data-close>✓ Close · build my pick</button><textarea data-comment placeholder="Which idea, or what to change…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="analytics" data-s="pick" data-title="Habit Analytics with Desk inside">
+    <span class="pill pick">Round 8 · waiting for you</span>
+    <h3>Habit Analytics, with Desk inside</h3>
+    <p class="you"><b>You, round 7:</b> "Deeply ideate on 2, and also add highlights through 3. Deeply plan show me the detailed plan"</p>
+    <p class="you"><b>You, round 5:</b> "I would like if habit analytics and desk is merged, no need of separate desk thing"</p>
+    <p class="what">Day · Week · Month tabs, with the weekly highlight on Sunday evening and the monthly one on the 1st. Desk photos and stats move inside it. The page has every card, its data source, the empty states and the build in phases.</p>
+    <div class="shots">
+      <figure><img data-t="../round-9/day-night/img/analytics-%.webp" alt=""><figcaption>In the app now</figcaption></figure>
+      <figure><img data-t="img/an-r8a-%.webp" alt=""><figcaption>Plan · Day</figcaption></figure>
+      <figure><img data-t="img/an-r8b-%.webp" alt=""><figcaption>Plan · Week</figcaption></figure>
+    </div>
+    <div class="links"><a href="../round-8/analytics.html">Open the plan →</a></div>
+    <div class="act"><button data-close>✓ Close · build it</button><textarea data-comment placeholder="Or tell me what to change…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="sounds" data-s="pick" data-title="A softer focus sound, and every sound listed">
+    <span class="pill pick">Round 8 · waiting for you</span>
+    <h3>A softer focus sound, and every sound listed</h3>
+    <p class="you"><b>You, round 7:</b> "No change these While you focus, it's too harsh. Also tell me all the sounds that we are seeing, because these are so bad."</p>
+    <p class="what">Every sound the app plays, with where it plays and how bright and loud it is, and ten soft real recordings to replace the focus sound. Listen and pick on the page.</p>
+    <div class="shots"><figure><img data-t="img/sd-r8-%.webp" alt=""><figcaption>Ten softer focus sounds</figcaption></figure></div>
+    <div class="links"><a href="../round-8/sounds.html">Listen and pick →</a></div>
+    <div class="act"><button data-close>✓ Close · use my pick</button><textarea data-comment placeholder="Which sound, or what to change…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="logo" data-s="pick" data-title="App logo: the b is a stalk">
+    <span class="pill pick">Round 8 · waiting for you</span>
+    <h3>App logo: ten takes on "the b is a stalk"</h3>
+    <p class="you"><b>You, round 7:</b> "Do next round variation of 1, 5+5 design pleaee"</p>
+    <p class="what">Ten versions of your pick, each in four icon shapes, light and dark, and on a home screen. Two below.</p>
+    <div class="shots">
+      <figure><img data-t="img/lg-r8a-%.webp" alt=""><figcaption>1 · The clean b</figcaption></figure>
+      <figure><img data-t="img/lg-r8b-%.webp" alt=""><figcaption>3 · The bowl is the sun</figcaption></figure>
+    </div>
+    <div class="links"><a href="../round-8/logo.html">All ten →</a></div>
+    <div class="act"><button data-close>✓ Close · use my pick</button><textarea data-comment placeholder="Which logo, or what to change…"></textarea></div>
+  </article>
+</section>
+
+<!-- ============================================================ in the app -->
+<section class="group" data-g="app">
+  <h2>In the app now</h2>
+  <p>Built and in the APK. The pictures are the real screens, drawn by the app's own code. If one looks right, close it. If not, write what's wrong.</p>
+
+  <article class="item" data-item="alarm-off" data-s="app" data-title="Off on the widget stops the alarm until On">
+    <span class="pill app">In the app · round 5</span>
+    <h3>Off on the widget stops the alarm until On</h3>
+    <p class="you"><b>You, round 5:</b> "I think alarm is not turning off even if I turn off in the widget."</p>
+    <p class="what">Off now stops sleep, the alarm and every session, and nothing rings until you tap On.</p>
+    <div class="sym"><span>○ Off</span>→<span>nothing rings</span>→<span>● On</span></div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="alarm-sounds" data-s="app" data-title="Real birds, more bamboos join, and your own pick in Settings">
+    <span class="pill app">In the app · rounds 5 and 6</span>
+    <h3>Real birds, more bamboos join, and you pick the sounds</h3>
+    <p class="you"><b>You, round 5:</b> "the sound of alarm is too fake… It should be natural birds chirping. And the bamboo sound should increase in numbers… show me all options, where I can select multiple, and also make one of them default."</p>
+    <p class="what">Free real recordings that match your picks. More bamboos join as it goes on, and in Settings you pick which ones play and which is the default.</p>
+    <div class="shots"><figure><img data-t="../round-9/day-night/img/alarm-sounds-%.webp" alt=""><figcaption>Settings › Alarm sounds</figcaption></figure></div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="quiet-minute" data-s="app" data-title="zZ: a silent quiet minute, then it grows back">
+    <span class="pill app">In the app · round 5</span>
+    <h3>zZ: a silent minute, then the sound grows back</h3>
+    <p class="you"><b>You, round 5:</b> "why is there a sound at 60 seconds for snooze, the sound should come after those 60 seconds and intensify"</p>
+    <p class="what">The quiet minute is silent. After it the same alarm comes back soft and grows.</p>
+    <div class="shots"><figure><img data-t="../round-9/day-night/img/pushups-%.webp" alt=""><figcaption>zZ at the top of the push-ups</figcaption></figure></div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="no-x" data-s="app" data-title="No ✕ on the push-ups">
+    <span class="pill app">In the app · round 5</span>
+    <h3>No ✕ on the push-ups</h3>
+    <p class="you"><b>You, round 5:</b> "why the hell the cross button is stopping the pushups at all."</p>
+    <p class="what">The alarm ends only through the push-ups. The ✕ is gone.</p>
+    <div class="shots"><figure><img data-t="../round-9/day-night/img/pushups-no-camera-%.webp" alt=""><figcaption>The push-up screen</figcaption></figure></div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="bring-light" data-s="app" data-title="Bring the light in a dark room">
+    <span class="pill app">In the app · round 5</span>
+    <h3>"Bring the light" in a dark room</h3>
+    <p class="you"><b>You, round 5:</b> "the photo I am seeing in the morning, it is still very dark, so can you say 'bring the light' or something, till it sees something."</p>
+    <div class="shots"><figure><img data-t="../round-9/day-night/img/alarm-%.webp" alt=""><figcaption>Too dark to see you</figcaption></figure></div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="pushup-style" data-s="app" data-title="Push-ups: edge ring, up and down lines, body glow, soft click">
+    <span class="pill app">In the app · round 7</span>
+    <h3>Push-ups: edge ring, up and down lines, body glow, a soft click</h3>
+    <p class="you"><b>You, round 5:</b> picked "3 · Clean picture, edge ring", "4 · Up and down lines", "6 · Body glow", and "include a feeble click sound (very soft and feeble, but not vibrating because it will slip the phone)"</p>
+    <p class="what">Smooth dots instead of the jiggly sticks, the three styles you picked together, and a soft click on each push-up, with no vibration.</p>
+    <div class="shots"><figure><img data-t="../round-9/day-night/img/pushups-%.webp" alt=""><figcaption>Ring, lines and glow</figcaption></figure></div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="test-red" data-s="app" data-title="Test-only things in light red">
+    <span class="pill app">In the app · round 5</span>
+    <h3>Test-only things in light red</h3>
+    <p class="you"><b>You, round 5:</b> "Mark or color with light red background all the things which are for testing only."</p>
+    <div class="shots">
+      <figure><img data-t="../round-9/day-night/img/side-panel-%.webp" alt=""><figcaption>Side panel</figcaption></figure>
+      <figure><img data-t="../round-9/day-night/img/test-home-%.webp" alt=""><figcaption>Test home</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="check-today" data-s="app" data-title="Check today: each block is a chat">
+    <span class="pill app">In the app · round 8</span>
+    <h3>Check today: each block is a chat</h3>
+    <p class="you"><b>You, round 7:</b> picked "2 · Each block is a chat": "2 is good"</p>
+    <p class="what">The day's banner on top, today's blocks as a list of chats, and a thread for each block with what you said.</p>
+    <div class="shots">
+      <figure><img data-t="../round-9/day-night/img/check-today-%.webp" alt=""><figcaption>The list</figcaption></figure>
+      <figure><img data-t="../round-9/day-night/img/check-today-thread-%.webp" alt=""><figcaption>One block's thread</figcaption></figure>
+      <figure><img data-t="../round-9/day-night/img/check-today-empty-%.webp" alt=""><figcaption>Before any check-in</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="schedule" data-s="app" data-title="Schedule: the line that opens into the calendar">
+    <span class="pill app">In the app · round 7</span>
+    <h3>Schedule: the line that opens into the calendar</h3>
+    <p class="you"><b>You, round 6:</b> picked "5 · The line opens into the calendar"</p>
+    <p class="what">The day as one line. Tap to open it into the calendar, pinch out to the dial.</p>
+    <div class="shots"><figure><img data-t="../round-9/day-night/img/schedule-%.webp" alt=""><figcaption>The line</figcaption></figure></div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="settings" data-s="app" data-title="Settings: three cards that open">
+    <span class="pill app">In the app · round 7</span>
+    <h3>Settings: three cards that open</h3>
+    <p class="you"><b>You, round 6:</b> picked "2 · Three cards that open"</p>
+    <div class="shots">
+      <figure><img data-t="../round-9/day-night/img/settings-%.webp" alt=""><figcaption>The three cards</figcaption></figure>
+      <figure><img data-t="../round-9/day-night/img/settings-search-%.webp" alt=""><figcaption>Search</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="voice" data-s="app" data-title="Voice inside Settings">
+    <span class="pill app">In the app · round 5</span>
+    <h3>Voice inside Settings</h3>
+    <p class="you"><b>You, round 5:</b> "Voice should be in settings idiot, why separetly?"</p>
+    <div class="shots"><figure><img data-t="../round-9/day-night/img/voice-%.webp" alt=""><figcaption>Settings › Voice</figcaption></figure></div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="side-panel" data-s="app" data-title="Side panel: design 1 with you on top">
+    <span class="pill app">In the app · round 6</span>
+    <h3>Side panel: design 1, with you on top</h3>
+    <p class="you"><b>You, round 5:</b> "I like 1 and the top view of 5"</p>
+    <div class="shots"><figure><img data-t="../round-9/day-night/img/side-panel-%.webp" alt=""><figcaption>The side panel</figcaption></figure></div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="desk-photos" data-s="app" data-title="Desk photos stay until you choose them">
+    <span class="pill app">In the app · round 7</span>
+    <h3>Desk photos stay until you choose them</h3>
+    <p class="you"><b>You, round 5:</b> "Keep all the photos, until the person selects it."</p>
+    <p class="what">Photos stay until you select them and delete them. (Moving Desk into Habit Analytics is in the Analytics plan above.)</p>
+    <div class="shots">
+      <figure><img data-t="../round-9/day-night/img/desk-%.webp" alt=""><figcaption>Desk</figcaption></figure>
+      <figure><img data-t="../round-9/day-night/img/desk-select-%.webp" alt=""><figcaption>Selecting</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="sounds-removed" data-s="app" data-title="Removed sounds">
+    <span class="pill app">In the app · round 7</span>
+    <h3>The sounds you crossed out are gone</h3>
+    <p class="you"><b>You, round 6:</b> ✕ "Wait for it… plonk!", ✕ "Shishi-odoshi", ✕ "Bamboo wind" while you focus, ✕ the check-in mic opens, ✕ the mic closes</p>
+    <p class="what">All five are out of the app. The focus sound you still found harsh is in "Waiting for your pick" above.</p>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+</section>
+
+<!-- ============================================================ later -->
+<section class="group" data-g="later">
+  <h2>Later</h2>
+  <article class="item" data-item="world" data-s="later" data-title="World: coins inside it, redrawn with people">
+    <span class="pill later">Not started · you said after the rest</span>
+    <h3>World: coins inside the world, redrawn with people</h3>
+    <p class="you"><b>You, round 5:</b> "World coins seems waste of space, put it somewhere in the world itself. Also let's wireframe world again because it looks too childish, and there are no humans!!! Let's do the most effort on this after confirming the previous things"</p>
+    <p class="what">It starts once the items above are closed. This is the World as it is now.</p>
+    <div class="shots"><figure><img data-t="../round-9/day-night/img/world-%.webp" alt=""><figcaption>The World now</figcaption></figure></div>
+    <div class="act"><button data-close>✓ Close · start it now</button><textarea data-comment placeholder="Anything for the World…"></textarea></div>
+  </article>
+
+  <details class="old">
+    <summary>Rounds 2 to 4: all in the app (tap to see the list)</summary>
+    <ul>
+      <li>Starry-swirl check-in in Cormorant italic, with the done moment, then the lock screen</li>
+      <li>Timer with the needle fixed (like Forest), the flick, a buzz and a very soft click; the options sheet without the leaf chip, with tiny labels</li>
+      <li>The soft singing bowl when a block starts</li>
+      <li>The Saturn ring of small stones, calmer, the ring turning and the lamp still</li>
+      <li>Nap and sleep with the arc lamp kept, two-step symbols, and hold ✕ for 1.2 s</li>
+      <li>Notifications: no "missed" nag; an unanswered half hour stays red; the night check 30 min after your last block</li>
+      <li>Voice in English (India) by default, with the Utho features you picked</li>
+      <li>The 1×1 rest widget: On / Off with a pinhole % at the top left</li>
+      <li>The full-screen morning camera</li>
+    </ul>
+    <div class="shots" style="margin-top:12px">
+      <figure><img data-t="../round-9/day-night/img/check-in-%.webp" alt=""><figcaption>Check-in</figcaption></figure>
+      <figure><img data-t="../round-9/day-night/img/focus-%.webp" alt=""><figcaption>Focus timer</figcaption></figure>
+      <figure><img data-t="../round-9/day-night/img/home-ring-%.webp" alt=""><figcaption>Saturn ring</figcaption></figure>
+      <figure><img data-t="../round-9/day-night/img/home-sleep-%.webp" alt=""><figcaption>Sleep</figcaption></figure>
+    </div>
+    <article class="item" data-item="rounds-2-4" data-s="later" data-title="Rounds 2 to 4, all in the app" style="margin-top:12px">
+      <div class="act" style="margin-top:0"><button data-close>✓ Close · all fine</button><textarea data-comment placeholder="Anything from these rounds that's wrong…"></textarea></div>
+    </article>
+  </details>
+</section>
+
+<p class="muted" style="margin-top:34px">Older pages: <a href="../round-9/index.html">round 9</a> · <a href="../round-8/index.html">round 8</a> · <a href="../round-9/day-night/index.html">every screen, day and night</a></p>
+</main>
+<div class="lbx" id="lbx"><img alt=""></div>
+<script src="kit.js"></script>
+<script>
+// pictures follow the day | night switch
+function themed() { const t = Kit.theme(); document.querySelectorAll('img[data-t]').forEach(i => { const s = i.dataset.t.replace('%', t); if (i.getAttribute('src') !== s) i.src = s; }); }
+themed(); window.addEventListener('themechange', themed);
+// tap a picture to see it big
+const lbx = document.getElementById('lbx');
+document.querySelectorAll('.shots img').forEach(i => i.addEventListener('click', () => { lbx.querySelector('img').src = i.currentSrc || i.src; lbx.classList.add('on'); }));
+lbx.addEventListener('click', () => lbx.classList.remove('on'));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') lbx.classList.remove('on'); });
+// counts and the filter
+const items = [...document.querySelectorAll('.item[data-s]')].filter(i => i.dataset.item !== 'rounds-2-4');
+['close', 'pick', 'app', 'later'].forEach(s => { const n = items.filter(i => i.dataset.s === s).length; document.querySelector(`[data-n="${s}"]`).textContent = n; });
+document.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b));
+  const f = b.dataset.f;
+  document.querySelectorAll('.group').forEach(g => g.classList.toggle('hide', f !== 'all' && g.dataset.g !== f));
+}));
+function tally() {
+  const closed = items.filter(i => i.classList.contains('closed')).length;
+  document.getElementById('tally').textContent = `${closed} of ${items.length} closed`;
+}
+window.addEventListener('noteschange', () => setTimeout(tally, 0)); tally();
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 10 · Lantern arc on the full screen</title>
+<link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="r10.css">
+<style>
+  .where { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 14px; align-items: center; }
+  @media (min-width: 760px) { .where { grid-template-columns: 260px 1fr; } }
+  .shot { position: relative; width: 100%; max-width: 260px; margin: 0 auto; border-radius: 24px; overflow: hidden; border: 1px solid var(--line); }
+  .shot img { display: block; width: 100%; }
+  .shot .band { position: absolute; left: 3px; right: 3px; top: 8.5%; height: 33%; border: 2.5px solid #ffcf5a; border-radius: 14px; box-shadow: 0 0 0 600px rgba(0,0,0,.3); }
+  .step { margin-top: 34px; padding-top: 20px; border-top: 1px solid var(--line); }
+  .step h2 .n { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accBg); color: var(--acc); font-size: 15px; font-weight: 600; margin-right: 8px; vertical-align: 2px; }
+  .stepgrid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 12px; align-items: start; }
+  @media (min-width: 760px) { .stepgrid { grid-template-columns: 300px 1fr; } }
+  .phone.tall { aspect-ratio: 400 / 860; border-radius: 36px; max-width: 300px; margin: 0 auto; }
+  .say { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  .say div { font-size: 15px; color: var(--soft); }
+  .say b { color: var(--ink); font-weight: 500; margin-right: 4px; }
+  .rules { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 14px; }
+  @media (min-width: 760px) { .rules { grid-template-columns: repeat(3, 1fr); } }
+  .rules div { font-size: 15px; color: var(--soft); }
+  .rules b { display: block; color: var(--ink); font-weight: 500; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>Lantern arc on the full screen</h1>
+<p class="lead">You said "Yes, build it" in round 9. This is the final look before the build: the same 15 steps, each on the whole phone screen over the real home (drawn by the app), so you can see exactly what you will see. Close it on the Everything page and I build it. Your two picks are in: <b>rise 3</b> (finished lanterns float at three depths) and <b>undo 2</b> (the dashed lantern on the empty string is the undo button).</p>
+
+<section class="sec">
+  <h2>Where this happens</h2>
+  <div class="where">
+    <div class="shot"><img id="homeShot" src="../round-9/day-night/img/home-day.webp" alt="The real home"><div class="band"></div></div>
+    <div>
+      <p>This is the real home, drawn by the app. Everything below happens in the yellow strip: the day's arc from 6 am to midnight, the lanterns hanging from it, and the sky above, where finished lanterns float. The bubble, the timer and the buttons stay as they are.</p>
+      <div class="rules">
+        <div class="card"><b>One plan</b>Every move, add, skip and undo writes the day plan that Schedule reads. A change in Schedule shows on the arc at once.</div>
+        <div class="card"><b>A soft tick</b>One light tick when you pick up a lantern, each quarter hour while you slide it, and when it lands.</div>
+        <div class="card"><b>Nothing hidden</b>No separate undo button and no menus. Everything is a tap, a hold or a pull on the thing itself.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="steps"></div>
+
+<div class="decide">
+  <h3>Your picks · Lantern arc</h3>
+  <div class="q">Build it like this?</div>
+  <div class="picks" data-q="build"><button>Yes, build it</button><button>Yes, with my changes below</button><button>Not yet</button></div>
+  <div class="q">Steps you want changed (pick any)</div>
+  <div class="picks" data-q="change steps" data-multi id="chq"></div>
+  <div class="note"><label>Comments · Lantern arc</label><textarea data-c="Lantern arc" placeholder="A step to change, a gesture, anything…"></textarea></div>
+  <p class="muted" style="margin-top:10px">Your picks reach me by themselves <span data-sent class="sent">✓</span></p>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>
+const { clamp, lerp, ease } = Kit; const TAU = Math.PI * 2, W = 400, H = 300;
+const easeIO = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const seg = (u, a, b) => clamp((u - a) / (b - a));
+// the arc, measured off the real home (in dp, cropped to the strip): 6 am at the left edge, midnight at the right
+const X = h => 10 + (h - 6) / 18 * 380;
+const Y = x => 118 + 72 * ((x - 200) / 200) ** 2;
+const HX = x => (x - 10) / 380 * 18 + 6;
+const fmt = h => { const hh = Math.floor(h), m = Math.round((h - hh) * 60) % 60; const H12 = hh % 12 || 12; return `${H12}:${String(m).padStart(2, '0')} ${hh >= 12 && hh < 24 ? 'pm' : 'am'}`; };
+const NOW = 11.5;
+function P() {
+  const n = Kit.theme() === 'night';
+  return n ? { night: true, sky0: '#0B2528', sky1: '#05161A', card: '#0F1A18', ink: '#E3ECE7', soft: '#8FA39B', em: '#5FD1A0' }
+    : { night: false, sky0: '#3EB787', sky1: '#33AC80', card: '#FFFFFF', ink: '#1E2B26', soft: '#5B6B64', em: '#2F9E73' };
+}
+// today's blocks, as on the real home: Polity in the morning, a nap, Revision, Maths in the evening, and sleep
+const BLOCKS = {
+  P: { h: 9, len: 70, c: '#F4E7C6', ink: '#8A4B2A', tas: '#7FA6C9', name: 'Polity', to: '10:30 am' },
+  R: { h: 15, len: 36, c: '#CDEBDC', ink: '#5B7A6D', tas: '#9CC9B5', name: 'Revision', to: '4:30 pm' },
+  M: { h: 20.5, len: 26, c: '#F1D3A8', ink: '#7A5636', tas: '#D9A35A', name: 'Maths', to: '10:00 pm' },
+  S: { h: 23.6, len: 22, c: '#DEDEF4', moon: true, tas: '#A6A8D6', name: 'Sleep', to: '6:30 am' },
+};
+
+// ---------------------------------------------------------------- drawing
+function sky(ctx, p, t) {
+  ctx.fillStyle = p.night ? 'rgba(255,255,255,.035)' : 'rgba(255,255,255,.07)';
+  [[300, 60, 46], [340, 70, 36], [262, 74, 30], [90, 210, 40], [130, 218, 30]].forEach(([x, y, r]) => { ctx.beginPath(); ctx.arc(x + Math.sin(t * .1) * 4, y, r, 0, TAU); ctx.fill(); });
+  if (p.night) { for (let i = 0; i < 46; i++) { const x = (i * 83.3) % W, y = (i * 47.9) % 170; ctx.fillStyle = `rgba(255,255,240,${.25 + .45 * ((i * 7) % 5) / 5 * (.6 + .4 * Math.sin(t * 1.5 + i))})`; ctx.fillRect(x, y, 1.4, 1.4); } }
+}
+function arc(ctx, p, o = {}) {
+  const now = o.now ?? NOW;
+  ctx.save(); ctx.lineCap = 'round';
+  // the day still to come: dashed; the part already gone: solid cream
+  ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]); ctx.beginPath();
+  for (let x = X(now); x <= W + 4; x += 3) x === X(now) ? ctx.moveTo(x, Y(x)) : ctx.lineTo(x, Y(x)); ctx.stroke();
+  ctx.setLineDash([]); ctx.strokeStyle = 'rgba(255,248,215,.95)'; ctx.lineWidth = 3; ctx.beginPath();
+  for (let x = -4; x <= X(now); x += 3) x === -4 ? ctx.moveTo(x, Y(x)) : ctx.lineTo(x, Y(x)); ctx.stroke();
+  // a missed half hour in red (8:30–9 am)
+  if (o.gap !== false) { ctx.strokeStyle = o.gapCol || '#FF7468'; ctx.lineWidth = 5; ctx.beginPath(); for (let x = X(8.5); x <= X(9); x += 2) x === X(8.5) ? ctx.moveTo(x, Y(x)) : ctx.lineTo(x, Y(x)); ctx.stroke(); }
+  // hours
+  ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.font = '500 12px Roboto'; ctx.textAlign = 'center';
+  [[6, '6 am'], [9, '9 am'], [12, '12 pm'], [15, '3 pm'], [18, '6 pm'], [21, '9 pm'], [24, '12 am']].forEach(([h, s]) => { const x = X(h); ctx.fillText(s, clamp(x, 18, W - 22), Y(x) - 10); });
+  ctx.restore();
+}
+function nowLight(ctx, h, glow = 1) {
+  const x = X(h), y = Y(x);
+  const g = ctx.createRadialGradient(x, y, 0, x, y, 30); g.addColorStop(0, `rgba(255,252,225,${.55 * glow})`); g.addColorStop(1, 'rgba(255,252,225,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 30, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#FFF8DC'; ctx.beginPath(); ctx.arc(x, y, 7, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 10, 0, TAU); ctx.stroke();
+}
+// a paper lantern, as the app draws it: ribs, dark caps, the block's letter, a tassel
+function lantern(ctx, b, x, y, o = {}) {
+  const s = o.scale || 1;
+  ctx.save(); ctx.globalAlpha *= o.alpha ?? 1; ctx.translate(x, y); ctx.rotate(o.swing || 0); ctx.scale(s, s);
+  if (o.glow) { const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 46); g.addColorStop(0, `rgba(255,240,190,${.55 * o.glow})`); g.addColorStop(1, 'rgba(255,240,190,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 46, 0, TAU); ctx.fill(); }
+  // tassel
+  ctx.strokeStyle = b.tas; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+  [-2, 0, 2].forEach(d => { ctx.beginPath(); ctx.moveTo(0, b.moon ? 18 : 22); ctx.quadraticCurveTo(d, 32, d * 1.6, 40); ctx.stroke(); });
+  if (b.moon) {
+    ctx.fillStyle = b.c; ctx.beginPath(); ctx.arc(0, 0, 16, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(80,80,140,.18)'; ctx.lineWidth = 1; [-8, -3, 3, 8].forEach(d => { ctx.beginPath(); ctx.moveTo(-15, d); ctx.lineTo(15, d); ctx.stroke(); });
+    ctx.fillStyle = '#7C7FBF'; ctx.beginPath(); ctx.arc(-1, 0, 7, 0, TAU); ctx.fill(); ctx.fillStyle = b.c; ctx.beginPath(); ctx.arc(2.5, -2.5, 6, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#3a3a3a'; ctx.fillRect(-5, -19, 10, 3.5); ctx.fillRect(-5, 15.5, 10, 3.5);
+  } else {
+    ctx.fillStyle = b.c; ctx.beginPath(); ctx.ellipse(0, 0, 13, 20, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(60,50,30,.16)'; ctx.lineWidth = 1;
+    [-12, -6, 0, 6, 12].forEach(d => { const w = 13 * Math.sqrt(1 - (d / 20) ** 2); ctx.beginPath(); ctx.moveTo(-w, d); ctx.quadraticCurveTo(0, d + 2.5, w, d); ctx.stroke(); });
+    ctx.beginPath(); ctx.ellipse(0, 0, 6, 20, 0, 0, TAU); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.beginPath(); ctx.ellipse(-5, -6, 4, 9, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#3a3a3a'; ctx.beginPath(); ctx.roundRect(-7, -23, 14, 5, 1.5); ctx.fill(); ctx.beginPath(); ctx.roundRect(-7, 18, 14, 5, 1.5); ctx.fill();
+    ctx.fillStyle = b.ink; ctx.font = '700 15px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.letter || Object.keys(BLOCKS).find(k => BLOCKS[k] === b) || '', 0, 1);
+  }
+  ctx.restore();
+}
+// a lantern hanging from the arc at hour h: string from the arc down to its top
+function hang(ctx, b, h, o = {}) {
+  const x0 = X(h), y0 = Y(x0), len = (o.len ?? b.len) + (o.drop || 0), a = o.swing || 0;
+  const tx = x0 + Math.sin(a) * (len + 22), ty = y0 + Math.cos(a) * (len + 22);
+  ctx.save(); ctx.globalAlpha *= o.alpha ?? 1;
+  ctx.fillStyle = 'rgba(40,40,40,.7)'; ctx.beginPath(); ctx.arc(x0, y0, 2.2, 0, TAU); ctx.fill();
+  if (!o.noString) { ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + Math.sin(a) * len, y0 + Math.cos(a) * len); ctx.stroke(); }
+  ctx.restore();
+  if (o.ghost) { ghost(ctx, tx, ty, o.ghost, o.alpha); return [tx, ty]; }
+  if (!o.empty) lantern(ctx, b, tx, ty, { swing: a, glow: o.glow, alpha: o.alpha, scale: o.scale });
+  return [tx, ty];
+}
+// the empty string's dashed lantern with the undo curl inside: it IS the undo button
+function ghost(ctx, x, y, kind, alpha = 1) {
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.beginPath(); ctx.ellipse(0, 0, 13, 20, 0, 0, TAU); ctx.fill();
+  ctx.setLineDash([3.5, 3]); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (kind === 'undo') { ctx.beginPath(); ctx.arc(1, 2, 7, Math.PI * 1.05, Math.PI * 2.2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-9, -3); ctx.lineTo(-7, 3.5); ctx.lineTo(-1, 1); ctx.stroke(); }
+  else { ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(6, 0); ctx.moveTo(0, -6); ctx.lineTo(0, 6); ctx.stroke(); }
+  ctx.restore();
+}
+// a finished lantern floating in the sky: three depths (near = big and bright, far = small and dim)
+const RISEN = [
+  { x: 30, y: 72, d: 0, name: 'Wake', what: '10 push-ups ✓' },
+  { x: 112, y: 40, d: 1, name: 'Reading', what: '40 min · 2 check-ins' },
+  { x: 64, y: 22, d: 2, name: 'News', what: '20 min' },
+];
+const DEPTH = [{ s: 1, a: 1, g: .9 }, { s: .72, a: .8, g: .55 }, { s: .5, a: .55, g: .3 }];
+function skyLantern(ctx, x, y, d, t, o = {}) {
+  const D = DEPTH[d], s = (o.scale ?? D.s), a = o.alpha ?? D.a;
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y + Math.sin(t * 1.1 + x) * 2.5 * s); ctx.scale(s, s);
+  const g = ctx.createRadialGradient(0, 14, 2, 0, 10, 40); g.addColorStop(0, `rgba(255,214,140,${.55 * D.g})`); g.addColorStop(1, 'rgba(255,214,140,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 8, 40, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#F6E6BE'; ctx.beginPath(); ctx.moveTo(-10, 18); ctx.lineTo(-12, -10); ctx.quadraticCurveTo(-12, -20, 0, -20); ctx.quadraticCurveTo(12, -20, 12, -10); ctx.lineTo(10, 18); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(150,110,60,.28)'; ctx.lineWidth = 1; [-10, -2, 6, 13].forEach(yy => { ctx.beginPath(); ctx.moveTo(-11.5, yy); ctx.lineTo(11.5, yy); ctx.stroke(); }); [-5, 0, 5].forEach(xx => { ctx.beginPath(); ctx.moveTo(xx, -19); ctx.lineTo(xx * .9, 18); ctx.stroke(); });
+  ctx.fillStyle = 'rgba(255,170,80,.9)'; ctx.beginPath(); ctx.ellipse(0, 17, 5, 2.5, 0, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+function finger(ctx, x, y, a = 1, press = 0) {
+  if (a <= 0) return; ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.strokeStyle = 'rgba(15,25,20,.55)'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(x, y, 15, 0, TAU); ctx.fill(); ctx.stroke();
+  if (press > 0 && press < 1) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 22, -Math.PI / 2, -Math.PI / 2 + press * TAU); ctx.stroke(); }
+  ctx.restore();
+}
+function card(ctx, p, x, y, w, h, a = 1) { if (a <= 0) return; ctx.save(); ctx.globalAlpha = a; ctx.shadowColor = 'rgba(0,0,0,.22)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 3; ctx.fillStyle = p.card; ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fill(); ctx.restore(); }
+function text(ctx, s, x, y, o = {}) { ctx.save(); ctx.globalAlpha = o.a ?? 1; ctx.fillStyle = o.c; ctx.font = `${o.w || 500} ${o.s || 13}px Roboto`; ctx.textAlign = o.al || 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); ctx.restore(); }
+function dots(ctx, x, y, cols, a = 1) { ctx.save(); ctx.globalAlpha = a; cols.forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + i * 11, y, 3.6, 0, TAU); ctx.fill(); }); ctx.restore(); }
+function tick(ctx, x, y, a) { if (a <= 0) return; ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; [5, 9.5].forEach(r => { ctx.beginPath(); ctx.arc(x, y, r, -.9, .9); ctx.stroke(); }); ctx.restore(); }
+function chip(ctx, p, s, x, y, a) { if (a <= 0) return; if (y > 240) { y = 538; x = 200; } ctx.save(); ctx.globalAlpha = a; ctx.font = '500 12px Roboto'; const w = ctx.measureText(s).width + 22; ctx.fillStyle = p.night ? 'rgba(15,26,24,.92)' : 'rgba(255,255,255,.94)'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 12, w, 24, 12); ctx.fill(); ctx.fillStyle = p.em; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y + .5); ctx.restore(); }
+const sway = (t, k = 1, ph = 0) => Math.sin(t * 1.4 + ph) * .04 * k;
+
+// the whole strip, with per-step overrides
+function scene(ctx, p, t, o = {}) {
+  sky(ctx, p, t);
+  (o.risen || RISEN).forEach((r, i) => { if (o.hideRisen === i) return; skyLantern(ctx, r.x + (o.tilt || 0) * (3 - r.d) * 6, r.y, r.d, t); });
+  arc(ctx, p, o);
+  // the nap: a small lotus on its own string
+  const lx = X(13.6), ly = Y(lx); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx, ly + 22); ctx.stroke();
+  ctx.fillStyle = '#F4B6C6'; [-1, 0, 1].forEach(k => { ctx.beginPath(); ctx.ellipse(lx + k * 6, ly + 30 - Math.abs(k) * 1, 4, 8, k * .6, 0, TAU); ctx.fill(); }); ctx.fillStyle = '#9CCB8E'; ctx.beginPath(); ctx.ellipse(lx, ly + 37, 11, 2.5, 0, 0, TAU); ctx.fill();
+  const L = o.l || {};
+  Object.entries(BLOCKS).forEach(([k, b], i) => {
+    const v = L[k] || {};
+    if (v.hide) return;
+    hang(ctx, b, v.h ?? b.h, { swing: (v.swing ?? 0) + sway(t, 1, i * 1.7) + (o.tilt || 0) * .25, drop: v.drop, alpha: v.alpha, ghost: v.ghost, glow: v.glow ?? (k === 'P' ? .8 : 0), len: v.len, noString: v.noString, empty: v.empty });
+  });
+  if (o.now !== null) nowLight(ctx, o.now ?? NOW);
+}
+
+// ---------------------------------------------------------------- the steps: [title, you, it, chips, draw(ctx, u 0→1, t, p)]
+const STEPS = [
+  ['The home', 'Just look.', 'Lanterns hang on the day\'s arc. The finished ones float in the sky at three depths, and now is the small light.', [], (c, u, t, p) => scene(c, p, t)],
+  ['Tap a lantern', 'Tap Revision (3 pm).', 'It swings, and a bubble shows the block, its hours and its check-ins.', ['tick'], (c, u, t, p) => {
+    const hit = seg(u, .25, .3), sw = hit > 0 ? Math.sin((u - .27) * 22) * .22 * Math.exp(-(u - .27) * 5) : 0;
+    scene(c, p, t, { l: { R: { swing: sw } } });
+    const x = X(15); finger(c, x, Y(x) + 58, seg(u, .1, .2) * (1 - seg(u, .35, .45)));
+    const a = seg(u, .32, .42) * (1 - seg(u, .9, 1)); card(c, p, x - 78, 214, 156, 58, a);
+    text(c, 'Revision', x, 232, { c: p.ink, a, s: 14 }); text(c, '3:00 – 4:30 pm', x, 250, { c: p.soft, a, s: 12, w: 400 }); dots(c, x - 11, 263, ['#3FB98A', '#3FB98A', '#C4CCC8'], a);
+    tick(c, x + 20, Y(x) + 42, hit * (1 - seg(u, .32, .4)));
+  }],
+  ['Hold, then slide', 'Hold Revision, then slide right.', 'The string leans toward your finger. Past a small lean the lantern lets go and follows, snapping to quarter hours.', ['tick each ¼ h', 'Schedule'], (c, u, t, p) => {
+    const hold = seg(u, .12, .32), move = easeIO(seg(u, .38, .8));
+    const lean = hold > .99 ? .3 * (1 - move) + .0 : .3 * seg(u, .3, .38);
+    const h = 15 + move * 1.25, hq = Math.round(h * 4) / 4;
+    scene(c, p, t, { l: { R: { h: hq, swing: -lean * (u < .38 ? 1 : 1 - move) } } });
+    const x = X(15) + move * (X(16.25) - X(15)); finger(c, x + 4, Y(X(hq)) + 58, seg(u, .05, .12) * (1 - seg(u, .88, .95)), hold);
+    chip(c, p, fmt(hq), X(hq), Y(X(hq)) - 34, seg(u, .38, .45) * (1 - seg(u, .9, 1)));
+  }],
+  ['Let go', 'Lift your finger.', 'It lands on 4:15, swings to rest, and Schedule already shows the new time.', ['tick', 'Schedule'], (c, u, t, p) => {
+    const sw = Math.sin(u * 16) * .25 * Math.exp(-u * 4);
+    scene(c, p, t, { l: { R: { h: 16.25, swing: sw } } });
+    chip(c, p, '4:15 – 5:45 pm  ·  in Schedule ✓', 200, 268, seg(u, .25, .35) * (1 - seg(u, .9, 1)));
+    tick(c, X(16.25) + 22, Y(X(16.25)) + 40, 1 - seg(u, 0, .2));
+  }],
+  ['Pull it down', 'Pull Revision straight down.', 'Its string stretches, and when you let go it drops into the bubble below: it starts now.', ['tick', 'Schedule'], (c, u, t, p) => {
+    const pull = easeIO(seg(u, .15, .6)), drop = seg(u, .62, .8);
+    scene(c, p, t, { l: { R: { drop: pull * 70 + drop * 200, alpha: 1 - drop } } });
+    const x = X(15); finger(c, x, Y(x) + 58 + pull * 70, seg(u, .05, .15) * (1 - seg(u, .6, .66)));
+    chip(c, p, 'Revision starts now', 200, 268, seg(u, .7, .78) * (1 - seg(u, .95, 1)));
+  }],
+  ['Tap the empty arc', 'Tap the arc at 5:30 pm.', 'A dashed lantern with + hangs there, and the add sheet comes up already set to 5:30.', ['tick', 'Schedule'], (c, u, t, p) => {
+    scene(c, p, t);
+    const x = X(17.5); finger(c, x, Y(x), seg(u, .08, .16) * (1 - seg(u, .3, .38)));
+    const a = seg(u, .25, .35); if (a > 0) { c.save(); c.globalAlpha = a; c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x, Y(x)); c.lineTo(x, Y(x) + 26); c.stroke(); c.restore(); ghost(c, x, Y(x) + 48, '+', a); }
+    const sh = easeIO(seg(u, .45, .65)) * (1 - seg(u, .92, 1)); if (sh > 0) {
+      const sy = 860 - 63 - 210 * sh;
+      c.save(); c.fillStyle = `rgba(0,0,0,${.32 * sh})`; c.fillRect(0, -63, 400, 860); c.restore();
+      c.save(); c.shadowColor = 'rgba(0,0,0,.25)'; c.shadowBlur = 18; c.fillStyle = p.card; c.beginPath(); c.roundRect(0, sy, 400, 260, [26, 26, 0, 0]); c.fill(); c.restore();
+      c.fillStyle = p.night ? '#3A4743' : '#D4DBD7'; c.beginPath(); c.roundRect(182, sy + 10, 36, 4, 2); c.fill();
+      text(c, '5:30 pm – 6:30 pm', 200, sy + 46, { c: p.ink, s: 17 });
+      ['#5B8FB9', '#E5B254', '#E29578', '#4EA87A'].forEach((col, i) => { c.fillStyle = col; c.beginPath(); c.arc(140 + i * 40, sy + 96, 13, 0, TAU); c.fill(); });
+      c.fillStyle = p.em; c.beginPath(); c.roundRect(120, sy + 134, 160, 46, 23); c.fill(); text(c, '＋', 200, sy + 157, { c: '#fff', s: 20 });
+    }
+  }],
+  ['Drag the now light', 'Drag the small light along the arc.', 'You look along the day: the time shows as you go. Let go and it springs back to now.', [], (c, u, t, p) => {
+    const go = easeIO(seg(u, .15, .55)), back = easeIO(seg(u, .65, .85)), h = NOW + (go - back * go) * 7.5;
+    scene(c, p, t, { now: null }); nowLight(c, h, 1);
+    finger(c, X(h), Y(X(h)), seg(u, .05, .15) * (1 - seg(u, .6, .66)));
+    chip(c, p, fmt(Math.round(h * 4) / 4), X(h), Y(X(h)) - 36, seg(u, .15, .2) * (1 - seg(u, .62, .7)));
+  }],
+  ['Tap a red gap', 'Tap the red piece at 8:30 am.', 'A half hour with no answer. ✓ or ✕ shows right there, and a ✓ turns it green.', ['tick'], (c, u, t, p) => {
+    const ok = seg(u, .62, .7);
+    scene(c, p, t, { gapCol: ok > 0 ? '#3FB98A' : '#FF7468' });
+    const x = X(8.75); finger(c, x, Y(x), seg(u, .06, .14) * (1 - seg(u, .26, .32)));
+    const a = seg(u, .25, .34) * (1 - seg(u, .78, .86)); card(c, p, x - 30, Y(x) + 18, 140, 54, a);
+    text(c, '8:30 – 9:00 am', x + 40, Y(x) + 34, { c: p.ink, a, s: 13 });
+    c.save(); c.globalAlpha = a; c.fillStyle = p.night ? '#0F2C21' : '#E4F5EC'; c.beginPath(); c.arc(x + 18, Y(x) + 56, 11, 0, TAU); c.fill(); c.fillStyle = p.night ? '#3A1714' : '#FDECEB'; c.beginPath(); c.arc(x + 62, Y(x) + 56, 11, 0, TAU); c.fill(); c.restore();
+    text(c, '✓', x + 18, Y(x) + 57, { c: p.night ? '#5FD1A0' : '#2F9E73', a, s: 13 }); text(c, '✕', x + 62, Y(x) + 57, { c: p.night ? '#FF8A7E' : '#D95B50', a, s: 12 });
+    finger(c, x + 18, Y(x) + 56, seg(u, .5, .56) * (1 - seg(u, .68, .74)));
+  }],
+  ['Slide the arc down', 'Slide down on the sky.', 'The arc comes close and the bubble steps back, so a crowded day has room. Slide up to go back.', [], (c, u, t, p) => {
+    const z = easeIO(seg(u, .15, .5)) * (1 - easeIO(seg(u, .75, .95)));
+    c.save(); c.translate(200, 40); c.scale(1 + .35 * z, 1 + .35 * z); c.translate(-200, -40 + z * 30); scene(c, p, t); c.restore();
+    finger(c, 330, 90 + easeIO(seg(u, .1, .45)) * 120, seg(u, .05, .12) * (1 - seg(u, .45, .5)));
+  }],
+  ['Tilt the phone', 'Tilt the phone a little.', 'The lanterns swing, and the finished ones drift against the arc, the far ones least. That is the depth you picked.', [], (c, u, t, p) => {
+    const tl = Math.sin(u * TAU) * 1;
+    scene(c, p, t, { tilt: tl });
+    c.save(); c.translate(200, 266); c.rotate(tl * .25); c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.roundRect(-11, -19, 22, 38, 5); c.stroke(); c.restore();
+  }],
+  ['Swipe a lantern off', 'Swipe Maths up and away.', 'It is skipped for today and flies off. Its string stays, with a dashed lantern and the undo curl inside.', ['tick', 'Schedule'], (c, u, t, p) => {
+    const fly = easeIO(seg(u, .2, .5)), gh = seg(u, .5, .62);
+    scene(c, p, t, { l: { M: fly < 1 ? { swing: -fly * .6, len: 26 - fly * 30, alpha: 1 - fly } : { ghost: 'undo', alpha: gh } } });
+    const x = X(20.5); finger(c, x + fly * 40, Y(x) + 50 - fly * 70, seg(u, .08, .16) * (1 - seg(u, .45, .52)));
+    chip(c, p, 'Maths skipped today', 200, 268, seg(u, .55, .62) * (1 - seg(u, .92, 1)));
+  }],
+  ['Tap the empty string', 'Tap the dashed lantern.', 'That is the undo: Maths drops back onto its string. There is no other undo button.', ['tick', 'Schedule'], (c, u, t, p) => {
+    const back = seg(u, .38, .55), sw = back > 0 ? Math.sin((u - .38) * 18) * .2 * Math.exp(-(u - .38) * 4) : 0;
+    scene(c, p, t, { l: { M: back < 1 ? { ghost: 'undo', alpha: 1 - back } : { swing: sw } } });
+    if (back > 0 && back < 1) hang(c, BLOCKS.M, 20.5, { drop: -40 * (1 - back), alpha: back, noString: true });
+    const x = X(20.5); finger(c, x, Y(x) + 48, seg(u, .08, .16) * (1 - seg(u, .34, .4)), 0);
+    // a ring round the ghost: this is the button
+    const ring = seg(u, .02, .12) * (1 - seg(u, .32, .38)); if (ring > 0) { c.save(); c.globalAlpha = ring; c.strokeStyle = '#FFCF5A'; c.lineWidth = 2.5; c.beginPath(); c.arc(x, Y(x) + 48, 30, 0, TAU); c.stroke(); c.restore(); }
+    chip(c, p, 'Maths is back', 200, 268, seg(u, .6, .66) * (1 - seg(u, .92, 1)));
+  }],
+  ['A block ends', 'Nothing: Polity ends at 10:30.', 'Its lantern lets go of the string and rises to the near depth, the biggest and brightest in the sky.', [], (c, u, t, p) => {
+    const r = easeIO(seg(u, .2, .8));
+    const risen = RISEN.map(x => ({ ...x, d: Math.min(2, x.d + (r > .5 ? 1 : 0)), }));
+    scene(c, p, t, { l: { P: r > 0 ? { empty: true } : {} }, risen: r > .5 ? risen.slice(0, 2) : RISEN });
+    if (r > 0) { const x0 = X(9), y0 = Y(x0) + 92; const x = lerp(x0, 178, r), y = lerp(y0, 70, r); if (r < .5) lantern(c, BLOCKS.P, x, y, { glow: .8, alpha: 1, scale: 1 }); else skyLantern(c, x, y, 0, t, { scale: lerp(.8, 1, (r - .5) * 2), alpha: 1 }); }
+  }],
+  ['Tap a finished lantern', 'Tap the near lantern in the sky.', 'It floats forward, big and close, with what that block did. Then it drifts back to its depth.', ['tick'], (c, u, t, p) => {
+    const f = easeIO(seg(u, .2, .4)) * (1 - easeIO(seg(u, .78, .95)));
+    scene(c, p, t, { hideRisen: 0 });
+    const r = RISEN[0]; skyLantern(c, lerp(r.x, 120, f), lerp(r.y, 150, f), 0, t, { scale: 1 + f * .9, alpha: 1 });
+    finger(c, r.x, r.y + 6, seg(u, .06, .12) * (1 - seg(u, .2, .26)));
+    card(c, p, 160, 118, 170, 62, f); text(c, 'Wake · 6:30 am', 245, 138, { c: p.ink, a: f, s: 14 }); text(c, '10 push-ups ✓', 245, 160, { c: p.em, a: f, s: 13 });
+  }],
+  ['Midnight', 'Nothing: the day turns over.', 'Empty strings go, tomorrow\'s lanterns hang, and the risen lanterns fade into the dark.', [], (c, u, t, p) => {
+    const k = easeIO(seg(u, .2, .7));
+    scene(c, { ...p, night: true, sky0: '#0B2528', sky1: '#05161A' }, t, { now: lerp(23.8, 6.05, k), l: { P: { alpha: k }, R: { alpha: k }, M: { alpha: k } }, risen: RISEN.map(r => ({ ...r, y: r.y - k * 30 })) });
+    c.fillStyle = `rgba(5,22,26,${.6 * k * (1 - k) * 4 * .5})`; c.fillRect(0, 0, W, H);
+    chip(c, { ...p, night: true }, k < .5 ? '11:59 pm' : 'tomorrow', 200, 268, seg(u, .1, .2) * (1 - seg(u, .9, 1)));
+  }],
+];
+const D = 4.2;
+
+document.getElementById('steps').innerHTML = STEPS.map((s, i) => `<section class="step"><h2><span class="n">${i + 1}</span>${s[0]}</h2>
+  <div class="stepgrid"><div class="phone tall"><canvas data-step="${i}"></canvas></div>
+  <div><div class="say"><div><b>You:</b>${s[1]}</div><div><b>It:</b>${s[2]}</div></div>
+  ${s[3].length ? `<div class="chips">${s[3].map(c => `<span class="${c === 'Schedule' ? 'cam' : 'snd'}">${c === 'Schedule' ? 'Schedule updates' : c}</span>`).join('')}</div>` : ''}</div></div></section>`).join('');
+// ---------------------------------------------------------------- the whole phone: the real home, the strip's sky over its arc, then the step
+const PW = 400, PH = 860, TOP = 63, BUB = { x: 200, y: 447, r: 123 };
+const SKY = { day: ['61,183,135', '55,176,131'], night: ['12,36,39', '9,27,30'] }; // measured off the real home
+function homeOf(night) { return `../round-9/day-night/img/home-${night ? 'night' : 'day'}.webp`; }
+function cover(c, night) { // paint the real arc away (not the bubble), fading in at the top and out at the bottom
+  const [a, b] = SKY[night ? 'night' : 'day'];
+  c.save(); c.beginPath(); c.rect(0, 56, PW, 300); c.arc(BUB.x, BUB.y, BUB.r + 2, 0, TAU, true); c.clip('evenodd');
+  const g = c.createLinearGradient(0, 56, 0, 356);
+  g.addColorStop(0, `rgba(${a},0)`); g.addColorStop(.09, `rgba(${a},1)`); g.addColorStop(.85, `rgba(${b},1)`); g.addColorStop(1, `rgba(${b},0)`);
+  c.fillStyle = g; c.fillRect(0, 56, PW, 300); c.restore();
+}
+document.querySelectorAll('[data-step]').forEach(cv => {
+  const i = +cv.dataset.step, s = STEPS[i];
+  Kit.loop(cv, st => {
+    const c = st.ctx; c.scale(st.w / PW, st.w / PW);
+    const u = (st.t % D) / D, p = P(), night = i === 14 || p.night;
+    Kit.plate(c, homeOf(night), PW, PH);
+    cover(c, night);
+    c.save(); c.translate(0, TOP); s[4](c, u, st.t, p); c.restore();
+  });
+});
+const shot = document.getElementById('homeShot');
+const setShot = () => { shot.src = `../round-9/day-night/img/home-${Kit.theme()}.webp`; };
+setShot(); window.addEventListener('themechange', setShot);
+document.getElementById('chq').innerHTML = STEPS.map((s, i) => `<button>${i + 1} · ${s[0]}</button>`).join('');
+Kit.bind('Lantern arc');
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

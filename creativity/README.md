@@ -136,6 +136,28 @@ Picks go to `POST /picks?round=r7`.
 
 The night look lives in the app's code (`AppLook.night` in `ui/Theme.kt`, `dayNight(day, night)` for a screen's own colours); there is no switch for it in the app yet. Picks go to `POST /picks?round=r9`.
 
+## Round 10: everything in one place, and edit any page
+
+[round-10/index.html](round-10/index.html) lists every request from round 5 on, each with how it looks: the real app
+screen if it is built (the `LookFrames` renders in `round-9/day-night/img/`), or the final look if it is not. Every item
+has **Close ✓** (it's right; for a final look, "build it") and a comment box. Nothing is built until it is closed.
+
+- The alarm, final look (`alarm.html`): Sun on the horizon drawn as the real screen, one 30-second film with steps
+  (rings, the sun calls with a hop and a hand, tap, the camera opens out of the sun, a whisper while it sees you, back
+  over a minute when you walk away, ten push-ups with the ring, lines and glow, the sun rises, the home), each moment in
+  its own section, four ways to make the tap obvious, the zZ and dark-room paths, and the sound chart. `?at=12.5`
+  freezes the film at a time
+- Lantern arc on the full screen (`lantern-arc.html`): the 15 round-9 steps drawn over the real home render, with the
+  real arc painted away and the bubble kept
+- `img/`: stills of both pages and of the round-8 designs still waiting for a pick, day and night
+
+`notes.js` (in this folder, loaded by every round-8, round-9 and round-10 page) adds **✎ Edit** to the top bar: every
+text becomes editable, "＋ note" appears under each heading, and `[data-item]` blocks get their Close button and comment
+box. It saves as you type to the gallery server (`POST /notes?page=…`, one file per page in `_gallery/notes/`, every
+save also appended to `_gallery/notes/_log.jsonl`) and to the browser, and reapplies the changes (marked in yellow)
+when the page opens. The server now merges picks instead of overwriting them, so picks from two devices both stay.
+Picks go to `POST /picks?round=r10`.
+
 ## Plant wireframes
 
 [plant-wireframes/index.html](plant-wireframes/index.html): low-fidelity wireframes of the plant screens.
