@@ -71,6 +71,9 @@ class SleepService : Service() {
                 update(ringing = true)
             }
             ACTION_QUIET -> quietMinute()
+            // Round 10: the push-up screen sees your face (a whisper of birds) or has lost it for 3 s (back over a minute).
+            ACTION_FACE_SEEN -> if (s.ringing && s.firstRepAtUtc == null) sounds?.hush()
+            ACTION_FACE_GONE -> sounds?.unhush()
             ACTION_SHORTEN -> if (!s.ringing) {
                 // The timer was dragged down: re-time the end of the wind-down (the alarm itself is re-set by the engine).
                 if (s.windingDown(System.currentTimeMillis())) {
@@ -191,6 +194,8 @@ class SleepService : Service() {
         const val ACTION_STOP = "com.riziuzi.bamboo.SLEEP_STOP"
         const val ACTION_QUIET = "com.riziuzi.bamboo.SLEEP_QUIET"
         const val ACTION_SHORTEN = "com.riziuzi.bamboo.SLEEP_SHORTEN"
+        const val ACTION_FACE_SEEN = "com.riziuzi.bamboo.SLEEP_FACE_SEEN"
+        const val ACTION_FACE_GONE = "com.riziuzi.bamboo.SLEEP_FACE_GONE"
 
         private fun send(ctx: Context, action: String) {
             runCatching { ContextCompat.startForegroundService(ctx, Intent(ctx, SleepService::class.java).setAction(action)) }
@@ -204,6 +209,8 @@ class SleepService : Service() {
         fun stop(ctx: Context) = send(ctx, ACTION_STOP)
         fun quiet(ctx: Context) = send(ctx, ACTION_QUIET)
         fun shortened(ctx: Context) = send(ctx, ACTION_SHORTEN)
+        fun faceSeen(ctx: Context) = send(ctx, ACTION_FACE_SEEN)
+        fun faceGone(ctx: Context) = send(ctx, ACTION_FACE_GONE)
 
         fun ensureChannel(ctx: Context) {
             if (Build.VERSION.SDK_INT < 26) return

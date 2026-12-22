@@ -156,6 +156,17 @@ class LookFrames {
         "mountain" to { MountainScreen() },
         "world" to { WorldScreen() },
         "skies" to { Named("checkin.SkiesScreenKt", "SkiesContentPreview") },
+        "alarm-sun" to { SunOpening("6:30", "Wed 23 Dec", AppLook.night, true, null, {}, {}, {}, still = 4.85f) },
+        "alarm-sun-hop" to { SunOpening("6:30", "Wed 23 Dec", AppLook.night, true, null, {}, {}, {}, still = 4.45f) },
+        "alarm-sun-quiet" to { SunOpening("6:31", "Wed 23 Dec", AppLook.night, true, 0.6f, {}, {}, {}, still = 2f) },
+        "alarm-open" to {
+            Box(Modifier.fillMaxSize()) {
+                Named("PushupGateActivityKt", "GateOverlayFacePreview")
+                SunOpening("6:30", "Wed 23 Dec", AppLook.night, true, null, {}, {}, {}, still = 7.6f, tappedAt = 6f)
+            }
+        },
+        "alarm-face" to { Named("PushupGateActivityKt", "GateOverlayFacePreview") },
+        "alarm-risen" to { SunRisen(AppLook.night, still = 3f) },
         "alarm" to { Named("PushupGateActivityKt", "GateOverlayDarkPreview") },
         "pushups" to { Named("PushupGateActivityKt", "GateOverlayPreview") },
         "pushups-no-camera" to { Named("PushupGateActivityKt", "GateOverlayNoCameraPreview") },

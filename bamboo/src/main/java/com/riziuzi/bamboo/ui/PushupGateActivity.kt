@@ -124,6 +124,11 @@ class PushupGateActivity : ComponentActivity() {
 private val Mint = Color(0xFF9BE8A8)
 
 /**
+ * Round 10 (the alarm's final look): it opens on the sun sitting on the horizon; the camera starts only when you tap
+ * the sun, and opens out of it. While the camera sees your face the alarm drops to a whisper of birds; when your face
+ * has been gone 3 seconds it comes back over a minute (a warm edge shows how loud it is). After the ten push-ups the
+ * sun rises over the sea, then the app opens.
+ *
  * Round 4, B: the front camera fills the screen so you see yourself; the count sits low, where the day view's digits
  * are. Round 5: only the push-ups end it (no ✕), and while the room is too dark to see you the screen turns into a
  * soft light and asks for light. Round 7 (your picks 3, 4 and 6): nothing is drawn on your arms. A soft glow sits
@@ -165,9 +170,37 @@ private fun GateScreen(onClose: () -> Unit) {
     val ringing = live?.ringing == true
     val quietLeft = live?.quietUntilUtc?.let { it - now }?.takeIf { it > 0 }
 
+    // Round 10: the sun first; the camera starts at the tap (straight to it if the push-ups had already begun).
+    var opened by remember { mutableStateOf(state?.firstRepAtUtc != null) }
+    var revealed by remember { mutableStateOf(opened) }
+    // Your face: seen makes it whisper; gone for 3 s brings the sound back over a minute.
+    var faceSeen by remember { mutableStateOf(false) }
+    var faceAt by remember { mutableLongStateOf(0L) }
+    var backAt by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) {
+        // Opened afresh: whatever an earlier screen told the alarm about your face no longer holds.
+        if (ringing) SleepService.faceGone(ctx)
+    }
+    LaunchedEffect(now) {
+        if (faceSeen && now - faceAt > FACE_GONE_MS) {
+            faceSeen = false
+            backAt = now
+            SleepService.faceGone(ctx)
+        }
+    }
+    var risen by remember { mutableStateOf(false) }
+
     fun onBody(b: Body?, view: Map<Joint, Pt>, t: Long) {
         joints = view
         if (view.isNotEmpty()) lastSeenAt = t
+        if (view[Joint.NOSE] != null) {
+            faceAt = t
+            if (!faceSeen && ringing && count == 0 && !done) {
+                faceSeen = true
+                backAt = 0L
+                SleepService.faceSeen(ctx)
+            }
+        }
         if (done) return
         val s = counter.update(b, t)
         depth = s.progress
@@ -194,11 +227,17 @@ private fun GateScreen(onClose: () -> Unit) {
         }
         return
     }
+    val night = AppLook.night
+    val activity = ctx as? android.app.Activity
+    // The status bar's icons: dark over the light morning sky, light over the camera.
+    val lightSky = !night && (!revealed || risen)
+    LaunchedEffect(lightSky) {
+        activity?.window?.let { w -> androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).isAppearanceLightStatusBars = lightSky }
+    }
     Box(Modifier.fillMaxSize().background(Color.Black).testTag("gate")) {
-        if (hasCamera) CameraWithPose(onLight = { light = (light * 3 + it) / 4 }) { b, v, t -> onBody(b, v, t) }
+        if (hasCamera && opened) CameraWithPose(onLight = { light = (light * 3 + it) / 4 }) { b, v, t -> onBody(b, v, t) }
         // Too dark to see you: very dark, or dim with no one seen for a moment.
-        val needLight = hasCamera && !done && (light < DARK || (light < DIM && now - lastSeenAt > 1_500))
-        val activity = ctx as? android.app.Activity
+        val needLight = hasCamera && revealed && !done && (light < DARK || (light < DIM && now - lastSeenAt > 1_500))
         LaunchedEffect(needLight) {
             // The screen itself lights your face: full brightness while it asks for light.
             activity?.window?.let { w ->
@@ -206,6 +245,18 @@ private fun GateScreen(onClose: () -> Unit) {
                     screenBrightness = if (needLight) 1f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
                 }
             }
+        }
+        // How loud the alarm is, for the warm edge: full, a whisper while it sees you, coming back over a minute.
+        val loud = when {
+            !ringing || quietLeft != null || count > 0 || done -> 0f
+            faceSeen -> WHISPER
+            backAt > 0L -> WHISPER + (1f - WHISPER) * ((now - backAt) / 60_000f).coerceIn(0f, 1f)
+            else -> 1f
+        }
+        val waking = when {
+            done || count > 0 || !ringing -> null
+            quietLeft != null -> ((quietLeft + 999) / 1000).toInt()
+            else -> 0
         }
         GateOverlay(
             hasCamera = hasCamera,
@@ -218,20 +269,45 @@ private fun GateScreen(onClose: () -> Unit) {
             done = done,
             onAskCamera = { ask.launch(Manifest.permission.CAMERA) },
             needLight = needLight,
-            waking = when {
-                done || count > 0 || !ringing -> null
-                quietLeft != null -> ((quietLeft + 999) / 1000).toInt()
-                else -> 0
-            },
+            waking = waking,
             onWaking = {
                 SleepService.quiet(ctx)
                 now = System.currentTimeMillis()
             },
+            face = faceSeen && count == 0 && !done,
+            loud = loud,
         )
+        if (!revealed) {
+            SunOpening(
+                time = clockText(ctx, now),
+                date = dateText(now),
+                night = night,
+                waking = waking != null,
+                quietLeft = quietLeft?.let { it / SleepEngine.QUIET_MS.toFloat() },
+                onTap = {
+                    opened = true
+                    if (!hasCamera) ask.launch(Manifest.permission.CAMERA)
+                },
+                onOpened = { revealed = true },
+                onWaking = {
+                    SleepService.quiet(ctx)
+                    now = System.currentTimeMillis()
+                },
+                still = 0f,
+            )
+        }
+        if (risen) SunRisen(night, still = 0f)
     }
     var closed by remember { mutableStateOf(false) }
     val closeOnce = { if (!closed) { closed = true; onClose() } }
-    LaunchedEffect(done) { if (done) kotlinx.coroutines.delay(1500).also { closeOnce() } }
+    // Done: the ✓, then the sun rises over the sea, then the app.
+    LaunchedEffect(done) {
+        if (!done) return@LaunchedEffect
+        kotlinx.coroutines.delay(800)
+        risen = true
+        kotlinx.coroutines.delay(2_600)
+        closeOnce()
+    }
     // The block may also end elsewhere (from the notification, the ✕, or the ring limit): close then too.
     DisposableEffect(Unit) {
         val p = ctx.getSharedPreferences("sleep", Context.MODE_PRIVATE)
@@ -263,6 +339,8 @@ private fun BoxScope.GateOverlay(
     needLight: Boolean,
     waking: Int?,
     onWaking: () -> Unit,
+    face: Boolean = false,
+    loud: Float = 0f,
 ) {
     // Dark at the top and the bottom only, so the middle of the picture stays clear.
     Box(
@@ -274,6 +352,8 @@ private fun BoxScope.GateOverlay(
         ),
     )
     val shown = rememberSmooth(joints)
+    FaceFrame(shown, face, depth, Modifier.fillMaxSize())
+    SoundEdge(loud)
     BodyGlow(shown, depth, Modifier.fillMaxSize())
     DepthLines(shown, depth, upY, downY, Modifier.fillMaxSize())
     EdgeRing(count, target, done, Modifier.fillMaxSize())
@@ -291,15 +371,12 @@ private fun BoxScope.GateOverlay(
         RoundGlyph(onAskCamera, Modifier.align(Alignment.Center).testTag("gate-camera"), size = 96) { CameraGlyph(Modifier.size(40.dp)) }
     }
 
-    // The quiet minute, top centre: zZ to ask for it, then its seconds.
+    // The quiet minute, top centre: zZ to ask for it; while it runs a ring round zZ counts it down.
     if (waking != null) {
-        Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 20.dp)) {
-            if (waking > 0) {
-                Text("$waking", style = TabularDigits.copy(fontSize = 22.sp, fontWeight = FontWeight.Light), color = Color.White.copy(alpha = 0.85f), modifier = Modifier.testTag("gate-quiet"))
-            } else {
-                RoundGlyph(onWaking, Modifier.testTag("gate-waking"), size = 52) { ZzGlyph(24.dp, Color.White) }
-            }
-        }
+        ZzChip(
+            onWaking, chip = Color.White.copy(alpha = 0.16f), ink = Color.White,
+            left = if (waking > 0) waking * 1000f / SleepEngine.QUIET_MS else null, modifier = Modifier.align(Alignment.TopCenter),
+        )
     }
 
     Column(
@@ -353,6 +430,51 @@ private fun rememberSmooth(target: Map<Joint, Pt>): Map<Joint, Shown> {
         }
     }
     return shown
+}
+
+/**
+ * Round 10: a soft green frame finds your face (corners only), while the alarm whispers because it sees you. It goes
+ * once you are down for push-ups.
+ */
+@Composable
+private fun FaceFrame(joints: Map<Joint, Shown>, show: Boolean, depth: Float, modifier: Modifier) {
+    val k by animateFloatAsState(if (show) 1f else 0f, tween(450), label = "face")
+    if (k <= 0.01f) return
+    Canvas(modifier) {
+        val nose = joints[Joint.NOSE] ?: return@Canvas
+        val f = k * nose.alpha * (1f - depth).coerceIn(0f, 1f)
+        if (f <= 0.01f) return@Canvas
+        val l = joints[Joint.L_SHOULDER]
+        val r = joints[Joint.R_SHOULDER]
+        val half = ((if (l != null && r != null) (r.at - l.at).getDistance() * 0.42f else size.width * 0.2f))
+            .coerceIn(size.width * 0.12f, size.width * 0.3f) * (1f + 0.3f * (1f - k))
+        val c = nose.at
+        val x0 = c.x - half
+        val x1 = c.x + half
+        val y0 = c.y - half * 1.25f
+        val y1 = c.y + half * 1.25f
+        val arm = 22.dp.toPx()
+        val stroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        listOf(Triple(x0, y0, 1f to 1f), Triple(x1, y0, -1f to 1f), Triple(x0, y1, 1f to -1f), Triple(x1, y1, -1f to -1f)).forEach { (x, y, d) ->
+            val p = Path().apply { moveTo(x, y + d.second * arm); lineTo(x, y); lineTo(x + d.first * arm, y) }
+            drawPath(p, Mint.copy(alpha = f), style = stroke)
+        }
+    }
+}
+
+/** Round 10: while the alarm sounds the screen's edges glow warm, as loud as it is ([level] 0..1). */
+@Composable
+private fun SoundEdge(level: Float) {
+    val k by animateFloatAsState(level, tween(900), label = "loud")
+    if (k <= 0.01f) return
+    Canvas(Modifier.fillMaxSize()) {
+        val edge = size.minDimension * 0.12f
+        val warm = Color(255, 176, 96).copy(alpha = (0.5f * k).coerceIn(0f, 1f))
+        drawRect(Brush.verticalGradient(listOf(warm, Color.Transparent), startY = 0f, endY = edge))
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, warm), startY = size.height - edge, endY = size.height))
+        drawRect(Brush.horizontalGradient(listOf(warm, Color.Transparent), startX = 0f, endX = edge))
+        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, warm), startX = size.width - edge, endX = size.width))
+    }
 }
 
 /** Round 7, 6: a soft light behind your head and shoulders that breathes with you, brighter at the bottom. */
@@ -619,6 +741,17 @@ private fun GateOverlayLowPreview() {
     }
 }
 
+@Preview(widthDp = 360, heightDp = 760)
+@Composable
+private fun GateOverlayFacePreview() {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF3E3530), Color(0xFF29221F), Color(0xFF151110))))) {
+        GateOverlay(
+            hasCamera = true, joints = sampleJoints, count = 0, target = 10, depth = 0f, upY = Float.NaN, downY = Float.NaN, done = false,
+            onAskCamera = {}, needLight = false, waking = 0, onWaking = {}, face = true, loud = 0.6f,
+        )
+    }
+}
+
 @Preview
 @Composable
 private fun CountPreview() {
@@ -647,6 +780,16 @@ private fun GateOverlayDarkPreview() {
 private fun SunGlyphPreview() {
     Box(Modifier.background(Color.Black).padding(16.dp)) { SunGlyph(Modifier.size(64.dp)) }
 }
+
+/** The time and the date on the sun screen, e.g. "6:30" and "Wed 23 Dec". */
+private fun clockText(ctx: Context, now: Long): String =
+    java.text.SimpleDateFormat(if (android.text.format.DateFormat.is24HourFormat(ctx)) "H:mm" else "h:mm", java.util.Locale.getDefault()).format(java.util.Date(now))
+
+private fun dateText(now: Long): String = java.text.SimpleDateFormat("EEE d MMM", java.util.Locale.getDefault()).format(java.util.Date(now))
+
+/** No face for this long and the alarm comes back; while a face is seen the warm edge sits at [WHISPER]. */
+private const val FACE_GONE_MS = 3_000L
+private const val WHISPER = 0.12f
 
 /** Below this brightness (0..255) the room is too dark; below [DIM] it is too dark once no one is seen. */
 private const val DARK = 28
