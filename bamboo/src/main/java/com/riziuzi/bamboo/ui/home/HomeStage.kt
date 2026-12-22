@@ -5,11 +5,22 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -20,6 +31,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -109,6 +121,12 @@ internal fun HomeStage(
     onPlantTap: (() -> Unit)? = null,
     /** Today's unanswered check-ins, as (from, to) minutes after midnight: shown red on the arc or ring. */
     missed: List<Pair<Float, Float>> = emptyList(),
+    /** Round 10: the arc's moves (tap, hold and slide, pull, swipe off, undo, add); null keeps the arc still. */
+    actions: ArcActions? = null,
+    /** Today's skipped blocks: their strings hang empty, with the dashed lantern that undoes it. */
+    skipped: Set<String> = emptySet(),
+    /** The arc's touch state (kept here; tests and previews may pass one to show a moment). */
+    touch: ArcTouch = remember { ArcTouch() },
 ) {
     val time = remember { mutableFloatStateOf(0f) }
     if (!Motion.calm) {
@@ -119,6 +137,14 @@ internal fun HomeStage(
     }
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val tilt = rememberTilt()
+    val arcLive = actions != null && !ring
+    LaunchedEffect(blocks) { touch.settle(blocks) }
+    val latestBlocks by rememberUpdatedState(blocks)
+    val latestMinute by rememberUpdatedState(minute)
+    val latestMissed by rememberUpdatedState(missed)
+    val latestActions by rememberUpdatedState(actions)
     val arcLabels = remember(measurer, density) {
         ArcHours.map { measurer.measure(LanternDay.label(it).replace(" ", " "), TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp)) }
     }
@@ -178,8 +204,9 @@ internal fun HomeStage(
                 saturnRing(RingGeo(geo.idleC, geo.r, geo.u, minute), blocks, minute, t, arcAlpha, front = false, ringLabels, night, missed)
             } else {
                 spot = dayArc(
-                    ArcGeo(size.width, size.height), blocks, minute, t, night, arcAlpha, geo.idleC, geo.r,
+                    ArcGeo(size.width, size.height), touch.shown(blocks), minute, t, night, arcAlpha, geo.idleC, geo.r,
                     arcLabels, marks, releasedAt, litAt, skip = focus?.id?.takeIf { dive > 0.001f },
+                    touch = if (arcLive) touch else null, tilt = if (arcLive) tilt.floatValue else 0f, skipped = skipped,
                 )
                 missedOnArc(ArcGeo(size.width, size.height), missed, arcAlpha)
             }
@@ -214,6 +241,49 @@ internal fun HomeStage(
         if (ring) {
             Canvas(Modifier.fillMaxSize()) {
                 saturnRing(RingGeo(geo.idleC, geo.r, geo.u, minute), blocks, minute, time.floatValue, geo.chrome, front = true, ringLabels, night, missed)
+            }
+        }
+
+        // Round 10: the arc's moves, over the sky down to the bubble; and what they show, over everything.
+        if (arcLive && dive < 0.01f) {
+            Box(
+                Modifier.fillMaxWidth().height(((geo.idleC.y - geo.r * 0.92f) / dp).dp).testTag("arc-touch").arcGestures(
+                    touch, geo = { ArcGeo(wPx, hPx) }, blocks = { latestBlocks }, minute = { latestMinute }, missed = { latestMissed },
+                    time = { time.floatValue }, actions = { latestActions!! }, haptic = haptic,
+                ),
+            )
+        }
+        if (arcLive && geo.chrome > 0.01f) {
+            Canvas(Modifier.fillMaxSize()) {
+                arcOverlay(
+                    touch, ArcGeo(size.width, size.height), measurer, blocks, minute, time.floatValue, appNight || night > 0.5f, geo.chrome,
+                    info = { id -> latestActions?.info?.invoke(id) }, bubbleTop = geo.idleC.y - geo.r,
+                )
+            }
+        }
+
+        // A red piece tapped (round 10, step 8): ✓ or ✕ right there; ✓ counts it after all and the red goes.
+        val red = touch.red
+        if (red != null && arcLive && dive < 0.01f) {
+            val at = ArcGeo(wPx, hPx).at(red.second)
+            Row(
+                Modifier.offset { IntOffset((at.x - 46f * dp).roundToInt().coerceIn(0, (wPx - 92f * dp).roundToInt()), (at.y + 12f * dp).roundToInt()) }
+                    .testTag("arc-red"),
+            ) {
+                listOf(true, false).forEach { yes ->
+                    Box(
+                        Modifier.padding(horizontal = 3.dp).size(40.dp).clip(CircleShape)
+                            .background(if (appNight) Color(0xFF0F1A18) else Color.White)
+                            .clickable {
+                                latestActions?.onRed?.invoke(red, yes)
+                                touch.red = null
+                            }
+                            .testTag(if (yes) "arc-red-yes" else "arc-red-no"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(if (yes) "✓" else "✕", color = if (yes) Color(0xFF34B082) else Color(0xFFB84A42), fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
             }
         }
 

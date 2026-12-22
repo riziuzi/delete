@@ -72,6 +72,30 @@ class LookFrames {
 
     private fun todayAtMs(minute: Float): Long = com.riziuzi.bamboo.ui.lanterns.todayAt(0) + (minute * 60_000).toLong()
 
+    /** The home with the lantern arc's moves on, in one of its moments (round 10). */
+    @Composable
+    private fun Arc(
+        minute: Float, set: com.riziuzi.bamboo.ui.home.ArcTouch.() -> Unit = {}, skipped: Set<String> = emptySet(),
+        missed: List<Pair<Float, Float>> = emptyList(),
+    ) {
+        val touch = remember { com.riziuzi.bamboo.ui.home.ArcTouch().apply(set) }
+        val actions = remember {
+            com.riziuzi.bamboo.ui.home.ArcActions(
+                info = { id ->
+                    LanternDay.sample.firstOrNull { it.id == id }?.let { b ->
+                        val n = LanternDay.sessions(b)
+                        com.riziuzi.bamboo.ui.home.ArcInfo(b.name, "${LanternDay.label(b.start)} – ${LanternDay.label(b.end)}", if (b.end < minute) n else 1, n, "${(b.end - b.start) / 60}h ${(b.end - b.start) % 60}m · $n of $n check-ins")
+                    }
+                },
+                onMove = { _, _ -> null }, onPull = {}, onSkip = {}, onUndo = {}, onAdd = {}, onRed = { _, _ -> },
+            )
+        }
+        HomeStage(
+            minute, LanternDay.sample, false, 0f, 0f, PlantSpecies.of(0), 100f, onPlantTap = {},
+            missed = missed, actions = actions, skipped = skipped, touch = touch,
+        )
+    }
+
     @Composable
     private fun Home(minute: Float = 680f, ring: Boolean = false, mode: String = BlockType.FOCUS.name, sleep: Float = 0f) {
         var minutes by remember { mutableIntStateOf(25) }
@@ -156,6 +180,14 @@ class LookFrames {
         "mountain" to { MountainScreen() },
         "world" to { WorldScreen() },
         "skies" to { Named("checkin.SkiesScreenKt", "SkiesContentPreview") },
+        "arc-depths" to { Arc(1150f) },
+        "arc-tap" to { Arc(680f, { info = "s-revision"; infoAt = -1f }) },
+        "arc-held" to { Arc(680f, { held = "s-revision"; heldMinute = 975f }) },
+        "arc-pull" to { Arc(680f, { pulled = "s-revision"; pull = 170f }) },
+        "arc-skipped" to { Arc(680f, skipped = setOf("s-maths-pm")) },
+        "arc-forward" to { Arc(1150f, { forward = "s-polity"; forwardAt = -1.5f }) },
+        "arc-red" to { Arc(680f, { red = 500f to 530f }, missed = listOf(500f to 530f)) },
+        "arc-scrub" to { Arc(680f, { scrub = 960f }) },
         "alarm-sun" to { SunOpening("6:30", "Wed 23 Dec", AppLook.night, true, null, {}, {}, {}, still = 4.85f) },
         "alarm-sun-hop" to { SunOpening("6:30", "Wed 23 Dec", AppLook.night, true, null, {}, {}, {}, still = 4.45f) },
         "alarm-sun-quiet" to { SunOpening("6:31", "Wed 23 Dec", AppLook.night, true, 0.6f, {}, {}, {}, still = 2f) },

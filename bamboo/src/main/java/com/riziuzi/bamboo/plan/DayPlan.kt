@@ -114,6 +114,29 @@ object DayPlan {
         prefs(ctx).edit().putBoolean("taken:${item.id}@$day", true).apply()
     }
 
+    /**
+     * Round 10, the lantern arc: [item] is skipped today (swiped off the arc). It won't start by itself today, and its
+     * string hangs empty with the dashed lantern that undoes it ([unskip]). Tomorrow it is back.
+     */
+    fun skipToday(ctx: Context, item: PlanItem, zone: ZoneId = ZoneId.systemDefault()) {
+        val day = java.time.LocalDate.now(zone)
+        prefs(ctx).edit().putBoolean("skip:${item.id}@$day", true).putBoolean("taken:${item.id}@$day", true).apply()
+    }
+
+    fun unskip(ctx: Context, item: PlanItem, zone: ZoneId = ZoneId.systemDefault()) {
+        val day = java.time.LocalDate.now(zone)
+        val p = prefs(ctx)
+        if (!p.getBoolean("skip:${item.id}@$day", false)) return
+        p.edit().remove("skip:${item.id}@$day").remove("taken:${item.id}@$day").apply()
+    }
+
+    /** The plan items skipped today. */
+    fun skippedToday(ctx: Context, items: List<PlanItem>, zone: ZoneId = ZoneId.systemDefault()): Set<String> {
+        val day = java.time.LocalDate.now(zone)
+        val p = prefs(ctx)
+        return items.filter { p.getBoolean("skip:${it.id}@$day", false) }.map { it.id }.toSet()
+    }
+
     fun title(item: PlanItem): String = when {
         item.blockType == BlockType.FOCUS.name -> item.subject?.trim()?.takeIf { it.isNotEmpty() } ?: "Focus"
         item.nap -> "Nap"

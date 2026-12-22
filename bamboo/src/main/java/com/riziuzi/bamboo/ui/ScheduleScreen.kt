@@ -480,8 +480,9 @@ private enum class Kind(val label: String) { FOCUS("Focus"), NIGHT("Night sleep"
 
 /** Add or change a planned block: kind, start time, and length (focus, nap) or wake-up time (night sleep). */
 @OptIn(ExperimentalMaterial3Api::class)
+/** Adds a block to the day plan, or changes [existing]; [startAt] sets a new block's start (the arc's tap, round 10). */
 @Composable
-private fun PlanSheet(existing: PlanItem?, items: List<PlanItem>, onDismiss: () -> Unit) {
+internal fun PlanSheet(existing: PlanItem?, items: List<PlanItem>, onDismiss: () -> Unit, startAt: Int? = null) {
     val ctx = LocalContext.current
     val dao = remember { BambooDb.get(ctx).dao() }
     val scope = rememberCoroutineScope()
@@ -498,7 +499,7 @@ private fun PlanSheet(existing: PlanItem?, items: List<PlanItem>, onDismiss: () 
         val t = java.time.LocalTime.now()
         ((t.hour * 60 + t.minute) / 15 + 1) * 15 % (24 * 60)
     }
-    var start by remember { mutableIntStateOf(existing?.startMinute ?: defaultStart) }
+    var start by remember { mutableIntStateOf(existing?.startMinute ?: startAt ?: defaultStart) }
     var focusMinutes by remember { mutableIntStateOf(if (existing?.blockType == BlockType.FOCUS.name) existing.minutes else 60) }
     var napMinutes by remember { mutableIntStateOf(if (existing?.nap == true) existing.minutes else 30) }
     var wake by remember {

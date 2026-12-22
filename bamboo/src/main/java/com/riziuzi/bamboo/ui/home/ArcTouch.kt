@@ -1,0 +1,479 @@
+package com.riziuzi.bamboo.ui.home
+
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.riziuzi.bamboo.ui.Motion
+import com.riziuzi.bamboo.ui.lanterns.LanternArt.smooth
+import com.riziuzi.bamboo.ui.lanterns.LanternBlock
+import com.riziuzi.bamboo.ui.lanterns.LanternDay
+import com.riziuzi.bamboo.ui.lanterns.LanternKind
+import com.riziuzi.bamboo.ui.lanterns.LanternPhase
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * What a lantern says when it is tapped (round 10, step 2) or, once finished, when it floats forward (step 14):
+ * its name, its hours, and its check-ins as dots ([done] of [total]); [what] is what a finished block did.
+ */
+internal data class ArcInfo(val title: String, val hours: String, val done: Int, val total: Int, val what: String? = null)
+
+/**
+ * What the arc's moves do in the app (round 10, the lantern arc). Every move, add, skip and undo writes the day plan
+ * that Schedule reads. [onMove] returns null when the new time is fine, or why not (it then springs back).
+ */
+internal class ArcActions(
+    val info: (String) -> ArcInfo?,
+    val onMove: (id: String, minute: Int) -> String?,
+    val onPull: (id: String) -> Unit,
+    val onSkip: (id: String) -> Unit,
+    val onUndo: (id: String) -> Unit,
+    val onAdd: (minute: Int) -> Unit,
+    val onRed: (span: Pair<Float, Float>, yes: Boolean) -> Unit,
+)
+
+/** Where things on the arc were drawn this frame, so a touch can find them. Plain: written while drawing. */
+internal class ArcHits {
+    val hanging = ArrayList<Pair<String, Rect>>()
+    val risen = ArrayList<Pair<String, Rect>>()
+    val ghosts = ArrayList<Pair<String, Rect>>()
+    val spots = HashMap<String, Rect>()
+    var bulb: Offset = Offset.Unspecified
+
+    fun clear() {
+        hanging.clear(); risen.clear(); ghosts.clear(); spots.clear(); bulb = Offset.Unspecified
+    }
+}
+
+/** The arc's touch state (round 10): what is held, pulled, lifted, tapped or floating forward, and the phone's tilt. */
+internal class ArcTouch {
+    /** Held (step 3): the lantern lifted off its time, and the quarter hour it hangs at now. */
+    var held by mutableStateOf<String?>(null)
+    var heldMinute by mutableFloatStateOf(0f)
+    /** Let go (step 4): it stays where it landed until the plan says the same. */
+    val landed = mutableStateMapOf<String, Int>()
+    /** Pulled straight down (step 5), in px. */
+    var pulled by mutableStateOf<String?>(null)
+    var pull by mutableFloatStateOf(0f)
+    /** Swiped up (step 11), in px while the finger is down; [flownAt] once it has gone. */
+    var lifted by mutableStateOf<String?>(null)
+    var lift by mutableFloatStateOf(0f)
+    val flownAt = mutableStateMapOf<String, Float>()
+    /** Tapped (step 2): it swings, and its bubble shows for a few seconds. */
+    val tappedAt = mutableStateMapOf<String, Float>()
+    var info by mutableStateOf<String?>(null)
+    var infoAt by mutableFloatStateOf(-100f)
+    /** A finished lantern tapped (step 14): it floats forward, then back. */
+    var forward by mutableStateOf<String?>(null)
+    var forwardAt by mutableFloatStateOf(-100f)
+    /** The now light dragged along the day (step 7); [backFrom] and [backAt] spring it back. */
+    var scrub by mutableStateOf<Float?>(null)
+    var backFrom by mutableFloatStateOf(0f)
+    var backAt by mutableFloatStateOf(-100f)
+    /** The red piece asked about (step 8). */
+    var red by mutableStateOf<Pair<Float, Float>?>(null)
+    /** A short line after a move ("4:15 – 5:45 pm · in Schedule ✓"). */
+    var note by mutableStateOf<String?>(null)
+    var noteAt by mutableFloatStateOf(-100f)
+    val hits = ArcHits()
+
+    /** The day as the arc shows it: a held or just-landed lantern hangs at its new time. */
+    fun shown(blocks: List<LanternBlock>): List<LanternBlock> {
+        if (held == null && landed.isEmpty()) return blocks
+        return blocks.map { b ->
+            val m = if (b.id == held) heldMinute.roundToInt() else landed[b.id]
+            if (m == null || m == b.start) b else b.copy(start = m, end = m + (b.end - b.start))
+        }
+    }
+
+    /** Forget the landings the plan has caught up with. */
+    fun settle(blocks: List<LanternBlock>) {
+        if (landed.isEmpty()) return
+        blocks.forEach { b -> if (landed[b.id] == b.start) landed.remove(b.id) }
+    }
+}
+
+/** The tilt of the phone, -1 (left) to 1 (right), smoothed; 0 in tests. */
+@Composable
+internal fun rememberTilt(): MutableFloatState {
+    val tilt = remember { mutableFloatStateOf(0f) }
+    if (Motion.calm) return tilt
+    val ctx = LocalContext.current
+    DisposableEffect(Unit) {
+        val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val sensor = sm?.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val l = object : SensorEventListener {
+            override fun onSensorChanged(e: SensorEvent) {
+                val x = (-e.values[0] / 4.5f).coerceIn(-1f, 1f)
+                tilt.floatValue += (x - tilt.floatValue) * 0.12f
+            }
+
+            override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+        }
+        if (sensor != null) sm?.registerListener(l, sensor, SensorManager.SENSOR_DELAY_UI)
+        onDispose { sm?.unregisterListener(l) }
+    }
+    return tilt
+}
+
+private fun snap15(m: Float): Int = ((m / 15f).roundToInt() * 15).coerceIn(360, 1425)
+
+/** The minute of the day at screen x on the arc. */
+internal fun ArcGeo.minuteAtX(x: Float): Float {
+    var lo = 0f
+    var hi = 1f
+    repeat(18) {
+        val mid = (lo + hi) / 2f
+        if (atS(mid).x < x) lo = mid else hi = mid
+    }
+    val s = (lo + hi) / 2f
+    return (360f + (s - 0.04f) / 0.92f * 1080f).coerceIn(360f, 1440f)
+}
+
+/**
+ * The arc's moves (round 10): tap a lantern; hold it, then slide it along the day (a tick each quarter hour);
+ * pull it straight down to start it now; swipe it up and away to skip it today; tap its dashed lantern to undo;
+ * tap the empty arc to add a block there; drag the now light along the day; tap a red piece to answer it; tap a
+ * finished lantern in the sky to bring it forward.
+ */
+internal fun Modifier.arcGestures(
+    touch: ArcTouch,
+    geo: () -> ArcGeo,
+    blocks: () -> List<LanternBlock>,
+    minute: () -> Float,
+    missed: () -> List<Pair<Float, Float>>,
+    time: () -> Float,
+    actions: () -> ArcActions,
+    haptic: HapticFeedback,
+): Modifier = pointerInput(Unit) { arcLoop(touch, geo, blocks, minute, missed, time, actions, haptic) }
+
+private suspend fun PointerInputScope.arcLoop(
+    touch: ArcTouch,
+    geo: () -> ArcGeo,
+    blocks: () -> List<LanternBlock>,
+    minute: () -> Float,
+    missed: () -> List<Pair<Float, Float>>,
+    time: () -> Float,
+    actions: () -> ArcActions,
+    haptic: HapticFeedback,
+) {
+    val slop = viewConfiguration.touchSlop
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val p = down.position
+        val g = geo()
+        val u = g.u
+        val hits = touch.hits
+        val hang = hits.hanging.lastOrNull { it.second.inflate(10f * u).contains(p) }?.first
+        val sky = hits.risen.lastOrNull { it.second.inflate(8f * u).contains(p) }?.first
+        val ghost = hits.ghosts.lastOrNull { it.second.inflate(10f * u).contains(p) }?.first
+        val onBulb = hits.bulb != Offset.Unspecified && (p - hits.bulb).getDistance() < 24f * u
+        val day = blocks()
+        val now = minute()
+        val block = hang?.let { id -> day.firstOrNull { it.id == id } }
+        val later = block != null && LanternDay.phase(block, now, day).let { it == LanternPhase.LATER || it == LanternPhase.NEXT }
+
+        // The now light: drag it along the day; it springs back when let go.
+        if (onBulb && hang == null) {
+            down.consume()
+            touch.scrub = g.minuteAtX(p.x)
+            while (true) {
+                val e = awaitPointerEvent()
+                val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                if (!c.pressed) break
+                c.consume()
+                touch.scrub = g.minuteAtX(c.position.x)
+            }
+            touch.backFrom = touch.scrub ?: now
+            touch.backAt = time()
+            touch.scrub = null
+            return@awaitEachGesture
+        }
+
+        // Wait to see what the finger does: lifts (a tap), moves (a pull, a swipe), or stays (a hold).
+        var moved: Offset? = null
+        var up = false
+        val holdMs = viewConfiguration.longPressTimeoutMillis.coerceAtMost(420L)
+        val holdAt = android.os.SystemClock.uptimeMillis() + holdMs
+        while (true) {
+            val e = if (later) {
+                val left = holdAt - android.os.SystemClock.uptimeMillis()
+                if (left <= 0L) null else withTimeoutOrNull(left) { awaitPointerEvent() }
+            } else awaitPointerEvent()
+            if (e == null) break // held still: a hold
+            val c = e.changes.firstOrNull { it.id == down.id }
+            if (c == null || !c.pressed) { up = true; break }
+            val d = c.position - p
+            if (d.getDistance() > slop) { moved = d; break }
+        }
+
+        if (up) {
+            // A tap.
+            when {
+                hang != null -> {
+                    touch.tappedAt[hang] = time()
+                    touch.info = hang
+                    touch.infoAt = time()
+                    touch.forward = null
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                ghost != null -> {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    touch.flownAt.remove(ghost)
+                    actions().onUndo(ghost)
+                }
+                sky != null -> {
+                    touch.forward = sky
+                    touch.forwardAt = time()
+                    touch.info = null
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                else -> {
+                    val m = g.minuteAtX(p.x)
+                    val onLine = abs(g.at(m).y - p.y) < 22f * u
+                    val red = missed().firstOrNull { (a, b) -> m >= a - 8f && m <= b + 8f }
+                    when {
+                        onLine && red != null -> {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            touch.red = red
+                        }
+                        onLine && m > now -> {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            actions().onAdd(snap15(m))
+                        }
+                        else -> { touch.info = null; touch.red = null }
+                    }
+                }
+            }
+            return@awaitEachGesture
+        }
+
+        if (block == null || !later) return@awaitEachGesture
+        val id = block.id
+
+        if (moved == null) {
+            // Held: the lantern lets go of its time and follows the finger along the arc.
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            touch.info = null
+            touch.held = id
+            touch.heldMinute = block.start.toFloat()
+            var last = block.start
+            while (true) {
+                val e = awaitPointerEvent()
+                val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                if (!c.pressed) break
+                c.consume()
+                val m = snap15(g.minuteAtX(c.position.x)).coerceAtLeast(snap15(now + 7.5f))
+                if (m != last) {
+                    last = m
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                touch.heldMinute = m.toFloat()
+            }
+            val to = touch.heldMinute.roundToInt()
+            touch.held = null
+            if (to != block.start) {
+                val why = actions().onMove(id, to)
+                if (why == null) {
+                    touch.landed[id] = to
+                    touch.note = "${LanternDay.label(to)} – ${LanternDay.label(to + block.end - block.start)}  ·  in Schedule ✓"
+                } else touch.note = why
+                touch.noteAt = time()
+                touch.tappedAt[id] = time()
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            return@awaitEachGesture
+        }
+
+        val d = moved
+        if (d.y > abs(d.x)) {
+            // Pulled down: the string stretches; let go far enough and it starts now.
+            if (block.kind != LanternKind.FOCUS) return@awaitEachGesture
+            touch.pulled = id
+            while (true) {
+                val e = awaitPointerEvent()
+                val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                if (!c.pressed) break
+                c.consume()
+                touch.pull = (c.position.y - p.y).coerceAtLeast(0f)
+            }
+            val far = touch.pull > 70f * u
+            touch.pulled = null
+            touch.pull = 0f
+            if (far) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                actions().onPull(id)
+            }
+        } else if (-d.y > abs(d.x)) {
+            // Swiped up and away: skipped for today; its string stays with the undo.
+            touch.lifted = id
+            while (true) {
+                val e = awaitPointerEvent()
+                val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                if (!c.pressed) break
+                c.consume()
+                touch.lift = (p.y - c.position.y).coerceAtLeast(0f)
+            }
+            val gone = touch.lift > 44f * u
+            touch.lifted = null
+            touch.lift = 0f
+            if (gone) {
+                touch.flownAt[id] = time()
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                actions().onSkip(id)
+            }
+        }
+    }
+}
+
+/** The dashed lantern on an empty string, with the undo curl inside: it is the undo (round 10, your pick undo 2). */
+internal fun DrawScope.ghostLantern(c: Offset, u: Float, alpha: Float) {
+    if (alpha <= 0.01f) return
+    val w = 13f * u * 0.9f
+    val h = 20f * u * 0.9f
+    drawOval(Color.White.copy(alpha = 0.16f * alpha), Offset(c.x - w, c.y - h), Size(2 * w, 2 * h))
+    drawOval(
+        Color.White.copy(alpha = alpha), Offset(c.x - w, c.y - h), Size(2 * w, 2 * h),
+        style = Stroke(1.6f * u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.5f * u, 3f * u))),
+    )
+    val k = u * 0.9f
+    drawArc(
+        Color.White.copy(alpha = alpha), 189f, 207f, false, Offset(c.x + k - 7f * k, c.y + 2f * k - 7f * k), Size(14f * k, 14f * k),
+        style = Stroke(2.4f * u, cap = StrokeCap.Round),
+    )
+    val head = Path().apply {
+        moveTo(c.x - 9f * k, c.y - 3f * k); lineTo(c.x - 7f * k, c.y + 3.5f * k); lineTo(c.x - 1f * k, c.y + 1f * k)
+    }
+    drawPath(head, Color.White.copy(alpha = alpha), style = Stroke(2.4f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
+
+/** A quiet card (white by day, dark green by night) with up to three lines and the check-in dots. */
+internal fun DrawScope.arcCard(
+    measurer: TextMeasurer, at: Offset, lines: List<Pair<String, Boolean>>, dots: Pair<Int, Int>?, night: Boolean, alpha: Float, u: Float,
+) {
+    if (alpha <= 0.01f) return
+    val ink = if (night) Color(0xFFE3ECE7) else Color(0xFF1E2B26)
+    val soft = if (night) Color(0xFF8FA39B) else Color(0xFF5B6B64)
+    val laid = lines.map { (s, strong) ->
+        measurer.measure(s, TextStyle(fontSize = (if (strong) 14 else 12).sp, fontWeight = if (strong) FontWeight.Medium else FontWeight.Normal, color = if (strong) ink else soft))
+    }
+    val dotR = 3.6f * u
+    val dotsH = if (dots != null && dots.second > 0) 14f * u else 0f
+    val w = (laid.maxOfOrNull { it.size.width }?.toFloat() ?: 0f).coerceAtLeast(dots?.second?.let { it * 11f * u } ?: 0f) + 30f * u
+    val h = laid.sumOf { it.size.height }.toFloat() + dotsH + 18f * u
+    val x = (at.x - w / 2f).coerceIn(10f * u, size.width - w - 10f * u)
+    val y = at.y
+    drawRoundRect(Color.Black.copy(alpha = 0.10f * alpha), Offset(x, y + 3f * u), Size(w, h), CornerRadius(14f * u))
+    drawRoundRect((if (night) Color(0xFF0F1A18) else Color.White).copy(alpha = 0.96f * alpha), Offset(x, y), Size(w, h), CornerRadius(14f * u))
+    var yy = y + 9f * u
+    laid.forEach { l ->
+        drawText(l, topLeft = Offset(x + (w - l.size.width) / 2f, yy), alpha = alpha)
+        yy += l.size.height
+    }
+    if (dots != null && dots.second > 0) {
+        val n = dots.second.coerceAtMost(12)
+        val x0 = x + w / 2f - (n - 1) * 5.5f * u
+        for (i in 0 until n) {
+            drawCircle((if (i < dots.first) Color(0xFF3FB98A) else Color(0xFFC4CCC8)).copy(alpha = alpha), dotR, Offset(x0 + i * 11f * u, yy + 7f * u))
+        }
+    }
+}
+
+/**
+ * Over everything on the home (round 10): the tapped lantern's bubble, the time while a lantern is held, the time
+ * while the now light is dragged, the line after a move, and the finished lantern's card when it floats forward.
+ */
+internal fun DrawScope.arcOverlay(
+    touch: ArcTouch, geo: ArcGeo, measurer: TextMeasurer, blocks: List<LanternBlock>, minute: Float, t: Float, night: Boolean,
+    alpha: Float, info: (String) -> ArcInfo?, bubbleTop: Float,
+) {
+    if (alpha <= 0.01f) return
+    val u = geo.u
+    // A tapped lantern's bubble, under the lantern.
+    touch.info?.let { id ->
+        val s = t - touch.infoAt
+        val a = smooth(0f, 0.2f, s) * (1f - smooth(3.6f, 4.2f, s)) * alpha
+        val spot = touch.hits.spots[id]
+        val i = info(id)
+        if (a > 0f && spot != null && i != null) {
+            arcCard(measurer, Offset(spot.center.x, minOf(spot.bottom + 10f * u, bubbleTop - 66f * u)), listOf(i.title to true, i.hours to false), i.done to i.total, night, a, u)
+        }
+    }
+    // The time a held lantern would start at, over it.
+    touch.held?.let { id ->
+        val spot = touch.hits.spots[id] ?: return@let
+        chip(measurer, LanternDay.label(touch.heldMinute.roundToInt()), Offset(spot.center.x, spot.top - 30f * u), night, alpha, u)
+    }
+    // The now light, dragged: the time it points at.
+    touch.scrub?.let { m ->
+        val p = geo.at(m)
+        chip(measurer, LanternDay.label(m.roundToInt()), Offset(p.x, p.y - 30f * u), night, alpha, u)
+    }
+    // After a move: where it went, and that Schedule has it.
+    touch.note?.let { n ->
+        val s = t - touch.noteAt
+        val a = smooth(0f, 0.25f, s) * (1f - smooth(2.6f, 3.2f, s)) * alpha
+        if (a > 0f) chip(measurer, n, Offset(size.width / 2f, bubbleTop - 26f * u), night, a, u)
+    }
+    // A finished lantern, brought forward: what that block did.
+    touch.forward?.let { id ->
+        val s = t - touch.forwardAt
+        val a = smooth(0.3f, 0.6f, s) * (1f - smooth(3.4f, 3.9f, s)) * alpha
+        val i = info(id)
+        if (a > 0f && i != null) {
+            val lines = listOfNotNull(i.title to true, i.hours to false, i.what?.let { it to false })
+            arcCard(measurer, Offset(size.width / 2f, ForwardY * size.height + 104f * u), lines, i.done to i.total, night, a, u)
+        }
+    }
+}
+
+/** Where a finished lantern floats to when it is brought forward (share of the screen's height). */
+internal const val ForwardY = 0.17f
+
+/** How far forward a finished lantern is at [s] seconds after its tap: out over 0.5 s, back after 3.4 s. */
+internal fun forwardK(s: Float): Float = smooth(0f, 0.5f, s) * (1f - smooth(3.4f, 4.4f, s))
+
+private fun DrawScope.chip(measurer: TextMeasurer, s: String, at: Offset, night: Boolean, alpha: Float, u: Float) {
+    if (alpha <= 0.01f) return
+    val l = measurer.measure(s, TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = if (night) Color(0xFF3FBF8F) else Color(0xFF34B082)))
+    val w = l.size.width + 22f * u
+    val h = 24f * u
+    val x = (at.x - w / 2f).coerceIn(8f * u, size.width - w - 8f * u)
+    drawRoundRect((if (night) Color(0xFF0F1A18) else Color.White).copy(alpha = 0.94f * alpha), Offset(x, at.y - h / 2f), Size(w, h), CornerRadius(h / 2f))
+    drawText(l, topLeft = Offset(x + (w - l.size.width) / 2f, at.y - l.size.height / 2f), alpha = alpha)
+}

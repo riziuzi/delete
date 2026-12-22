@@ -294,12 +294,12 @@ fun GroveScreen(
 
     // Start focus (Ch 18.3): a firm haptic and a soft chime at the tap; the view dives into the land (G1–G3).
     // One block grows one plant: the picked slot's, or the one chosen in the plant sheet (C10).
-    fun begin(m: Int, desk: Boolean = DeskCheck.wanted(ctx)) {
+    fun begin(m: Int, desk: Boolean = DeskCheck.wanted(ctx), picked: com.riziuzi.bamboo.data.PlanItem? = slot) {
         minutes = m
         prefs.edit().putInt("minutes", m).apply()
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         UiSounds.start(ctx)
-        val s = slot
+        val s = picked
         val plant = s?.plant ?: shelf.chosen
         val name = title.trim().ifEmpty { s?.let { DayPlan.title(it) } ?: "" }.ifEmpty { null }
         slotId = null
@@ -318,12 +318,12 @@ fun GroveScreen(
     }
 
     var lastStartTap by remember { mutableLongStateOf(0L) }
-    fun requestStart(m: Int) {
+    fun requestStart(m: Int, picked: com.riziuzi.bamboo.data.PlanItem? = slot) {
         val t = SystemClock.uptimeMillis()
         if (t - lastStartTap < 250) return // a quick double tap starts once (step 31)
         lastStartTap = t
         val purpose = if (DeskCheck.wanted(ctx)) GatePurpose.FOCUS_DESK else GatePurpose.FOCUS
-        if (gateReady(ctx, purpose)) begin(m) else {
+        if (gateReady(ctx, purpose)) begin(m, picked = picked) else {
             pendingStart = m
             gate = purpose
         }
@@ -420,7 +420,76 @@ fun GroveScreen(
     val forest = smooth(0.55f, 1f, dive.value)
     val tagName = slot?.let { DayPlan.title(it) } ?: if (tags != null) chosenRow?.name else chosenTag
     // Unanswered check-ins today: red on the arc (read again as blocks end and every quarter hour).
-    val missedToday = remember(latest?.status, now / 900_000L) { Attendance.redToday(ctx, now) }
+    var redVersion by remember { mutableIntStateOf(0) }
+    val missedToday = remember(latest?.status, now / 900_000L, redVersion) { Attendance.redToday(ctx, now) }
+
+    // ----- round 10: the lantern arc's moves write the day plan that Schedule reads -----
+    var skipVersion by remember { mutableIntStateOf(0) }
+    val skippedToday = remember(planItems, skipVersion, now / 3_600_000L) { DayPlan.skippedToday(ctx, planItems) }
+    var addAt by remember { mutableStateOf<Int?>(null) }
+    val habitDay = remember(now / 3_600_000L) { Rules.habitDay(now, java.time.ZoneId.systemDefault()).toString() }
+    val todayBlocks = rememberLocal("blocksOn:$habitDay") { dao.blocksOn(habitDay) }?.value ?: emptyList()
+    fun runOf(id: String): BlockRow? = todayBlocks.lastOrNull { b ->
+        b.queueId?.substringBefore("@") == id || prefs.getString("slot:${b.clientEventId}", null) == id
+    }
+    fun arcInfo(id: String): com.riziuzi.bamboo.ui.home.ArcInfo? {
+        val item = planItems.firstOrNull { it.id == id } ?: return null
+        val focus = item.blockType == BlockType.FOCUS.name
+        val run = runOf(id)
+        val total = if (focus) run?.targetSessions ?: Rules.sessionsFor(item.minutes) else 0
+        val done = run?.completedSessions ?: 0
+        val what = when {
+            run != null -> {
+                val mins = (((run.endedAtUtc ?: now) - run.startedAtUtc) / 60_000L).toInt().coerceAtLeast(0)
+                if (focus) "${lengthLabel(mins)} · $done of $total check-ins" else lengthLabel(mins)
+            }
+            id in skippedToday -> "Skipped today"
+            else -> null
+        }
+        return com.riziuzi.bamboo.ui.home.ArcInfo(DayPlan.title(item), "${DayPlan.label(item.startMinute)} – ${DayPlan.label(DayPlan.endMinute(item))}", done, total, what)
+    }
+    fun arcMove(id: String, m: Int): String? {
+        val item = planItems.firstOrNull { it.id == id } ?: return "Not in the plan"
+        val moved = item.copy(startMinute = m)
+        DayPlan.overlap(planItems, moved)?.let { return "Overlaps ${DayPlan.title(it).lowercase()} ${DayPlan.label(it.startMinute)}" }
+        scope.launch {
+            dao.putPlanItem(moved)
+            DayPlan.reschedule(ctx)
+        }
+        return null
+    }
+    fun arcPull(id: String) {
+        val item = planItems.firstOrNull { it.id == id && it.blockType == BlockType.FOCUS.name } ?: return
+        if (part != Part.IDLE || mode != BlockType.FOCUS.name) return
+        slotId = id
+        prefs.edit().putString("slot", id).apply()
+        requestStart(item.minutes, picked = item)
+    }
+    fun arcSkip(id: String, skip: Boolean) {
+        val item = planItems.firstOrNull { it.id == id } ?: return
+        if (skip) DayPlan.skipToday(ctx, item) else DayPlan.unskip(ctx, item)
+        skipVersion++
+        scope.launch { DayPlan.reschedule(ctx) }
+    }
+    fun arcRed(span: Pair<Float, Float>, yes: Boolean) {
+        val day = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val keys = Attendance.all(ctx).filter { m ->
+            m.answer == null && (m.fromMs - day) / 60_000f < span.second + 1f && (m.toMs - day) / 60_000f > span.first - 1f
+        }.map { it.key }
+        scope.launch {
+            keys.forEach { Attendance.answer(ctx, it, yes) }
+            redVersion++
+        }
+    }
+    val arcActions = com.riziuzi.bamboo.ui.home.ArcActions(
+        info = { arcInfo(it) },
+        onMove = { id, m -> arcMove(id, m) },
+        onPull = { arcPull(it) },
+        onSkip = { arcSkip(it, true) },
+        onUndo = { arcSkip(it, false) },
+        onAdd = { addAt = it },
+        onRed = { span, yes -> arcRed(span, yes) },
+    )
     val tagTone = slot?.let { s -> lanterns.firstOrNull { it.id == s.id }?.tone } ?: chosenRow?.let { tagColor(it.color) }
 
     Box(Modifier.fillMaxSize().testTag("grove")) {
@@ -437,7 +506,10 @@ fun GroveScreen(
             focusLit = (landBlock?.completedSessions ?: 0).toFloat(),
             onPlantTap = if (part == Part.IDLE && mode == BlockType.FOCUS.name) ({ showPlants = true }) else null,
             missed = missedToday,
+            actions = arcActions.takeIf { part == Part.IDLE },
+            skipped = skippedToday,
         )
+        addAt?.let { m -> PlanSheet(null, planItems, onDismiss = { addAt = null }, startAt = m) }
 
         // ----- idle: top bar and the timer (they fade first when a block starts, G1) -----
         if (chrome > 0.01f && part != Part.SLEEP && part != Part.WAIT) {
