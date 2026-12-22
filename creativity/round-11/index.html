@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 11 · Everything</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r11.css">
+<style>
+  .answer { margin-top: 14px; }
+  .answer li { margin: 6px 0; color: var(--soft); }
+  .answer b { color: var(--ink); font-weight: 500; }
+  .how { margin-top: 14px; font-size: 15px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; }
+  .filters button { margin: 0; font-size: 14px; }
+  .filters .k { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 11px; background: var(--accBg); color: var(--acc); font-size: 12px; margin-left: 6px; padding: 0 6px; }
+  .tally { font-size: 14px; color: var(--faint); margin-top: 8px; }
+  .group { margin-top: 38px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .group > h2 { margin-bottom: 2px; }
+  .group > p { margin-top: 2px; }
+  .item { margin-top: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 16px; }
+  .item.closed { border-color: var(--acc); }
+  .item.closed .shots, .item.closed .what, .item.closed .you { opacity: .55; }
+  .pill { display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: 99px; border: 1px solid; margin-bottom: 6px; }
+  .pill.pick { color: #2f6fa8; border-color: #8db7dc; background: #eaf3fb; }
+  html[data-theme="night"] .pill.pick { color: #9cc8f0; border-color: #2d4a63; background: #0d1a26; }
+  .pill.app { color: var(--acc); border-color: var(--acc); background: var(--accBg); }
+  .pill.later { color: var(--faint); border-color: var(--line); }
+  .item h3 { font-size: 18px; font-weight: 500; margin: 2px 0 6px; }
+  .you { font-size: 14.5px; color: var(--soft); border-left: 3px solid var(--line); padding-left: 10px; margin: 8px 0; font-style: italic; }
+  .you b { font-style: normal; color: var(--faint); font-weight: 500; }
+  .what { font-size: 15px; margin: 8px 0; }
+  .mine { font-size: 14.5px; margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: var(--accBg); color: var(--ink); }
+  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  @media (min-width: 700px) { .shots { grid-template-columns: repeat(5, 1fr); } }
+  .shots.wide { grid-template-columns: repeat(2, 1fr); }
+  .shots figure { margin: 0; }
+  .shots img { display: block; width: 100%; border-radius: 12px; border: 1px solid var(--line); cursor: zoom-in; background: var(--bg); }
+  .shots figcaption { font-size: 12px; color: var(--faint); margin-top: 4px; line-height: 1.3; }
+  .links { margin-top: 10px; font-size: 15px; }
+  .links a { margin-right: 14px; display: inline-block; }
+  .act { margin-top: 12px; display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .act button { margin: 0; justify-self: start; font-size: 15px; padding: 9px 18px; }
+  .act textarea { width: 100%; min-height: 54px; resize: vertical; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 9px 12px; font: 15px/1.4 system-ui, sans-serif; }
+  details.old { margin-top: 16px; }
+  details.old summary { cursor: pointer; font-size: 16px; color: var(--ink); }
+  details.old ul { margin: 10px 0 0 18px; padding: 0; }
+  details.old li { margin: 5px 0; color: var(--soft); font-size: 15px; }
+  .lbx { position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 300; display: none; place-items: center; padding: 16px; }
+  .lbx.on { display: grid; }
+  .lbx img { max-width: 100%; max-height: 92vh; border-radius: 18px; }
+  .hide { display: none !important; }
+</style>
+</head>
+<body><main>
+<a class="back" href="../round-10/index.html">← round 10</a>
+<h1>Everything, round 11</h1>
+<p class="lead">What I built from your closes, the alarm on one page, and the two new designs you asked for.</p>
+
+<div class="card answer">
+  <h3>What changed since your notes</h3>
+  <ul>
+    <li><b>Built, in APK 61:</b> Night check, the Look switch, ten soft focus sounds and Habit Analytics. The alarm and the lantern arc were already in from builds 57 and 58.</li>
+    <li><b>The alarm is now on one page.</b> zZ, no ✕, bring the light and the push-up style are steps on it, not separate items.</li>
+    <li><b>New, waiting for your pick:</b> Desk photos inside Habit Analytics (5 + 5, none blank) and the logo (10 that join your picks 2 and 4).</li>
+    <li><b>Later:</b> Home arc (you said we'd talk about it), the World, and pinch to zoom on the arc.</li>
+  </ul>
+</div>
+<p class="how"><b>Close ✓</b> means it's right. On a design it means "build it", and nothing gets built until you close it. Write in the box under anything to change it. <b>✎ Edit</b> at the top lets you write on any page, and it saves by itself.</p>
+
+<div class="filters" id="filters">
+  <button data-f="all" class="on">All</button>
+  <button data-f="app">To check in the app<span class="k" data-n="app"></span></button>
+  <button data-f="pick">Waiting for your pick<span class="k" data-n="pick"></span></button>
+  <button data-f="later">Later<span class="k" data-n="later"></span></button>
+</div>
+<p class="tally" id="tally"></p>
+
+<!-- ============================================================ built -->
+<section class="group" data-g="app">
+  <h2>Built from your closes</h2>
+  <p>In the app now. The pictures are the real screens, drawn by the app's own code. Check them on the phone and close them.</p>
+
+  <article class="item" data-item="alarm-all" data-s="app" data-title="The alarm, all in one place">
+    <span class="pill app">In the app · build 57</span>
+    <h3>The alarm, all in one place</h3>
+    <p class="you"><b>You, round 10:</b> "let's pull off this alarm related thing at one place… Don't confuse by making multiple instances of same things"</p>
+    <p class="what">The whole morning in order, from 6:30 to the sun rising: the sun knocks, zZ, tap, the camera opens, it sees you, push-ups, done. Plus bring the light, the sounds and Off on the widget. Each step has its own box.</p>
+    <div class="shots">
+      <figure><img data-t="img/alarm-sun-hop-%.webp" alt=""><figcaption>The sun knocks</figcaption></figure>
+      <figure><img data-t="img/alarm-open-%.webp" alt=""><figcaption>Tap: the camera opens</figcaption></figure>
+      <figure><img data-t="img/alarm-face-%.webp" alt=""><figcaption>It sees you: a whisper</figcaption></figure>
+      <figure><img data-t="img/pushups-%.webp" alt=""><figcaption>Push-ups</figcaption></figure>
+      <figure><img data-t="img/alarm-risen-%.webp" alt=""><figcaption>Done</figcaption></figure>
+    </div>
+    <div class="links"><a href="alarm.html">The whole alarm, step by step →</a></div>
+    <div class="act"><button data-close>✓ Close · the alarm is right</button><textarea data-comment placeholder="Anything about the alarm…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="night-check" data-s="app" data-title="Night check">
+    <span class="pill app">In the app · build 59</span>
+    <h3>Night check</h3>
+    <p class="you"><b>You, round 10:</b> ✓ closed</p>
+    <p class="what">Your day as one line, 30 minutes after your last block. Each unanswered gap is a red ring. Tap one and it opens as a card: swipe right for studied, left for not. When all are answered, the moon.</p>
+    <div class="shots">
+      <figure><img data-t="img/night-check-%.webp" alt=""><figcaption>The day as a line</figcaption></figure>
+      <figure><img data-t="img/night-check-open-%.webp" alt=""><figcaption>A gap opens as a card</figcaption></figure>
+      <figure><img data-t="img/night-check-done-%.webp" alt=""><figcaption>All answered</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="night-look" data-s="app" data-title="Night look: the switch">
+    <span class="pill app">In the app · build 60</span>
+    <h3>Night look: the switch</h3>
+    <p class="you"><b>You, round 10:</b> ✓ closed</p>
+    <p class="what">Every screen has its night look. Settings › Look has three round buttons: ◐ follow the phone, ☀ always day, ☾ always night.</p>
+    <p class="mine"><b>My choice, since there was no pick:</b> it starts on ◐, so it follows your phone's dark mode.</p>
+    <div class="shots">
+      <figure><img data-t="img/settings-%.webp" alt=""><figcaption>Settings › Look</figcaption></figure>
+      <figure><img data-t="img/home-%.webp" alt=""><figcaption>Home</figcaption></figure>
+      <figure><img data-t="img/analytics-day-%.webp" alt=""><figcaption>Habit Analytics</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Any screen that looks wrong at night…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="sounds" data-s="app" data-title="Ten soft focus sounds">
+    <span class="pill app">In the app · build 60</span>
+    <h3>Ten soft focus sounds</h3>
+    <p class="you"><b>You, round 10:</b> ✓ closed</p>
+    <p class="what">The harsh rain is gone. Settings › Day lists ten real recordings: wind in the trees, rain on a cloth roof, rain through a window, soft rain, rain on glass, a lake, a brook, water far away, a quiet forest and crickets. Tap one to hear it for 6 seconds.</p>
+    <p class="mine"><b>My choice, since there was no pick:</b> Wind in the trees is the default.</p>
+    <div class="shots">
+      <figure><img data-t="img/settings-day-%.webp" alt=""><figcaption>Settings › Day</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="A sound you don't like, or a different default…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="analytics" data-s="app" data-title="Habit Analytics">
+    <span class="pill app">In the app · build 61</span>
+    <h3>Habit Analytics</h3>
+    <p class="you"><b>You, round 10:</b> ✓ closed</p>
+    <p class="what">Day, Week and Month. Day: the ring, the half-hour strip, subjects, your words, check-in answers and sleep. Week and Month compare with the last one, up to the same day. On Sunday evening, and on the 1st for the month, a short story of highlights plays once, and its last card can open Schedule. Desk photos go in here too, once you pick a design.</p>
+    <div class="shots">
+      <figure><img data-t="img/analytics-day-%.webp" alt=""><figcaption>Day</figcaption></figure>
+      <figure><img data-t="img/analytics-week-%.webp" alt=""><figcaption>Week</figcaption></figure>
+      <figure><img data-t="img/analytics-month-%.webp" alt=""><figcaption>Month</figcaption></figure>
+      <figure><img data-t="img/analytics-story-%.webp" alt=""><figcaption>Sunday story</figcaption></figure>
+      <figure><img data-t="img/analytics-empty-%.webp" alt=""><figcaption>Before any data</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="lantern-arc" data-s="app" data-title="Lantern arc on the home">
+    <span class="pill app">In the app · build 58</span>
+    <h3>Lantern arc on the home</h3>
+    <p class="you"><b>You, round 10:</b> ✓ closed</p>
+    <p class="what">Tap a lantern, hold and slide, pull one down to start now, answer a red gap, skip one (the empty string stays as the undo), slide through the day, and finished lanterns rise to three depths. Pinch to zoom isn't in yet; it's under Later.</p>
+    <div class="shots">
+      <figure><img data-t="img/arc-tap-%.webp" alt=""><figcaption>Tap a lantern</figcaption></figure>
+      <figure><img data-t="img/arc-held-%.webp" alt=""><figcaption>Hold and slide</figcaption></figure>
+      <figure><img data-t="img/arc-pull-%.webp" alt=""><figcaption>Pull: start now</figcaption></figure>
+      <figure><img data-t="img/arc-skipped-%.webp" alt=""><figcaption>Skipped</figcaption></figure>
+      <figure><img data-t="img/arc-depths-%.webp" alt=""><figcaption>Three depths</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+</section>
+
+<!-- ============================================================ waiting for a pick -->
+<section class="group" data-g="pick">
+  <h2>Waiting for your pick</h2>
+  <p>Designed, not built. Open the page and mark the one you like (♡ or ★), then close it here.</p>
+
+  <article class="item" data-item="desk" data-s="pick" data-title="Desk photos inside Habit Analytics">
+    <span class="pill pick">5 + 5 designs · not built</span>
+    <h3>Desk photos inside Habit Analytics</h3>
+    <p class="you"><b>You, round 10:</b> "right now it is showing blank as if this is a glitch. So please 5+5 design for this. Also we discussed at some point it should come under some other section, and not have its own dedicated section."</p>
+    <p class="what">You closed "Habit Analytics with Desk inside" in round 10, so the photos move there and the Desk tab goes away. Ten ways to show them, each with photos and before any photo (never blank). Below is the Desk tab as it is now.</p>
+    <div class="shots">
+      <figure><img data-t="img/desk-d1-%.webp" alt=""><figcaption>1 · A row under Today</figcaption></figure>
+      <figure><img data-t="img/desk-d2-%.webp" alt=""><figcaption>2 · On the half hours</figcaption></figure>
+      <figure><img data-t="img/desk-d4-%.webp" alt=""><figcaption>4 · The week</figcaption></figure>
+      <figure><img data-t="img/desk-d6-%.webp" alt=""><figcaption>6 · Polaroids</figcaption></figure>
+      <figure><img data-t="img/desk-d7-%.webp" alt=""><figcaption>7 · Film strip</figcaption></figure>
+      <figure><img data-t="img/desk-d9-%.webp" alt=""><figcaption>9 · Sundial</figcaption></figure>
+      <figure><img data-t="img/desk-d10-%.webp" alt=""><figcaption>10 · Journal</figcaption></figure>
+      <figure><img data-t="img/desk-d1e-%.webp" alt=""><figcaption>Before any photo</figcaption></figure>
+      <figure><img data-t="img/desk-%.webp" alt=""><figcaption>Now: the blank tab</figcaption></figure>
+    </div>
+    <div class="links"><a href="desk.html">All 10 designs →</a></div>
+    <div class="act"><button data-close>✓ Close · build my pick</button><textarea data-comment placeholder="Which one, or what to change…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="logo" data-s="pick" data-title="App logo: picks 2 and 4 together">
+    <span class="pill pick">10 designs · not built</span>
+    <h3>App logo: picks 2 and 4 together</h3>
+    <p class="you"><b>You, round 8:</b> ♡ "2 · White on emerald", ♡ "4 · The bowl is a lantern", "Let's take it in next round"</p>
+    <p class="what">Ten logos that join them: a white b on emerald with a lantern for the bowl. Each is shown on light and dark home screens, small, as a themed icon and with the name.</p>
+    <div class="shots wide">
+      <figure><img src="img/logo-home-light.webp" alt=""><figcaption>All 10 on a light home screen</figcaption></figure>
+      <figure><img src="img/logo-home-dark.webp" alt=""><figcaption>All 10 on a dark home screen</figcaption></figure>
+    </div>
+    <div class="links"><a href="logo.html">All 10 logos →</a></div>
+    <div class="act"><button data-close>✓ Close · use my pick</button><textarea data-comment placeholder="Which one, or what to change…"></textarea></div>
+  </article>
+</section>
+
+<!-- ============================================================ later -->
+<section class="group" data-g="later">
+  <h2>Later</h2>
+
+  <article class="item" data-item="home-arc" data-s="later" data-title="Home: the sun and the now light on one arc">
+    <span class="pill later">On hold · to discuss</span>
+    <h3>Home: the sun and the now light on one arc</h3>
+    <p class="you"><b>You, round 10:</b> "We will discuss this later because it seems to disagree or contradict with others"</p>
+    <p class="what">Not touched. The home stays as the lantern arc above until we talk about it.</p>
+    <div class="links"><a href="../round-10/index.html">It's on the round-10 page →</a></div>
+    <div class="act"><button data-close>✓ Close · drop it</button><textarea data-comment placeholder="When you're ready to talk about it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="arc-zoom" data-s="later" data-title="Lantern arc: pinch to zoom">
+    <span class="pill later">Not built yet</span>
+    <h3>Lantern arc: pinch to zoom</h3>
+    <p class="what">Step 9 of the arc: pinch to see the whole day or a single hour. Everything else on the arc is in the app.</p>
+    <div class="act"><button data-close>✓ Close · build it next</button><textarea data-comment placeholder="Anything about it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="world" data-s="later" data-title="World: coins inside it, redrawn with people">
+    <span class="pill later">Not started · you said after the rest</span>
+    <h3>World: coins inside the world, redrawn with people</h3>
+    <p class="you"><b>You, round 5:</b> "World coins seems waste of space, put it somewhere in the world itself. Also let's wireframe world again because it looks too childish, and there are no humans!!!"</p>
+    <div class="act"><button data-close>✓ Close · start it now</button><textarea data-comment placeholder="Anything for the World…"></textarea></div>
+  </article>
+
+  <details class="old">
+    <summary>Closed in round 10 (tap to see the list)</summary>
+    <ul>
+      <li>The alarm, final look · Off on the widget · alarm sounds · zZ · no ✕ · bring the light · push-up style: all now on <a href="alarm.html">the alarm page</a></li>
+      <li>Night check · Night look · Habit Analytics · Sounds · Lantern arc: built, above</li>
+      <li>Test-only things in light red</li>
+      <li>Check today: each block is a chat</li>
+      <li>Schedule: the line that opens into the calendar</li>
+      <li>Settings: three cards that open · Voice inside Settings</li>
+      <li>Side panel: design 1 with you on top</li>
+      <li>The sounds you crossed out are gone</li>
+    </ul>
+  </details>
+</section>
+
+<p class="muted" style="margin-top:34px">Older pages: <a href="../round-10/index.html">round 10</a> · <a href="../round-9/day-night/index.html">every screen, day and night</a></p>
+</main>
+<div class="lbx" id="lbx"><img alt=""></div>
+<script src="kit.js"></script>
+<script>
+// pictures follow the day | night switch
+function themed() { const t = Kit.theme(); document.querySelectorAll('img[data-t]').forEach(i => { const s = i.dataset.t.replace('%', t); if (i.getAttribute('src') !== s) i.src = s; }); }
+themed(); window.addEventListener('themechange', themed);
+// tap a picture to see it big
+const lbx = document.getElementById('lbx');
+document.querySelectorAll('.shots img').forEach(i => i.addEventListener('click', () => { lbx.querySelector('img').src = i.currentSrc || i.src; lbx.classList.add('on'); }));
+lbx.addEventListener('click', () => lbx.classList.remove('on'));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') lbx.classList.remove('on'); });
+// counts and the filter
+const items = [...document.querySelectorAll('.item[data-s]')];
+['app', 'pick', 'later'].forEach(s => { document.querySelector(`[data-n="${s}"]`).textContent = items.filter(i => i.dataset.s === s).length; });
+document.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b));
+  const f = b.dataset.f;
+  document.querySelectorAll('.group').forEach(g => g.classList.toggle('hide', f !== 'all' && g.dataset.g !== f));
+}));
+function tally() {
+  const closed = items.filter(i => i.classList.contains('closed')).length;
+  document.getElementById('tally').textContent = `${closed} of ${items.length} closed`;
+}
+window.addEventListener('noteschange', () => setTimeout(tally, 0)); tally();
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

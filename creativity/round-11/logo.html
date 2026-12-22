@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 11 · App logo</title>
+<link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="r11.css">
+<style>
+.homes { display: flex; gap: 18px; flex-wrap: wrap; margin: 18px 0 8px; }
+.home { border-radius: 30px; padding: 30px 14px 18px; display: grid; grid-template-columns: repeat(4, 72px); gap: 20px 4px; width: max-content; max-width: 100%; position: relative; }
+.home.light { background: linear-gradient(170deg, #c8dbe6, #e9e1cf 60%, #d5c3a2); }
+.home.dark { background: linear-gradient(170deg, #000, #0b1512 60%, #10201b); }
+.home > div { display: flex; flex-direction: column; align-items: center; gap: 6px; font: 11.5px Roboto, sans-serif; position: relative; }
+.home.light > div { color: #1d2a24; } .home.dark > div { color: #eef2f0; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.home svg { filter: drop-shadow(0 2px 4px rgba(0,0,0,.22)); }
+.home .n { position: absolute; top: -8px; right: 4px; font-size: 9px; background: #7fd18b; color: #05210f; border-radius: 8px; padding: 0 5px; }
+.lg { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 30px 18px; margin-top: 14px; }
+.lg .it { display: flex; flex-direction: column; align-items: center; }
+.lg .sizes { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+.lg .sizes span { font-size: 10px; color: var(--faint); }
+.lg .wm { margin-top: 12px; display: flex; align-items: center; gap: 8px; background: #fff; color: #1E2B26; border-radius: 14px; padding: 8px 14px; border: 1px solid var(--line); font: 500 19px Roboto, sans-serif; }
+[data-theme=night] .lg .wm { background: #0F1A18; color: #E3ECE7; }
+.lg .nm { font-size: 15px; color: var(--ink); margin-top: 10px; font-weight: 500; }
+.lg .from { font-size: 12px; color: var(--gold); margin-top: 2px; text-align: center; }
+.lg .idea { font-size: 13px; color: var(--soft); margin-top: 6px; max-width: 260px; text-align: center; line-height: 1.4; }
+.orig { display: flex; gap: 22px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+.orig div { display: flex; gap: 10px; align-items: center; font-size: 14px; color: var(--soft); }
+.grp { margin-top: 34px; padding-top: 18px; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body><main id="app"></main>
+<script src="kit.js"></script>
+<script>
+// Every logo is drawn on Android's 108 x 108 adaptive-icon canvas (the middle 66 is always shown); the launcher masks it.
+// fg(m): the foreground, or all in one colour m for Android's themed icons.
+const leaf = (x, y, a, L, w = .26) => `<path d="M0 0Q${L * .45} ${-L * w} ${L} 0Q${L * .45} ${L * w * .7} 0 0Z" transform="translate(${x} ${y}) rotate(${a})"/>`;
+const STEM = (x = 34, w = 11, top = 21, bot = 83) => `M${x} ${top + 6}L${x + w} ${top}V${bot - w / 2}a${w / 2} ${w / 2} 0 0 1 -${w} 0Z`;
+const RING = (cx = 57, cy = 64, R = 18, r = 8) => `M${cx - R} ${cy}a${R} ${R} 0 1 0 ${2 * R} 0a${R} ${R} 0 1 0 ${-2 * R} 0ZM${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+const cutTop = (fill, x = 34, w = 11, top = 21) => `<ellipse cx="${x + w / 2}" cy="${top + 3}" rx="${w / 2}" ry="2.2" transform="rotate(-28 ${x + w / 2} ${top + 3})" fill="${fill}"/>`;
+const joints = (fill, ys = [34, 46], x = 34, w = 11) => ys.map(y => `<rect x="${x}" y="${y}" width="${w}" height="2.2" fill="${fill}"/>`).join('');
+const EM = '#34B082';
+// The stalk in white with its joints cut through to the tile, and the leaf.
+const stalk = (m, cut = EM, leafC = '#CDF3DE', x = 34, w = 11) => `<path d="${STEM(x, w)}" fill="${m || '#fff'}"/>${m ? '' : cutTop('#9fdcc0', x, w) + joints(cut, [34, 46], x, w)}<g fill="${m || leafC}">${leaf(x + w, 26, -40, 24, .3)}</g>`;
+// The lantern hanging where the bowl goes: an arm from the stalk, two caps and the body.
+const hanger = (c, x = 45) => `<path d="M${x} 45.5h14v2.5" fill="none" stroke="${c}" stroke-width="1.5" stroke-linecap="round"/>`;
+const caps = (c, cx = 59) => `<rect x="${cx - 5.5}" y="47" width="11" height="3.4" rx="1.2" fill="${c}"/><rect x="${cx - 5.5}" y="80" width="11" height="3.4" rx="1.2" fill="${c}"/>`;
+const ribs = (c, o = .7, w = .9, cx = 59) => `<g fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"><ellipse cx="${cx}" cy="65" rx="5" ry="15.5"/><ellipse cx="${cx}" cy="65" rx="10" ry="15.5"/></g>`;
+const glow = (c, r = 30, o = .5) => `<radialGradient id="gw"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`;
+const tile = c => `<rect width="108" height="108" fill="${c}"/>`;
+
+const L = [
+  // ---------------------------------------------------------------- icon designers
+  { name: 'Lantern on emerald', from: 'Your two picks, joined as they are',
+    idea: 'Number 2\'s white b on the solid emerald tile, with number 4\'s lantern hanging where the bowl goes. The lantern is warm paper with a soft glow; its caps are dark green so it stays part of the tile.',
+    bg: `<defs>${glow('#FFF1C9', 30, .55)}</defs>${tile(EM)}`,
+    fg: m => `${m ? '' : '<circle cx="59" cy="65" r="30" fill="url(#gw)"/>'}${hanger(m || '#fff')}${caps(m || '#1d6b4f')}<ellipse cx="59" cy="65" rx="14" ry="16" fill="${m || '#FFF4DC'}"/>${m ? '' : ribs('#D9AE62')}${stalk(m)}` },
+  { name: 'All white', from: 'Bold tile · one colour you see from across the room (Bumble, Spotify)',
+    idea: 'Everything white on emerald: the stalk, the arm, the caps and the lantern. The lantern\'s ribs are cut through to the green. It\'s the clearest of the ten at 24 px and in Android\'s themed icons.',
+    bg: tile(EM),
+    fg: m => `${hanger(m || '#fff')}${caps(m || '#fff')}<ellipse cx="59" cy="65" rx="14" ry="16" fill="${m || '#fff'}"/>${m ? '' : ribs(EM, 1, 1.3)}<rect x="52" y="50.4" width="14" height="1.6" fill="${m ? 'none' : EM}"/><rect x="52" y="78.2" width="14" height="1.6" fill="${m ? 'none' : EM}"/>${stalk(m)}` },
+  { name: 'Lit from inside', from: 'Warm on cool · the one warm colour in a cool icon (Headspace, Duolingo)',
+    idea: 'The tile is emerald with a little light at the top. The lantern is lit gold from inside, with a halo on the green. White stalk, gold light: you see the lantern first, then the b.',
+    bg: `<defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#46C493"/><stop offset="1" stop-color="#23916A"/></linearGradient>${glow('#FFD66B', 32, .6)}<radialGradient id="in" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#FFF2B8"/><stop offset=".6" stop-color="#F5C24E"/><stop offset="1" stop-color="#E0A23A"/></radialGradient></defs><rect width="108" height="108" fill="url(#tg)"/>`,
+    fg: m => `${m ? '' : '<circle cx="59" cy="65" r="32" fill="url(#gw)"/>'}${hanger(m || '#fff')}${caps(m || '#1a5c44')}<ellipse cx="59" cy="65" rx="14" ry="16" fill="${m || 'url(#in)'}"/>${m ? '' : ribs('#B9832A', .55)}${stalk(m, '#2fa577')}` },
+  { name: 'A round lantern with a tassel', from: 'Hero object · the thing people love, drawn simply (Airbnb)',
+    idea: 'A rounder lantern, like the ones on the home\'s arc, with paper bands across it and a short tassel below. It makes a fuller bowl, so the b reads even more clearly.',
+    bg: tile(EM),
+    fg: m => `${hanger(m || '#fff')}<rect x="54" y="47.5" width="10" height="3" rx="1" fill="${m || '#1d6b4f'}"/><circle cx="59" cy="65" r="15" fill="${m || '#FFF4DC'}"/>${m ? '' : '<g fill="none" stroke="#D9AE62" stroke-width=".9" opacity=".75"><path d="M45.6 59h26.8M44 65h30M45.6 71h26.8"/></g>'}<path d="M59 80v8" stroke="${m || '#FFF4DC'}" stroke-width="1.6"/><path d="M57 88h4l-1 5h-2z" fill="${m || '#F2C45A'}"/>${stalk(m)}` },
+  { name: 'Bold and simple', from: 'Made for 24 px first · thick shapes, one detail (Threads, Arc)',
+    idea: 'A thicker stalk and the lantern as one white capsule with a single gold slit of light down the middle. Nothing thin to disappear when the icon is small.',
+    bg: tile(EM),
+    fg: m => `<path d="M46 44.5h11v4" fill="none" stroke="${m || '#fff'}" stroke-width="2.2" stroke-linecap="round"/><rect x="47" y="48" width="24" height="35" rx="12" fill="${m || '#fff'}"/>${m ? '' : '<rect x="56.8" y="54" width="4.4" height="23" rx="2.2" fill="#F2C45A"/>'}${stalk(m, EM, '#CDF3DE', 32, 13)}` },
+
+  // ---------------------------------------------------------------- painting and art
+  { name: 'Washi paper lantern', from: 'Japanese washi paper lanterns (chōchin): light through thin fibres',
+    idea: 'The lantern is thin paper you can see the fibres in, glowing from inside, with a soft shadow on the tile. The emerald has the faintest paper grain too. Calm, handmade, still a clear b.',
+    bg: `<defs>${glow('#FFF0C8', 30, .5)}<pattern id="gr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 2h6M3 0v6" stroke="#2c9d72" stroke-width=".35" opacity=".5"/></pattern><radialGradient id="ws" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#FFF8E6"/><stop offset="1" stop-color="#F1DDB5"/></radialGradient></defs>${tile(EM)}<rect width="108" height="108" fill="url(#gr)"/>`,
+    fg: m => `${m ? '' : '<ellipse cx="61" cy="86" rx="13" ry="2.4" fill="#1d6b4f" opacity=".35"/><circle cx="59" cy="65" r="30" fill="url(#gw)"/>'}${hanger(m || '#fff')}${caps(m || '#5a3d24')}<ellipse cx="59" cy="65" rx="14" ry="16" fill="${m || 'url(#ws)'}"/>${m ? '' : `<g stroke="#caa874" stroke-width=".35" opacity=".55" fill="none"><path d="M49 58q4 2 8 0M52 70q5-2 9 1M60 61q3 3 7 1M50 75q4 1 7-1M63 72q2 2 5 0M55 53q3 1 6-1"/></g>${ribs('#b88c52', .5, .7)}`}${stalk(m)}` },
+  { name: 'Hội An silk lantern', from: 'The silk lanterns of Hội An, Vietnam: bamboo ribs bent into a bulb',
+    idea: 'In Hội An the lanterns are silk stretched over bent bamboo, so the lantern itself is made of bamboo. Here it is golden silk with curved ribs and a red tassel, hanging from the white stalk.',
+    bg: `<defs>${glow('#FFC86B', 30, .45)}<linearGradient id="sk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBD27A"/><stop offset="1" stop-color="#E58E3C"/></linearGradient></defs>${tile(EM)}`,
+    fg: m => `${m ? '' : '<circle cx="59" cy="65" r="30" fill="url(#gw)"/>'}${hanger(m || '#fff')}<rect x="55.5" y="46.5" width="7" height="2.6" rx="1" fill="${m || '#6b3a1a'}"/><path d="M59 48.5C77 53 77 77 59 81.5C41 77 41 53 59 48.5Z" fill="${m || 'url(#sk)'}"/>${m ? '' : '<g fill="none" stroke="#8a4b1c" stroke-width=".8" opacity=".7"><path d="M59 48.5C52 56 52 74 59 81.5M59 48.5C66 56 66 74 59 81.5M59 48.5V81.5"/></g>'}<rect x="55.5" y="81" width="7" height="2.6" rx="1" fill="${m || '#6b3a1a'}"/><path d="M59 83.5v4" stroke="${m || '#C8443A'}" stroke-width="1.4"/><path d="M57.4 87.5h3.2l-.6 6h-2z" fill="${m || '#C8443A'}"/>${stalk(m)}` },
+  { name: 'Dusk at the night market', from: 'Lantern festivals at dusk · light turning on as the sky goes dark',
+    idea: 'The tile fades from emerald at the top to the home\'s night teal at the bottom, with a few blurred lights. The lantern glows warmest of all. Day turning into night, like your home screen.',
+    bg: `<defs><linearGradient id="dk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34B082"/><stop offset=".55" stop-color="#1F6E63"/><stop offset="1" stop-color="#0B2B32"/></linearGradient>${glow('#FFE2A0', 34, .65)}</defs><rect width="108" height="108" fill="url(#dk)"/><g fill="#FFD27A"><circle cx="22" cy="88" r="4" opacity=".22"/><circle cx="88" cy="80" r="5" opacity=".18"/><circle cx="84" cy="94" r="3" opacity=".25"/><circle cx="14" cy="70" r="2.5" opacity=".2"/></g>`,
+    fg: m => `${m ? '' : '<circle cx="59" cy="65" r="34" fill="url(#gw)"/>'}${hanger(m || '#fff')}${caps(m || '#123c34')}<ellipse cx="59" cy="65" rx="14" ry="16" fill="${m || '#FFF0CC'}"/>${m ? '' : ribs('#D9AE62', .6)}${stalk(m, '#2a8c6d')}` },
+  { name: 'Ink and gold leaf', from: 'Japanese ink painting with gold leaf (Rinpa school, Ogata Kōrin, 1700s)',
+    idea: 'The Rinpa painters set brushed ink against flat gold leaf. The stalk is three white brushstrokes broken at the joints, and the lantern is a piece of gold leaf with a shine across it.',
+    bg: `<defs><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBE59A"/><stop offset=".5" stop-color="#E2B84A"/><stop offset="1" stop-color="#B98A22"/></linearGradient></defs>${tile(EM)}`,
+    fg: m => { const c = m || '#fff', seg = (y0, y1) => `<path d="M35 ${y0 + 1}Q40 ${y0 - 1.5} 45.5 ${y0 + .5}L44.6 ${y1 - .5}Q40 ${y1 + 1.4} 35.6 ${y1}Z" fill="${c}"/>`;
+      return `${hanger(c)}${caps(m || '#8a6418')}<ellipse cx="59" cy="65" rx="14" ry="16" fill="${m || 'url(#gl)'}"/>${m ? '' : '<path d="M49 60Q58 52 68 56" fill="none" stroke="#fff8d8" stroke-width="2" opacity=".7" stroke-linecap="round"/>' + ribs('#9a7016', .5, .7)}${seg(22, 34) + seg(36.5, 48) + seg(50.5, 82)}<g fill="${c}">${leaf(45, 25, -35, 26, .22)}</g>`; } },
+  { name: 'Stained glass', from: 'Stained glass windows · coloured glass held in dark lead lines',
+    idea: 'The tile is panes of green glass in dark lead, the stalk is clear white glass, and the lantern is amber glass. With light behind it, like a church window, it glows.',
+    bg: `${tile('#2FA577')}<g stroke="#123a2c" stroke-width="1.6"><path d="M0 30L30 0M0 70L54 16M60 0L108 48M108 80L80 108M20 108L72 56M0 96L24 72" fill="none"/></g><path d="M0 0L30 0L0 30Z" fill="#3DBB88"/><path d="M60 0H108V48Z" fill="#27946A"/><path d="M108 80V108H80Z" fill="#3DBB88"/><path d="M0 70L54 16L60 22L0 82Z" fill="#38B283" opacity=".7"/>`,
+    fg: m => `${hanger(m || '#fff')}${caps(m || '#123a2c')}<g stroke="${m ? 'none' : '#123a2c'}" stroke-width="1.4"><path d="M59 49A14 16 0 0 0 59 81Z" fill="${m || '#F5B941'}"/><path d="M59 49A14 16 0 0 1 59 81Z" fill="${m || '#E89B2C'}"/><path d="M45.5 65H72.5" fill="none"/></g><g stroke="${m ? 'none' : '#123a2c'}" stroke-width="1.4">${stalk(m, '#123a2c', '#a8ebc9')}</g>` },
+];
+const ORIG2 = { bg: tile(EM), fg: () => `<path d="${RING()}" fill-rule="evenodd" fill="#fff"/><path d="${STEM()}" fill="#fff"/>${cutTop('#9fdcc0') + joints(EM)}<g fill="#CDF3DE">${leaf(45, 26, -40, 24, .3)}</g>` };
+const ORIG4 = { bg: '<defs><linearGradient id="nt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1F4A52"/><stop offset="1" stop-color="#0B2B32"/></linearGradient><radialGradient id="lg"><stop offset="0" stop-color="#ffe7b0" stop-opacity=".55"/><stop offset="1" stop-color="#ffe7b0" stop-opacity="0"/></radialGradient></defs><rect width="108" height="108" fill="url(#nt)"/>',
+  fg: () => `<circle cx="59" cy="65" r="30" fill="url(#lg)"/><path d="M45 46h14v3" fill="none" stroke="#cfe8da" stroke-width="1.2"/><rect x="54" y="47" width="10" height="3.2" rx="1" fill="#3a3a3a"/><rect x="54" y="80" width="10" height="3.2" rx="1" fill="#3a3a3a"/><ellipse cx="59" cy="65" rx="14" ry="16" fill="#F6E7C8"/><g fill="none" stroke="#c9a46a" stroke-width=".8" opacity=".6"><ellipse cx="59" cy="65" rx="5" ry="16"/><ellipse cx="59" cy="65" rx="10" ry="16"/></g><path d="${STEM()}" fill="#CFE8DA"/>${cutTop('#6f9f8c') + joints('#163f47')}<g fill="#9BE8A8">${leaf(45, 26, -40, 24, .3)}</g>` };
+const MASK = { squircle: 'M54 0C18 0 0 18 0 54s18 54 54 54 54-18 54-54S90 0 54 0Z', circle: 'M54 0a54 54 0 1 0 0.01 0Z', rounded: 'M24 0h60a24 24 0 0 1 24 24v60a24 24 0 0 1-24 24H24A24 24 0 0 1 0 84V24A24 24 0 0 1 24 0Z' };
+let uid = 0;
+function icon(l, size, mask = 'squircle', mono) {
+  const id = 'm' + (uid++);
+  const fix = s => s.replace(/id="(\w+)"/g, (_, x) => `id="${x}${id}"`).replace(/url\(#(\w+)\)/g, (_, x) => `url(#${x}${id})`);
+  const bg = mono ? `<rect width="108" height="108" fill="${mono[0]}"/>` : fix(l.bg);
+  return `<svg width="${size}" height="${size}" viewBox="0 0 108 108"><defs><clipPath id="${id}"><path d="${MASK[mask]}"/></clipPath></defs><g clip-path="url(#${id})">${bg}${fix(mono ? l.fg(mono[1]) : l.fg())}</g></svg>`;
+}
+const OTHER = [['Clock', '#e9ecef', '#3a3f44'], ['Photos', '#fbe3d3', '#e0754a'], ['Maps', '#dff1e2', '#3a8f56'], ['Camera', '#e5e7ea', '#555']];
+const other = ([n, b, f]) => `<div><svg width="52" height="52" viewBox="0 0 108 108"><path d="${MASK.squircle}" fill="${b}"/><circle cx="54" cy="54" r="20" fill="none" stroke="${f}" stroke-width="7"/></svg>${n}</div>`;
+const names = L.map((l, i) => `${i + 1} · ${l.name}`);
+const card = (l, i) => `<div class="it" data-item="logo-${i + 1}">${icon(l, 150)}
+  <div class="sizes">${icon(l, 48, 'circle')}${icon(l, 48, 'rounded')}${icon(l, 40, 'circle', ['#d7e8dc', '#1e4d36'])}${icon(l, 40, 'circle', ['#24302a', '#cfe8da'])}${icon(l, 24)}</div>
+  <div class="sizes"><span>round</span><span style="margin-left:22px">rounded</span><span style="margin-left:14px">themed</span><span style="margin-left:6px">themed dark</span><span style="margin-left:4px">24</span></div>
+  <div class="wm">${icon(l, 30)}<span>Bamboo</span></div>
+  <div class="nm">${i + 1} · ${l.name}</div><div class="from">${l.from}</div><div class="idea">${l.idea}</div></div>`;
+const home = cls => `<div class="home ${cls}">${OTHER.slice(0, 2).map(other).join('')}${L.map((l, i) => `<div><span class="n">${i + 1}</span>${icon(l, 52)}Bamboo</div>`).join('')}${OTHER.slice(2).map(other).join('')}</div>`;
+
+document.getElementById('app').innerHTML = `
+  <a class="back" href="index.html">← Everything</a>
+  <h1>App logo: your two picks, together</h1>
+  <p class="lead">In round 8 you liked <b>2 · White on emerald</b> and <b>4 · The bowl is a lantern</b>, and said to take them into this round. So all ten here are the white b on emerald with a lantern for its bowl. Five are how icon designers would push it, five are from art. Each is shown in four icon shapes, Android's themed icons, at 24 px, and as a wordmark.</p>
+  <div class="orig"><div>${icon(ORIG2, 54)}<span>2 · White on emerald</span></div><div>+</div><div>${icon(ORIG4, 54)}<span>4 · The bowl is a lantern</span></div></div>
+  <p class="muted" style="margin-top:16px">All ten among other apps, on a light and a dark home screen (the small numbers are only here to tell them apart):</p>
+  <div class="homes">${home('light')}${home('dark')}</div>
+  <div class="grp"><h2>From icon designers</h2><div class="lg">${L.slice(0, 5).map((l, i) => card(l, i)).join('')}</div></div>
+  <div class="grp"><h2>From painting and art</h2><div class="lg">${L.slice(5).map((l, i) => card(l, i + 5)).join('')}</div></div>
+  <div class="decide">
+    <h3>Your picks · App logo</h3>
+    <div class="q">Which ones do you like? (as many as you want)</div>
+    <div class="picks" data-q="liked" data-multi>${names.map(n => `<button>${n}</button>`).join('')}</div>
+    <div class="q">If only one</div>
+    <div class="picks" data-q="favourite">${names.map(n => `<button>${n}</button>`).join('')}</div>
+    <div class="note"><label>Comments · App logo</label><textarea data-c="App logo" placeholder="Mix two, change a colour, anything…"></textarea></div>
+    <p class="muted" style="margin-top:10px">Your picks reach me by themselves <span data-sent class="sent">✓</span></p>
+  </div>`;
+Kit.bind('App logo');
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

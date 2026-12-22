@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 11 · Desk photos inside Habit Analytics</title>
+<link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Caveat:wght@500;700&family=Roboto+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="r11.css">
+<style>
+  /* The app's own colours (the same as the Kotlin theme), day and night. */
+  html { --a-bg: #F4F7F2; --a-card: #FFFFFF; --a-ink: #1E2B26; --a-soft: #5B6B64; --a-faint: #9AA8A2; --a-track: #D4DBD7; --a-line: #E3E8E5; --a-em: #34B082; --a-mint: #E6F4EC; --a-red: #E0675C; --a-gold: #E5B84B;
+    --j-paper: #f6f1e4; --j-rule: #e3d9c2; --j-ink: #6b5a3c; --j-ink2: #5a4a30; --j-soft: #9a8a6a; --j-print: #fff; --j-dash: #c9bfa6; --j-grey: #c9c2b2; }
+  html[data-theme="night"] { --a-bg: #000000; --a-card: #0F1A18; --a-ink: #E3ECE7; --a-soft: #8FA39B; --a-faint: #5C6E67; --a-track: #24332F; --a-line: #1B2622; --a-em: #3FBF8F; --a-mint: #0E2A21; --a-red: #FF7468; --a-gold: #E9C25E;
+    --j-paper: #17140e; --j-rule: #262117; --j-ink: #cdb98f; --j-ink2: #bba67c; --j-soft: #8a7a5a; --j-print: #2a261d; --j-dash: #4a4232; --j-grey: #5a5444; }
+  .opts { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  .opt { margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--line); }
+  .opt h3 { font-size: 19px; font-weight: 500; }
+  .opt h3 .n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accBg); color: var(--acc); font-size: 14px; font-weight: 600; margin-right: 8px; vertical-align: 2px; }
+  .from { font-size: 13.5px; color: var(--gold); margin: 2px 0 6px; }
+  .two { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
+  .two figure { margin: 0; }
+  .two figcaption { font-size: 13px; color: var(--faint); margin-top: 6px; text-align: center; }
+  /* A phone showing the real screen size (400 x 860 dp), drawn at 300 px. */
+  .ph { width: 300px; height: 645px; border-radius: 30px; overflow: hidden; border: 1px solid var(--line); background: var(--a-bg); position: relative; }
+  .scr { width: 400px; height: 860px; transform: scale(.75); transform-origin: 0 0; background: var(--a-bg); color: var(--a-ink); font-family: Roboto, sans-serif; position: absolute; inset: 0; overflow: hidden; }
+  .top { height: 56px; display: flex; align-items: center; justify-content: center; position: relative; }
+  .top .menu { position: absolute; left: 16px; top: 16px; width: 22px; }
+  .top .menu i { display: block; height: 2.4px; border-radius: 2px; background: var(--a-ink); margin: 4.5px 0; }
+  .sw { margin: 0 16px; height: 44px; border-radius: 22px; background: color-mix(in srgb, var(--a-track) 55%, transparent); padding: 4px; display: flex; }
+  .sw span { flex: 1; display: grid; place-items: center; border-radius: 18px; font-size: 15px; color: var(--a-soft); }
+  .sw span.on { background: var(--a-card); color: var(--a-ink); font-weight: 500; }
+  .sw.four span:last-child { flex: .6; font-size: 17px; }
+  .body { padding: 10px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .when { text-align: center; font-size: 14px; color: var(--a-ink); } .when b { color: var(--a-soft); font-weight: 400; font-size: 20px; margin: 0 14px; }
+  .c { background: var(--a-card); border-radius: 20px; padding: 16px; }
+  .c .h { font-size: 14px; color: var(--a-soft); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .c .h .more { margin-left: auto; font-size: 13px; color: var(--a-em); }
+  .big { font-size: 34px; font-weight: 300; font-variant-numeric: tabular-nums; }
+  .sm { font-size: 12.5px; color: var(--a-soft); }
+  .ring { width: 88px; height: 88px; flex: none; }
+  .row { display: flex; align-items: center; gap: 16px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .thumbs { display: flex; gap: 8px; overflow: hidden; }
+  .th { flex: none; text-align: center; font-size: 11px; color: var(--a-soft); font-variant-numeric: tabular-nums; }
+  .th svg { display: block; border-radius: 8px; }
+  .th .dot { margin-right: 4px; vertical-align: 1px; width: 6px; height: 6px; }
+  .strip { display: flex; gap: 2px; height: 18px; }
+  .strip i { flex: 1; border-radius: 2px; border: 1px solid var(--a-line); }
+  .strip i.s { background: var(--a-em); border-color: var(--a-em); } .strip i.p { border: 1.2px dashed var(--a-em); }
+  .hours { display: flex; font-size: 12px; color: var(--a-faint); margin-top: 4px; } .hours span { flex: 1; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .grid3 svg { width: 100%; height: auto; display: block; border-radius: 10px; }
+  .dayname { font-size: 12px; color: var(--a-faint); margin: 10px 0 4px; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; top: 120px; background: var(--a-card); border-radius: 26px 26px 0 0; padding: 14px 16px; box-shadow: 0 -8px 30px rgba(0,0,0,.18); }
+  .grab { width: 40px; height: 4px; border-radius: 2px; background: var(--a-track); margin: 0 auto 12px; }
+  .scrim { position: absolute; inset: 0; background: rgba(10,30,24,.35); }
+  .hand { font-family: Caveat, cursive; }
+  .empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 0 4px; }
+  .empty svg { display: block; }
+  .pick-n { font-size: 12px; color: var(--faint); }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>Desk photos, inside Habit Analytics</h1>
+<p class="lead">You said Desk shouldn't have its own section, and that it looks blank, like a glitch. Both are true: with no photos yet it's a dim camera on black. So here are ten ways to put the photos inside Habit Analytics. Five are how app designers would do it, five are from photography and art. Each one is shown with a day of photos and with none yet, and none of them is ever blank. The Desk entry in the side panel goes away with any of them.</p>
+<p class="muted">What the photos are: while you focus, the camera looks 3 to 4 times an hour for about a second. Each photo gets a dot: <span style="color:#34B082">● face found</span>, <span style="color:#E0675C">● no face</span>, <span style="color:#9AA8A2">● too dark</span>. They stay on the phone until you select them and delete them, in every design.</p>
+
+<div id="opts"></div>
+
+<div class="decide">
+  <h3>Your picks · Desk photos</h3>
+  <div class="q">Which one? (or several to mix)</div>
+  <div class="picks" data-q="liked" data-multi id="pk1"></div>
+  <div class="q">If only one</div>
+  <div class="picks" data-q="favourite" id="pk2"></div>
+  <div class="note"><label>Comments · Desk photos</label><textarea data-c="Desk photos" placeholder="Mix two, move it to another tab, anything…"></textarea></div>
+  <p class="muted" style="margin-top:10px">Your picks reach me by themselves <span data-sent class="sent">✓</span></p>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>
+// ------------------------------------------------------------------ a desk photo, drawn (front camera, looking up at you)
+function rnd(seed) { let s = seed * 9301 + 49297; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); }
+let pid = 0;
+function photo(seed, kind, w = 54, h = 72) {
+  const r = rnd(seed + 7), id = 'p' + (pid++);
+  const walls = [['#d8d2c4', '#b9b1a0'], ['#cdd6d2', '#a9b6b0'], ['#d6cfc8', '#b3a79d'], ['#c9d0d9', '#a4adb9']];
+  const [w1, w2] = walls[Math.floor(r() * walls.length)];
+  const shirts = ['#5b6f8a', '#7a5c4f', '#4f6b5a', '#8a8f96', '#6b5b7a', '#3f5566'];
+  const skins = ['#c99b7a', '#a57a5c', '#e0b896', '#8c6248'];
+  const shirt = shirts[Math.floor(r() * shirts.length)], skin = skins[Math.floor(r() * skins.length)];
+  const dx = (r() - .5) * 10, tilt = (r() - .5) * 8;
+  const win = r() > .5 ? `<rect x="${6 + r() * 10}" y="${6 + r() * 6}" width="${16 + r() * 8}" height="${20 + r() * 6}" rx="1.5" fill="#f4f1ea" opacity=".75"/><rect x="0" y="0" width="60" height="80" fill="url(#lt${id})"/>` : `<rect x="${34 + r() * 8}" y="10" width="20" height="3" fill="#8b7a66" opacity=".55"/><rect x="${36 + r() * 8}" y="4" width="4" height="6" fill="#6f8f7a" opacity=".6"/><rect x="${41 + r() * 8}" y="5" width="3" height="5" fill="#b0705a" opacity=".6"/>`;
+  const person = `<g transform="translate(${dx} 0) rotate(${tilt} 30 60)">
+      <path d="M6 84 C8 62 18 56 30 56 C42 56 52 62 54 84 Z" fill="${shirt}"/>
+      <rect x="26.5" y="46" width="7" height="12" rx="3" fill="${skin}" opacity=".92"/>
+      <ellipse cx="30" cy="38" rx="10.5" ry="12.5" fill="${skin}"/>
+      <path d="M19.4 37 C18 24 24 22.5 30 22.5 C37 22.5 42 25 40.6 37 C39 30 35 28.5 30 28.5 C25 28.5 21 30 19.4 37 Z" fill="#2b2420"/>
+      <ellipse cx="26" cy="39" rx="1.1" ry=".8" fill="#2b2420" opacity=".6"/><ellipse cx="34" cy="39" rx="1.1" ry=".8" fill="#2b2420" opacity=".6"/>
+    </g>`;
+  const chair = `<rect x="${17 + dx}" y="44" width="26" height="40" rx="7" fill="#3b3f42" opacity=".85"/><rect x="${20 + dx}" y="47" width="20" height="30" rx="5" fill="#4a5054" opacity=".6"/>`;
+  const body = kind === 'no' ? chair : person;
+  const dark = kind === 'dark' ? `<rect width="60" height="80" fill="#05080a" opacity=".86"/><ellipse cx="30" cy="40" rx="18" ry="22" fill="#2a3a44" opacity=".25"/>` : '';
+  return `<svg width="${w}" height="${h}" viewBox="0 0 60 80"><defs><linearGradient id="wl${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${w1}"/><stop offset="1" stop-color="${w2}"/></linearGradient><radialGradient id="lt${id}" cx=".2" cy=".15" r=".8"><stop offset="0" stop-color="#fff8e6" stop-opacity=".45"/><stop offset="1" stop-color="#fff8e6" stop-opacity="0"/></radialGradient></defs>
+    <rect width="60" height="80" fill="url(#wl${id})"/>${win}${body}<rect x="-2" y="74" width="64" height="8" fill="#000" opacity=".12"/>${dark}</svg>`;
+}
+const DOT = { yes: 'var(--a-em)', no: 'var(--a-red)', dark: 'var(--a-faint)' };
+// One day of photos: the Polity block 9 to 11, Maths 2 to 3.
+const DAY = [['9:05', 'yes'], ['9:22', 'yes'], ['9:41', 'no'], ['9:58', 'yes'], ['10:16', 'yes'], ['10:37', 'yes'], ['2:08', 'yes'], ['2:29', 'dark'], ['2:46', 'yes']];
+const WEEK = 'MTWTFSS'.split('');
+const ring = (p, size = 88, w = 9.5) => { const r = (size - w) / 2, c = 2 * Math.PI * r;
+  return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="width:${size}px;height:${size}px"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--a-track)" stroke-width="${w}"/>${p ? `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--a-em)" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${c * p} ${c}" transform="rotate(-90 ${size / 2} ${size / 2})"/>` : ''}<text x="50%" y="54%" text-anchor="middle" font-size="${size / 4.6}" fill="var(--a-ink)" font-family="Roboto">${p ? Math.round(p * 100) + '%' : '○'}</text></svg>`; };
+
+// ------------------------------------------------------------------ the app's frame
+const menu = '<div class="menu"><i></i><i></i><i></i></div>';
+const chart = '<svg width="22" height="22" viewBox="0 0 24 24" fill="var(--a-soft)"><rect x="4" y="10" width="4" height="10" rx="1.5"/><rect x="10" y="4" width="4" height="16" rx="1.5"/><rect x="16" y="13" width="4" height="7" rx="1.5"/></svg>';
+function screen(tab, inner, opts = {}) {
+  const tabs = opts.four ? ['Day', 'Week', 'Month', '◉'] : ['Day', 'Week', 'Month'];
+  return `<div class="ph"><div class="scr"><div class="top">${menu}${chart}</div><div class="sw ${opts.four ? 'four' : ''}">${tabs.map((t, i) => `<span class="${i === tab ? 'on' : ''}">${t}</span>`).join('')}</div><div class="body">${inner}</div>${opts.over || ''}</div></div>`;
+}
+const card = (glyph, title, body, more) => `<div class="c"><div class="h"><span>${glyph}</span><span>${title}</span>${more ? `<span class="more">${more}</span>` : ''}</div>${body}</div>`;
+const when = t => `<div class="when"><b>‹</b>${t}<b style="opacity:.3">›</b></div>`;
+const today = (empty) => card('◔', 'Today', `<div class="row">${empty ? `<div style="position:relative">${ring(0)}<span style="position:absolute;inset:0;display:grid;place-items:center;font-size:24px">🌱</span></div>` : ring(.82)}<div><div class="big">${empty ? '0 h 00' : '3 h 00'}</div><div class="sm">focused${empty ? '' : ' · at the desk 82%'}</div><div class="sm" style="margin-top:6px">${empty ? '▶ your first block fills this' : '2 blocks · 6 check-ins'}</div></div></div>`);
+const strip = (cells) => `<div class="strip">${cells.map(c => `<i class="${c}"></i>`).join('')}</div><div class="hours">${['6', '9', '12', '3', '6', '9'].map(h => `<span>${h}</span>`).join('')}</div>`;
+const CELLS = Array.from({ length: 36 }, (_, k) => (k >= 6 && k < 10) || (k >= 16 && k < 18) ? 's' : (k === 26 || k === 27) ? 'p' : '');
+const EMPTY_CELLS = Array.from({ length: 36 }, (_, k) => (k >= 6 && k < 10) || (k >= 16 && k < 18) || k === 26 || k === 27 ? 'p' : '');
+// The last photo in each half hour of the strip (cell k = 6:00 + 30 min × k).
+const HALF = {}; DAY.forEach(([t, k], i) => { const m = t.split(':').map(Number), mins = (m[0] < 6 ? m[0] + 12 : m[0]) * 60 + m[1]; HALF[Math.floor((mins - 360) / 30)] = [i + 1, k]; });
+// Each half hour's photo in a row under the strip, joined to its half hour by a thin line.
+function halfPins() {
+  const ks = Object.keys(HALF).map(Number).sort((x, y) => x - y), n = ks.length;
+  const lines = ks.map((k, i) => `<path d="M${(k + .5) / 36 * 100} 0 C${(k + .5) / 36 * 100} 12 ${(i + .5) / n * 100} 12 ${(i + .5) / n * 100} 24" fill="none" stroke="var(--a-faint)" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('');
+  return `<svg width="100%" height="24" viewBox="0 0 100 24" preserveAspectRatio="none" style="display:block;margin-top:2px">${lines}</svg><div style="display:flex;justify-content:space-around">${ks.map(k => { const [i, kind] = HALF[k]; return `<div class="th"><div style="border-radius:7px;overflow:hidden;outline:2px solid ${DOT[kind]};outline-offset:-2px">${photo(i, kind, 42, 56)}</div><div style="margin-top:3px">${DAY[i - 1][0]}</div></div>`; }).join('')}</div>`;
+}
+const thumb = ([t, k], i, w = 54, h = 72) => `<div class="th">${photo(i + 1, k, w, h)}<div style="margin-top:4px"><span class="dot" style="background:${DOT[k]}"></span>${t}</div></div>`;
+// The empty desk, drawn: a desk, a lamp and the phone's camera looking. Never blank.
+const emptyDesk = (w = 150) => `<svg width="${w}" height="${w * .62}" viewBox="0 0 150 93">
+  <rect x="10" y="62" width="130" height="5" rx="2.5" fill="var(--a-track)"/><rect x="22" y="67" width="4" height="24" fill="var(--a-track)"/><rect x="124" y="67" width="4" height="24" fill="var(--a-track)"/>
+  <path d="M30 62v-26l14-10" fill="none" stroke="var(--a-faint)" stroke-width="2.4" stroke-linecap="round"/><path d="M38 22l12 4-4 9z" fill="var(--a-faint)"/><ellipse cx="46" cy="40" rx="16" ry="10" fill="var(--a-gold)" opacity=".18"/>
+  <rect x="62" y="50" width="34" height="12" rx="1.5" fill="var(--a-track)"/><rect x="64" y="44" width="30" height="6" rx="1.5" fill="var(--a-line)" stroke="var(--a-track)"/>
+  <rect x="108" y="34" width="16" height="28" rx="3.5" fill="var(--a-card)" stroke="var(--a-soft)" stroke-width="1.6"/><circle cx="116" cy="39" r="2.2" fill="var(--a-em)"/>
+  <path d="M112 30q4-5 8 0M109 26q7-9 14 0" fill="none" stroke="var(--a-em)" stroke-width="1.4" stroke-linecap="round" opacity=".7"/></svg>`;
+const emptyNote = '<div class="sm">◉ 3 – 4 an hour, while you focus</div>';
+
+// ------------------------------------------------------------------ the ten
+const O = [];
+// 1
+O.push({ name: 'A row under Today', from: 'App designers · Google Photos "memories" row, Apple Fitness rings: the proof sits right under the number',
+  idea: 'Today\'s ring says "at the desk 82%", so the photos sit right under it as one row you can swipe: each with its time and dot. "All ›" opens every photo as a sheet, where you select and delete like now.',
+  full: screen(0, when('Tue, 22 Dec') + today() + card('◉', 'At the desk', `<div class="thumbs">${DAY.slice(0, 6).map((d, i) => thumb(d, i)).join('')}</div>`, 'all ›')),
+  second: ['The sheet: every photo, by day', screen(0, when('Tue, 22 Dec') + today(), { over: `<div class="scrim"></div><div class="sheet"><div class="grab"></div><div class="h" style="font-size:14px;color:var(--a-soft);display:flex;gap:8px"><span>◉</span><span>At the desk</span><span style="margin-left:auto">☐</span></div><div class="dayname">Today</div><div class="grid3">${DAY.map(([t, k], i) => `<div class="th" style="text-align:left">${photo(i + 1, k, 112, 150).replace('<svg ', '<svg style="width:100%;height:auto" ')}<div style="margin-top:3px"><span class="dot" style="background:${DOT[k]}"></span>${t}</div></div>`).join('')}</div></div>` })],
+  empty: screen(0, when('Tue, 22 Dec') + today(true) + card('◉', 'At the desk', `<div class="empty">${emptyDesk()}${emptyNote}</div>`)) });
+// 2
+O.push({ name: 'Photos on the half hours', from: 'App designers · calendar apps that pin a photo to its time (Day One, Google Calendar)',
+  idea: 'No new card. The day strip you already have gets a small photo under each half hour the camera looked. Tap one and it opens big with its time. You see at a glance which half hours were really at the desk.',
+  full: screen(0, when('Tue, 22 Dec') + today() + card('▦', 'The day, half hour by half hour', strip(CELLS) + halfPins() + `<div class="sm" style="display:flex;gap:12px;margin-top:8px"><span><i class="dot" style="background:var(--a-em)"></i> studied</span><span>▢ planned</span><span>◉ photo</span></div>`)),
+  second: ['Tap a photo: it opens big', screen(0, when('Tue, 22 Dec') + today(), { over: `<div class="scrim"></div><div style="position:absolute;left:40px;right:40px;top:150px;background:var(--a-card);border-radius:22px;padding:14px;text-align:center">${photo(4, 'yes', 292, 390).replace('<svg ', '<svg style="width:100%;height:auto;border-radius:14px;display:block" ')}<div style="margin-top:10px;font-size:15px"><span class="dot" style="background:var(--a-em);margin-right:8px"></span>9:58 · Polity</div><div class="sm" style="margin-top:8px">‹ 9:41 &nbsp;&nbsp;&nbsp; 10:16 ›</div></div>` })],
+  empty: screen(0, when('Tue, 22 Dec') + today(true) + card('▦', 'The day, half hour by half hour', strip(EMPTY_CELLS) + `<div style="position:relative;height:30px;margin-top:6px">${[6.5, 7.5, 8.5, 9.5, 16.5, 17.5, 26.5].map(k => `<span style="position:absolute;left:calc(${k / 36 * 100}% - 6px);top:4px;font-size:12px;color:var(--a-faint)">◉</span>`).join('')}</div><div class="sm">◉ where the camera will look</div>`)) });
+// 3
+O.push({ name: 'A fourth tab: ◉', from: 'App designers · Instagram profile grid, Apple Photos "Library": one tab that is only pictures',
+  idea: 'Day · Week · Month · ◉. The fourth tab is the desk: the week\'s ring and seven little bars on top, then every photo grouped by day, in the app\'s own colours instead of black. Select and delete work like now.',
+  full: screen(3, `<div class="c"><div class="row">${ring(.82, 70, 8)}<div style="flex:1"><div class="sm">this week at the desk</div><div style="display:flex;gap:6px;align-items:flex-end;height:40px;margin-top:6px">${[.9, .8, .6, 0, .85, .7, .4].map((v, i) => `<div style="flex:1;text-align:center"><div style="height:${Math.max(3, v * 30)}px;border-radius:3px;background:${v ? 'var(--a-em)' : 'var(--a-track)'}"></div><div class="sm" style="font-size:10px">${WEEK[i]}</div></div>`).join('')}</div></div></div></div><div><div class="dayname">Today</div><div class="grid3">${DAY.slice(0, 6).map(([t, k], i) => `<div class="th" style="text-align:left">${photo(i + 1, k, 112, 150).replace('<svg ', '<svg style="width:100%;height:auto" ')}<div style="margin-top:3px"><span class="dot" style="background:${DOT[k]}"></span>${t}</div></div>`).join('')}</div></div>`, { four: true }),
+  empty: screen(3, `<div class="c"><div class="row">${ring(0, 70, 8)}<div style="flex:1"><div class="sm">this week at the desk</div><div style="display:flex;gap:6px;align-items:flex-end;height:40px;margin-top:6px">${WEEK.map(d => `<div style="flex:1;text-align:center"><div style="height:3px;border-radius:3px;background:var(--a-track)"></div><div class="sm" style="font-size:10px">${d}</div></div>`).join('')}</div></div></div></div><div class="c"><div class="empty">${emptyDesk(190)}${emptyNote}</div></div>`, { four: true }) });
+// 4
+O.push({ name: 'The week: a ring and seven days', from: 'App designers · Apple Screen Time, BeReal\'s week of photos: one picture a day says the week',
+  idea: 'This is the round-8 plan\'s card, in the Week tab: the week\'s desk ring, and one photo for each day (the day\'s first), with that day\'s share under it. Tap a day to see all of its photos.',
+  full: screen(1, `<div style="display:flex"><span style="background:var(--a-mint);color:var(--a-em);border-radius:16px;padding:7px 12px;font-size:13px">▶ this week</span></div>` + card('◉', 'At the desk', `<div class="row" style="align-items:flex-start;gap:12px">${ring(.82, 70, 8)}<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;flex:1">${WEEK.map((d, i) => i === 3 ? `<div class="th"><div style="width:100%;aspect-ratio:3/4;border:1.4px dashed var(--a-track);border-radius:8px"></div><div style="margin-top:3px">${d}</div></div>` : `<div class="th">${photo(i + 11, i === 6 ? 'no' : 'yes', 50, 66).replace('<svg ', '<svg style="width:100%;height:auto" ')}<div style="margin-top:3px">${d} · ${[92, 85, 70, 0, 88, 76, 40][i]}%</div></div>`).join('')}</div></div>`) + card('▥', 'This week', `<div class="big">12 h 05</div><div class="sm" style="color:var(--a-em)">▲ 1 h 35 on last week</div>`)),
+  empty: screen(1, card('◉', 'At the desk', `<div class="row" style="align-items:flex-start;gap:12px">${ring(0, 70, 8)}<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;flex:1">${WEEK.map(d => `<div class="th"><div style="width:100%;aspect-ratio:3/4;border:1.4px dashed var(--a-track);border-radius:8px;display:grid;place-items:center;color:var(--a-faint)">◉</div><div style="margin-top:3px">${d}</div></div>`).join('')}</div></div>`) + card('▥', 'This week', `<div class="big">0 h 00</div><div class="sm">○ this week</div>`)) });
+// 5
+O.push({ name: 'A photo calendar', from: 'App designers · Day One and Apple Journal calendars, where each day is its picture',
+  idea: 'In the Month tab, each day of the calendar shows that day\'s best photo instead of a green square. A thin green or red edge says how much you were at the desk. Tap a day to open it.',
+  full: screen(2, when('December') + card('▦', 'The month', `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${WEEK.map(d => `<div class="sm" style="text-align:center;font-size:11px">${d}</div>`).join('')}<div></div>${Array.from({ length: 31 }, (_, i) => { const d = i + 1, fut = d > 22, quiet = d % 7 === 3; return `<div style="aspect-ratio:3/4;border-radius:6px;overflow:hidden;position:relative;${fut ? 'border:1px solid var(--a-line)' : quiet ? 'background:var(--a-line)' : `outline:2px solid ${d % 5 === 0 ? 'var(--a-red)' : 'var(--a-em)'};outline-offset:-2px`}">${fut || quiet ? '' : photo(d + 30, d % 5 === 0 ? 'no' : 'yes', 46, 62).replace('<svg ', '<svg style="width:100%;height:100%;display:block" preserveAspectRatio="xMidYMid slice" ')}<span style="position:absolute;left:3px;top:1px;font-size:9.5px;color:${fut || quiet ? 'var(--a-faint)' : '#fff'};text-shadow:0 1px 2px rgba(0,0,0,.5)">${d}</span>${d === 22 ? '<span style="position:absolute;inset:0;border:2px solid var(--a-ink);border-radius:6px"></span>' : ''}</div>`; }).join('')}</div><div class="sm" style="margin-top:8px">64 h 30 this month</div>`)),
+  empty: screen(2, when('December') + card('▦', 'The month', `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${WEEK.map(d => `<div class="sm" style="text-align:center;font-size:11px">${d}</div>`).join('')}<div></div>${Array.from({ length: 31 }, (_, i) => `<div style="aspect-ratio:3/4;border-radius:6px;border:1px solid var(--a-line);position:relative;${i < 2 ? 'background:var(--a-line)' : ''}"><span style="position:absolute;left:3px;top:1px;font-size:9.5px;color:var(--a-faint)">${i + 1}</span>${i === 2 ? '<span style="position:absolute;inset:0;display:grid;place-items:center;color:var(--a-faint);font-size:12px">◉</span>' : ''}</div>`).join('')}</div><div class="sm" style="margin-top:8px">3 days so far</div>`)) });
+
+// 6
+const peg = c => `<svg width="10" height="20" viewBox="0 0 10 20"><rect x="1" y="0" width="8" height="18" rx="2" fill="${c}"/><rect x="4.4" y="2" width="1.2" height="14" fill="rgba(0,0,0,.25)"/></svg>`;
+O.push({ name: 'Polaroids on a string', from: 'Art · the photo line in a darkroom, and your favourite, the lanterns: prints hanging from a string',
+  idea: 'Today\'s photos hang on a string across the card like prints drying, tilted a little, with the time written under each by hand. A green peg means your face was there, a red one means it wasn\'t. Swipe along the string.',
+  full: screen(0, when('Tue, 22 Dec') + today() + card('◉', 'At the desk', `<div style="position:relative;height:150px;overflow:hidden"><svg width="100%" height="40" viewBox="0 0 340 40" preserveAspectRatio="none" style="position:absolute;top:4px;left:0"><path d="M-4 6 Q170 34 344 6" fill="none" stroke="var(--a-soft)" stroke-width="1.2"/></svg>${DAY.slice(0, 5).map(([t, k], i) => { const x = 6 + i * 68, y = 10 + Math.sin((i + .5) / 5 * Math.PI) * 18, rot = [-6, 4, -3, 6, -4][i]; return `<div style="position:absolute;left:${x}px;top:${y}px;transform:rotate(${rot}deg);transform-origin:50% 0"><div style="position:absolute;left:24px;top:-6px">${peg(k === 'yes' ? 'var(--a-em)' : k === 'no' ? 'var(--a-red)' : 'var(--a-faint)')}</div><div style="background:#fbfaf6;padding:4px 4px 16px;box-shadow:0 2px 6px rgba(0,0,0,.2);border-radius:2px">${photo(i + 1, k, 50, 58)}<div class="hand" style="position:absolute;bottom:0;left:0;right:0;text-align:center;font-size:15px;color:#3a3a3a">${t}</div></div></div>`; }).join('')}</div>`)),
+  empty: screen(0, when('Tue, 22 Dec') + today(true) + card('◉', 'At the desk', `<div style="position:relative;height:120px"><svg width="100%" height="40" viewBox="0 0 340 40" preserveAspectRatio="none" style="position:absolute;top:4px;left:0"><path d="M-4 6 Q170 34 344 6" fill="none" stroke="var(--a-soft)" stroke-width="1.2"/></svg>${[0, 1, 2].map(i => `<div style="position:absolute;left:${60 + i * 90}px;top:${14 + Math.sin((i + .5) / 3 * Math.PI) * 14}px;opacity:.6">${peg('var(--a-track)')}</div>`).join('')}<div class="sm" style="position:absolute;bottom:4px;width:100%;text-align:center">◉ 3 – 4 an hour, while you focus</div></div>`)) });
+// 7
+const sprockets = n => Array.from({ length: n }, () => '<i style="display:block;width:7px;height:5px;border-radius:1.5px;background:var(--a-card)"></i>').join('');
+O.push({ name: 'A strip of film', from: 'Photography · 35 mm negative strips, with the numbers printed along the edge',
+  idea: 'The day as a strip of film: the frames in order, sprocket holes along the edges, and the times printed on the rim in orange like film numbers. A frame where you weren\'t there has a red rim. Swipe through the strip.',
+  full: screen(0, when('Tue, 22 Dec') + today() + card('◉', 'At the desk', `<div style="background:#1b1712;border-radius:6px;padding:6px 0;overflow:hidden"><div style="display:flex;justify-content:space-between;padding:0 6px">${sprockets(22)}</div><div style="display:flex;gap:6px;padding:6px 8px">${DAY.slice(0, 5).map(([t, k], i) => `<div style="flex:none;outline:2px solid ${k === 'no' ? '#e0675c' : 'transparent'}">${photo(i + 1, k, 56, 70)}</div>`).join('')}</div><div style="display:flex;justify-content:space-between;padding:0 6px">${sprockets(22)}</div><div style="display:flex;gap:6px;padding:2px 8px 0;font:500 9.5px 'Roboto Mono',monospace;color:#e89a3c">${DAY.slice(0, 5).map(([t, k], i) => `<span style="width:56px;flex:none">▸${i + 1}A ${t}</span>`).join('')}</div></div>`)),
+  empty: screen(0, when('Tue, 22 Dec') + today(true) + card('◉', 'At the desk', `<div style="background:#3a2a1c;border-radius:6px;padding:6px 0;overflow:hidden"><div style="display:flex;justify-content:space-between;padding:0 6px">${sprockets(22)}</div><div style="display:flex;gap:6px;padding:6px 8px">${[0, 1, 2, 3, 4].map(() => '<div style="flex:none;width:56px;height:70px;background:#4a3624;border-radius:2px"></div>').join('')}</div><div style="display:flex;justify-content:space-between;padding:0 6px">${sprockets(22)}</div><div style="padding:2px 8px 0;font:500 9.5px 'Roboto Mono',monospace;color:#e89a3c">▸ ◉ 3 – 4 an hour, while you focus</div></div>`)) });
+// 8
+O.push({ name: 'A contact sheet', from: 'Photography · the photographer\'s contact sheet, marked with a red grease pencil',
+  idea: 'The week on one black sheet: a row of small frames for each day. Each day\'s best frame is circled in red pencil, and the frames with no face are crossed out, the way photographers mark which shots to keep.',
+  full: screen(1, card('◉', 'At the desk · the week', `<div style="background:#0d0d0d;border-radius:4px;padding:8px">${WEEK.map((d, r) => `<div style="display:flex;align-items:center;gap:4px;margin:3px 0"><span style="font:500 9px 'Roboto Mono',monospace;color:#888;width:10px">${d}</span>${r === 3 ? '<span style="font:500 9px Roboto Mono,monospace;color:#555">—</span>' : Array.from({ length: 6 }, (_, c) => { const k = (r * 6 + c) % 7 === 2 ? 'no' : (r * 6 + c) % 11 === 5 ? 'dark' : 'yes'; return `<div style="position:relative">${photo(r * 6 + c + 3, k, 38, 48)}${c === (r % 3) + 1 && k === 'yes' ? '<svg style="position:absolute;left:-6px;top:-5px" width="50" height="58" viewBox="0 0 50 58"><path d="M8 10 C18 0 42 2 45 22 C48 44 30 56 14 52 C2 48 0 26 10 9" fill="none" stroke="#e0473c" stroke-width="2.2" stroke-linecap="round"/></svg>' : ''}${k === 'no' ? '<svg style="position:absolute;inset:0" width="38" height="48" viewBox="0 0 38 48"><path d="M6 8 L32 40 M32 9 L7 41" stroke="#e0473c" stroke-width="2.2" stroke-linecap="round"/></svg>' : ''}</div>`; }).join('')}</div>`).join('')}</div><div class="sm" style="margin-top:8px">◯ the day's best &nbsp; ✕ no face</div>`)),
+  empty: screen(1, card('◉', 'At the desk · the week', `<div style="background:#0d0d0d;border-radius:4px;padding:8px">${WEEK.map(d => `<div style="display:flex;align-items:center;gap:4px;margin:3px 0"><span style="font:500 9px 'Roboto Mono',monospace;color:#888;width:10px">${d}</span>${Array.from({ length: 6 }, () => '<div style="width:38px;height:48px;border:1px solid #2a2a2a;border-radius:1px"></div>').join('')}</div>`).join('')}</div><div class="sm" style="margin-top:8px">◉ 3 – 4 an hour, while you focus</div>`)) });
+// 9
+function dial(photos) {
+  // The study day, 8 am to 4 pm, on the inner dial; the photos sit evenly round the rim, each joined to its time.
+  const cx = 170, cy = 184, rIn = 72, R = 136, from = 8 * 60, span = 8 * 60;
+  const ang = mins => Math.PI + (mins - from) / span * Math.PI;
+  const minsOf = t => { const m = t.split(':').map(Number); return (m[0] < 6 ? m[0] + 12 : m[0]) * 60 + m[1]; };
+  const P = (a, r) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  const ticks = [8, 10, 12, 14, 16].map(h => { const a = ang(h * 60), [x1, y1] = P(a, rIn - 6), [x2, y2] = P(a, rIn + 2), [tx, ty] = P(a, rIn - 18); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--a-faint)" stroke-width="2" stroke-linecap="round"/><text x="${tx}" y="${ty + 4}" text-anchor="middle" font-size="11" fill="var(--a-faint)" font-family="Roboto">${h % 12 || 12}</text>`; }).join('');
+  const dialArc = `<path d="M${cx - rIn} ${cy} A${rIn} ${rIn} 0 0 1 ${cx + rIn} ${cy}" fill="none" stroke="var(--a-track)" stroke-width="2"/><path d="M${cx - R} ${cy} A${R} ${R} 0 0 1 ${cx + R} ${cy}" fill="none" stroke="var(--a-line)" stroke-width="1.5" stroke-dasharray="3 5"/>`;
+  const n = photos.length;
+  const pics = photos.map(([t, k], i) => {
+    const at = ang(minsOf(t)), [mx, my] = P(at, rIn + 3);
+    const ap = Math.PI + .14 + (n === 1 ? .5 : i / (n - 1)) * (Math.PI - .28), [px, py] = P(ap, R), [lx, ly] = P(ap, R - 24);
+    return `<path d="M${mx} ${my} Q${P(at, rIn + 26).join(' ')} ${lx} ${ly}" fill="none" stroke="var(--a-faint)" stroke-width="1"/><circle cx="${mx}" cy="${my}" r="2.6" fill="${DOT[k]}"/>
+      <g transform="translate(${px - 16} ${py - 21})"><rect x="-2" y="-2" width="36" height="46" rx="7" fill="${DOT[k]}"/><foreignObject width="32" height="42"><div xmlns="http://www.w3.org/1999/xhtml" style="width:32px;height:42px;border-radius:6px;overflow:hidden">${photo(i + 1, k, 32, 42)}</div></foreignObject></g>`; }).join('');
+  return `<svg width="100%" viewBox="0 0 340 200">${dialArc}${ticks}${pics}<circle cx="${cx}" cy="${cy - 34}" r="11" fill="var(--a-gold)" opacity="${n ? .9 : .5}"/><text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="22" font-weight="300" fill="var(--a-ink)" font-family="Roboto">${n ? '82%' : '○'}</text></svg>`;
+}
+O.push({ name: 'A photo sundial', from: 'Art · old sundials, and the Saturn ring on your home: the study day as a half circle',
+  idea: 'Your study hours are a half circle like a sundial. The photos sit round the rim, each joined by a thin line to the moment it was taken, and edged green or red, so you see when you were there and when you weren\'t. The middle says how much of the time you were at the desk.',
+  full: screen(0, when('Tue, 22 Dec') + today() + card('◉', 'At the desk', dial(DAY))),
+  empty: screen(0, when('Tue, 22 Dec') + today(true) + card('◉', 'At the desk', dial([]) + emptyNote)) });
+// 10
+const tape = (c, rot) => `<span style="position:absolute;left:50%;top:-8px;width:34px;height:12px;margin-left:-17px;background:${c};opacity:.75;transform:rotate(${rot}deg)"></span>`;
+const leafDoodle = '<svg width="70" height="40" viewBox="0 0 70 40"><path d="M4 34 C20 30 40 18 66 6" fill="none" stroke="#8aa56b" stroke-width="1.6"/><path d="M22 28 Q30 12 46 14 Q36 26 22 28Z" fill="#a9c48a" opacity=".8"/><path d="M38 20 Q50 4 64 8 Q54 20 38 20Z" fill="#a9c48a" opacity=".7"/></svg>';
+O.push({ name: 'A study journal', from: 'Art · a herbarium, and the scrapbook journals people keep: prints taped onto paper, written on by hand',
+  idea: 'The card is a page of a paper journal. Each photo is a small print taped on, green tape when your face was there and grey when it wasn\'t, with the time and the block written by hand. A pressed bamboo leaf marks the day.',
+  full: screen(0, when('Tue, 22 Dec') + today() + `<div style="background:var(--j-paper);border-radius:20px;padding:16px 16px 10px;background-image:repeating-linear-gradient(transparent 0 25px,var(--j-rule) 25px 26px);color:var(--j-ink2)"><div class="hand" style="font-size:22px;color:var(--j-ink)">Tue 22 Dec <span style="font-size:17px;color:#8aa56b">· Polity, Maths</span></div><div style="display:flex;flex-wrap:wrap;gap:14px 12px;margin-top:12px">${DAY.slice(0, 6).map(([t, k], i) => `<div style="position:relative;background:var(--j-print);padding:3px;box-shadow:0 1px 4px rgba(0,0,0,.18);transform:rotate(${[-3, 2, -1.5, 3, -2.5, 1.5][i]}deg)">${tape(k === 'yes' ? '#7fc4a0' : 'var(--j-grey)', [-8, 6, -4, 9, -6, 5][i])}${photo(i + 1, k, 60, 74)}<div class="hand" style="text-align:center;font-size:15px;color:var(--j-ink2)">${t}</div></div>`).join('')}</div><div style="display:flex;justify-content:flex-end;margin-top:2px">${leafDoodle}</div></div>`),
+  empty: screen(0, when('Tue, 22 Dec') + today(true) + `<div style="background:var(--j-paper);border-radius:20px;padding:16px;height:240px;background-image:repeating-linear-gradient(transparent 0 25px,var(--j-rule) 25px 26px);position:relative"><div class="hand" style="font-size:22px;color:var(--j-ink)">Tue 22 Dec</div><div style="position:absolute;left:40px;top:70px;width:70px;height:86px;border:1.5px dashed var(--j-dash);transform:rotate(-3deg)">${tape('var(--j-grey)', -6)}</div><div class="hand" style="position:absolute;left:130px;top:100px;font-size:18px;color:var(--j-soft)">◉ 3 – 4 an hour…</div><div style="position:absolute;right:14px;bottom:10px">${leafDoodle}</div></div>`) });
+
+// ------------------------------------------------------------------ the page
+document.getElementById('opts').innerHTML =
+  `<section class="sec"><h2>From app designers</h2><p>How good apps put photos next to numbers.</p></section>` +
+  O.map((o, i) => (i === 5 ? `<section class="sec"><h2>From photography and art</h2><p>What a photographer or an artist would make of a day of desk photos.</p></section>` : '') +
+    `<div class="opt" data-item="desk-${i + 1}"><h3><span class="n">${i + 1}</span>${o.name}</h3><div class="from">${o.from}</div><p>${o.idea}</p>
+     <div class="two"><figure>${o.full}<figcaption>With a day of photos</figcaption></figure>${o.second ? `<figure>${o.second[1]}<figcaption>${o.second[0]}</figcaption></figure>` : ''}<figure>${o.empty}<figcaption>Before any photo · never blank</figcaption></figure></div></div>`).join('');
+const names = O.map((o, i) => `${i + 1} · ${o.name}`);
+document.getElementById('pk1').innerHTML = names.map(n => `<button>${n}</button>`).join('');
+document.getElementById('pk2').innerHTML = names.map(n => `<button>${n}</button>`).join('');
+Kit.bind('Desk photos');
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

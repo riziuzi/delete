@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 11 · The alarm, all in one place</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r11.css">
+<style>
+  .step { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .step h2 { font-size: 20px; }
+  .step h2 .n { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accBg); color: var(--acc); font-size: 15px; font-weight: 600; margin-right: 8px; vertical-align: 2px; }
+  .lay { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 10px; align-items: start; }
+  @media (min-width: 760px) { .lay { grid-template-columns: 260px 1fr; } }
+  .lay img { width: 100%; max-width: 260px; display: block; border-radius: 24px; border: 1px solid var(--line); margin: 0 auto; cursor: zoom-in; }
+  .you { font-size: 14.5px; color: var(--soft); border-left: 3px solid var(--line); padding-left: 10px; margin: 8px 0; font-style: italic; }
+  .you b { font-style: normal; color: var(--faint); font-weight: 500; }
+  .pill { display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: 99px; border: 1px solid var(--acc); color: var(--acc); background: var(--accBg); margin-bottom: 6px; }
+  .was { font-size: 13px; color: var(--faint); margin-top: 6px; }
+  .say div { font-size: 15px; color: var(--soft); margin: 5px 0; }
+  .say b { color: var(--ink); font-weight: 500; }
+  .item textarea { width: 100%; min-height: 46px; resize: vertical; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; font: 15px/1.4 system-ui, sans-serif; margin-top: 10px; }
+  .sym { display: flex; gap: 10px; align-items: center; margin-top: 10px; font-size: 16px; color: var(--soft); flex-wrap: wrap; }
+  .sym span { border: 1px solid var(--line); border-radius: 99px; padding: 6px 14px; background: var(--card); }
+  .end { margin-top: 36px; border: 1px solid var(--acc); border-radius: 20px; padding: 16px; background: var(--card); }
+  .end button { font-size: 16px; padding: 10px 20px; }
+  .lbx { position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 300; display: none; place-items: center; padding: 16px; }
+  .lbx.on { display: grid; } .lbx img { max-width: 100%; max-height: 92vh; border-radius: 18px; }
+  .toc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .toc a { font-size: 13.5px; border: 1px solid var(--line); border-radius: 99px; padding: 5px 12px; text-decoration: none; background: var(--card); }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>The alarm, all in one place</h1>
+<p class="lead">You asked to stop seeing the alarm in pieces. This page is the whole morning in order, from the app's own screens: the opening you closed in round 10, zZ, no ✕, bring the light, the push-up style, the sounds and the widget. They used to be four separate items on the board; now they're only here.</p>
+<p class="muted">All of it is in the app. The pictures are the real screens, drawn by the app's own code, and they follow the day | night switch at the top.</p>
+<div class="toc" id="toc"></div>
+<div id="steps"></div>
+
+<div class="end item" data-item="alarm-all" data-title="The alarm, all in one place">
+  <h3>Is the whole alarm right?</h3>
+  <p><b>Close ✓</b> if the morning is right as it is. If a step is wrong, write it in that step's box above or here.</p>
+  <div class="act" style="display:grid;gap:8px;margin-top:10px"><button data-close style="justify-self:start">✓ Close · the alarm is right</button><textarea data-comment placeholder="Anything about the alarm…"></textarea></div>
+</div>
+</main>
+<div class="lbx" id="lbx"><img alt=""></div>
+<script src="kit.js"></script>
+<script>
+const S = [
+  ['6:30: the sun knocks on the horizon', 'alarm-sun', 'The screen wakes over the lock screen. The sun sits on the sea and knocks: a soft bamboo knock, a ring on the water. Birds start very soft. The camera is <b>off</b>.',
+    ['Sun on the horizon', 'your round-9 pick'], 'You, round 8: "Why is camera draining the power for no reason… only then should the camera come."', 'Was: round-10 final look, closed'],
+  ['It hops at every knock, and a hand shows where to tap', 'alarm-sun-hop', 'Every knock lifts the sun a little and the ring on the water goes out. After 4 seconds a hand taps the sun, so a sleepy person can\'t miss where to tap.',
+    null, 'You, round 9: "the button to be tapped should be shaking, or doing some animations… make it obvious where to tap."', 'Was: round-10 final look, closed'],
+  ['zZ: one silent minute, then it grows back', 'alarm-sun-quiet', 'zZ at the top gives one quiet minute. It is <b>silent</b>, and the ring around zZ counts the minute down. After it the same alarm comes back soft and grows. There is no other way to stop it.',
+    null, 'You, round 5: "the sound should come after those 60 seconds and intensify."', 'Was: "zZ: a silent quiet minute" on the board'],
+  ['Tap the sun: only now the camera opens', 'alarm-open', 'The sun rises and opens into the camera like a window. The camera turns on here and not before, so it never drains the battery while you sleep.',
+    null, null, 'Was: round-10 final look, closed'],
+  ['It sees your face: a whisper. You walk away: it comes back', 'alarm-face', 'When it sees your face the sound drops to a whisper of birds, and soft corners show around your face. If your face is gone for 3 seconds, the sound comes back slowly over a minute, and a warm edge around the screen grows with it. Looking at the phone is not a snooze: the bamboos keep joining.',
+    ['A whisper of birds · slowly, over a minute', 'your round-9 picks'], 'You, round 8: "when the face is detected also, we can quiet the alarm, but as soon as it goes away, the alarm should again start slowly."', 'Was: round-10 final look, closed'],
+  ['Too dark? "Bring the light"', 'alarm', 'If the room is too dark to see you, a small sun asks you to bring the light, until it can see you.',
+    null, 'You, round 5: "the photo I am seeing in the morning, it is still very dark, so can you say bring the light."', 'Was: "Bring the light" on the board'],
+  ['Push-ups: the edge ring, two lines, a body glow, a soft click', 'pushups', 'The count is big at the bottom. The ring around the edge fills with each push-up, the two dotted lines show how low and how high to go, and your body glows softly. Each push-up makes a very soft click, with no vibration so the phone doesn\'t slip.',
+    ['3 · edge ring, 4 · up and down lines, 6 · body glow', 'your round-5 picks'], 'You, round 5: "include a feeble click sound (very soft and feeble, but not vibrating because it will slip the phone)."', 'Was: "Push-ups: edge ring…" on the board'],
+  ['No ✕: only the push-ups end it', 'pushups-no-camera', 'There is no ✕ anywhere. zZ is the only other button, and it only buys one quiet minute. If the camera isn\'t allowed yet, the camera button asks for it.',
+    null, 'You, round 5: "why the hell the cross button is stopping the pushups at all."', 'Was: "No ✕ on the push-ups" on the board'],
+  ['Done: the sun rises', 'alarm-risen', 'After the last push-up the sun rises with a ✓, and the app opens on your day.',
+    null, null, 'Was: round-10 final look, closed'],
+  ['The sounds: real birds, more bamboos join, your pick', 'alarm-sounds', 'Settings › Morning › Alarm sounds. Real bird recordings, and real bamboo knocks that join one by one as the minutes pass. Play any of them, tap ☆ to make one the default, or let it pick a different one each morning.',
+    null, 'You, round 5: "It should be natural birds chirping. And the bamboo sound should increase in numbers… show me all options… and also make one of them default."', 'Was: "Real birds, more bamboos join" on the board'],
+];
+const ICON = ['☀', '☀', 'zZ', '◉', '◎', '☀', '▤', '✕', '✓', '♪'];
+document.getElementById('toc').innerHTML = S.map((s, i) => `<a href="#s${i + 1}">${i + 1} · ${ICON[i]}</a>`).join('') + '<a href="#s11">11 · ○ Off</a>';
+document.getElementById('steps').innerHTML = S.map(([t, img, what, pick, you, was], i) => `
+  <section class="step item" id="s${i + 1}" data-item="alarm-${i + 1}" data-title="${t.replace(/"/g, '')}">
+    <span class="pill">In the app</span>
+    <h2><span class="n">${i + 1}</span>${t}</h2>
+    <div class="lay"><img data-t="img/${img}-%.webp" alt=""><div class="say">
+      <div>${what}</div>
+      ${pick ? `<div><b>✓ ${pick[0]}</b> · ${pick[1]}</div>` : ''}
+      ${you ? `<p class="you">${you.replace(/^You, ([^:]+):/, '<b>You, $1:</b>')}</p>` : ''}
+      <div class="was">${was}</div>
+      <textarea data-comment placeholder="Anything wrong with this step…"></textarea>
+    </div></div>
+  </section>`).join('') + `
+  <section class="step item" id="s11" data-item="alarm-11" data-title="Off on the widget">
+    <span class="pill">In the app</span>
+    <h2><span class="n">11</span>Off on the widget stops it until On</h2>
+    <div class="say"><div>The small widget on the home screen has On and Off. Off stops sleep, the alarm and every session, and nothing rings until you tap On.</div>
+      <div class="sym"><span>○ Off</span>→<span>nothing rings</span>→<span>● On</span></div>
+      <p class="you"><b>You, round 5:</b> "I think alarm is not turning off even if I turn off in the widget."</p>
+      <div class="was">Was: "Off on the widget" on the board (you closed it)</div>
+      <textarea data-comment placeholder="Anything wrong with this step…"></textarea></div>
+  </section>`;
+function themed() { const t = Kit.theme(); document.querySelectorAll('img[data-t]').forEach(i => { const s = i.dataset.t.replace('%', t); if (i.getAttribute('src') !== s) i.src = s; }); }
+themed(); window.addEventListener('themechange', themed);
+const lbx = document.getElementById('lbx');
+document.querySelectorAll('.lay img').forEach(i => i.addEventListener('click', () => { lbx.querySelector('img').src = i.currentSrc || i.src; lbx.classList.add('on'); }));
+lbx.addEventListener('click', () => lbx.classList.remove('on'));
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>
