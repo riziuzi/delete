@@ -378,9 +378,10 @@ class BambooTour {
         tag("nav-grove").performScrollTo().performClick()
         tag("seg-sleep").performClick()
         shot("16-sleep-idle")
-        tag("sleep-pill").performClick()
-        shot("17-sleep-sheet")
-        tag("sleep-start").performClick()
+        // Since round 3 there is no sleep sheet: night or nap, the wake time on the tape, and Start sleep under it.
+        tag("seg-night-sleep").performClick()
+        shot("17-sleep-night")
+        tag("start-sleep").performClick()
         waitFor("the sleep block to start") { SleepEngine.state(ctx) != null }
         shot("18-sleep-wind-down")
         tag("wind-down").performTouchInput { swipeLeft(durationMillis = 600) }
@@ -398,7 +399,7 @@ class BambooTour {
         pump(2_500)
         rawShot("20-pushup-gate")
 
-        // "I'm waking up": one quiet minute (crackle only), then it would ring again.
+        // "I'm waking up": one silent quiet minute, then it would ring again, bigger.
         SleepService.quiet(ctx)
         pumpUntil("the quiet minute to start", 5_000) { SleepEngine.state(ctx)?.quiet(System.currentTimeMillis()) == true }
         pump(2_000)
