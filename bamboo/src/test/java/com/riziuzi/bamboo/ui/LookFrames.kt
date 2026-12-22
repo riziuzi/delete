@@ -167,6 +167,8 @@ class LookFrames {
         "check-today-thread" to { Named("CheckTodayScreenKt", "CheckTodayThreadPreview") },
         "check-today-empty" to { Named("CheckTodayScreenKt", "CheckTodayEmptyPreview") },
         "night-check" to { Named("NightCheckScreenKt", "NightCheckContentPreview") },
+        "night-check-open" to { Named("NightCheckScreenKt", "NightCheckOpenPreview") },
+        "night-check-done" to { Named("NightCheckScreenKt", "NightCheckDonePreview") },
         "schedule" to { ScheduleScreen() },
         "settings" to { SettingsScreen() },
         "settings-day" to { Named("home.SettingsScreenKt", "SettingsDayOpenPreview") },
