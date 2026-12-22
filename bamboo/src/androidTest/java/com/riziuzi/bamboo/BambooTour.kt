@@ -2,8 +2,6 @@ package com.riziuzi.bamboo
 
 import android.Manifest
 import android.content.Intent
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
-import androidx.test.runner.lifecycle.Stage
 import android.graphics.Bitmap
 import android.os.Build
 import android.view.KeyEvent
@@ -229,22 +227,22 @@ class BambooTour {
         }
     }
 
-    private fun mainResumed(): Boolean {
-        var resumed = false
-        instr.runOnMainSync {
-            resumed = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).any { it is MainActivity }
-        }
-        return resumed
-    }
+    /** The test rule's own view of Bamboo's screen: resumed, or not (it throws while it has lost track). */
+    private fun ruleSeesResumed(): Boolean =
+        runCatching { rule.activityRule.scenario.state == androidx.lifecycle.Lifecycle.State.RESUMED }.getOrDefault(false)
 
     /**
-     * The push-up screen is a task of its own. When it closes, Bamboo's screen can be left half way back (started,
-     * not resumed), and the test rule cannot close it from there: bring it back in front and wait until it is.
+     * The push-up screen opens Bamboo again when it finishes, and Bamboo keeps that intent (setIntent). The test
+     * rule only follows the screen while its intent is the one the rule launched it with, so it loses track and
+     * still thinks the screen is half way back (started), and cannot close it. Delivering the rule's own launch
+     * intent again (the same main/launcher intent) gives it back; then wait until the rule sees it resumed.
      */
     private fun bringMainToFront() {
-        if (mainResumed()) return
-        ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-        runCatching { waitFor("Bamboo to be in front again", 10_000) { mainResumed() } }
+        if (ruleSeesResumed()) return
+        val main = Intent.makeMainActivity(android.content.ComponentName(ctx, MainActivity::class.java))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(main)
+        runCatching { waitFor("Bamboo to be in front again", 10_000) { ruleSeesResumed() } }
     }
 
     @After
