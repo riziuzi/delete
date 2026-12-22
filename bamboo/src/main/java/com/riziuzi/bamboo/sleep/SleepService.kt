@@ -129,7 +129,7 @@ class SleepService : Service() {
         runCatching { startActivity(PushupGateActivity.intent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
-    /** "I'm waking up": one minute with only a growing crackle, then the alarm rings again. Not a snooze. */
+    /** "I'm waking up": one silent minute, then the alarm rings again, bigger. Not a snooze. */
     private fun quietMinute() {
         val s = SleepEngine.state(this) ?: return
         val now = System.currentTimeMillis()

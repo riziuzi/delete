@@ -22,6 +22,8 @@ import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
  */
 class PoseFrameAnalyzer(
     private val previewView: PreviewView,
+    /** How bright each frame is, 0 (black) to 255, on the main thread; the morning screen asks for light when low. */
+    private val onLight: ((Int) -> Unit)? = null,
     private val onFrame: (body: Body?, viewPoints: Map<Joint, Pt>, timeMs: Long) -> Unit,
 ) : ImageAnalysis.Analyzer {
 
@@ -38,6 +40,7 @@ class PoseFrameAnalyzer(
             proxy.close()
             return
         }
+        onLight?.let { cb -> val light = brightness(proxy); main.post { cb(light) } }
         val source = transformFactory.getOutputTransform(proxy)
         val input = InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees)
         detector.process(input)
@@ -52,6 +55,26 @@ class PoseFrameAnalyzer(
             .addOnFailureListener { main.post { onFrame(null, emptyMap(), System.currentTimeMillis()) } }
             .addOnCompleteListener { proxy.close() }
     }
+
+    /** The mean of every 16th pixel's brightness in every 16th row. */
+    private fun brightness(proxy: ImageProxy): Int = runCatching {
+        val plane = proxy.planes[0]
+        val buf = plane.buffer
+        val stride = plane.rowStride
+        var sum = 0L
+        var n = 0
+        var y = 0
+        while (y < proxy.height) {
+            var x = 0
+            while (x < proxy.width) {
+                sum += buf.get(y * stride + x).toInt() and 0xFF
+                n++
+                x += 16
+            }
+            y += 16
+        }
+        if (n == 0) 128 else (sum / n).toInt()
+    }.getOrDefault(128)
 
     private fun mapToView(points: Map<Joint, Pt>, t: CoordinateTransform): Map<Joint, Pt> {
         val keys = points.keys.toList()

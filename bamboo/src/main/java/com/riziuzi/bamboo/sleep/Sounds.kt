@@ -12,56 +12,65 @@ import android.os.Vibrator
 import com.riziuzi.bamboo.R
 
 /**
- * "The sting of bamboo" (handbook Ch 3): no siren. The wake-up starts with soft wind in the leaves and a single
- * hollow bamboo knock every 13 seconds, then tightens to a double knock every 2 seconds with light vibration.
- * It stops the moment the first push-up begins. During sleep only one sharp snap plays if the phone is picked up.
- * "I'm waking up" gives one quiet minute: only a feeble bamboo crackle that grows, then the alarm rings again
- * from where it was (so it never works as a snooze).
+ * "The sting of bamboo" (handbook Ch 3), round 5: no siren. The wake-up starts with soft wind in the leaves and one
+ * hollow bamboo knocking; every 30 seconds another bamboo joins, each with its own pitch, side and rhythm, until a
+ * whole grove is knocking (seven), with light vibration from the fourth. It stops the moment the first push-up
+ * begins. During sleep only one sharp snap plays if the phone is picked up. "I'm waking up" gives one silent
+ * minute; after it the grove comes back already bigger and keeps growing (so it never works as a snooze).
  */
 class Sounds(private val ctx: Context) {
     private val attrs = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ALARM)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
         .build()
-    private val pool = SoundPool.Builder().setMaxStreams(3).setAudioAttributes(attrs).build()
+    private val pool = SoundPool.Builder().setMaxStreams(9).setAudioAttributes(attrs).build()
     private val knock = pool.load(ctx, R.raw.bamboo_knock, 1)
     private val snap = pool.load(ctx, R.raw.bamboo_snap, 1)
-    private val crackle = pool.load(ctx, R.raw.bamboo_crackle, 1)
     private var wind: MediaPlayer? = null
     private val main = Handler(Looper.getMainLooper())
     private var startedAt = 0L
     private var running = false
 
-    /** How far the alarm had got when the quiet minute began, so it rings again from there. */
+    /** How far the alarm had got when the quiet minute began, so it rings again from there (or later). */
     private var pausedElapsed = 0L
-    private var quietFrom = 0L
-    private var quietMs = 0L
     private var quiet = false
 
     @Suppress("DEPRECATION")
     private val vibrator: Vibrator? = ctx.getSystemService(Vibrator::class.java)
 
-    private val tick = object : Runnable {
-        override fun run() {
-            if (!running) return
-            val elapsed = SystemClock.elapsedRealtime() - startedAt
-            when {
-                elapsed < 60_000 -> {
-                    pool.play(knock, 0.55f, 0.55f, 1, 0, 1f)
-                    main.postDelayed(this, 13_000)
-                }
-                elapsed < 150_000 -> {
-                    pool.play(knock, 0.8f, 0.8f, 1, 0, 1f)
-                    main.postDelayed(this, 6_000)
-                }
-                else -> {
-                    pool.play(knock, 1f, 1f, 1, 0, 1f)
-                    main.postDelayed({ if (running) pool.play(knock, 1f, 1f, 1, 0, 1.06f) }, 180)
-                    vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 60, 120, 60), -1))
-                    main.postDelayed(this, 2_000)
-                }
-            }
+    /** One bamboo of the grove: its pitch, where it stands (-1 left .. 1 right) and how often it knocks. */
+    private class Bamboo(val rate: Float, val pan: Float, val everyMs: Long)
+
+    private val grove = listOf(
+        Bamboo(1.00f, 0.0f, 7_000),
+        Bamboo(0.84f, -0.6f, 5_300),
+        Bamboo(1.19f, 0.6f, 4_300),
+        Bamboo(0.74f, -0.3f, 3_700),
+        Bamboo(1.33f, 0.8f, 3_100),
+        Bamboo(0.92f, -0.85f, 2_600),
+        Bamboo(1.08f, 0.35f, 2_200),
+    )
+
+    /** How many bamboos are knocking [elapsed] ms into the alarm: one more every 30 s. */
+    private fun voices(elapsed: Long) = (1 + elapsed / JOIN_MS).toInt().coerceIn(1, grove.size)
+
+    private val starters = grove.indices.map { i -> Runnable { knockLoop(i) } }
+
+    private fun knockLoop(i: Int) {
+        if (!running) return
+        val elapsed = SystemClock.elapsedRealtime() - startedAt
+        val n = voices(elapsed)
+        if (i < n) {
+            val b = grove[i]
+            // Louder as the grove grows; each bamboo a touch different every time, like wood in wind.
+            val level = (0.45f + 0.08f * n).coerceAtMost(1f) * (0.85f + 0.15f * Math.random().toFloat())
+            val left = level * (1f - b.pan.coerceAtLeast(0f))
+            val right = level * (1f + b.pan.coerceAtMost(0f))
+            pool.play(knock, left, right, 1, 0, b.rate * (0.98f + 0.04f * Math.random().toFloat()))
+            if (i == 0 && n >= 4) vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 60, 120, 60), -1))
         }
+        val jitter = 0.85 + 0.3 * Math.random()
+        main.postDelayed(starters[i], (grove[i].everyMs * jitter).toLong())
     }
 
     fun startWake() {
@@ -69,8 +78,8 @@ class Sounds(private val ctx: Context) {
         running = true
         startedAt = SystemClock.elapsedRealtime()
         startWind()
-        // Give SoundPool a moment to load the knock the first time.
-        main.postDelayed(tick, 1200)
+        // Give SoundPool a moment to load the knock the first time; the bamboos start a little apart.
+        grove.indices.forEach { i -> main.postDelayed(starters[i], 1_200L + i * 700L) }
     }
 
     private fun startWind() {
@@ -89,20 +98,9 @@ class Sounds(private val ctx: Context) {
         }.getOrNull()
     }
 
-    private val crackleTick = object : Runnable {
-        override fun run() {
-            if (!quiet) return
-            val f = ((SystemClock.elapsedRealtime() - quietFrom).toFloat() / quietMs).coerceIn(0f, 1f)
-            // Barely there at first, slowly louder and closer together: every 4 s at the start, every second at the end.
-            val volume = 0.05f + 0.45f * f * f
-            pool.play(crackle, volume, volume, 1, 0, 0.94f + 0.12f * Math.random().toFloat())
-            main.postDelayed(this, (4_000 - 3_000 * f).toLong())
-        }
-    }
-
     /**
-     * "I'm waking up": the knocks, wind and vibration stop; only the crackle plays for [ms] (one minute), and
-     * then [onOver] runs (the alarm rings again). The first push-up ends everything through [stopWake].
+     * "I'm waking up": the knocks, wind and vibration stop and the minute is silent; then [onOver] runs (the alarm
+     * rings again). The first push-up ends everything through [stopWake].
      */
     fun quietMinute(ms: Long, onOver: () -> Unit) {
         if (running) pausedElapsed = SystemClock.elapsedRealtime() - startedAt
@@ -112,26 +110,22 @@ class Sounds(private val ctx: Context) {
         wind = null
         vibrator?.cancel()
         quiet = true
-        quietFrom = SystemClock.elapsedRealtime()
-        quietMs = ms.coerceAtLeast(1_000)
-        main.postDelayed(crackleTick, 300)
         main.postDelayed({
             if (quiet) {
                 quiet = false
-                main.removeCallbacks(crackleTick)
                 onOver()
             }
-        }, quietMs)
+        }, ms.coerceAtLeast(1_000))
     }
 
-    /** After the quiet minute: ring again from where the alarm had got to. */
+    /** After the quiet minute: the grove comes back bigger than it was (at least four bamboos) and keeps growing. */
     fun resumeWake() {
         quiet = false
         main.removeCallbacksAndMessages(null)
         running = true
-        startedAt = SystemClock.elapsedRealtime() - pausedElapsed
+        startedAt = SystemClock.elapsedRealtime() - maxOf(pausedElapsed, RESUME_AT_MS)
         startWind()
-        main.post(tick)
+        grove.indices.forEach { i -> main.postDelayed(starters[i], i * 350L) }
     }
 
     /** First push-up started: silence at once. */
@@ -152,5 +146,13 @@ class Sounds(private val ctx: Context) {
     fun release() {
         stopWake()
         pool.release()
+    }
+
+    private companion object {
+        /** Another bamboo joins every 30 seconds. */
+        const val JOIN_MS = 30_000L
+
+        /** After the quiet minute the alarm is at least this far in (four bamboos). */
+        const val RESUME_AT_MS = 3 * JOIN_MS
     }
 }

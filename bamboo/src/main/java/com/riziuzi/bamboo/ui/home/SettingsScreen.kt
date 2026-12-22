@@ -28,6 +28,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -43,10 +45,11 @@ import com.riziuzi.bamboo.ui.MenuButton
 import com.riziuzi.bamboo.ui.lanterns.LanternDay
 import com.riziuzi.bamboo.ui.lanterns.skyAt
 
-/** Settings (B3): how the home draws the day, and the focus sound. */
+/** Settings (B3): how the home draws the day, the focus sound, and Voice (its own page). */
 @Composable
 fun SettingsScreen() {
     val ctx = LocalContext.current
+    val goTo = com.riziuzi.bamboo.ui.LocalGoTo.current
     val flow = remember { HomeSettings.state(ctx) }
     val s = flow.collectAsState().value ?: HomeSettings.now(ctx)
     SettingsContent(
@@ -55,6 +58,7 @@ fun SettingsScreen() {
         onSoundOn = { HomeSettings.setSoundOn(ctx, it) },
         onSound = { HomeSettings.setSound(ctx, it) },
         menu = { MenuButton(tint = Bamboo.Ink) },
+        onVoice = { goTo(com.riziuzi.bamboo.ui.Tab.VOICE) },
     )
 }
 
@@ -65,6 +69,7 @@ private fun SettingsContent(
     onSoundOn: (Boolean) -> Unit,
     onSound: (HomeSettings.Sound) -> Unit,
     menu: @Composable () -> Unit,
+    onVoice: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().background(Bamboo.Paper).statusBarsPadding().navigationBarsPadding().testTag("settings")) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -98,6 +103,21 @@ private fun SettingsContent(
                         if (s.sound == snd) Text("✓", color = Bamboo.Emerald, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+            }
+            Spacer(Modifier.height(22.dp))
+            Label("Voice")
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Bamboo.Card).clickable(onClick = onVoice)
+                    .padding(horizontal = 16.dp, vertical = 14.dp).testTag("settings-voice"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Mic, contentDescription = null, tint = Bamboo.Emerald, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Voice", fontSize = 15.sp, color = Bamboo.Ink)
+                    Text("Language · listening · mic sound · commands", fontSize = 12.sp, color = Bamboo.InkSoft)
+                }
+                Text("›", fontSize = 22.sp, color = Bamboo.InkSoft)
             }
             Spacer(Modifier.height(30.dp))
         }

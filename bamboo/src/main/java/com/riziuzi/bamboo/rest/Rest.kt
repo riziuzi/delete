@@ -22,6 +22,7 @@ import com.riziuzi.bamboo.focus.FocusEngine
 import com.riziuzi.bamboo.focus.FocusService
 import com.riziuzi.bamboo.core.EndReason
 import com.riziuzi.bamboo.plan.DayPlan
+import com.riziuzi.bamboo.sleep.SleepEngine
 import com.riziuzi.bamboo.voice.VoiceLog
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -29,9 +30,9 @@ import java.time.Instant
 import java.time.ZoneId
 
 /**
- * Rest: the home-screen widget's Off. It ends a running focus block (and its desk camera and check-in) and keeps
- * planned focus blocks and their reminders quiet until 6 am. Sleep blocks still start, so the morning alarm stays.
- * On ends the rest at once.
+ * Rest: the home-screen widget's Off. Everything stops until On: a running focus block (with its desk camera and
+ * check-in) and a running sleep with its alarm end, and no planned block starts or reminds, sleep included.
+ * On ends the rest at once and the plan carries on.
  */
 object Rest {
     const val MORNING_MINUTE = 6 * 60
@@ -53,22 +54,31 @@ object Rest {
         }
     }
 
-    /** Off: rest until morning. */
+    /** Off: rest until On. */
     suspend fun off(ctx: Context) {
-        val now = System.currentTimeMillis()
-        prefs(ctx).edit().putLong("until", nextMorning(now)).apply()
+        prefs(ctx).edit().putLong("until", UNTIL_ON).apply()
         VoiceLog.add("rest:off")
         CheckIns.cancel(ctx)
-        val running = BambooDb.get(ctx).dao().runningBlockOf("FOCUS")
+        val dao = BambooDb.get(ctx).dao()
+        val running = dao.runningBlockOf("FOCUS")
         if (running != null) {
             // The service ends it and shows the result; if Android won't start it now, end the block here.
             runCatching { FocusService.stop(ctx) }.onFailure {
                 FocusEngine.end(ctx, running.clientEventId, EndReason.STOPPED_BY_STUDENT)
             }
         }
+        // A sleep that is running (or ringing) ends too, and its alarm with it.
+        if (SleepEngine.state(ctx) != null) {
+            com.riziuzi.bamboo.sleep.SleepService.stop(ctx)
+            // If the service could not take it, end it here; ending twice is harmless.
+            if (dao.runningBlockOf(BlockType.SLEEP_WAKE.name) != null) SleepEngine.end(ctx, EndReason.STOPPED_BY_STUDENT)
+        }
         DayPlan.reschedule(ctx)
         RestWidget.refresh(ctx)
     }
+
+    /** Rest has no end time: it lasts until On. */
+    const val UNTIL_ON = Long.MAX_VALUE
 
     /** On: back to the plan. */
     suspend fun on(ctx: Context) {

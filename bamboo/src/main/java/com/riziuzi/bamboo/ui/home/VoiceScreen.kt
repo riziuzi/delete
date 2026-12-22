@@ -59,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -121,7 +122,7 @@ data class Pack(val status: Int?, val progress: Int? = null)
 
 /** ☰ › Voice (round 3): language, offline packs, Google voice, mic test, writing, commands, mic sound, timing, tune it. */
 @Composable
-fun VoiceScreen() {
+fun VoiceScreen(onBack: () -> Unit = {}) {
     val ctx = LocalContext.current
     val goTo = LocalGoTo.current
     val scope = rememberCoroutineScope()
@@ -189,7 +190,7 @@ fun VoiceScreen() {
         onSound = { k -> VoiceSettings.set(ctx) { it.copy(earcon = k) }; Earcons.play(ctx, open = true, key = k) },
         onTune = { w, right -> VoiceSettings.tune(ctx, w, right); tunedV++ },
         onCheckToday = { goTo(Tab.CHECK_TODAY) },
-        menu = { MenuButton(tint = Bamboo.Ink) },
+        menu = { BackButton(onBack) },
     )
 }
 
@@ -536,3 +537,23 @@ private fun MeterPreview() = Box(Modifier.background(Color.White).padding(10.dp)
 @Preview
 @Composable
 private fun CheckTodayGlyphPreview() = Box(Modifier.background(Color.White).padding(10.dp)) { CheckTodayGlyph(V.Icon) }
+
+/** Back to Settings (Voice is a page inside Settings). */
+@Composable
+private fun BackButton(onBack: () -> Unit) {
+    androidx.compose.foundation.layout.Box(
+        Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onBack).testTag("voice-back"),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.material3.Icon(
+            androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back to Settings",
+            tint = V.Ink, modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun BackButtonPreview() {
+    BackButton {}
+}

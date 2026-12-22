@@ -144,7 +144,15 @@ class CheckInActivity : ComponentActivity() {
         val test = intent.getBooleanExtra(EXTRA_TEST, false)
         val blockId = intent.getStringExtra(EXTRA_BLOCK)
         val index = intent.getIntExtra(EXTRA_INDEX, -1)
-        setContent { BambooTheme { CheckInScreen(test, blockId, index) { finish() } } }
+        setContent {
+            BambooTheme {
+                Box(Modifier.fillMaxSize()) {
+                    CheckInScreen(test, blockId, index) { finish() }
+                    // Try the check-in is only for testing: a light red "test" mark at the top.
+                    if (test) TestMark(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 10.dp))
+                }
+            }
+        }
     }
 
     private fun keyOf(i: Intent): String =

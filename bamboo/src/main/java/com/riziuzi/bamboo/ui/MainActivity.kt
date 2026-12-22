@@ -69,6 +69,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -105,7 +106,7 @@ enum class Tab(val label: String, val icon: ImageVector) {
     STATS("Habit Analytics", Icons.Rounded.BarChart),
     WORLD("World & coins", Icons.Rounded.Public),
     SCHEDULE("Schedule", Icons.Rounded.CalendarMonth),
-    /** Voice settings: language, packs, mic test, writing, commands, mic sound, timing (round 3). */
+    /** Voice settings: language, packs, mic test, writing, commands, mic sound, timing. Opened from Settings. */
     VOICE("Voice", Icons.Rounded.Mic),
     /** How the home draws the day (lantern arc or Saturn ring), and the focus sound. */
     SETTINGS("Settings", Icons.Rounded.Settings),
@@ -207,7 +208,14 @@ fun BambooRoot() {
 
     // Back steps one layer at a time (Ch 18.5 step 11): a screen from the side panel goes back to the grove.
     // Composed before the screens, so a sheet or gate open on top of it is closed first.
-    if (!running && tab != Tab.GROVE && !reviewGate) BackHandler { tab = Tab.GROVE }
+    if (!running && tab != Tab.GROVE && !reviewGate) BackHandler {
+        // Pages opened from another page go back to it; the rest go back to the grove.
+        tab = when (tab) {
+            Tab.VOICE -> Tab.SETTINGS
+            Tab.SKIES -> Tab.CHECK_TODAY
+            else -> Tab.GROVE
+        }
+    }
 
     // Status bar icons: light over the green grove and the gate, dark over the light panel and pages (step 8).
     val view = LocalView.current
@@ -240,7 +248,7 @@ fun BambooRoot() {
                     Tab.NIGHT_CHECK -> NightCheckScreen(onClose = { tab = Tab.GROVE })
                     Tab.CHECK_TODAY -> CheckTodayScreen()
                     Tab.SKIES -> com.riziuzi.bamboo.ui.checkin.SkiesScreen()
-                    Tab.VOICE -> com.riziuzi.bamboo.ui.home.VoiceScreen()
+                    Tab.VOICE -> com.riziuzi.bamboo.ui.home.VoiceScreen(onBack = { tab = Tab.SETTINGS })
                     Tab.DESK_PHOTOS -> DeskPhotosScreen(onClose = { tab = Tab.GROVE })
                     Tab.TEST -> TestScreen()
                     Tab.TREE_LAB -> TreeLabScreen()
@@ -249,6 +257,9 @@ fun BambooRoot() {
                 }
             }
         }
+
+        // Screens that are only for testing carry a light red "test" mark.
+        if (!running && tab in TEST_TABS) TestMark(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 10.dp))
 
         // "Permissions" from the side panel: the same gate, to look at and change what Bamboo can use.
         ReviewGateOverlay(reviewGate) { reviewGate = false }
@@ -313,7 +324,7 @@ fun BambooRoot() {
                 val mountainSub = world?.let { "Tier ${it.islandTier} · ${it.planted} plot${if (it.planted == 1) "" else "s"}" }
                 // The Night check's red count: the half hours still waiting for ✓ or ✕.
                 val nightCount = remember(panelShown, tab) { com.riziuzi.bamboo.focus.Attendance.open(ctx).size }
-                Tab.entries.filter { it != Tab.TEST && it != Tab.TREE_LAB && it != Tab.TEST_HOME && it != Tab.LANTERN_SKY && it != Tab.SKIES }.forEach { t ->
+                Tab.entries.filter { it !in TEST_TABS && it != Tab.SKIES && it != Tab.VOICE }.forEach { t ->
                     PanelRow(
                         t.label, t.icon, selected = t == tab, tag = "nav-${t.name.lowercase()}",
                         // The line's space is kept from the start, so the panel never shifts when it arrives (Ch 18.5 step 17).
@@ -326,22 +337,22 @@ fun BambooRoot() {
                     }
                 }
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(Drawer.Divider))
-                PanelRow("Try the check-in", Icons.Rounded.Mic, selected = false, tag = "nav-try-checkin") {
+                PanelRow("Try the check-in", Icons.Rounded.Mic, selected = false, tag = "nav-try-checkin", test = true) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     close()
                     ctx.startActivity(CheckInActivity.test(ctx))
                 }
-                PanelRow(Tab.TREE_LAB.label, Tab.TREE_LAB.icon, selected = tab == Tab.TREE_LAB, tag = "nav-tree-lab") {
+                PanelRow(Tab.TREE_LAB.label, Tab.TREE_LAB.icon, selected = tab == Tab.TREE_LAB, tag = "nav-tree-lab", test = true) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     tab = Tab.TREE_LAB
                     close()
                 }
-                PanelRow(Tab.TEST_HOME.label, Tab.TEST_HOME.icon, selected = tab == Tab.TEST_HOME, tag = "nav-test-home", sub = "New plants on the home screen") {
+                PanelRow(Tab.TEST_HOME.label, Tab.TEST_HOME.icon, selected = tab == Tab.TEST_HOME, tag = "nav-test-home", sub = "New plants on the home screen", test = true) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     tab = Tab.TEST_HOME
                     close()
                 }
-                PanelRow(Tab.LANTERN_SKY.label, Tab.LANTERN_SKY.icon, selected = tab == Tab.LANTERN_SKY, tag = "nav-lantern-sky", sub = "Creativity · your day as lanterns") {
+                PanelRow(Tab.LANTERN_SKY.label, Tab.LANTERN_SKY.icon, selected = tab == Tab.LANTERN_SKY, tag = "nav-lantern-sky", sub = "Creativity · your day as lanterns", test = true) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     tab = Tab.LANTERN_SKY
                     close()
@@ -354,7 +365,7 @@ fun BambooRoot() {
                 // Test: the practice copy for trying out future days (its line says when it is on).
                 PanelRow(
                     Tab.TEST.label, Tab.TEST.icon, selected = tab == Tab.TEST, tag = "nav-test",
-                    sub = if (com.riziuzi.bamboo.sandbox.Sandbox.isOn(ctx)) "On · practice copy" else null,
+                    sub = if (com.riziuzi.bamboo.sandbox.Sandbox.isOn(ctx)) "On · practice copy" else null, test = true,
                 ) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     tab = Tab.TEST
@@ -385,11 +396,15 @@ private fun ReviewGateOverlay(visible: Boolean, onClose: () -> Unit) {
 }
 
 @Composable
-private fun PanelRow(label: String, icon: ImageVector, selected: Boolean, tag: String, sub: String? = null, badge: Int = 0, onClick: () -> Unit) {
+private fun PanelRow(
+    label: String, icon: ImageVector, selected: Boolean, tag: String, sub: String? = null, badge: Int = 0,
+    test: Boolean = false, onClick: () -> Unit,
+) {
     Row(
         Modifier.padding(horizontal = 12.dp, vertical = 2.dp).fillMaxWidth().heightIn(min = 48.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) Drawer.ActivePill else Color.Transparent)
+            // Only for testing: a light red background.
+            .background(if (selected) Drawer.ActivePill else if (test) TestRed.Light else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp)
             .testTag(tag),
@@ -408,6 +423,39 @@ private fun PanelRow(label: String, icon: ImageVector, selected: Boolean, tag: S
                 contentAlignment = Alignment.Center,
             ) { Text("$badge", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Medium) }
         }
+    }
+}
+
+/** The tabs that are only for testing (light red in the side panel, with a "test" mark on the screen). */
+val TEST_TABS = setOf(Tab.TEST, Tab.TREE_LAB, Tab.TEST_HOME, Tab.LANTERN_SKY)
+
+/** Light red: the colour of everything that is only for testing. */
+object TestRed {
+    val Light = Color(0xFFFFE4E1)
+    val Ink = Color(0xFFB3392E)
+}
+
+/** A small light red "test" pill for screens and pop-ups that are only for testing. */
+@Composable
+fun TestMark(modifier: Modifier = Modifier) {
+    Box(
+        modifier.clip(RoundedCornerShape(50)).background(TestRed.Light).padding(horizontal = 10.dp, vertical = 3.dp).testTag("test-mark"),
+        contentAlignment = Alignment.Center,
+    ) { Text("test", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = TestRed.Ink) }
+}
+
+@Preview
+@Composable
+private fun TestMarkPreview() {
+    TestMark()
+}
+
+@Preview(widthDp = 300)
+@Composable
+private fun PanelRowTestPreview() {
+    Column(Modifier.background(Drawer.Surface)) {
+        PanelRow("Habit Analytics", Icons.Rounded.BarChart, selected = false, tag = "a") {}
+        PanelRow("Tree lab", Icons.Rounded.Park, selected = false, tag = "b", test = true) {}
     }
 }
 

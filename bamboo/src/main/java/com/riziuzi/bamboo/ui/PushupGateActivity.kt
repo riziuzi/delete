@@ -48,7 +48,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +65,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -76,7 +79,6 @@ import com.riziuzi.bamboo.pose.Pt
 import com.riziuzi.bamboo.pose.PushUpCounter
 import com.riziuzi.bamboo.sleep.SleepEngine
 import com.riziuzi.bamboo.sleep.SleepService
-import com.riziuzi.bamboo.ui.home.HoldToEnd
 import com.riziuzi.bamboo.ui.home.PushupGlyph
 import com.riziuzi.bamboo.ui.home.ZzGlyph
 import java.util.concurrent.Executors
@@ -117,7 +119,9 @@ private val Mint = Color(0xFF9BE8A8)
 
 /**
  * Round 4, B: the front camera fills the screen so you see yourself. Dots on the shoulders, elbows and wrists show
- * what it tracks; the count and ten dots sit low, where the day view's digits are. Hold ✕ to end. No words.
+ * what it tracks (drawn smoothly; the counting uses the raw joints); the count and ten dots sit low, where the day
+ * view's digits are. Round 5: only the push-ups end it (no ✕), and while the room is too dark to see you the screen
+ * turns into a soft light and asks for light.
  */
 @Composable
 private fun GateScreen(onClose: () -> Unit) {
@@ -131,6 +135,8 @@ private fun GateScreen(onClose: () -> Unit) {
     var count by remember { mutableIntStateOf(0) }
     var depth by remember { mutableFloatStateOf(0f) }
     var joints by remember { mutableStateOf<Map<Joint, Pt>>(emptyMap()) }
+    var light by remember { mutableIntStateOf(128) }
+    var lastSeenAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var done by remember { mutableStateOf(false) }
     val target = Rules.WAKE_PUSHUPS
     // The quiet minute ("I'm waking up") is kept by the sleep engine; read it twice a second.
@@ -148,6 +154,7 @@ private fun GateScreen(onClose: () -> Unit) {
 
     fun onBody(b: Body?, view: Map<Joint, Pt>, t: Long) {
         joints = view
+        if (view.isNotEmpty()) lastSeenAt = t
         if (done) return
         val s = counter.update(b, t)
         depth = s.progress
@@ -168,7 +175,18 @@ private fun GateScreen(onClose: () -> Unit) {
         return
     }
     Box(Modifier.fillMaxSize().background(Color.Black).testTag("gate")) {
-        if (hasCamera) CameraWithPose { b, v, t -> onBody(b, v, t) }
+        if (hasCamera) CameraWithPose(onLight = { light = (light * 3 + it) / 4 }) { b, v, t -> onBody(b, v, t) }
+        // Too dark to see you: very dark, or dim with no one seen for a moment.
+        val needLight = hasCamera && !done && (light < DARK || (light < DIM && now - lastSeenAt > 1_500))
+        val activity = ctx as? android.app.Activity
+        LaunchedEffect(needLight) {
+            // The screen itself lights your face: full brightness while it asks for light.
+            activity?.window?.let { w ->
+                w.attributes = w.attributes.apply {
+                    screenBrightness = if (needLight) 1f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                }
+            }
+        }
         GateOverlay(
             hasCamera = hasCamera,
             joints = joints,
@@ -177,7 +195,7 @@ private fun GateScreen(onClose: () -> Unit) {
             depth = depth,
             done = done,
             onAskCamera = { ask.launch(Manifest.permission.CAMERA) },
-            onEnd = { SleepService.stop(ctx) },
+            needLight = needLight,
             waking = when {
                 done || count > 0 || !ringing -> null
                 quietLeft != null -> ((quietLeft + 999) / 1000).toInt()
@@ -217,7 +235,7 @@ private fun BoxScope.GateOverlay(
     depth: Float,
     done: Boolean,
     onAskCamera: () -> Unit,
-    onEnd: () -> Unit,
+    needLight: Boolean,
     waking: Int?,
     onWaking: () -> Unit,
 ) {
@@ -230,13 +248,14 @@ private fun BoxScope.GateOverlay(
             ),
         ),
     )
-    Skeleton(joints, Modifier.fillMaxSize())
+    Skeleton(rememberSmooth(joints), Modifier.fillMaxSize())
+    LightAsk(needLight)
     val wash by animateFloatAsState(if (done) 0.18f else 0f, tween(600), label = "wash")
     if (wash > 0f) Box(Modifier.fillMaxSize().background(Color(0xFFFFF0C8).copy(alpha = wash)))
 
     // No body seen yet: the push-up figure shows what to do.
     AnimatedVisibility(
-        hasCamera && joints.isEmpty() && !done, Modifier.align(Alignment.Center),
+        hasCamera && joints.isEmpty() && !done && !needLight, Modifier.align(Alignment.Center),
         enter = fadeIn(tween(400)), exit = fadeOut(tween(300)),
     ) { PushupGlyph(110.dp, Color.White.copy(alpha = 0.7f)) }
 
@@ -261,33 +280,117 @@ private fun BoxScope.GateOverlay(
     ) {
         Count(count, target, depth, done)
         Spacer(Modifier.height(44.dp))
-        if (!done) HoldToEnd(onEnd, alpha = 0.85f) else Spacer(Modifier.height(64.dp))
+        Spacer(Modifier.height(64.dp))
     }
+}
+
+/** A joint as drawn: where it is shown now and how visible (it fades in and out instead of blinking). */
+private class Shown(val at: Offset, val alpha: Float)
+
+/**
+ * The dots follow the tracked joints smoothly. Small shakes move them slowly (so they settle) and big moves fast (so
+ * they keep up); a joint that drops out for a frame fades instead of blinking. Only the drawing is smoothed: the
+ * push-up counter reads the raw joints.
+ */
+@Composable
+private fun rememberSmooth(target: Map<Joint, Pt>): Map<Joint, Shown> {
+    if (Motion.calm) return target.mapValues { Shown(Offset(it.value.x, it.value.y), 1f) }
+    val shown = remember { mutableStateMapOf<Joint, Shown>() }
+    val latest by rememberUpdatedState(target)
+    LaunchedEffect(Unit) {
+        var last = 0L
+        while (true) withFrameNanos { n ->
+            val dt = if (last == 0L) 0.016f else ((n - last) / 1e9f).coerceIn(0f, 0.05f)
+            last = n
+            val goals = latest
+            (goals.keys + shown.keys).forEach { j ->
+                val cur = shown[j]
+                val g = goals[j]
+                if (g == null) {
+                    val a = (cur?.alpha ?: 0f) - dt / 0.35f
+                    if (a <= 0.02f || cur == null) shown.remove(j) else shown[j] = Shown(cur.at, a)
+                } else {
+                    val goal = Offset(g.x, g.y)
+                    if (cur == null) {
+                        shown[j] = Shown(goal, 0f)
+                    } else {
+                        val d = goal - cur.at
+                        // Slow when the move is a shake of a few pixels, quick when it is a real move.
+                        val rate = 3.5f + (d.getDistance() / 18f).coerceAtMost(14f)
+                        val k = 1f - kotlin.math.exp(-dt * rate)
+                        shown[j] = Shown(cur.at + d * k, (cur.alpha + dt / 0.25f).coerceAtMost(1f))
+                    }
+                }
+            }
+        }
+    }
+    return shown
 }
 
 /** The lines and dots of what the camera tracks: shoulders, elbows, wrists, and a point for the head. */
 @Composable
-private fun Skeleton(joints: Map<Joint, Pt>, modifier: Modifier) {
+private fun Skeleton(joints: Map<Joint, Shown>, modifier: Modifier) {
     Canvas(modifier) {
         if (joints.isEmpty()) return@Canvas
-        fun at(j: Joint) = joints[j]?.let { Offset(it.x, it.y) }
-        val line = Color.White.copy(alpha = 0.55f)
-        val w = 1.6.dp.toPx()
+        val w = 1.4.dp.toPx()
         listOf(
             Joint.L_SHOULDER to Joint.R_SHOULDER,
             Joint.L_SHOULDER to Joint.L_ELBOW, Joint.L_ELBOW to Joint.L_WRIST,
             Joint.R_SHOULDER to Joint.R_ELBOW, Joint.R_ELBOW to Joint.R_WRIST,
         ).forEach { (a, b) ->
-            val p = at(a); val q = at(b)
-            if (p != null && q != null) drawLine(line, p, q, w, StrokeCap.Round)
+            val p = joints[a]; val q = joints[b]
+            if (p != null && q != null) drawLine(Color.White.copy(alpha = 0.4f * minOf(p.alpha, q.alpha)), p.at, q.at, w, StrokeCap.Round)
         }
         val r = 4.dp.toPx()
         listOf(Joint.L_SHOULDER, Joint.R_SHOULDER, Joint.L_ELBOW, Joint.R_ELBOW, Joint.L_WRIST, Joint.R_WRIST).forEach { j ->
-            val p = at(j) ?: return@forEach
-            drawCircle(Mint, r, p)
-            drawCircle(Color.Black.copy(alpha = 0.35f), r, p, style = Stroke(1.dp.toPx()))
+            val p = joints[j] ?: return@forEach
+            drawCircle(Mint.copy(alpha = p.alpha), r, p.at)
+            drawCircle(Color.Black.copy(alpha = 0.3f * p.alpha), r, p.at, style = Stroke(1.dp.toPx()))
         }
-        at(Joint.NOSE)?.let { drawCircle(Color.White.copy(alpha = 0.9f), 3.dp.toPx(), it) }
+        joints[Joint.NOSE]?.let { drawCircle(Color.White.copy(alpha = 0.9f * it.alpha), 3.dp.toPx(), it.at) }
+    }
+}
+
+/**
+ * Too dark to see you: the edges of the screen glow like a soft lamp to light your face, with a sun in the middle
+ * and the words "Bring the light" until it can see.
+ */
+@Composable
+private fun BoxScope.LightAsk(show: Boolean) {
+    val k by animateFloatAsState(if (show) 1f else 0f, tween(500), label = "light")
+    if (k <= 0.01f) return
+    Canvas(Modifier.fillMaxSize()) {
+        val edge = size.minDimension * 0.16f
+        val glow = Color(0xFFFFF4E0)
+        drawRect(Brush.verticalGradient(listOf(glow.copy(alpha = 0.95f * k), Color.Transparent), startY = 0f, endY = edge))
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, glow.copy(alpha = 0.95f * k)), startY = size.height - edge, endY = size.height))
+        drawRect(Brush.horizontalGradient(listOf(glow.copy(alpha = 0.95f * k), Color.Transparent), startX = 0f, endX = edge))
+        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, glow.copy(alpha = 0.95f * k)), startX = size.width - edge, endX = size.width))
+    }
+    Column(Modifier.align(Alignment.Center).testTag("gate-light"), horizontalAlignment = Alignment.CenterHorizontally) {
+        SunGlyph(Modifier.size(64.dp), k)
+        Spacer(Modifier.height(14.dp))
+        Text(
+            "Bring the light", color = Color.White.copy(alpha = k), fontSize = 20.sp,
+            fontWeight = FontWeight.Light, fontStyle = FontStyle.Italic,
+        )
+    }
+}
+
+/** A small sun: a disc and eight short rays. */
+@Composable
+private fun SunGlyph(modifier: Modifier, alpha: Float = 1f) {
+    Canvas(modifier) {
+        val c = center
+        val r = size.minDimension * 0.2f
+        val col = Color(0xFFFFE3A3).copy(alpha = alpha)
+        drawCircle(col, r, c)
+        for (i in 0 until 8) {
+            val a = i * Math.PI / 4
+            val dx = kotlin.math.cos(a).toFloat()
+            val dy = kotlin.math.sin(a).toFloat()
+            drawLine(col, Offset(c.x + dx * r * 1.5f, c.y + dy * r * 1.5f), Offset(c.x + dx * r * 2.15f, c.y + dy * r * 2.15f), 2.2.dp.toPx(), StrokeCap.Round)
+        }
     }
 }
 
@@ -351,14 +454,15 @@ private fun CameraGlyph(modifier: Modifier) {
 }
 
 @Composable
-private fun CameraWithPose(onFrame: (Body?, Map<Joint, Pt>, Long) -> Unit) {
+private fun CameraWithPose(onLight: (Int) -> Unit, onFrame: (Body?, Map<Joint, Pt>, Long) -> Unit) {
     val ctx = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val latest by rememberUpdatedState(onFrame)
+    val lightNow by rememberUpdatedState(onLight)
     val controller = remember { LifecycleCameraController(ctx) }
     val previewView = remember { PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
     val executor = remember { Executors.newSingleThreadExecutor() }
-    val analyzer = remember { PoseFrameAnalyzer(previewView) { b, v, t -> latest(b, v, t) } }
+    val analyzer = remember { PoseFrameAnalyzer(previewView, onLight = { lightNow(it) }) { b, v, t -> latest(b, v, t) } }
 
     DisposableEffect(Unit) {
         controller.cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
@@ -390,7 +494,7 @@ private fun GateOverlayPreview() {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF4B4F55), Color(0xFF2F3236), Color(0xFF1D1C1B))))) {
         GateOverlay(
             hasCamera = true, joints = sampleJoints, count = 4, target = 10, depth = 0.5f, done = false,
-            onAskCamera = {}, onEnd = {}, waking = 0, onWaking = {},
+            onAskCamera = {}, needLight = false, waking = 0, onWaking = {},
         )
     }
 }
@@ -401,7 +505,7 @@ private fun GateOverlayNoCameraPreview() {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         GateOverlay(
             hasCamera = false, joints = emptyMap(), count = 0, target = 10, depth = 0f, done = false,
-            onAskCamera = {}, onEnd = {}, waking = 42, onWaking = {},
+            onAskCamera = {}, needLight = false, waking = 42, onWaking = {},
         )
     }
 }
@@ -417,3 +521,24 @@ private fun CountPreview() {
 private fun CameraGlyphPreview() {
     Box(Modifier.background(Color.Black).padding(16.dp)) { CameraGlyph(Modifier.size(40.dp)) }
 }
+
+@Preview(widthDp = 360, heightDp = 760)
+@Composable
+private fun GateOverlayDarkPreview() {
+    Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0C))) {
+        GateOverlay(
+            hasCamera = true, joints = emptyMap(), count = 0, target = 10, depth = 0f, done = false,
+            onAskCamera = {}, needLight = true, waking = null, onWaking = {},
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun SunGlyphPreview() {
+    Box(Modifier.background(Color.Black).padding(16.dp)) { SunGlyph(Modifier.size(64.dp)) }
+}
+
+/** Below this brightness (0..255) the room is too dark; below [DIM] it is too dark once no one is seen. */
+private const val DARK = 28
+private const val DIM = 55
