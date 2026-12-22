@@ -14,8 +14,22 @@ import kotlinx.coroutines.flow.StateFlow
 object HomeSettings {
     enum class DayView(val label: String) { ARC("Lantern arc"), RING("Saturn ring") }
 
-    /** Round 7: "Bamboo wind" was taken out; a wind from the round-7 sounds page joins once one is picked. */
-    enum class Sound(val label: String) { RAIN("Soft rain") }
+    /**
+     * Round 10: ten soft real recordings (Freesound, CC0) in place of the code-made rain that hissed. The wind is the
+     * round-7 pick with the hiss taken out; it is the default.
+     */
+    enum class Sound(val label: String, val res: Int) {
+        WIND("Wind in the trees", R.raw.focus_wind_soft),
+        YURT("Rain on a cloth roof", R.raw.focus_yurt_rain),
+        WINDOW("Rain through a window", R.raw.focus_window_rain),
+        RAIN("Soft rain", R.raw.focus_soft_rain),
+        GLASS("Rain on glass", R.raw.focus_greenhouse),
+        LAKE("Small waves on a lake", R.raw.focus_lake),
+        BROOK("A small brook", R.raw.focus_brook),
+        FAR_WATER("Water in the distance", R.raw.focus_far_water),
+        FOREST("A quiet forest", R.raw.focus_forest),
+        CRICKETS("Crickets at night", R.raw.focus_crickets),
+    }
 
     data class State(val dayView: DayView, val soundOn: Boolean, val sound: Sound)
 
@@ -34,7 +48,8 @@ object HomeSettings {
         return State(
             dayView = runCatching { DayView.valueOf(p.getString("dayView", null) ?: "") }.getOrDefault(DayView.ARC),
             soundOn = p.getBoolean("soundOn", false),
-            sound = runCatching { Sound.valueOf(p.getString("sound", null) ?: "") }.getOrDefault(Sound.RAIN),
+            // A new key: the old "sound" held RAIN only because it was the one choice, so everyone starts on the wind.
+            sound = runCatching { Sound.valueOf(p.getString("focusSound", null) ?: "") }.getOrDefault(Sound.WIND),
         )
     }
 
@@ -49,7 +64,7 @@ object HomeSettings {
     }
 
     fun setSound(ctx: Context, s: Sound) {
-        prefs(ctx).edit().putString("sound", s.name).apply()
+        prefs(ctx).edit().putString("focusSound", s.name).apply()
         flow.value = now(ctx).copy(sound = s)
     }
 
@@ -68,26 +83,54 @@ object Ambience {
     private var player: MediaPlayer? = null
     private var playing: HomeSettings.Sound? = null
 
-    private fun res(s: HomeSettings.Sound) = when (s) {
-        HomeSettings.Sound.RAIN -> R.raw.focus_rain
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private val tasteEnd = Runnable { if (tasting) stop() }
+    private var tasting = false
+
+    private fun res(s: HomeSettings.Sound) = s.res
+
+    /**
+     * A tap on a sound in Settings: it plays so you can hear it. During a focus block it simply becomes the sound;
+     * otherwise it plays for a few seconds and stops.
+     */
+    fun taste(ctx: Context, s: HomeSettings.Sound) {
+        val focus = player != null && !tasting
+        play(ctx, s)
+        main.removeCallbacks(tasteEnd)
+        if (!focus) {
+            tasting = true
+            main.postDelayed(tasteEnd, TASTE_MS)
+        }
+    }
+
+    /** Leaving Settings ends a taste at once (a focus block's sound keeps playing). */
+    fun endTaste() {
+        main.removeCallbacks(tasteEnd)
+        if (tasting) stop()
     }
 
     fun play(ctx: Context, s: HomeSettings.Sound) {
-        if (playing == s && player != null) return
+        if (playing == s && player != null) { tasting = false; return }
         stop()
         val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
         val am = ctx.getSystemService(android.media.AudioManager::class.java)
         val mp = runCatching { MediaPlayer.create(ctx.applicationContext, res(s), attrs, am.generateAudioSessionId()) }.getOrNull() ?: return
         mp.isLooping = true
-        mp.setVolume(0.45f, 0.45f)
+        // The recordings are already soft (about -32 dB, against -18 for the old rain), so they play a little louder.
+        mp.setVolume(VOLUME, VOLUME)
         runCatching { mp.start() }.onFailure { mp.release(); return }
         player = mp
         playing = s
     }
 
     fun stop() {
+        main.removeCallbacks(tasteEnd)
+        tasting = false
         player?.let { runCatching { it.stop() }; it.release() }
         player = null
         playing = null
     }
+
+    private const val TASTE_MS = 6000L
+    private const val VOLUME = 0.6f
 }

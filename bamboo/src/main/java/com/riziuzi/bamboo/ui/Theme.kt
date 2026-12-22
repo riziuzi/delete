@@ -1,10 +1,14 @@
 package com.riziuzi.bamboo.ui
 
+import android.content.Context
+import android.content.res.Configuration
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,10 +22,45 @@ import com.riziuzi.bamboo.R
 
 /**
  * Day or night look for the whole app. Day is the app as it has always been; night is AMOLED black with dark green
- * cards. Only the night-look renders switch it for now (round 9 shows every screen both ways before it ships).
+ * cards. Settings › Look picks it (round 10): with the phone's dark mode (the default), always day, or always night.
  */
 object AppLook {
     var night by mutableStateOf(false)
+
+    enum class Mode { PHONE, DAY, NIGHT }
+
+    var mode by mutableStateOf(Mode.PHONE)
+        private set
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
+
+    /** Before an activity's first frame: the saved mode and the look it gives now, so nothing flashes. */
+    fun start(ctx: Context) {
+        mode = runCatching { Mode.valueOf(prefs(ctx).getString("look", null) ?: "") }.getOrDefault(Mode.PHONE)
+        night = of(mode, phoneDark(ctx))
+    }
+
+    fun set(ctx: Context, m: Mode) {
+        prefs(ctx).edit().putString("look", m.name).apply()
+        mode = m
+        night = of(m, phoneDark(ctx))
+    }
+
+    fun of(m: Mode, phoneDark: Boolean) = when (m) {
+        Mode.PHONE -> phoneDark
+        Mode.DAY -> false
+        Mode.NIGHT -> true
+    }
+
+    private fun phoneDark(ctx: Context) =
+        (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+}
+
+/** In each activity's content: keeps [AppLook.night] in step with the mode and the phone's dark mode. */
+@Composable
+fun FollowLook() {
+    val want = AppLook.of(AppLook.mode, isSystemInDarkTheme())
+    SideEffect { if (AppLook.night != want) AppLook.night = want }
 }
 
 /** [day] in the day look, [night] in the night look: for a screen's own colours that are not in [Bamboo]. */

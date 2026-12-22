@@ -107,7 +107,8 @@ class PushupGateActivity : ComponentActivity() {
                 if (SleepEngine.state(this@PushupGateActivity)?.ringing != true) finish()
             }
         })
-        setContent { BambooTheme { GateScreen(onClose = { finishAndOpenApp() }) } }
+        AppLook.start(this)
+        setContent { FollowLook(); BambooTheme { GateScreen(onClose = { finishAndOpenApp() }) } }
     }
 
     private fun finishAndOpenApp() {

@@ -144,7 +144,9 @@ class CheckInActivity : ComponentActivity() {
         val test = intent.getBooleanExtra(EXTRA_TEST, false)
         val blockId = intent.getStringExtra(EXTRA_BLOCK)
         val index = intent.getIntExtra(EXTRA_INDEX, -1)
+        AppLook.start(this)
         setContent {
+            FollowLook()
             BambooTheme {
                 Box(Modifier.fillMaxSize()) {
                     CheckInScreen(test, blockId, index) { finish() }

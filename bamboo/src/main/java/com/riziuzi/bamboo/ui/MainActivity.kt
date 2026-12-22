@@ -135,7 +135,8 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && com.riziuzi.bamboo.core.CrashLog.shouldTell(this)) {
             android.widget.Toast.makeText(this, "Bamboo closed by itself last time. What happened is in Test.", android.widget.Toast.LENGTH_LONG).show()
         }
-        setContent { BambooTheme { BambooRoot() } }
+        AppLook.start(this)
+        setContent { FollowLook(); BambooTheme { BambooRoot() } }
     }
 
     /** Bamboo was already open: a notification asking for a screen (the night check) switches to it. */
@@ -209,7 +210,7 @@ fun BambooRoot() {
 
     // Status bar icons: light over the green grove and the gate, dark over the light panel and pages (step 8).
     val view = LocalView.current
-    val darkIcons = !reviewGate && (panel.targetValue > 0.5f || (!running && tab != Tab.GROVE && tab != Tab.TREE_LAB && tab != Tab.TEST_HOME && tab != Tab.LANTERN_SKY && tab != Tab.DESK_PHOTOS && tab != Tab.NIGHT_CHECK && tab != Tab.SKIES))
+    val darkIcons = !AppLook.night && !reviewGate && (panel.targetValue > 0.5f || (!running && tab != Tab.GROVE && tab != Tab.TREE_LAB && tab != Tab.TEST_HOME && tab != Tab.LANTERN_SKY && tab != Tab.DESK_PHOTOS && tab != Tab.NIGHT_CHECK && tab != Tab.SKIES))
     LaunchedEffect(darkIcons) {
         val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
         WindowCompat.getInsetsController(window, view).apply {
