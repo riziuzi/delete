@@ -525,7 +525,11 @@ fun GroveScreen(
                 onSound = {
                     val on = !settings.soundOn
                     HomeSettings.setSoundOn(ctx, on)
-                    pill = if (on) "Playing: ${settings.sound.label} · long-press to change" else "Sound off"
+                    pill = when {
+                        !on -> "Sound off"
+                        HomeSettings.Sound.entries.size > 1 -> "Playing: ${settings.sound.label} · long-press to change"
+                        else -> "Playing: ${settings.sound.label}"
+                    }
                 },
                 onSoundChange = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)

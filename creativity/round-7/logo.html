@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 7 · App logo</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Cormorant+Garamond:ital,wght@1,600&family=Josefin+Sans:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>
+.homes { display: flex; gap: 18px; flex-wrap: wrap; margin: 22px 0 8px; }
+.home { border-radius: 30px; padding: 30px 16px 18px; display: grid; grid-template-columns: repeat(4, 74px); gap: 20px 6px; width: max-content; position: relative; }
+.home.light { background: linear-gradient(170deg, #c8dbe6, #e9e1cf 60%, #d5c3a2); }
+.home.dark { background: linear-gradient(170deg, #0b1220, #1b2433 60%, #2a2a33); }
+.home > div { display: flex; flex-direction: column; align-items: center; gap: 6px; font: 11.5px Roboto, sans-serif; position: relative; }
+.home.light > div { color: #1d2a24; } .home.dark > div { color: #eef2f0; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.home svg { filter: drop-shadow(0 2px 4px rgba(0,0,0,.22)); }
+.home .n { position: absolute; top: -8px; right: 6px; font-size: 9px; background: #7fd18b; color: #05210f; border-radius: 8px; padding: 0 5px; }
+.home .other svg { opacity: .9; }
+.lg { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 30px 18px; margin-top: 14px; }
+.lg .it { display: flex; flex-direction: column; align-items: center; }
+.lg .sizes { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+.lg .sizes span { font-size: 10px; color: var(--faint); }
+.lg .wm { margin-top: 12px; display: flex; align-items: center; gap: 8px; background: #f4f1ea; color: #1d2a24; border-radius: 14px; padding: 8px 14px; }
+.lg .nm { font-size: 14px; color: var(--ink); margin-top: 10px; }
+.lg .from { font-size: 11.5px; color: var(--warm); margin-top: 2px; text-align: center; }
+.lg .idea { font-size: 12.5px; color: var(--soft); margin-top: 6px; max-width: 250px; text-align: center; line-height: 1.4; }
+.lg .learn { font-size: 12px; color: var(--faint); margin-top: 4px; max-width: 250px; text-align: center; font-style: italic; }
+</style>
+</head>
+<body><main id="app"></main>
+<script src="kit.js"></script>
+<script src="wf.js"></script>
+<script>
+// Each logo is drawn on Android's 108 x 108 adaptive-icon canvas (the middle 66 is always shown); the launcher masks it.
+// bg: the background layer; fg(mono): the foreground, or one colour for Android's themed icons.
+const leaf = (x, y, a, L, w = .26) => `<path d="M0 0Q${L * .45} ${-L * w} ${L} 0Q${L * .45} ${L * w * .7} 0 0Z" transform="translate(${x} ${y}) rotate(${a})"/>`;
+// A stalk with a slanted cut top, seen a little from the front: body, the hollow ellipse on the cut, and joints.
+const cut = (x, y, w, h, body, inner, joint, m) => `<path d="M${x} ${y + w * .5}L${x + w} ${y}V${y + h}H${x}Z" fill="${m || body}"/><ellipse cx="${x + w / 2}" cy="${y + w * .25}" rx="${w * .5}" ry="${w * .22}" transform="rotate(-26 ${x + w / 2} ${y + w * .25})" fill="${m ? 'none' : inner}" ${m ? `stroke="${m}"` : ''}/>${m ? '' : [.45, .75].map(f => `<rect x="${x}" y="${y + h * f}" width="${w}" height="1.8" fill="${joint}"/>`).join('')}`;
+const L = [
+  // ---------------------------------------------------------------- icon designers
+  { kind: 'ui', name: 'The b is a stalk', from: 'Monogram icons · Behance, Bumble, the bold letter',
+    idea: 'A lowercase b drawn as a bamboo: the stem is the stalk with its joints, the bowl is one smooth curve, and a single leaf flicks off the top. It reads as "b" and as bamboo at the same time, even at the size of a notification icon.',
+    learn: 'A letter that is also a picture is remembered twice.',
+    font: 'Roboto', fw: 700,
+    bg: '<rect width="108" height="108" fill="#f4efe2"/>',
+    fg: m => `<rect x="36" y="22" width="11" height="62" rx="5.5" fill="${m || '#1f8a5c'}"/><path d="M47 60a17 17 0 1 1 0 .1" fill="none" stroke="${m || '#1f8a5c'}" stroke-width="10"/><g fill="${m ? 'none' : '#f4efe2'}"><rect x="36" y="38" width="11" height="2.2"/><rect x="36" y="54" width="11" height="2.2"/></g><g fill="${m || '#7cc46a'}">${leaf(46, 26, -38, 24, .3)}</g>` },
+  { kind: 'ui', name: 'Three cut stalks', from: 'Geometric app icons · Notion, Linear: one flat silhouette',
+    idea: 'Three bamboo stalks of different heights, each cut on a slant so you see the hollow inside. A flat, bold silhouette that stays clear at 24 px and as a one-colour themed icon. The three heights also read as growth.',
+    learn: 'One strong silhouette beats detail at icon size.',
+    font: 'Roboto', fw: 500,
+    bg: '<rect width="108" height="108" fill="#145a3f"/>',
+    fg: m => cut(29, 50, 14, 38, '#cfe8a8', '#0d3b29', '#9cc779', m) + cut(47, 28, 14, 60, '#e4f2bf', '#0d3b29', '#b3d68c', m) + cut(65, 40, 14, 48, '#bde09a', '#0d3b29', '#94c278', m) },
+  { kind: 'ui', name: 'Dawn behind the grove', from: 'Gradient icons · Instagram, Arc: a colour you recognise first',
+    idea: 'The home\'s new skies, in one icon: a dawn gradient from blue to peach, a half sun on the horizon, and two dark bamboos in front. On a home screen it is the warmest icon on the page, like the first light the alarm wakes you to.',
+    learn: 'A gradient people remember can be the whole brand.',
+    font: 'Roboto', fw: 300,
+    bg: '<defs><linearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b6fb0"/><stop offset=".55" stop-color="#e9a08a"/><stop offset="1" stop-color="#f7d29a"/></linearGradient></defs><rect width="108" height="108" fill="url(#dg)"/>',
+    fg: m => `<circle cx="60" cy="80" r="20" fill="${m || '#fff3d6'}" ${m ? 'opacity=".35"' : ''}/><rect x="0" y="80" width="108" height="28" fill="${m ? 'none' : '#e7b07a'}"/><g fill="${m || '#173a2a'}"><rect x="38" y="24" width="6" height="70" rx="3"/><rect x="50" y="36" width="5" height="58" rx="2.5"/>${leaf(42, 30, -30, 20, .24)}${leaf(40, 44, 200, 18, .24)}${leaf(53, 42, -40, 16, .24)}</g>` },
+  { kind: 'ui', name: 'The water bamboo', from: 'Object icons · Clock, Calm: the thing itself, simplified',
+    idea: 'The shishi-odoshi you liked: a bamboo tube tipping on its post, a drop falling from its open end onto a stone. It is the alarm\'s sound made into a picture, and it hints at what the app does: a gentle knock that wakes you.',
+    learn: 'An object with a story makes a mark people ask about.',
+    font: 'Roboto', fw: 400,
+    bg: '<defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16323b"/><stop offset="1" stop-color="#22525a"/></linearGradient></defs><rect width="108" height="108" fill="url(#wg)"/>',
+    fg: m => `<rect x="52" y="56" width="5" height="26" rx="2.5" fill="${m || '#8a6a46'}"/><ellipse cx="72" cy="80" rx="12" ry="6" fill="${m || '#5d6b70'}" ${m ? 'opacity=".5"' : ''}/><g transform="rotate(-22 54 56)"><path d="M26 49L84 49Q88 49 88 56Q88 63 84 63L26 63Q31 56 26 49Z" fill="${m || '#9bc45a'}"/><ellipse cx="28.5" cy="56" rx="2.6" ry="6.6" fill="${m ? 'none' : '#2c3a1c'}"/><rect x="50" y="49" width="2" height="14" fill="${m ? 'none' : '#5f7f35'}"/><rect x="70" y="49" width="2" height="14" fill="${m ? 'none' : '#5f7f35'}"/></g><path d="M30 70q-3 5 0 8q3-3 0-8z" fill="${m || '#9fd8f0'}"/>` },
+  { kind: 'ui', name: 'Segments that grow', from: 'Progress icons · Duolingo streaks, Apple Fitness',
+    idea: 'Bamboo grows segment by segment, the way days add up. Three rounded segments stacked with small gaps for the joints; the top one is just starting, with a sprout. It says "one more good day" without a single word.',
+    learn: 'Show progress and you show the point of the app.',
+    font: 'Roboto', fw: 500,
+    bg: '<rect width="108" height="108" fill="#2ba379"/>',
+    fg: m => `<g fill="${m || '#effae9'}"><rect x="44" y="64" width="20" height="22" rx="7"/><rect x="44" y="40" width="20" height="21" rx="7"/><rect x="46" y="26" width="16" height="11" rx="5.5" ${m ? '' : 'opacity=".85"'}/></g><g fill="${m || '#d4f5b0'}">${leaf(54, 26, -60, 16, .32)}${leaf(54, 26, -125, 13, .32)}</g>` },
+
+  // ---------------------------------------------------------------- painting and art
+  { kind: 'art', name: 'New year bamboo', from: 'The <i>kadomatsu</i> · three cut bamboos bound with straw for the new year',
+    idea: 'In Japan three bamboos cut on a slant, bound with straw rope, stand at the door for the new year to welcome good luck. The icon is that: three green cuts of different heights, a band of straw at the base, a sprig of pine. A fresh start, every morning.',
+    learn: 'A shape with a meaning (a good beginning) suits an app about each new day.',
+    font: 'Cormorant Garamond', fw: 600, it: true,
+    bg: '<rect width="108" height="108" fill="#f3ead8"/>',
+    fg: m => cut(33, 44, 13, 42, '#3f8f4f', '#e6efcf', '#2f7040', m) + cut(47.5, 26, 13, 60, '#4ea05c', '#e6efcf', '#3a8048', m) + cut(62, 36, 13, 50, '#3f8f4f', '#e6efcf', '#2f7040', m) + `<rect x="29" y="74" width="50" height="12" rx="2" fill="${m || '#c9a35a'}"/><g stroke="${m ? 'none' : '#a8843e'}" stroke-width="1.2">${[33, 39, 45, 51, 57, 63, 69, 75].map(x => `<path d="M${x} 74l3 12"/>`).join('')}</g><g fill="${m || '#2c5a35'}">${leaf(30, 72, 200, 12, .3)}${leaf(78, 72, -20, 12, .3)}</g>` },
+  { kind: 'art', name: 'One brushed stalk', from: 'Wu Zhen and the Chinese ink bamboo paintings (14th century)',
+    idea: 'Chinese painters made bamboo in a few strokes of ink: the stalk in one pressed line broken at the joints, the leaves as quick sharp touches. One stalk, three leaves, on warm paper, with a small red seal. Quiet, and clearly hand-made.',
+    learn: 'Ink strokes feel human in a grid of glossy icons.',
+    font: 'Cormorant Garamond', fw: 600, it: true,
+    bg: '<rect width="108" height="108" fill="#f2ede2"/>',
+    fg: m => `<g fill="${m || '#222'}"><path d="M50 88 Q49 72 50.5 66 L54.5 66 Q53.5 72 54 88Z" opacity=".92"/><path d="M50.8 64 Q50 52 51.5 46 L55 46 Q54.2 52 54.6 64Z" opacity=".85"/><path d="M51.8 44 Q51.4 34 52.6 26 L55.4 26 Q55 34 55.2 44Z" opacity=".78"/>${leaf(55, 46, -34, 30, .2)}${leaf(55, 47, -8, 26, .18)}${leaf(52, 30, 208, 24, .2)}</g><rect x="68" y="76" width="9" height="9" rx="1" fill="${m ? 'none' : '#c0392b'}"/>` },
+  { kind: 'art', name: 'Circle, square, triangle', from: 'The Bauhaus · Kandinsky\'s colours for the three basic shapes',
+    idea: 'At the Bauhaus, Kandinsky gave the basic shapes colours: a yellow triangle, a red square, a blue circle. The bamboo is built only from them: a red sun circle, a tall blue stalk of stacked squares, a yellow triangle for the leaf, black lines for the joints. Bold and very modern.',
+    learn: 'Only basic shapes keep a logo crisp at any size.',
+    font: 'Josefin Sans', fw: 600,
+    bg: '<rect width="108" height="108" fill="#f0e9dc"/>',
+    fg: m => `<circle cx="70" cy="38" r="15" fill="${m || '#d8402c'}" ${m ? 'opacity=".35"' : ''}/><g fill="${m || '#2a4f9e'}"><rect x="42" y="24" width="12" height="20"/><rect x="42" y="46" width="12" height="20"/><rect x="42" y="68" width="12" height="18"/></g><path d="M54 52 L78 62 L54 66Z" fill="${m || '#e8b622'}"/><g fill="${m ? 'none' : '#1d1d1d'}"><rect x="40" y="44" width="16" height="2"/><rect x="40" y="66" width="16" height="2"/></g>` },
+  { kind: 'art', name: 'Leaves in stained glass', from: 'Louis Comfort Tiffany · the leaded glass windows',
+    idea: 'Tiffany made windows of coloured glass held in dark lead lines, so the light comes through every leaf. The bamboo is a small window: a stalk and five leaves in greens and one warm amber pane, outlined in dark lead. On a dark home screen it seems lit from behind.',
+    learn: 'Glowing colour inside dark lines is beautiful at night.',
+    font: 'Cormorant Garamond', fw: 600, it: true,
+    bg: '<rect width="108" height="108" fill="#1b1f1c"/>',
+    fg: m => { const s = m ? `stroke="${m}" stroke-width="2.5" fill="none"` : 'stroke="#141414" stroke-width="2.4"'; const p = (c, d) => `<path d="${d}" ${m ? s : `fill="${c}" ${s}`}/>`; return p('#cfe3a0', 'M50 90V22h8v68Z') + p('#3f9f5f', 'M58 34Q76 24 88 30Q76 40 58 38Z') + p('#6cc07a', 'M58 50Q78 46 86 56Q72 60 58 54Z') + p('#2f8a52', 'M50 44Q30 34 20 40Q32 50 50 48Z') + p('#e0a84a', 'M50 62Q32 60 24 70Q38 72 50 66Z') + p('#57b06e', 'M58 70Q72 70 80 80Q66 82 58 74Z') + `<path d="M50 40h8M50 58h8M50 76h8" stroke="${m || '#141414'}" stroke-width="2.4"/>`; } },
+  { kind: 'art', name: 'Mended with gold', from: '<i>Kintsugi</i> · broken pottery mended with gold',
+    idea: 'Kintsugi mends a broken bowl with gold, so the repair becomes the most beautiful part. A celadon bamboo on dark glaze, its joints and one crack traced in gold. A quiet message for a habit app: a missed day is not the end, it can be mended.',
+    learn: 'A mark with a gentle meaning is one people grow fond of.',
+    font: 'Cormorant Garamond', fw: 600, it: true,
+    bg: '<rect width="108" height="108" fill="#1e2b27"/>',
+    fg: m => `<rect x="44" y="20" width="18" height="70" rx="9" fill="${m || '#8fbfa4'}"/><path d="M44 42h18M44 64h18" stroke="${m ? '#000' : '#d4af37'}" stroke-width="2.4" ${m ? 'opacity=".25"' : ''}/><path d="M53 20 L50 30 L56 38 L51 50 L57 58" fill="none" stroke="${m ? '#000' : '#e6c14f'}" stroke-width="1.6" ${m ? 'opacity=".25"' : ''}/><g fill="${m || '#6ea688'}">${leaf(62, 30, -30, 22, .28)}</g><path d="M63 29 L80 22" stroke="${m ? 'none' : '#d4af37'}" stroke-width="1"/>` },
+];
+const MASK = { squircle: 'M54 0C18 0 0 18 0 54s18 54 54 54 54-18 54-54S90 0 54 0Z', circle: 'M54 0a54 54 0 1 0 0.01 0Z', rounded: 'M24 0h60a24 24 0 0 1 24 24v60a24 24 0 0 1-24 24H24A24 24 0 0 1 0 84V24A24 24 0 0 1 24 0Z' };
+let uid = 0;
+function icon(l, size, mask = 'squircle', mono) {
+  const id = 'm' + (uid++);
+  const fix = s => s.replace(/id="(\w+)"/g, (_, x) => `id="${x}${id}"`).replace(/url\(#(\w+)\)/g, (_, x) => `url(#${x}${id})`);
+  const bg = mono ? `<rect width="108" height="108" fill="${mono[0]}"/>` : fix(l.bg);
+  return `<svg width="${size}" height="${size}" viewBox="0 0 108 108"><defs><clipPath id="${id}"><path d="${MASK[mask]}"/></clipPath></defs><g clip-path="url(#${id})">${bg}${fix(mono ? l.fg(mono[1]) : l.fg())}</g></svg>`;
+}
+// Other apps on the home screen, as plain shapes, so Bamboo is seen among them.
+const OTHER = [['Clock', '#e9ecef', '#3a3f44'], ['Photos', '#fbe3d3', '#e0754a'], ['Maps', '#dff1e2', '#3a8f56'], ['Camera', '#e5e7ea', '#555']];
+const other = ([n, b, f]) => `<div class="other"><svg width="54" height="54" viewBox="0 0 108 108"><path d="${MASK.squircle}" fill="${b}"/><circle cx="54" cy="54" r="20" fill="none" stroke="${f}" stroke-width="7"/></svg>${n}</div>`;
+const esc = WF.esc;
+const names = L.map((l, i) => `${i + 1} · ${l.name}`);
+const wordmark = l => `<div class="wm">${icon(l, 30)}<span style="font:${l.it ? 'italic ' : ''}${l.fw} 19px '${l.font}',Roboto">Bamboo</span></div>`;
+const card = (l, i) => `<div class="it">${icon(l, 150)}
+  <div class="sizes">${icon(l, 48, 'circle')}${icon(l, 48, 'rounded')}${icon(l, 40, 'circle', ['#d7e8dc', '#1e4d36'])}${icon(l, 40, 'circle', ['#24302a', '#cfe8da'])}${icon(l, 24)}</div>
+  <div class="sizes"><span>round</span><span style="margin-left:22px">rounded</span><span style="margin-left:14px">themed</span><span style="margin-left:6px">themed dark</span><span style="margin-left:4px">24</span></div>
+  ${wordmark(l)}
+  <div class="nm">${i + 1} · ${esc(l.name)}</div><div class="from">${l.from}</div><div class="idea">${l.idea}</div><div class="learn">${l.learn}</div></div>`;
+const home = cls => `<div class="home ${cls}">${OTHER.map(other).join('')}${L.map((l, i) => `<div><span class="n">${i + 1}</span>${icon(l, 54)}Bamboo</div>`).join('')}${OTHER.slice(0, 2).map(other).join('')}</div>`;
+
+document.getElementById('app').innerHTML = `
+  <a class="back" href="index.html">← round 7</a>
+  <h1>App logo</h1>
+  <p class="lead">Ten new logos, all different from round 6, and the name stays Bamboo: it is written under every icon and shown as a wordmark with each. Five the way icon designers would do it, five from art. Each is drawn on Android's adaptive-icon canvas, cut into the shapes phones use, and as the one-colour themed icon. First, all ten on a light and a dark home screen, among other apps (the small number is only here to tell them apart).</p>
+  <div class="homes">${home('light')}${home('dark')}</div>
+  <div class="group"><h3>From icon designers <span style="font-size:12px;color:var(--faint);font-weight:400">how good apps do it</span></h3><div class="lg">${L.slice(0, 5).map((l, i) => card(l, i)).join('')}</div></div>
+  <div class="group"><h3>From painting and art <span style="font-size:12px;color:var(--faint);font-weight:400">what an artist would make of it</span></h3><div class="lg">${L.slice(5).map((l, i) => card(l, i + 5)).join('')}</div></div>
+  <div class="decide">
+    <h3>Your picks · App logo</h3>
+    <div class="q">Which ones do you like? (pick as many as you want)</div>
+    <div class="picks" data-q="liked" data-multi>${names.map(n => `<button>${esc(n)}</button>`).join('')}</div>
+    <div class="q">If only one</div>
+    <div class="picks" data-q="favourite">${names.map(n => `<button>${esc(n)}</button>`).join('')}</div>
+    <div class="note"><label>Comments · App logo</label><textarea data-c="App logo" placeholder="Mix two, change a colour, anything…"></textarea></div>
+    <p class="muted" style="margin-top:10px">Your picks reach me by themselves <span data-sent class="sent">✓</span></p>
+  </div>`;
+Kit.bind('App logo');
+</script>
+</body>
+</html>

@@ -9,18 +9,18 @@ import com.riziuzi.bamboo.R
 /**
  * Utho's two soft check-in sounds, used the same way: one when the mic actually starts listening, one when it
  * stops. Played as an alarm-type sound so they still play while media is muted (see [AudioGuard]), at a gentle
- * level. A real bamboo chime and knock are the default (round 6); Utho's bowl is still there.
+ * level. Round 7: five real recordings (CC0) to choose from; water drops are the default.
  */
 object Earcons {
-    const val DEFAULT = "bamboo"
+    const val DEFAULT = "water"
     private const val VOLUME = 0.45f
 
     private fun res(key: String, open: Boolean): Int? = when (key) {
-        "bamboo" -> if (open) R.raw.snd_bamboo_open else R.raw.snd_bamboo_close
+        "water" -> if (open) R.raw.snd_water_open else R.raw.snd_water_close
+        "bird" -> if (open) R.raw.snd_bird_open else R.raw.snd_bird_close
+        "wood" -> if (open) R.raw.snd_wood_open else R.raw.snd_wood_close
+        "flute" -> if (open) R.raw.snd_flute_open else R.raw.snd_flute_close
         "bowl" -> if (open) R.raw.snd_bowl_open else R.raw.snd_bowl_close
-        "chime" -> if (open) R.raw.snd_chime_open else R.raw.snd_chime_close
-        "drop" -> if (open) R.raw.snd_drop_open else R.raw.snd_drop_close
-        "pad" -> if (open) R.raw.snd_pad_open else R.raw.snd_pad_close
         else -> null
     }
 

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 7 · Home skies</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@200;300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>
+  .clock { position: sticky; top: 0; z-index: 20; background: rgba(5,7,10,.92); backdrop-filter: blur(6px); padding: 12px 0 10px; margin-top: 14px; border-bottom: 1px solid var(--line); }
+  .clock .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .clock input[type=range] { flex: 1; min-width: 200px; accent-color: #7fd18b; }
+  .clock .hh { font-size: 22px; font-weight: 300; color: var(--ink); width: 86px; }
+  .clock button { margin: 0; }
+  .clock button.on { border-color: #3f7d5f; color: var(--green); background: #0b1a13; }
+</style>
+</head>
+<body><main id="app"></main>
+<script src="kit.js"></script>
+<script src="flow.js"></script>
+<script src="wf.js"></script>
+<script>
+const { lerp, clamp, ease, rng } = Kit; const TAU = Math.PI * 2;
+// One clock for every phone. Play runs a whole day in 24 s; the slider and the chips set an hour.
+let H = 6.2, playing = true;
+const hx = c => { const m = c.match(/\w\w/g).map(v => parseInt(v, 16)); return m; };
+const mix = (a, b, t) => { const A = hx(a), B = hx(b); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], t))).join(',')})`; };
+// The sky's two colours (top, horizon) through the day.
+const KEYS = [[0, '#050814', '#0b1424'], [4.6, '#070b1a', '#121a30'], [5.5, '#1c2348', '#a8566b'], [6.3, '#3a4f8a', '#f2a07a'], [7.5, '#6fa3d8', '#f6d3a6'], [10, '#4d95d9', '#a9d3f0'],
+  [13, '#3f8ad6', '#9ccbee'], [16.5, '#5a93cf', '#f0d2a0'], [18, '#3c4f8f', '#f08a5a'], [18.8, '#24285a', '#c0506a'], [19.8, '#0f1430', '#3a2a50'], [21, '#070b1c', '#121a33'], [24, '#050814', '#0b1424']];
+function skyAt(h) { for (let i = 1; i < KEYS.length; i++) if (h <= KEYS[i][0]) { const [a, t1, b1] = KEYS[i - 1], [b, t2, b2] = KEYS[i], t = (h - a) / (b - a); return [mix(t1, t2, t), mix(b1, b2, t)]; } return [KEYS[0][1], KEYS[0][2]]; }
+const RISE = 6.1, SET = 18.4;
+const dayF = h => clamp(Math.min((h - RISE + .5) / 1.2, (SET + .5 - h) / 1.2));                     // 0 at night, 1 by day
+const nightF = h => 1 - clamp(Math.min((h - RISE + .2) / .9, (SET + .9 - h) / .9));                // stars
+const sunP = h => clamp((h - RISE) / (SET - RISE));                                                  // 0..1 across the sky
+const moonP = h => { const t = h < 12 ? h + 24 : h; return clamp((t - (SET + .6)) / (RISE + 24 - .6 - (SET + .6))); };
+const fmt = h => { const hh = Math.floor(h) % 24, m = Math.floor((h % 1) * 60); return `${hh % 12 || 12}:${String(m).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`; };
+
+function grad(ctx, w, h, top, bot, y0 = 0, y1 = h) { const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, top); g.addColorStop(1, bot); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); }
+function glow(ctx, x, y, r, col) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+function stars(ctx, w, h, a, seed = 1, n = 70, t = 0) { if (a <= 0) return; const R = rng(seed); for (let i = 0; i < n; i++) { const x = R() * w, y = R() * h * .62, s = R(); ctx.fillStyle = `rgba(255,255,240,${a * (.25 + .6 * s) * (.75 + .25 * Math.sin(t * 2 + i))})`; ctx.beginPath(); ctx.arc(x, y, .5 + s * 1.1, 0, TAU); ctx.fill(); } }
+// The moon with a real phase (a crescent at 0.25).
+function moon(ctx, x, y, r, phase = .3, col = '#f4f1e2', shadow) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.fillStyle = shadow; ctx.beginPath(); ctx.arc(x + r * (phase * 2.2), y - r * .1, r * 1.02, 0, TAU); ctx.fill(); }
+// The home's bubble with the plant: light glass by day, dark glass at night.
+function bubble(ctx, cx, cy, r, h, o = {}) {
+  const d = dayF(h);
+  ctx.save();
+  if (!o.noShadow) { ctx.fillStyle = `rgba(0,0,0,${.12 + .1 * (1 - d)})`; ctx.beginPath(); ctx.ellipse(cx, cy + r + 10, r * .7, 8, 0, 0, TAU); ctx.fill(); }
+  ctx.fillStyle = o.fill || `rgba(${lerp(18, 250, d)},${lerp(26, 253, d)},${lerp(36, 251, d)},${lerp(.55, .82, d)})`; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
+  ctx.strokeStyle = o.rim || `rgba(255,255,255,${lerp(.18, .7, d)})`; ctx.lineWidth = 1.4; ctx.stroke();
+  // ground and plant
+  ctx.fillStyle = d > .5 ? '#c9a77c' : '#4a3d30'; ctx.beginPath(); ctx.ellipse(cx, cy + r * .55, r * .48, r * .11, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = d > .5 ? '#3f8f5f' : '#2f6a4a'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx, cy + r * .55); ctx.lineTo(cx, cy - r * .3); ctx.stroke();
+  ctx.fillStyle = d > .5 ? '#5fb07a' : '#3f8a5a'; [[-1, -.08], [1, -.22], [-1, -.36], [1, .06]].forEach(([s, y]) => { ctx.beginPath(); ctx.ellipse(cx + s * r * .2, cy + y * r, r * .2, r * .07, s * -.5, 0, TAU); ctx.fill(); });
+  ctx.fillStyle = d > .5 ? '#3a4a42' : '#dfe6e2'; ctx.font = '200 26px Roboto'; ctx.textAlign = 'center'; ctx.fillText(o.label ?? '25:00', cx, cy + r * .9 + 40); ctx.textAlign = 'left';
+  ctx.restore();
+}
+function clockTop(ctx, w, h, col) { ctx.fillStyle = col; ctx.font = '400 9px Roboto'; ctx.fillText(fmt(h), 14, 14); }
+function sunAt(w, h, p, hi = .26, lo = .62) { return [lerp(-10, w + 10, p), h * lo - Math.sin(p * Math.PI) * h * (lo - hi)]; }
+
+const designs = [
+  // ---------------------------------------------------------------- UI designers
+  { kind: 'ui', name: 'The real sky, now', from: 'Apple Weather · a sky that matches the hour',
+    idea: 'Behind the bubble, the sky of this exact hour: a pink-gold dawn, a clear blue noon, an orange sunset, then navy with stars and a moon in its real phase. The sun and moon cross slowly while the app is open. Nothing to read; you just know the time of day.',
+    learn: 'A sky you already know needs no explaining.',
+    draw(ctx, w, hh, h, t) {
+      const [a, b] = skyAt(h); grad(ctx, w, hh, a, b, 0, hh * .8);
+      stars(ctx, w, hh, nightF(h), 3, 80, t);
+      const [sx, sy] = sunAt(w, hh, sunP(h)); if (dayF(h) > 0) { glow(ctx, sx, sy, 60, `rgba(255,236,190,${.55 * dayF(h)})`); ctx.fillStyle = `rgba(255,248,225,${dayF(h)})`; ctx.beginPath(); ctx.arc(sx, sy, 12, 0, TAU); ctx.fill(); }
+      const [mx, my] = sunAt(w, hh, moonP(h), .18, .55); if (nightF(h) > 0) { ctx.globalAlpha = nightF(h); glow(ctx, mx, my, 40, 'rgba(230,235,255,.25)'); moon(ctx, mx, my, 10, .28, '#f4f1e2', a); ctx.globalAlpha = 1; }
+      bubble(ctx, w / 2, hh * .58, 82, h); clockTop(ctx, w, h, dayF(h) > .5 ? '#1d2a24' : '#e8eee9');
+    } },
+  { kind: 'ui', name: 'Sun and moon on the day\'s arc', from: 'Apple Watch · the Solar face',
+    idea: 'One thin arc crosses the sky above the bubble: the day from sunrise to sunset. The sun rides along it with a small glow; past sunset the arc turns silver and the moon rides it instead. Two tiny ticks mark sunrise and sunset. The same arc the lanterns hang from.',
+    learn: 'One shape for the whole day, read at a glance.',
+    draw(ctx, w, hh, h, t) {
+      const [a, b] = skyAt(h); grad(ctx, w, hh, a, b, 0, hh);
+      stars(ctx, w, hh, nightF(h) * .8, 5, 50, t);
+      const Y = x => 150 + .0024 * (x - w / 2) ** 2, d = dayF(h);
+      ctx.strokeStyle = d > .5 ? 'rgba(255,255,255,.75)' : 'rgba(200,210,255,.45)'; ctx.setLineDash([2.5, 2.5]); ctx.lineWidth = 1.2; ctx.beginPath(); for (let x = 0; x <= w; x += 4) x ? ctx.lineTo(x, Y(x)) : ctx.moveTo(x, Y(x)); ctx.stroke(); ctx.setLineDash([]);
+      [[RISE, 'rise'], [SET, 'set']].forEach(([v]) => { const x = (v - 5) / 15 * w; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(x - .5, Y(x) - 5, 1, 10); });
+      if (d > 0) { const x = (h - 5) / 15 * w; glow(ctx, x, Y(x), 34, `rgba(255,230,160,${.7 * d})`); ctx.fillStyle = '#fff6d8'; ctx.beginPath(); ctx.arc(x, Y(x), 7, 0, TAU); ctx.fill(); }
+      else { const p = moonP(h), x = lerp(0, w, p); moon(ctx, x, Y(x), 8, .3, '#eef0ff', a); }
+      bubble(ctx, w / 2, hh * .62, 80, h); clockTop(ctx, w, h, d > .5 ? '#1d2a24' : '#e8eee9');
+    } },
+  { kind: 'ui', name: 'The weather too', from: 'Pixel Weather · Google: clouds, mist, golden hour',
+    idea: 'The sky also tells you the weather: mist lying low at dawn, clouds drifting across a blue noon, long gold light at the end of the day, and on clear nights stars and, now and then, a slow shooting star. Rain or fog on the real forecast would show here too.',
+    learn: 'The weather is the one thing people check every morning anyway.',
+    draw(ctx, w, hh, h, t) {
+      const [a, b] = skyAt(h); grad(ctx, w, hh, a, b, 0, hh * .9);
+      stars(ctx, w, hh, nightF(h), 7, 70, t);
+      if (nightF(h) > .6) { const u = (t * .25) % 4; if (u < .8) { const x = 40 + u * 160, y = 60 + u * 50; ctx.strokeStyle = `rgba(255,255,255,${.8 * (1 - u / .8)})`; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 26, y - 8); ctx.stroke(); } }
+      const [sx, sy] = sunAt(w, hh, sunP(h)); const d = dayF(h);
+      if (d > 0) { glow(ctx, sx, sy, 70, `rgba(255,230,180,${.5 * d})`); ctx.fillStyle = `rgba(255,248,225,${d})`; ctx.beginPath(); ctx.arc(sx, sy, 11, 0, TAU); ctx.fill(); }
+      const gold = clamp(1 - Math.abs(h - 17.6) / 1.3); if (gold > 0) for (let i = 0; i < 5; i++) { ctx.fillStyle = `rgba(255,190,110,${.08 * gold})`; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(-40, 120 + i * 90); ctx.lineTo(-40, 150 + i * 90); ctx.fill(); }
+      const cl = d * .9 + .1; for (let i = 0; i < 4; i++) { const x = ((i * 90 + t * (6 + i * 2)) % (w + 120)) - 60, y = 70 + i * 34; ctx.fillStyle = d > .4 ? `rgba(255,255,255,${.75 * cl})` : `rgba(120,130,160,${.35})`; [[0, 0, 22], [18, -6, 16], [-18, 2, 14], [34, 4, 12]].forEach(([dx, dy, r]) => { ctx.beginPath(); ctx.arc(x + dx, y + dy, r * (.7 + i * .1), 0, TAU); ctx.fill(); }); }
+      const mist = clamp(1 - Math.abs(h - 6.6) / 1.4); if (mist > 0) { const g = ctx.createLinearGradient(0, hh * .55, 0, hh); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, `rgba(255,245,240,${.7 * mist})`); ctx.fillStyle = g; ctx.fillRect(0, hh * .55, w, hh); }
+      bubble(ctx, w / 2, hh * .6, 80, h); clockTop(ctx, w, h, d > .5 ? '#1d2a24' : '#e8eee9');
+    } },
+  { kind: 'ui', name: 'A glass bubble', from: 'Apple visionOS · glass that takes the colour of what is behind it',
+    idea: 'The bubble becomes clear glass. It catches the sky behind it: the top of the glass holds the sky\'s colour, a bright glint sits on the side facing the sun (or a cool one facing the moon) and moves as the day goes. At night the glass goes dark and holds a few stars.',
+    learn: 'Glass makes the plant feel inside the day, not on top of it.',
+    draw(ctx, w, hh, h, t) {
+      const [a, b] = skyAt(h); grad(ctx, w, hh, a, b, 0, hh);
+      stars(ctx, w, hh, nightF(h), 11, 60, t);
+      const [sx, sy] = sunAt(w, hh, sunP(h)), d = dayF(h); if (d > 0) { glow(ctx, sx, sy, 50, `rgba(255,240,200,${.6 * d})`); ctx.fillStyle = '#fff8e4'; ctx.globalAlpha = d; ctx.beginPath(); ctx.arc(sx, sy, 10, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+      const cx = w / 2, cy = hh * .58, r = 84;
+      ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.clip();
+      const g = ctx.createLinearGradient(0, cy - r, 0, cy + r); g.addColorStop(0, b); g.addColorStop(1, a); ctx.globalAlpha = .55; ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, 2 * r, 2 * r); ctx.globalAlpha = 1;
+      stars(ctx, w, hh * 1.4, nightF(h) * .6, 12, 30, t);
+      const gx = cx + (sx - cx) * .35, gy = cy - r * .55; glow(ctx, gx, gy, 46, `rgba(255,255,255,${.25 + .45 * d})`);
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, r - 6, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
+      bubble(ctx, cx, cy, r, h, { fill: 'rgba(0,0,0,0)', rim: 'rgba(0,0,0,0)', noShadow: true }); clockTop(ctx, w, h, d > .5 ? '#1d2a24' : '#e8eee9');
+    } },
+  { kind: 'ui', name: 'Colour that breathes', from: 'Endel · Calm · soft moving colour fields',
+    idea: 'No sun or moon drawn at all: just a few big soft fields of colour drifting slowly behind the bubble, their colours set by the hour (peach and lilac at dawn, sky and mint at noon, amber and rose at dusk, indigo at night with tiny stars). It feels like the time of day without showing it.',
+    learn: 'The feeling of the hour, with nothing to read.',
+    draw(ctx, w, hh, h, t) {
+      const [a, b] = skyAt(h); ctx.fillStyle = a; ctx.fillRect(0, 0, w, hh);
+      const P = [b, mix('#ffffff', '#000000', 0), a];
+      const cols = [b, h > 5 && h < 19.5 ? mix('#f6c1b0', '#b8e2d0', clamp((h - 6) / 6)) : '#1e2350', h > 5 && h < 19.5 ? mix('#d7c6f0', '#f3b38a', clamp((h - 10) / 8)) : '#2a1f48'];
+      cols.forEach((c, i) => { const x = w / 2 + Math.sin(t * .2 + i * 2) * 70, y = hh * (.3 + i * .22) + Math.cos(t * .17 + i) * 40; const g = ctx.createRadialGradient(x, y, 0, x, y, 190); g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha = .85; ctx.fillStyle = g; ctx.fillRect(0, 0, w, hh); ctx.globalAlpha = 1; });
+      stars(ctx, w, hh, nightF(h) * .7, 13, 40, t);
+      bubble(ctx, w / 2, hh * .56, 82, h); clockTop(ctx, w, h, dayF(h) > .5 ? '#1d2a24' : '#e8eee9');
+    } },
+
+  // ---------------------------------------------------------------- painting and art
+  { kind: 'art', name: 'Colour fading down the sky', from: 'Utagawa Hiroshige · the <i>bokashi</i> skies of the woodblock prints',
+    idea: 'Hiroshige printed skies as flat bands with one colour fading into the next at the top (bokashi). The home becomes such a print: a deep band at the top fading into the hour\'s colour, a red sun disc at dawn and dusk, a white one by day, a big yellow moon over bamboo at night.',
+    learn: 'Flat colour bands are calm and still clearly "an hour".',
+    draw(ctx, w, hh, h, t) {
+      const [a, b] = skyAt(h), d = dayF(h);
+      ctx.fillStyle = b; ctx.fillRect(0, 0, w, hh);
+      const g = ctx.createLinearGradient(0, 0, 0, 160); g.addColorStop(0, d > .3 ? '#1f3f7a' : '#05081a'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, 160);
+      ctx.fillStyle = d > .3 ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.06)'; ctx.fillRect(0, hh * .42, w, 8);
+      const [sx, sy] = sunAt(w, hh, sunP(h), .2, .5); const red = clamp(1 - Math.min(Math.abs(h - RISE - .3), Math.abs(h - SET + .3)) / 1.4);
+      if (d > 0) { ctx.globalAlpha = d; ctx.fillStyle = red > .2 ? '#d8402c' : '#fffaf0'; ctx.beginPath(); ctx.arc(sx, sy, 16, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+      if (nightF(h) > 0) { const [mx, my] = sunAt(w, hh, moonP(h), .16, .45); ctx.globalAlpha = nightF(h); ctx.fillStyle = '#f3d77a'; ctx.beginPath(); ctx.arc(mx, my, 20, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+      ctx.fillStyle = d > .3 ? '#2d4a2a' : '#0d160e'; for (let i = 0; i < 4; i++) { const x = 10 + i * 66 + (i % 2) * 20; ctx.fillRect(x, 80 + i * 15, 6, hh); for (let y = 120 + i * 9; y < hh; y += 52) ctx.fillRect(x - 1, y, 8, 2); }
+      bubble(ctx, w / 2, hh * .6, 80, h); clockTop(ctx, w, h, d > .5 ? '#1d2a24' : '#e8eee9');
+    } },
+  { kind: 'art', name: 'A sun dissolving in light', from: 'J. M. W. Turner · <i>The Fighting Temeraire</i> and the late skies',
+    idea: 'Turner painted the sun as a blaze that melts into haze, so the light seems to fill the whole air. By day the sky is a warm luminous haze around a soft sun; at sunset it burns orange and rose; at night a pale moon dissolves into silver mist. The bubble floats in that light.',
+    learn: 'Light as the subject, not the objects.',
+    draw(ctx, w, hh, h, t) {
+      const [a, b] = skyAt(h), d = dayF(h); grad(ctx, w, hh, a, b, 0, hh);
+      const [sx, sy] = sunAt(w, hh, sunP(h), .28, .5);
+      if (d > 0) for (let i = 5; i > 0; i--) glow(ctx, sx + Math.sin(t * .3 + i) * 6, sy, 40 + i * 38, `rgba(255,${200 + i * 8},${140 + i * 15},${.16 * d})`);
+      if (d > 0) glow(ctx, sx, sy, 26, `rgba(255,252,235,${.95 * d})`);
+      if (nightF(h) > 0) { const [mx, my] = sunAt(w, hh, moonP(h), .22, .45); for (let i = 4; i > 0; i--) glow(ctx, mx, my, 30 + i * 30, `rgba(200,210,230,${.08 * nightF(h)})`); glow(ctx, mx, my, 14, `rgba(240,244,255,${.9 * nightF(h)})`); }
+      const R = rng(4); for (let i = 0; i < 30; i++) { ctx.strokeStyle = `rgba(255,255,255,${.05 + .05 * d})`; ctx.lineWidth = 8; ctx.beginPath(); const y = R() * hh * .7; ctx.moveTo(R() * w - 40, y); ctx.quadraticCurveTo(w / 2, y + (R() - .5) * 40, R() * w + 40, y + (R() - .5) * 30); ctx.stroke(); }
+      bubble(ctx, w / 2, hh * .62, 80, h); clockTop(ctx, w, h, d > .5 ? '#3a2a1a' : '#e8eee9');
+    } },
+  { kind: 'art', name: 'A sun that rays out', from: 'Edvard Munch · <i>The Sun</i> (1911) and <i>Starry Night</i> (1893)',
+    idea: 'Munch\'s sun bursts out in rings and long rays of colour across the whole wall. Here the sun sits low behind the bubble at dawn and dusk and sends soft rays of colour across the sky, shorter at noon. At night it is Munch\'s other painting: a blue night with stars like small glowing balls, their light smeared into the dark.',
+    learn: 'Big simple rays carry warmth better than detail.',
+    draw(ctx, w, hh, h, t) {
+      const [a, b] = skyAt(h), d = dayF(h); grad(ctx, w, hh, a, b, 0, hh);
+      const [sx, sy] = sunAt(w, hh, sunP(h), .3, .58);
+      if (d > 0) { const n = 18, len = lerp(500, 260, Math.sin(sunP(h) * Math.PI)); for (let i = 0; i < n; i++) { const an = i / n * TAU + t * .03; ctx.fillStyle = `${['rgba(255,214,120,', 'rgba(255,170,110,', 'rgba(170,215,200,'][i % 3]}${.16 * d})`; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(an - .06) * len, sy + Math.sin(an - .06) * len); ctx.lineTo(sx + Math.cos(an + .06) * len, sy + Math.sin(an + .06) * len); ctx.fill(); } [36, 26, 16].forEach((r, i) => { ctx.fillStyle = ['rgba(255,220,140,', 'rgba(255,240,190,', 'rgba(255,253,240,'][i] + d + ')'; ctx.beginPath(); ctx.arc(sx, sy, r, 0, TAU); ctx.fill(); }); }
+      if (nightF(h) > 0) { const R = rng(21); for (let i = 0; i < 16; i++) { const x = R() * w, y = R() * hh * .55; glow(ctx, x, y, 10 + R() * 8, `rgba(255,245,200,${.5 * nightF(h)})`); ctx.fillStyle = `rgba(255,250,225,${nightF(h)})`; ctx.beginPath(); ctx.arc(x, y, 2.2, 0, TAU); ctx.fill(); } }
+      bubble(ctx, w / 2, hh * .62, 80, h); clockTop(ctx, w, h, d > .5 ? '#1d2a24' : '#e8eee9');
+    } },
+  { kind: 'art', name: 'Gold on green bronze', from: 'The Nebra sky disc · bronze and gold, about 1600 BCE',
+    idea: 'The oldest known picture of the sky: a green bronze disc with a gold sun, a gold crescent moon and a small cluster of gold stars. The home\'s sky is that bronze: the gold sun crosses by day, the gold crescent by night, the star cluster always there, and two gold arcs mark sunrise and sunset at the edges.',
+    learn: 'Three gold shapes are enough to say day and night.',
+    draw(ctx, w, hh, h, t) {
+      const d = dayF(h); const g = ctx.createRadialGradient(w / 2, hh * .45, 20, w / 2, hh * .45, hh * .8); g.addColorStop(0, d > .5 ? '#3f7a6a' : '#1f4a40'); g.addColorStop(1, d > .5 ? '#22463d' : '#0c201b'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, hh);
+      const R = rng(31); for (let i = 0; i < 140; i++) { ctx.fillStyle = `rgba(120,180,150,${.05 + R() * .08})`; ctx.beginPath(); ctx.arc(R() * w, R() * hh, 2 + R() * 6, 0, TAU); ctx.fill(); }
+      const gold = '#d9b25a';
+      ctx.strokeStyle = gold; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(w / 2, hh * .45, hh * .42, Math.PI * .78, Math.PI * 1.08); ctx.stroke(); ctx.beginPath(); ctx.arc(w / 2, hh * .45, hh * .42, -Math.PI * .08, Math.PI * .22); ctx.stroke();
+      [[150, 70], [160, 82], [143, 86], [156, 96], [168, 72], [146, 104], [163, 108]].forEach(([x, y]) => { ctx.fillStyle = gold; ctx.beginPath(); ctx.arc(x, y, 3, 0, TAU); ctx.fill(); });
+      const [sx, sy] = sunAt(w, hh, sunP(h), .2, .42); if (d > 0) { ctx.globalAlpha = d; ctx.fillStyle = gold; ctx.beginPath(); ctx.arc(sx, sy, 20, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+      if (nightF(h) > 0) { const [mx, my] = sunAt(w, hh, moonP(h), .16, .4); ctx.globalAlpha = nightF(h); moon(ctx, mx, my, 18, .45, gold, '#173a32'); ctx.globalAlpha = 1; }
+      bubble(ctx, w / 2, hh * .64, 78, h); clockTop(ctx, w, h, '#e8d9a8');
+    } },
+  { kind: 'art', name: 'Sun and moon screens', from: 'The <i>Sun and Moon</i> folding screens (<i>Nichigetsu sansui</i>), Muromachi Japan',
+    idea: 'These old screens show the same mountains twice: on one side a gold sun over spring hills, on the other a silver moon over winter ones. The home turns like the screen: gold leaf with a red-gold sun by day, silver-grey leaf with a silver moon by night, the rolling hills at the bottom, and the bubble resting on them.',
+    learn: 'Gold for day, silver for night: one picture, two lights.',
+    draw(ctx, w, hh, h, t) {
+      const d = dayF(h); const top = mix('#c9ccd6', '#e8c46a', d), bot = mix('#8d93a3', '#d8a84a', d); grad(ctx, w, hh, top, bot, 0, hh);
+      const R = rng(41); for (let i = 0; i < 40; i++) { ctx.strokeStyle = `rgba(255,255,255,${.06 + R() * .06})`; ctx.lineWidth = 1; const x = R() * w, y = R() * hh; ctx.strokeRect(x, y, 26, 26); }
+      const [sx, sy] = sunAt(w, hh, sunP(h), .2, .45); if (d > 0) { ctx.globalAlpha = d; ctx.fillStyle = '#c8452c'; ctx.beginPath(); ctx.arc(sx, sy, 18, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+      if (nightF(h) > 0) { const [mx, my] = sunAt(w, hh, moonP(h), .18, .42); ctx.globalAlpha = nightF(h); ctx.fillStyle = '#f2f4f8'; ctx.beginPath(); ctx.arc(mx, my, 17, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+      [[hh * .78, d > .5 ? '#4f7a3a' : '#5a6478'], [hh * .86, d > .5 ? '#3b6430' : '#3e4658']].forEach(([y, c], j) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(0, hh); for (let x = 0; x <= w; x += 6) ctx.lineTo(x, y + Math.sin(x / 34 + j * 2) * 14 + Math.sin(x / 13) * 3); ctx.lineTo(w, hh); ctx.fill(); });
+      bubble(ctx, w / 2, hh * .56, 80, h); clockTop(ctx, w, h, d > .5 ? '#3a2a10' : '#2a3040');
+    } },
+];
+
+function mount() {
+  document.querySelectorAll('.dz').forEach(el => {
+    const d = designs[+el.dataset.i], ph = el.querySelector('.wf');
+    ph.innerHTML = '<canvas style="position:absolute;inset:0;width:100%;height:100%"></canvas>';
+    Kit.loop(ph.querySelector('canvas'), st => d.draw(st.ctx, st.w, st.h, H, st.t));
+  });
+}
+const before = `<div class="clock"><div class="row"><span class="hh" id="hh"></span><input type="range" id="sl" min="0" max="23.99" step=".05"><button id="pl" class="on">❚❚ a day in 24 s</button></div>
+  <div class="row" style="margin-top:6px">${[['dawn', 6.2], ['morning', 8.5], ['noon', 12.5], ['golden hour', 17.4], ['sunset', 18.4], ['dusk', 19.2], ['night', 22.5], ['3 am', 3]].map(([n, v]) => `<button data-h="${v}">${n}</button>`).join('')}</div></div>`;
+WF.page({
+  title: 'Home: skies through the day', page: 'Home',
+  lead: 'You asked for something else: skies, suns, moons, stars and colours that change through the day and night. The bubble with the plant stays; the sky behind it is what changes. One clock drives every phone: play a whole day in 24 seconds, or drag to any hour.',
+  before, designs: designs.map(d => ({ ...d, draw: () => '' })), after_render: mount,
+});
+const sl = document.getElementById('sl'), hhEl = document.getElementById('hh'), pl = document.getElementById('pl');
+const show = () => { sl.value = H; hhEl.textContent = fmt(H); };
+const T0 = parseFloat(new URLSearchParams(location.search).get('h')); if (!isNaN(T0)) { H = T0; playing = false; pl.classList.remove('on'); pl.textContent = '▶ a day in 24 s'; }
+show();
+sl.addEventListener('input', () => { H = +sl.value; playing = false; pl.classList.remove('on'); pl.textContent = '▶ a day in 24 s'; show(); });
+pl.addEventListener('click', () => { playing = !playing; pl.classList.toggle('on', playing); pl.textContent = (playing ? '❚❚' : '▶') + ' a day in 24 s'; });
+document.querySelectorAll('[data-h]').forEach(b => b.addEventListener('click', () => { H = +b.dataset.h; playing = false; pl.classList.remove('on'); pl.textContent = '▶ a day in 24 s'; show(); }));
+let last = performance.now();
+(function tick(now) { const dt = (now - last) / 1000; last = now; if (playing) { H = (H + dt) % 24; if (Math.random() < .2) show(); } requestAnimationFrame(tick); })(last);
+</script>
+</body>
+</html>

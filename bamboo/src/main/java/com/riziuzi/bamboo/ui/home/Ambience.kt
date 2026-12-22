@@ -14,7 +14,8 @@ import kotlinx.coroutines.flow.StateFlow
 object HomeSettings {
     enum class DayView(val label: String) { ARC("Lantern arc"), RING("Saturn ring") }
 
-    enum class Sound(val label: String) { RAIN("Soft rain"), WIND("Bamboo wind") }
+    /** Round 7: "Bamboo wind" was taken out; a wind from the round-7 sounds page joins once one is picked. */
+    enum class Sound(val label: String) { RAIN("Soft rain") }
 
     data class State(val dayView: DayView, val soundOn: Boolean, val sound: Sound)
 
@@ -69,7 +70,6 @@ object Ambience {
 
     private fun res(s: HomeSettings.Sound) = when (s) {
         HomeSettings.Sound.RAIN -> R.raw.focus_rain
-        HomeSettings.Sound.WIND -> R.raw.bamboo_wind
     }
 
     fun play(ctx: Context, s: HomeSettings.Sound) {

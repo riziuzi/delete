@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 7 · sounds</title>
+<link rel="stylesheet" href="../round-3/style.css">
+<style>
+  .list { margin-top: 6px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 9px 4px; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .play { flex: none; width: 38px; height: 38px; border-radius: 50%; background: #11251c; border: 1px solid #2f5a46; color: var(--green);
+          display: grid; place-items: center; cursor: pointer; font-size: 14px; user-select: none; }
+  .play.sm { width: 30px; height: 30px; font-size: 11px; }
+  .play.on { background: #3f9d72; color: #fff; border-color: #3f9d72; }
+  .name { flex: 1; min-width: 0; }
+  .name b { font-weight: 500; font-size: 15px; display: block; }
+  .name small { color: var(--soft); font-size: 12px; }
+  .name small a { color: var(--soft); }
+  .row button { margin: 0; padding: 5px 12px; flex: none; font-size: 15px; }
+  .row button.on { border-color: #b8892a; color: #f2b43c; background: #2a2210; }
+  .tag { font-size: 11px; color: #7fd18b; border: 1px solid #2f5a46; border-radius: 10px; padding: 1px 7px; margin-left: 6px; vertical-align: 2px; }
+  .done li { color: var(--soft); font-size: 14px; margin: 3px 0; }
+  .done s { color: #8a6a6a; }
+  .sent { opacity: .25; transition: opacity .4s } .sent.on { opacity: 1; color: #7fd18b }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← round 7</a>
+<h1>Sounds</h1>
+<p class="lead">▶ to listen, ★ to choose. All are free recordings (CC0).</p>
+
+<div class="card">
+  <h3>Done in the app</h3>
+  <ul class="done">
+    <li><s>Wait for it… plonk!</s> and <s>Shishi-odoshi</s> are gone from the bamboos.</li>
+    <li><s>"Bamboo wind" while you focus</s> is gone. Soft rain stays until you ★ a wind below.</li>
+    <li><s>The bamboo chime and knock on the check-in mic</s> are gone. Real water drops play now, and the other four pairs below are in Settings › Day › Voice too.</li>
+    <li>The birds are at full volume after 2 minutes.</li>
+    <li>The sound under the alarm is now <b>Woods, birds, rustling leaves</b> unless you chose another.</li>
+    <li>Each push-up makes a very soft click. It doesn't vibrate, so the phone won't slide.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h3>While you focus <span class="tag">instead of Bamboo wind</span></h3>
+  <div class="list" id="winds" data-q="Focus sound"></div>
+</div>
+
+<div class="card">
+  <h3>The check-in mic, opening and closing</h3>
+  <p class="muted">The big ▶ plays the pair: open, a pause, close.</p>
+  <div class="list" id="pairs" data-q="Check-in mic"></div>
+</div>
+
+<div class="card">
+  <h3>Each push-up <span class="tag">wood tick is in the app</span></h3>
+  <p class="muted">▶ plays five, one per push-up.</p>
+  <div class="list" id="clicks" data-q="Push-up click"></div>
+</div>
+
+<div class="card">
+  <textarea data-c="Sounds" placeholder="Anything about the sounds"></textarea>
+</div>
+
+<div class="decide">
+  <h3>Your picks</h3>
+  <p class="muted">They reach me by themselves <span data-sent class="sent">✓</span></p>
+  <p style="margin-top:12px"><button class="copy" data-copy>Copy all my picks and comments</button></p>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>
+const FS = id => `https://freesound.org/s/${id}/`;
+const winds = [
+  ['focus_wind_trees', 'Wind in the trees', 150174, 'a deleted user', 'a steady wind through tall trees'],
+  ['focus_wind_trees_close', 'Trees rustling, close', 523389, 'Anya_Media', 'leaves close by, in a forest'],
+  ['focus_wind_gentle', 'A gentle breeze', 181252, 'mario1298', 'soft, even air'],
+  ['focus_wind_grass', 'Wind in the grass', 176252, 'strangy', 'grass by a small town'],
+  ['focus_wind_autumn_leaves', 'Autumn wind and dry leaves', 457318, 'Stek59', 'dry leaves moving'],
+];
+// key, name, [open id, user], [close id, user], note
+const pairs = [
+  ['water7', 'Water drops', [174718, 'paespedro'], [792932, 'qubodup'], 'one drop, then a slower one'],
+  ['bird7', 'One bird', [233255, 'alegemaate'], [233254, 'alegemaate'], 'a chirp, then its answer'],
+  ['wood7', 'Soft woodblock', [692828, 'hollandm'], [692828, 'hollandm'], 'a soft knock, then the same knock lower'],
+  ['flute7', 'Bamboo flute', [499763, 'PhonosUPF'], [499746, 'PhonosUPF'], 'a shakuhachi breath in, a breath out'],
+  ['bowl7', 'Singing bowl, real', [271370, 'inoshirodesign'], [271370, 'inoshirodesign'], 'a bowl struck, then a little lower'],
+];
+const clicks = [
+  ['click_wood', 'Wood tick', 'bamboo_knock', 'Romeo_Kaleikau · 588244', 'the first few ms of a real bamboo knock, very quiet'],
+  ['click_drop', 'Tiny drop', '174718', 'paespedro · 174718', 'the start of a water drop'],
+  ['click_twig', 'Twig', '692828', 'hollandm · 692828', 'a woodblock, so short it is only a tick'],
+];
+
+let ac = null; const buffers = {};
+function ctx() { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; }
+function buf(name) {
+  if (!buffers[name]) buffers[name] = fetch(`snd/${name}.ogg`).then(r => r.arrayBuffer()).then(b => ctx().decodeAudioData(b));
+  return buffers[name];
+}
+let stopCur = null, curBtn = null;
+function stopAll() { if (stopCur) stopCur(); stopCur = null; if (curBtn) curBtn.classList.remove('on'), curBtn.textContent = curBtn.dataset.g || '▶'; curBtn = null; }
+function hit(b, when, gain = .9) {
+  const a = ctx(), s = a.createBufferSource(), g = a.createGain();
+  s.buffer = b; g.gain.value = gain; s.connect(g).connect(a.destination); s.start(when); return s;
+}
+async function playLoop(name, ms = 15000) {
+  const b = await buf(name), a = ctx(), s = a.createBufferSource(), g = a.createGain();
+  s.buffer = b; s.loop = true; g.gain.setValueAtTime(0, a.currentTime); g.gain.linearRampToValueAtTime(.9, a.currentTime + 1.2);
+  s.connect(g).connect(a.destination); s.start();
+  const t = setTimeout(stopAll, ms);
+  stopCur = () => { clearTimeout(t); try { s.stop(); } catch (e) {} };
+}
+async function playSeq(names, gap) {
+  const bs = await Promise.all(names.map(buf)), t0 = ctx().currentTime + .05;
+  const srcs = bs.map((b, i) => hit(b, t0 + i * gap));
+  const t = setTimeout(stopAll, (gap * (names.length - 1) + bs[bs.length - 1].duration) * 1000 + 200);
+  stopCur = () => { clearTimeout(t); srcs.forEach(s => { try { s.stop(); } catch (e) {} }); };
+}
+function playBtn(onPlay, small, glyph) {
+  const p = document.createElement('span'); p.className = 'play' + (small ? ' sm' : ''); p.textContent = glyph || '▶'; if (glyph) p.dataset.g = glyph;
+  p.onclick = async () => {
+    if (curBtn === p) return stopAll();
+    stopAll(); curBtn = p; p.classList.add('on'); p.textContent = '■';
+    try { await onPlay(); } catch (e) { stopAll(); }
+  };
+  return p;
+}
+function row(list, pickName, title, credit, extra, onPlay) {
+  const r = document.createElement('div'); r.className = 'row';
+  r.appendChild(playBtn(onPlay));
+  (extra || []).forEach(e => r.appendChild(e));
+  const n = document.createElement('div'); n.className = 'name';
+  n.innerHTML = `<b>${title}</b><small>${credit}</small>`;
+  r.appendChild(n);
+  const s = document.createElement('button'); s.textContent = '★'; s.dataset.v = pickName; s.title = 'Choose this one';
+  r.appendChild(s);
+  document.getElementById(list).appendChild(r);
+}
+const link = (id, user) => `<a href="${FS(id)}" target="_blank" rel="noopener">${user}</a>`;
+winds.forEach(([f, name, id, user, note]) =>
+  row('winds', name, name, `${note} · ${link(id, user)} · CC0`, null, () => playLoop(f)));
+pairs.forEach(([k, name, o, c, note]) => row('pairs', name, name,
+  `${note} · ${link(...o)}${o[0] !== c[0] ? ' / ' + link(...c) : ''} · CC0`,
+  [playBtn(() => playSeq([`snd_${k}_open`], 1), true, 'in'), playBtn(() => playSeq([`snd_${k}_close`], 1), true, 'out')],
+  () => playSeq([`snd_${k}_open`, `snd_${k}_close`], 1.6)));
+clicks.forEach(([f, name, , credit, note]) => {
+  const [user, id] = credit.split(' · ');
+  row('clicks', name, name, `${note} · ${link(id, user)} · CC0`, null, () => playSeq([f, f, f, f, f], 1.3));
+});
+Kit.bind('Sounds');
+</script>
+</body>
+</html>

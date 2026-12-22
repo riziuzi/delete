@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 7 · Habit Analytics</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;1,300&family=Roboto+Flex:slnt,wdth,wght@-10..0,25..151,300..600&family=Cormorant+Garamond:ital@1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>
+  .merge { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+  .merge div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; font-size: 13px; color: var(--soft); }
+  .merge b { color: var(--ink); font-weight: 500; display: block; margin-bottom: 2px; }
+</style>
+</head>
+<body><main id="app"></main>
+<script src="kit.js"></script>
+<script src="flow.js"></script>
+<script src="wf.js"></script>
+<script>
+const { icon: I, SUBJ } = WF;
+// One week, Monday to Sunday (today). Thursday was a rest day.
+const D7 = 'MTWTFSS', TODAY = 6;
+const FOCUS = [210, 185, 240, 0, 160, 220, 130], LAST = [180, 150, 200, 90, 140, 170, 120];   // minutes
+const DESK = [82, 74, 91, null, 68, 88, 79];                                                   // % of checks at the desk
+const ANS = { ok: 41, unsure: 6, off: 5 };
+const WORDS = [['polity', 14], ['article', 9], ['permutations', 8], ['mughals', 7], ['notes', 7], ['revision', 6], ['probability', 5], ['break', 4], ['akbar', 3], ['graphs', 3]];
+const WEEKS = [[140, 120, 60, 90, 20], [160, 150, 80, 100, 30], [150, 190, 70, 130, 20], [180, 170, 110, 120, 40], [200, 210, 90, 150, 30], [230, 240, 120, 180, 40]]; // per subject
+const SUBN = ['Polity', 'Maths', 'History', 'DSA', 'English'];
+const HOURS = [62, 78, 92, 88, 81, 70, 58, 54, 61, 72, 80, 76, 66, 59]; // desk % by hour, 7 am to 8 pm
+const SLEEP = [[23.2, 6.5], [23.7, 6.5], [22.8, 6.3], [24.5, 7.7], [23.3, 6.5], [23.1, 6.6], [23.5, 6.5]];
+// One day by half hour, 8 am to 9 pm: 1 at the desk, 0 away, 2 too dark, -1 no focus planned.
+const DAYH = d => Array.from({ length: 26 }, (_, i) => { if (FOCUS[d] === 0) return -1; const x = (i * 7 + d * 5) % 13; return [6, 7, 8, 16, 17, 18].includes(i) ? -1 : x === 0 ? 0 : x === 5 && i > 20 ? 2 : 1; });
+const G = '#2f9e73', PALE = '#bfe4cf', DARK = '#c7cbc9', NONE = '#eceeed';
+const hc = v => v === 1 ? G : v === 0 ? PALE : v === 2 ? DARK : NONE;
+const fmtM = m => m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`;
+const sum = a => a.reduce((x, y) => x + y, 0);
+const WEEKM = sum(FOCUS), WEEKL = sum(LAST), DESKAVG = Math.round(sum(DESK.filter(x => x !== null)) / 6);
+
+// ---------- the parts
+const ring = (p, s = 110, c = G, bg = '#e6eae8', w = 10) => { const r = (s - w) / 2, L = 2 * Math.PI * r; return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}"><circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="${bg}" stroke-width="${w}"/><circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${L * p / 100} ${L}" transform="rotate(-90 ${s / 2} ${s / 2})"/></svg>`; };
+const ringN = (p, s, label, c = G, w) => `<div style="position:relative;width:${s}px;height:${s}px;flex:none">${ring(p, s, c, '#e6eae8', w || s / 11)}<div class="ab ctr c" style="inset:0"><span style="font-size:${s / 4.6}px;font-weight:300">${p}%</span>${label ? `<span class="s" style="font-size:${Math.max(7, s / 13)}px">${label}</span>` : ''}</div></div>`;
+const card = (inner, o = {}) => `<div style="margin:${o.m || '8px 12px'};background:${o.bg || '#fff'};border-radius:${o.r || 16}px;padding:${o.p || '10px 12px'};${o.style || ''}">${inner}</div>`;
+const head = (ic, t, right = '') => `<div class="r" style="gap:6px;margin-bottom:7px;color:#6a7a73;font-size:9px;letter-spacing:.5px;text-transform:uppercase">${ic}<span class="g1">${t}</span>${right}</div>`;
+const sym = {
+  focus: (s = 11, c = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.6" fill="none" stroke="${c}" stroke-width="1.4"/><circle cx="6" cy="6" r="1.8" fill="${c}"/></svg>`,
+  grid: (s = 11, c = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 12 12">${[0, 1, 2].map(i => [0, 1, 2].map(j => `<rect x="${1 + i * 3.7}" y="${1 + j * 3.7}" width="2.8" height="2.8" rx=".6" fill="${c}" opacity="${(i + j) % 2 ? .45 : 1}"/>`).join('')).join('')}</svg>`,
+  sleep: (s = 11, c = 'currentColor') => I.moon(s, c),
+  words: (s = 11, c = 'currentColor') => I.chat(s, c),
+  cam: (s = 11, c = 'currentColor') => I.cam(s, c),
+  books: (s = 11, c = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 12 12"><rect x="1.5" y="2" width="2.4" height="8.5" rx=".5" fill="${c}"/><rect x="4.8" y="3.5" width="2.4" height="7" rx=".5" fill="${c}" opacity=".7"/><rect x="8" y="1.8" width="2.4" height="8.7" rx=".5" fill="${c}" opacity=".45" transform="rotate(8 9 6)"/></svg>`,
+  cloud: (s = 11, c = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 14 12"><path d="M4 10h6.5a2.6 2.6 0 0 0 .3-5.2A3.6 3.6 0 0 0 4 4.5 2.8 2.8 0 0 0 4 10Z" fill="none" stroke="${c}" stroke-width="1.3"/></svg>`,
+  phone: (s = 11, c = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 12 12"><rect x="3.2" y="1" width="5.6" height="10" rx="1.3" fill="none" stroke="${c}" stroke-width="1.3"/><circle cx="6" cy="9.2" r=".7" fill="${c}"/></svg>`,
+};
+// Focus this week against last week (Focus, week over week).
+const weekBars = (h = 70, o = {}) => `<div class="r" style="align-items:flex-end;height:${h}px;gap:7px">${FOCUS.map((v, i) => `<div class="c" style="flex:1;align-items:center;gap:2px;position:relative"><div class="r" style="align-items:flex-end;gap:1.5px;width:100%;height:${h - 12}px">
+  ${o.noLast ? '' : `<div style="flex:1;border-radius:3px;height:${Math.max(3, LAST[i] / 260 * (h - 12))}px;background:#dfe5e2"></div>`}<div style="flex:1.3;border-radius:3px;height:${Math.max(3, v / 260 * (h - 12))}px;background:${v ? (o.c || G) : '#e3e8e5'};${o.sel === i ? 'box-shadow:0 0 0 2px #1d2a24' : ''}"></div></div><span class="s" style="font-size:7px;${i === TODAY ? 'color:#1d2a24;font-weight:600' : ''}">${D7[i]}</span></div>`).join('')}</div>`;
+// Hours of the week (desk idea 2): days across, half hours down.
+const heat = (cell = 7, o = {}) => `<div class="r" style="gap:3px;align-items:flex-start"><div class="c s" style="width:14px;font-size:6.5px;gap:${cell * 6 - 8}px;padding-top:1px"><span>8a</span><span>11a</span><span>2p</span><span>5p</span><span>8p</span></div>${D7.split('').map((d, j) => `<div class="c" style="flex:1;gap:1.5px;${o.sel === j ? 'outline:1.5px solid #1d2a24;outline-offset:1.5px;border-radius:2px' : ''}">${DAYH(j).map(v => `<div style="height:${cell}px;border-radius:1.5px;background:${j > TODAY ? NONE : hc(v)}"></div>`).join('')}<span class="s" style="font-size:6.5px;text-align:center;margin-top:2px">${d}</span></div>`).join('')}</div>`;
+// One day: its half hours in a strip, with when you focused.
+const dayStrip = (d, h = 16) => `<div class="r" style="gap:1.5px">${DAYH(d).map(v => `<div style="flex:1;height:${h}px;border-radius:2px;background:${hc(v)}"></div>`).join('')}</div><div class="r s" style="justify-content:space-between;font-size:6.5px;margin-top:2px"><span>8</span><span>11</span><span>2</span><span>5</span><span>8</span></div>`;
+// Best and weakest hours.
+const hourBars = (h = 46) => { const mx = Math.max(...HOURS), mn = Math.min(...HOURS); return `<div class="r" style="align-items:flex-end;gap:2px;height:${h}px">${HOURS.map(v => `<div style="flex:1;border-radius:2px;height:${v / 100 * h}px;background:${v === mx ? G : v === mn ? '#e58a7b' : '#cfe3d6'}"></div>`).join('')}</div><div class="r s" style="justify-content:space-between;font-size:6.5px;margin-top:2px"><span>7a</span><span>12</span><span>5p</span><span>8p</span></div>`; };
+// Subjects over the weeks: one stacked bar per week.
+const subjWeeks = (h = 60, legend = true) => `<div class="r" style="align-items:flex-end;gap:6px;height:${h}px">${WEEKS.map((w, i) => `<div class="c" style="flex:1;height:${sum(w) / 820 * h}px;border-radius:3px;overflow:hidden;flex-direction:column-reverse">${w.map((v, k) => `<div style="flex:${v};background:${SUBJ[SUBN[k]]}"></div>`).join('')}</div>`).join('')}</div>${legend ? `<div class="r" style="gap:6px;margin-top:5px;flex-wrap:wrap">${SUBN.map(n => `<span class="r s" style="gap:3px;font-size:7px"><span class="dt" style="width:5px;height:5px;background:${SUBJ[n]}"></span>${n}</span>`).join('')}</div>` : ''}`;
+// Sleep times: a band from bed to wake for each night.
+const sleepBands = (h = 7) => `<div class="c" style="gap:3px">${SLEEP.map(([b, w], i) => { const x0 = (b - 21) / 11 * 100, x1 = (w + 24 - 21) / 11 * 100; return `<div class="r" style="gap:5px"><span class="s" style="width:7px;font-size:7px">${D7[i]}</span><div style="flex:1;height:${h}px;position:relative;background:#f1f3f2;border-radius:4px"><div class="ab" style="left:${x0}%;width:${x1 - x0}%;top:0;bottom:0;border-radius:4px;background:${b > 24 ? '#b9a3d6' : '#8a7bd1'}"></div></div></div>`; }).join('')}<div class="r s" style="justify-content:space-between;font-size:6.5px;padding-left:12px"><span>9p</span><span>12</span><span>3a</span><span>6a</span><span>8a</span></div></div>`;
+// Words I said most.
+const words = (o = {}) => `<div style="display:flex;flex-wrap:wrap;gap:3px 8px;align-items:baseline;line-height:1.1">${WORDS.map(([w, n], i) => `<span class="flex" style="font-size:${8 + n * .9}px;color:${o.ink || (i < 3 ? '#1d2a24' : '#6a7a73')}">${w}</span>`).join('')}</div>`;
+// Check-in answers.
+const answers = () => `<div class="r" style="height:9px;border-radius:5px;overflow:hidden;gap:2px">${[[ANS.ok, G], [ANS.unsure, '#e9b949'], [ANS.off, '#cfd6d2']].map(([n, c]) => `<div style="flex:${n};background:${c}"></div>`).join('')}</div><div class="r s" style="gap:10px;margin-top:4px;font-size:8px"><span style="color:${G}">✓ ${ANS.ok}</span><span style="color:#a77a14">? ${ANS.unsure}</span><span>– ${ANS.off}</span></div>`;
+// The month's mornings (desk idea 5): photos stay on this phone; the cloud only when you sync.
+const mornings = (n = 22, cols = 7, o = {}) => `<div style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:3px">${Array.from({ length: 28 }, (_, i) => `<div class="ph ${i % 3 ? 'lit' : ''}" style="aspect-ratio:1;border-radius:3px;opacity:${i < n ? 1 : .14};${o.sel === i ? 'box-shadow:0 0 0 2px #2f9e73' : ''}"></div>`).join('')}</div>`;
+const syncNote = (o = {}) => `<div class="r" style="gap:6px;margin-top:8px;padding:6px 8px;border-radius:10px;background:${o.bg || '#f1f5f3'};color:#4d5d56;font-size:8.5px">${sym.phone(11)}<span class="g1">On this phone. The cloud only when you sync.</span><span class="r" style="gap:3px;padding:3px 7px;border-radius:99px;background:#fff;border:1px solid #d5ddd9;color:#2f9e73">${sym.cloud(11, '#2f9e73')}</span></div>`;
+const bar = (title = 'Habit Analytics', ink = 'inherit', right = '') => `<div class="ab" style="left:0;right:0;top:18px;z-index:9;background:${ink === 'inherit' ? '#f4f5f2' : 'transparent'}"><div class="tb" style="color:${ink}">${I.menu}<span class="g1">${title}</span>${right}</div></div>`;
+const dayPills = (sel, o = {}) => `<div class="r" style="gap:4px">${D7.split('').map((d, i) => `<div class="c ctr" style="flex:1;height:34px;border-radius:12px;background:${i === sel ? (o.on || '#1d2a24') : '#fff'};color:${i === sel ? '#fff' : '#1d2a24'};gap:1px"><span style="font-size:8px;opacity:.7">${d}</span><span style="width:5px;height:5px;border-radius:50%;background:${FOCUS[i] ? (DESK[i] > 85 ? G : '#9fd2b6') : '#d5dbd8'}"></span></div>`).join('')}</div>`;
+// One day in detail: its strip, focus, desk %, what you said.
+const DAYSAID = ['polity · article 21', 'maths · permutations', 'mughals · akbar', '', 'probability', 'graphs · DSA', 'revision · dates'];
+const dayCard = d => `<div class="r" style="gap:10px;margin-bottom:8px">${FOCUS[d] ? ringN(DESK[d], 54, '', G, 6) : `<div class="ctr" style="width:54px;height:54px;border-radius:50%;background:#f1f3f2;color:#9aa6a1;font-size:9px">rest</div>`}<div class="c" style="gap:2px"><b style="font-size:13px">${FOCUS[d] ? fmtM(FOCUS[d]) : '–'}</b><span class="s">${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][d]}</span><span class="flex s" style="color:#1d2a24">${DAYSAID[d]}</span></div></div>${dayStrip(d)}`;
+const summaryCard = (o = {}) => card(`<div class="r" style="gap:14px">${ringN(DESKAVG, o.s || 86, 'at the desk')}<div class="c g1" style="gap:7px">
+  <div><div style="font-size:18px;font-weight:300">${fmtM(WEEKM)}</div><div class="s" style="color:${G}">▲ ${fmtM(WEEKM - WEEKL)} on last week</div></div>
+  <div class="r" style="gap:10px"><div class="c"><b>9 – 10</b><span class="s" style="font-size:7.5px">best hour</span></div><div class="c"><b>11:20</b><span class="s" style="font-size:7.5px">asleep</span></div></div></div></div>`, o);
+
+const designs = [
+  // ---------------------------------------------------------------- UI designers
+  { kind: 'ui', name: 'Summary, then the days, then the weeks', from: 'Oura · Apple Health: today first, trends below',
+    idea: 'One page in three bands. On top, the week in one card: the ring (at the desk), the hours, the best hour, sleep. Then the days: tap a day and the card under it becomes that day (its strip, its words). Then the weeks: focus against last week, hours of the week, subjects, sleep, words, answers, and the month\'s mornings, which stay on the phone.',
+    learn: 'Summary, then detail, then trend: the order people ask in.',
+    flow: s => {
+      const pg = `${summaryCard()}
+        <div style="margin:12px 12px 4px">${dayPills(TODAY)}</div>
+        <div data-k="dc" style="position:relative;left:0;top:0">${card(dayCard(TODAY))}</div>
+        ${card(head(sym.focus(), 'Focus · this week and last') + weekBars(76))}
+        ${card(head(sym.grid(), 'Hours of the week') + heat(6))}
+        ${card(head(sym.books(), 'Subjects over the weeks') + subjWeeks())}
+        ${card(head(sym.sleep(), 'Sleep') + sleepBands())}
+        ${card(head(sym.words(), 'Words you said most') + words())}
+        ${card(head(I.check(11), 'Check-in answers') + answers())}
+        ${card(head(sym.cam(), 'December mornings', '<span>22</span>') + mornings() + syncNote())}`;
+      return {
+        html: `<div data-k="pg" style="left:0;top:52px;width:300px">${pg}</div><div data-k="tap" style="left:0;top:0;width:0;height:0"></div>`,
+        steps: [
+          { d: 2000, c: 'The week in one card' },
+          { d: 1900, c: 'Tap Wednesday: the day card becomes Wednesday', f: ['tap', 112, 196], h: { dc: card(dayCard(2)) }, s: {} },
+          { d: 1500, c: '', h: { dc: card(dayCard(2)) } },
+          { d: 2000, c: 'Scroll: the weeks', f: ['drag', 150, 520, 150, 160], s: { pg: 'transform:translateY(-330px)' } },
+          { d: 2000, c: 'Subjects, sleep, words', f: ['drag', 150, 520, 150, 160], s: { pg: 'transform:translateY(-720px)' } },
+          { d: 2200, c: 'The month\'s mornings: on this phone until you sync', f: ['drag', 150, 520, 150, 200], s: { pg: 'transform:translateY(-1010px)' } },
+        ] };
+    } },
+
+  { kind: 'ui', name: 'Day · Week · Month', from: 'Google Fit · iOS Screen Time: one switch, three spans',
+    idea: 'A switch at the top: Day, Week, Month. Each span shows the same three things at its own size: how much you focused, when, and what you said. Day: the strip, the ring, the words. Week: the bars against last week and the hours of the week. Month: subjects over the weeks, sleep, and the mornings.',
+    learn: 'The same questions at three zoom levels.',
+    flow: s => {
+      const seg = on => `<div class="r" style="background:#e7ebe9;border-radius:12px;padding:3px;gap:3px">${['Day', 'Week', 'Month'].map((t, i) => `<div class="ctr" style="flex:1;height:24px;border-radius:9px;font-size:11px;${i === on ? 'background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.1)' : 'color:#6a7a73'}">${t}</div>`).join('')}</div>`;
+      const day = `<div data-k="v0" style="left:0;top:96px;width:300px">${card(`<div class="r" style="gap:14px">${ringN(DESK[TODAY], 96, 'at the desk')}<div class="c" style="gap:6px"><div style="font-size:22px;font-weight:300">${fmtM(FOCUS[TODAY])}</div><span class="s">focused today</span><span class="s">4 blocks · 9 check-ins</span></div></div>`)}${card(head(sym.grid(), 'Today') + dayStrip(TODAY, 20))}${card(head(sym.words(), 'You said') + `<div class="flex" style="font-size:12px;line-height:1.6">revision · dates · the mughals · akbar · probability</div>`)}${card(head(I.check(11), 'Answers') + answers())}</div>`;
+      const week = `<div data-k="v1" style="left:0;top:96px;width:300px;opacity:0;transform:translateX(40px)">${card(`<div class="r" style="justify-content:space-between"><div><div style="font-size:22px;font-weight:300">${fmtM(WEEKM)}</div><div class="s" style="color:${G}">▲ ${fmtM(WEEKM - WEEKL)} on last week</div></div>${ringN(DESKAVG, 56, '', G, 6)}</div><div style="margin-top:10px">${weekBars(86)}</div>`)}${card(head(sym.grid(), 'Hours of the week') + heat(6.5))}${card(head(sym.focus(), 'Best and weakest hours') + hourBars())}</div>`;
+      const month = `<div data-k="v2" style="left:0;top:96px;width:300px;opacity:0;transform:translateX(40px)">${card(head(sym.books(), 'Subjects over the weeks') + subjWeeks(70))}${card(head(sym.sleep(), 'Sleep') + sleepBands())}${card(head(sym.words(), 'Words of the month') + words())}${card(head(sym.cam(), 'December mornings') + mornings() + syncNote())}</div>`;
+      return {
+        html: day + week + month + `<div data-k="sg" style="left:12px;top:58px;width:276px">${seg(0)}</div>`,
+        steps: [
+          { d: 2000, c: 'Day: today\'s ring, strip and words' },
+          { d: 2200, c: 'Week: against last week; hours of the week', f: ['tap', 150, 73], s: { v0: 'opacity:0;transform:translateX(-40px)', v1: 'opacity:1;transform:none' }, h: { sg: seg(1) } },
+          { d: 2200, c: 'Month: subjects, sleep, words, mornings', f: ['tap', 240, 73], s: { v1: 'opacity:0;transform:translateX(-40px)', v2: 'opacity:1;transform:none' }, h: { sg: seg(2) } },
+          { d: 1600, c: 'Scroll for the mornings', f: ['drag', 150, 520, 150, 260], s: { v2: 'opacity:1;transform:translateY(-200px)' } },
+        ] };
+    } },
+
+  { kind: 'ui', name: 'Your week as a story, then the page', from: 'Spotify Wrapped · Instagram stories (your desk idea 3)',
+    idea: 'On Sunday evening the page opens as a short story you tap through: your hours against last week, your best hour, the words you said most, the week\'s mornings. After the last card it settles into the page itself: the summary, the days, the weeks. Any other day it opens straight on the page.',
+    learn: 'Make the week an event once, then let the page be calm.',
+    flow: s => {
+      const st = (bg, inner, k, z) => `<div data-k="${k}" style="left:14px;top:56px;width:272px;height:520px;border-radius:22px;background:${bg};color:#fff;padding:24px 20px;z-index:${z};overflow:hidden">${inner}<div class="ab r" style="left:16px;right:16px;top:12px;gap:4px">${[0, 1, 2, 3].map(i => `<span style="flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,${i <= z % 10 - 1 ? .95 : .35})"></span>`).join('')}</div></div>`;
+      const s1 = st('linear-gradient(160deg,#3fb98a,#25805c)', `<div style="font-size:12px;opacity:.85;margin-top:10px">this week</div><div style="font-size:46px;font-weight:300;line-height:1.1;margin-top:60px">${fmtM(WEEKM)}</div><div style="opacity:.9">▲ ${fmtM(WEEKM - WEEKL)} on last week</div><div style="margin-top:40px">${weekBars(110, { c: '#fff' }).replace(/#dfe5e2/g, 'rgba(255,255,255,.3)').replace(/class="s"/g, 'style="color:#fff;opacity:.8"')}</div>`, 's1', 14);
+      const s2 = st('linear-gradient(160deg,#4f7fb0,#2b4f7e)', `<div style="font-size:12px;opacity:.85;margin-top:10px">your best hour</div><div style="font-size:52px;font-weight:300;margin-top:70px">9 – 10</div><div style="opacity:.9">at the desk 92% of the time</div><div style="margin-top:30px;opacity:.9">weakest: 2 – 3</div>`, 's2', 13);
+      const s3 = st('linear-gradient(160deg,#a86a5e,#6e3b33)', `<div style="font-size:12px;opacity:.85;margin-top:10px">what you said most</div><div style="margin-top:60px">${words({ ink: '#fff' })}</div>`, 's3', 12);
+      const s4 = st('linear-gradient(160deg,#c49a52,#7a5a24)', `<div style="font-size:12px;opacity:.85;margin-top:10px">your mornings</div><div style="margin-top:40px">${mornings(7, 4)}</div><div class="r" style="gap:6px;margin-top:16px;font-size:10px;opacity:.9">${sym.phone(12, '#fff')} only on this phone</div>`, 's4', 11);
+      const page = `<div data-k="pg" style="left:0;top:52px;width:300px;opacity:0">${summaryCard()}<div style="margin:12px 12px 4px">${dayPills(TODAY)}</div>${card(dayCard(TODAY))}${card(head(sym.focus(), 'Focus · this week and last') + weekBars(70))}</div>`;
+      const gone = 'transform:translateX(-320px) rotate(-8deg);opacity:0';
+      return {
+        html: page + s4 + s3 + s2 + s1,
+        steps: [
+          { d: 1900, c: 'Sunday: the week as a story' },
+          { d: 1700, c: 'Tap: your best hour', f: ['tap', 230, 300], s: { s1: gone } },
+          { d: 1700, c: 'Tap: the words you said most', f: ['tap', 230, 300], s: { s2: gone } },
+          { d: 1700, c: 'Tap: the mornings, only on this phone', f: ['tap', 230, 300], s: { s3: gone } },
+          { d: 2200, c: 'Then the page itself', f: ['tap', 230, 300], s: { s4: 'transform:scale(.9);opacity:0', pg: 'opacity:1' } },
+        ] };
+    } },
+
+  { kind: 'ui', name: 'Pinch from the month to a day', from: 'Apple Photos · years, months, days',
+    idea: 'One picture you zoom: the month as small squares (how much of each day you were at the desk). Spread on a week and it becomes the hours of that week; spread on a day and it becomes that day: its strip, the words, its morning photo. Pinch to go back out. The summary stays pinned on top.',
+    learn: 'Zooming one picture keeps you oriented.',
+    flow: s => {
+      const month = `<div data-k="mo" style="left:12px;top:168px;width:276px;transform-origin:50% 40%">${card(head(sym.grid(), 'December') + `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${Array.from({ length: 28 }, (_, i) => { const v = i % 7 === 3 ? null : 60 + ((i * 37) % 35); return `<div style="aspect-ratio:1;border-radius:4px;background:${v === null ? NONE : `rgba(47,158,115,${(v - 50) / 50})`};${i >= 21 ? 'box-shadow:inset 0 0 0 1.5px #1d2a24' : ''}"></div>`; }).join('')}</div>`, { m: '0' })}</div>`;
+      const week = `<div data-k="wk" style="left:12px;top:168px;width:276px;opacity:0;transform:scale(.6)">${card(head(sym.grid(), 'This week · hours') + heat(9, { sel: 2 }), { m: '0' })}</div>`;
+      const day = `<div data-k="dy" style="left:12px;top:168px;width:276px;opacity:0;transform:scale(.6)">${card(dayCard(2) + `<div class="r" style="gap:8px;margin-top:10px"><div class="ph lit" style="width:76px;height:76px"></div><div class="c s" style="gap:4px"><span>${sym.cam(10)} 6:32 am</span><span>${sym.phone(10)} on this phone</span></div></div>`, { m: '0' })}</div>`;
+      const pin = `<div class="ab" style="left:0;top:52px;width:300px;z-index:5">${card(`<div class="r" style="gap:10px">${ringN(DESKAVG, 54, '', G, 6)}<div class="c"><b style="font-size:14px">${fmtM(WEEKM)}</b><span class="s" style="color:${G}">▲ ${fmtM(WEEKM - WEEKL)}</span></div><div class="g1"></div><div class="c" style="align-items:flex-end"><b>9 – 10</b><span class="s">best hour</span></div></div>`)}</div>`;
+      return {
+        html: pin + month + week + day,
+        steps: [
+          { d: 1900, c: 'The month: how much of each day at the desk' },
+          { d: 2100, c: 'Spread on this week: its hours', f: ['pinch-out', 150, 330], s: { mo: 'opacity:0;transform:scale(1.6)', wk: 'opacity:1;transform:none' } },
+          { d: 2100, c: 'Spread on Wednesday: that day', f: ['pinch-out', 120, 300], s: { wk: 'opacity:0;transform:scale(1.6)', dy: 'opacity:1;transform:none' } },
+          { d: 2000, c: 'Pinch: back out to the month', f: ['pinch-in', 150, 330], s: { dy: 'opacity:0;transform:scale(.6)', wk: 'opacity:0;transform:scale(.6)', mo: 'opacity:1;transform:none' } },
+        ] };
+    } },
+
+  { kind: 'ui', name: 'Answers, in sentences', from: 'Apple Health · Highlights',
+    idea: 'No dashboard. The page answers your questions in plain sentences, each with one small chart: "You focused 1 h 45 more than last week." "You are sharpest from 9 to 10." "You slept at 11:20 on most nights." Tap a sentence and it opens to the full chart and the days behind it.',
+    learn: 'A sentence plus one chart beats six numbers.',
+    flow: s => {
+      const hl = (k, ic, col, t, mini, big) => `<div data-k="${k}" style="position:relative;left:0;top:0;margin:8px 12px;background:#fff;border-radius:16px;padding:10px 12px;overflow:hidden;max-height:96px">
+        <div class="r" style="gap:6px;color:${col};font-size:9px">${ic}</div><div style="font-size:12.5px;margin:4px 0 8px;line-height:1.35">${t}</div>${mini}<div style="margin-top:10px">${big}</div></div>`;
+      const pg = hl('h0', sym.focus(12), G, `You focused <b>${fmtM(WEEKM - WEEKL)}</b> more than last week.`, `<div class="r" style="gap:6px;align-items:center"><div style="height:7px;width:${WEEKL / WEEKM * 180}px;border-radius:4px;background:#dfe5e2"></div><span class="s">${fmtM(WEEKL)}</span></div><div class="r" style="gap:6px;align-items:center;margin-top:3px"><div style="height:7px;width:180px;border-radius:4px;background:${G}"></div><span class="s">${fmtM(WEEKM)}</span></div>`, weekBars(70)) +
+        hl('h1', sym.grid(12), '#2b4f9e', 'You are sharpest from <b>9 to 10</b>, weakest from 2 to 3.', hourBars(30), heat(6)) +
+        hl('h2', sym.sleep(12), '#8a7bd1', 'You fell asleep around <b>11:20</b> on most nights.', `<div style="height:7px;position:relative;background:#f1f3f2;border-radius:4px"><div class="ab" style="left:20%;width:68%;top:0;bottom:0;border-radius:4px;background:#8a7bd1"></div></div>`, sleepBands()) +
+        hl('h3', sym.words(12), '#c9776b', 'You talked about <b>polity</b> most.', `<div class="flex s" style="color:#1d2a24">polity · article · permutations · mughals</div>`, words()) +
+        hl('h4', sym.books(12), '#e0b23d', '<b>Maths</b> grew most over six weeks.', subjWeeks(34), '') +
+        hl('h5', sym.cam(12), '#6a7a73', '<b>22</b> mornings this month, on this phone.', mornings(22, 14), syncNote());
+      return {
+        html: `<div data-k="pg" style="left:0;top:52px;width:300px">${pg}</div>`,
+        steps: [
+          { d: 2200, c: 'Your questions, answered in sentences' },
+          { d: 2200, c: 'Tap one: it opens to the full chart', f: ['tap', 150, 140], s: { h1: 'max-height:260px' } },
+          { d: 1800, c: 'Scroll: sleep, words, subjects, mornings', f: ['drag', 150, 520, 150, 200], s: { pg: 'transform:translateY(-300px)', h1: 'max-height:96px' } },
+          { d: 1800, c: '', f: ['drag', 150, 520, 150, 260], s: { pg: 'transform:translateY(-500px)' } },
+        ] };
+    } },
+
+  // ---------------------------------------------------------------- painting and art
+  { kind: 'art', name: 'Growth rings', from: 'Giuseppe Penone · <i>Repeating the Forest</i>, a tree carved back along its rings',
+    idea: 'Penone carved a beam back along its growth rings until the young tree inside appeared. Here the summary is a cut through a stem: each ring is a week, as thick as you focused, the newest outside. This week\'s ring is split into its seven days. Tap a day and the page below becomes that day; tap an older ring for that week.',
+    learn: 'Progress you can see grow outwards.',
+    flow: s => {
+      const cx = 150, cy = 138;
+      const rings = WEEKS.map((w, i) => { const r = 28 + i * 13, t = 3 + sum(w) / 800 * 9; return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${i === 5 ? '#9b6b3f' : '#c9a57a'}" stroke-width="${t}" opacity="${.45 + i * .1}"/>`; }).join('');
+      const days = FOCUS.map((v, i) => { const a0 = i / 7 * 2 * Math.PI - Math.PI / 2 + .03, a1 = (i + 1) / 7 * 2 * Math.PI - Math.PI / 2 - .03, R = 104; const p = a => [cx + R * Math.cos(a), cy + R * Math.sin(a)]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `<path d="M${x0} ${y0} A${R} ${R} 0 0 1 ${x1} ${y1}" fill="none" stroke="${v ? G : '#d5dbd8'}" stroke-width="${4 + v / 30}" stroke-linecap="round" opacity="${i === TODAY ? 1 : .8}"/>`; }).join('');
+      return {
+        html: `<div class="ab" style="inset:0;background:#f6f1e7"></div>${bar('Habit Analytics', '#5a4630')}<div class="ab" style="left:0;top:52px;width:300px"><svg width="300" height="280"><circle cx="${cx}" cy="${cy}" r="118" fill="#efe3cf"/>${rings}${days}</svg></div>
+          <div class="ab c ctr" style="left:110px;top:${cy + 52 - 18}px;width:80px"><b style="font-size:15px">${fmtM(WEEKM)}</b><span class="s">this week</span></div>
+          <div data-k="dd" style="left:0;top:350px;width:300px">${card(dayCard(TODAY), { bg: '#fffdf8' })}</div>
+          <div data-k="ww" style="left:0;top:350px;width:300px;opacity:0">${card(head(sym.focus(), '5 weeks ago') + `<div class="r" style="gap:10px"><b style="font-size:15px">${fmtM(sum(WEEKS[0]))}</b><span class="s">a thin ring: a slow week</span></div>`, { bg: '#fffdf8' })}</div>`,
+        steps: [
+          { d: 2000, c: 'Each ring a week; this week split into days' },
+          { d: 2000, c: 'Tap Wednesday\'s arc: the page becomes that day', f: ['tap', 238, 214], h: { dd: card(dayCard(2), { bg: '#fffdf8' }) } },
+          { d: 2000, c: 'Tap an inner ring: that week', f: ['tap', 150, 166], s: { dd: 'opacity:0', ww: 'opacity:1' } },
+          { d: 1500, c: '', s: { dd: 'opacity:1', ww: 'opacity:0' }, h: { dd: card(dayCard(TODAY), { bg: '#fffdf8' }) } },
+        ] };
+    } },
+
+  { kind: 'art', name: 'The march of the week', from: 'Charles Joseph Minard · Napoleon\'s march to Moscow (1869)',
+    idea: 'Minard drew an army as a band whose width was its size, with the temperature as a line below. Here one band flows from Monday to Sunday, as wide as you focused that day and as green as you were at the desk; last week is a thin ghost behind it. Under it, like Minard\'s temperature, the line of when you fell asleep. Tap the band on a day for that day.',
+    learn: 'Two things that move together, drawn together.',
+    draw: s => {
+      const X = i => 26 + i * 41, T = 150;
+      const top = FOCUS.map((v, i) => `${X(i)} ${T - v / 7}`), bot = FOCUS.map((v, i) => `${X(i)} ${T + v / 7}`).reverse();
+      const ghost = LAST.map((v, i) => `${X(i)} ${T - v / 7}`).join(' L');
+      const sl = SLEEP.map(([b], i) => `${X(i)} ${330 + (b - 22) * 30}`).join(' L');
+      return `<div class="ab" style="inset:0;background:#f4efe4"></div>${bar('Habit Analytics', '#3b3226')}<div class="ab" style="left:0;top:60px"><svg width="300" height="420">
+        <path d="M${ghost}" fill="none" stroke="#b8ab95" stroke-width="1.2" stroke-dasharray="3 3"/>
+        <path d="M${top.join(' L')} L${bot.join(' L')} Z" fill="url(#mg)"/>
+        <defs><linearGradient id="mg" x1="0" x2="1">${DESK.map((v, i) => `<stop offset="${i / 6}" stop-color="${v === null ? '#d8cdb8' : v > 85 ? '#2f7d58' : '#6fae86'}"/>`).join('')}</linearGradient></defs>
+        ${D7.split('').map((d, i) => `<text x="${X(i)}" y="${T + 52}" font-size="8" text-anchor="middle" fill="#7a6e5c">${d}</text>`).join('')}
+        <text x="14" y="300" font-size="8" fill="#7a6e5c">asleep</text><path d="M${sl}" fill="none" stroke="#5a4a7a" stroke-width="1.5"/>
+        ${SLEEP.map(([b], i) => `<circle cx="${X(i)}" cy="${330 + (b - 22) * 30}" r="2.5" fill="#5a4a7a"/><text x="${X(i)}" y="${345 + (b - 22) * 30}" font-size="7" text-anchor="middle" fill="#7a6e5c">${Math.floor(b % 24) || 12}:${String(Math.round((b % 1) * 60)).padStart(2, '0')}</text>`).join('')}
+        <text x="14" y="24" font-size="15" fill="#3b3226" font-weight="300">${fmtM(WEEKM)}</text><text x="14" y="38" font-size="8" fill="#2f7d58">▲ ${fmtM(WEEKM - WEEKL)} on last week (dashed)</text></svg></div>
+        <div class="ab" style="left:12px;right:12px;bottom:18px">${syncNote({ bg: '#ebe3d2' })}</div>`;
+    } },
+
+  { kind: 'art', name: 'A grid of the week', from: 'Piet Mondrian · <i>Composition with Red, Blue and Yellow</i>',
+    idea: 'Mondrian balanced rectangles of colour inside black lines. The week becomes one such picture: each subject a rectangle as big as the time you gave it, in its colour; white for the time at the desk without a plan; the black lines are the days. It is the summary at a glance. Below it, the days to tap, then the hours.',
+    learn: 'Proportion is a summary you feel at once.',
+    draw: s => {
+      const tot = sum(WEEKS[5]);
+      const P = WEEKS[5].map((v, k) => [SUBN[k], v / tot]);
+      return `<div class="ab" style="inset:0;background:#f7f5ef"></div>${bar()}
+        <div class="ab" style="left:16px;top:60px;width:268px;height:250px;background:#111">${[[4, 4, 140, 96, SUBJ.Polity], [148, 4, 116, 150, SUBJ.Maths], [4, 104, 140, 50, SUBJ.History], [4, 158, 100, 88, '#fff'], [108, 158, 112, 88, SUBJ.DSA], [224, 158, 40, 88, SUBJ.English]].map(([x, y, w, h, c]) => `<div class="ab" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;background:${c}"></div>`).join('')}</div>
+        <div class="ab r" style="left:16px;right:16px;top:320px;justify-content:space-between"><div><div style="font-size:18px;font-weight:300">${fmtM(WEEKM)}</div><div class="s" style="color:${G}">▲ ${fmtM(WEEKM - WEEKL)}</div></div><div class="r" style="gap:5px;flex-wrap:wrap;width:140px;justify-content:flex-end">${SUBN.map(n => `<span class="r s" style="gap:3px;font-size:7px"><span style="width:7px;height:7px;background:${SUBJ[n]}"></span>${n}</span>`).join('')}</div></div>
+        <div class="ab" style="left:12px;right:12px;top:372px">${dayPills(TODAY, { on: '#111' })}</div>
+        <div class="ab" style="left:12px;right:12px;top:416px">${card(dayStrip(TODAY), { m: '0' })}</div>`;
+    } },
+
+  { kind: 'art', name: 'Spirals and bands', from: 'W. E. B. Du Bois · the hand-drawn data portraits (Paris, 1900)',
+    idea: 'Du Bois and his students drew data in bold flat colour on cream paper: spirals, bands, big clear forms. Here the week\'s focus coils as a spiral that grows with each day; the subjects are stacked bands; the sleep times are one ribbon. Few words, big shapes, tap any shape for its days.',
+    learn: 'Bold forms can be both beautiful and exact.',
+    draw: s => {
+      let d = '', a = -Math.PI / 2, r = 18;
+      FOCUS.forEach((v, i) => { const steps = 20; for (let k = 0; k <= steps; k++) { const aa = a + k / steps * (2 * Math.PI / 7 * 1.6), rr = r + k / steps * 7; d += `${d ? 'L' : 'M'}${150 + rr * Math.cos(aa)} ${170 + rr * Math.sin(aa)}`; } a += 2 * Math.PI / 7 * 1.6; r += 7; });
+      const cols = ['#d9283a', '#e8b622', '#2b4fa0', '#1e1e1e', '#d9283a', '#e8b622', '#2b4fa0'];
+      let seg = '', aa0 = -Math.PI / 2, r0 = 26;
+      FOCUS.forEach((v, i) => { let p = ''; for (let k = 0; k <= 20; k++) { const aa = aa0 + k / 20 * (2 * Math.PI / 7 * 1.6), rr = r0 + k / 20 * 13; p += `${p ? 'L' : 'M'}${(150 + rr * Math.cos(aa)).toFixed(1)} ${(170 + rr * Math.sin(aa)).toFixed(1)}`; } seg += `<path d="${p}" fill="none" stroke="${v ? cols[i] : '#cfc6b3'}" stroke-width="${3 + v / 28}" stroke-linecap="butt"/>`; aa0 += 2 * Math.PI / 7 * 1.6; r0 += 13; });
+      return `<div class="ab" style="inset:0;background:#efe4cf"></div>${bar('Habit Analytics', '#1e1e1e')}<div class="ab" style="left:0;top:40px"><svg width="300" height="280">${seg}</svg></div>
+        <div class="ab c" style="left:14px;top:62px"><span style="font-size:8px;letter-spacing:1px">THIS WEEK</span><b style="font-size:15px">${fmtM(WEEKM)}</b></div>
+        <div class="ab" style="left:14px;right:14px;top:330px">${WEEKS.slice(-3).map((w, i) => `<div class="r" style="height:16px;margin-bottom:5px;gap:0"><span style="width:26px;font-size:7px">W${i + 4}</span>${w.map((v, k) => `<div style="flex:${v};height:16px;background:${['#2b4fa0', '#e8b622', '#d9283a', '#1e1e1e', '#9a8a6a'][k]}"></div>`).join('')}</div>`).join('')}</div>
+        <div class="ab" style="left:14px;right:14px;top:410px"><div style="font-size:7px;letter-spacing:1px;margin-bottom:3px">ASLEEP</div><div class="r" style="height:12px;align-items:stretch">${SLEEP.map(([b]) => `<div style="flex:1;height:12px;background:${b > 24 ? '#d9283a' : '#1e1e1e'};opacity:${.5 + (25 - b) / 4}"></div>`).join('')}</div></div>`;
+    } },
+
+  { kind: 'art', name: 'An annual report of you', from: 'Nicholas Felton · the Feltron Annual Reports',
+    idea: 'Felton turned a year of his own life into calm, exact pages of numbers and small charts in one or two colours. One column, one ink: the week\'s number big, then thin rules, then each part in small type with its tiny chart: days, hours, subjects, sleep, words, mornings. The day you tap fills the top.',
+    learn: 'One ink and good type make many numbers calm.',
+    draw: s => {
+      const ink = '#1f3a5a', soft = '#7a8ca0';
+      const row = (l, v, ch) => `<div style="border-top:1px solid #cdd6df;padding:7px 0;display:grid;grid-template-columns:70px 1fr;gap:8px;align-items:center"><div><div style="font-size:7px;letter-spacing:.8px;color:${soft}">${l}</div><div style="font-size:13px;font-weight:300;color:${ink}">${v}</div></div><div>${ch}</div></div>`;
+      const mono = h => h.replace(/#2f9e73|#9fd2b6|#cfe3d6|#bfe4cf/g, ink).replace(/#e58a7b/g, '#9fb4c9');
+      return `<div class="ab" style="inset:0;background:#f5f6f4"></div>${bar('Habit Analytics', ink)}<div class="ab" style="left:16px;right:16px;top:56px;color:${ink}">
+        <div style="font-size:7px;letter-spacing:1px;color:${soft}">WEEK 51 · FOCUS</div><div style="font-size:40px;font-weight:200;line-height:1.1">${fmtM(WEEKM)}</div><div style="font-size:8px;color:${soft};margin-bottom:8px">+${WEEKM - WEEKL} minutes on week 50 · ${DESKAVG}% at the desk</div>
+        ${row('DAYS', 'Wed best', mono(weekBars(40)))}${row('HOURS', '9 – 10', mono(hourBars(30)))}${row('SUBJECTS', 'Maths ▲', subjWeeks(30, false))}${row('ASLEEP', '11:20', `<div class="r" style="gap:3px">${SLEEP.map(([b]) => `<div style="flex:1;height:${8 + (b - 22.5) * 6}px;background:${ink};opacity:.8"></div>`).join('')}</div>`)}${row('SAID', 'polity', `<div class="flex" style="font-size:9px;color:${ink}">polity 14 · article 9 · permutations 8</div>`)}${row('MORNINGS', '22', `<div class="r s" style="gap:4px;font-size:8px;color:${soft}">${sym.phone(10, soft)} on this phone · ${sym.cloud(10, soft)} when you sync</div>`)}</div>`;
+    } },
+];
+
+designs.forEach(d => { if (!d.draw) d.draw = () => bar(); });
+WF.page({
+  title: 'Habit Analytics, with Desk photos inside', page: 'Habit Analytics', large: true,
+  lead: 'Desk photos is now part of Habit Analytics, not its own page. Each design is one whole screen: a summary first, then the days (tap or swipe one), then the weeks. It has your picks from Desk photos (1, 2, 3, 5) and the six things you added. Photos stay on this phone; they go to the cloud only when you sync them yourself.',
+  before: `<div class="merge">
+    <div><b>Summary</b>ring at the desk (desk 1) · hours this week against last · best hour · sleep</div>
+    <div><b>Each day</b>tap or swipe a day: its strip, ring, what you said, its morning photo</div>
+    <div><b>The weeks</b>focus week over week · hours of the week (desk 2) · best and weakest hours · subjects over the weeks · sleep times · words you said most · check-in answers</div>
+    <div><b>Photos</b>the month's mornings (desk 5) · the Sunday story (desk 3) · kept until you choose · cloud only when you sync</div></div>`,
+  designs,
+});
+</script>
+</body>
+</html>

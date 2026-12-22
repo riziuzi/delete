@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.SoundPool
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -56,9 +58,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -71,6 +76,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.riziuzi.bamboo.R
 import com.riziuzi.bamboo.core.Rules
 import com.riziuzi.bamboo.pose.Body
 import com.riziuzi.bamboo.pose.Joint
@@ -118,10 +124,12 @@ class PushupGateActivity : ComponentActivity() {
 private val Mint = Color(0xFF9BE8A8)
 
 /**
- * Round 4, B: the front camera fills the screen so you see yourself. Dots on the shoulders, elbows and wrists show
- * what it tracks (drawn smoothly; the counting uses the raw joints); the count and ten dots sit low, where the day
- * view's digits are. Round 5: only the push-ups end it (no ✕), and while the room is too dark to see you the screen
- * turns into a soft light and asks for light.
+ * Round 4, B: the front camera fills the screen so you see yourself; the count sits low, where the day view's digits
+ * are. Round 5: only the push-ups end it (no ✕), and while the room is too dark to see you the screen turns into a
+ * soft light and asks for light. Round 7 (your picks 3, 4 and 6): nothing is drawn on your arms. A soft glow sits
+ * behind your head and shoulders, two faint lines show where your shoulders start and how low to go, a bar follows
+ * your shoulders down, and a line around the screen's edge fills a tenth per push-up. Each push-up makes a very soft
+ * click (no vibration, so the phone doesn't slide).
  */
 @Composable
 private fun GateScreen(onClose: () -> Unit) {
@@ -136,6 +144,11 @@ private fun GateScreen(onClose: () -> Unit) {
     var depth by remember { mutableFloatStateOf(0f) }
     var joints by remember { mutableStateOf<Map<Joint, Pt>>(emptyMap()) }
     var light by remember { mutableIntStateOf(128) }
+    // Where the shoulders are at the top of a push-up and at the bottom (screen y), learned as you go.
+    var upY by remember { mutableFloatStateOf(Float.NaN) }
+    var downY by remember { mutableFloatStateOf(Float.NaN) }
+    val click = remember { RepClick(ctx) }
+    DisposableEffect(Unit) { onDispose { click.release() } }
     var lastSeenAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var done by remember { mutableStateOf(false) }
     val target = Rules.WAKE_PUSHUPS
@@ -158,8 +171,15 @@ private fun GateScreen(onClose: () -> Unit) {
         if (done) return
         val s = counter.update(b, t)
         depth = s.progress
+        val sh = listOfNotNull(view[Joint.L_SHOULDER], view[Joint.R_SHOULDER])
+        if (sh.isNotEmpty()) {
+            val y = sh.map { it.y }.average().toFloat()
+            if (s.progress < 0.1f) upY = if (upY.isNaN()) y else upY + (y - upY) * 0.2f
+            if (s.progress > 0.9f) downY = if (downY.isNaN()) y else downY + (y - downY) * 0.3f
+        }
         if (s.count != count) {
             if (count == 0 && s.count > 0) SleepService.firstRep(ctx)
+            if (s.count > count) click.play()
             count = s.count
             if (count >= target) {
                 done = true
@@ -193,6 +213,8 @@ private fun GateScreen(onClose: () -> Unit) {
             count = count,
             target = target,
             depth = depth,
+            upY = upY,
+            downY = downY,
             done = done,
             onAskCamera = { ask.launch(Manifest.permission.CAMERA) },
             needLight = needLight,
@@ -223,8 +245,9 @@ private fun GateScreen(onClose: () -> Unit) {
 }
 
 /**
- * Everything drawn over the camera. [waking] is null when the quiet minute can't be asked for, 0 when it can,
- * and the seconds left while it runs.
+ * Everything drawn over the camera. [upY] and [downY] are where the shoulders are at the top and the bottom of a
+ * push-up (NaN until seen). [waking] is null when the quiet minute can't be asked for, 0 when it can, and the seconds
+ * left while it runs.
  */
 @Composable
 private fun BoxScope.GateOverlay(
@@ -233,6 +256,8 @@ private fun BoxScope.GateOverlay(
     count: Int,
     target: Int,
     depth: Float,
+    upY: Float,
+    downY: Float,
     done: Boolean,
     onAskCamera: () -> Unit,
     needLight: Boolean,
@@ -248,7 +273,10 @@ private fun BoxScope.GateOverlay(
             ),
         ),
     )
-    Skeleton(rememberSmooth(joints), Modifier.fillMaxSize())
+    val shown = rememberSmooth(joints)
+    BodyGlow(shown, depth, Modifier.fillMaxSize())
+    DepthLines(shown, depth, upY, downY, Modifier.fillMaxSize())
+    EdgeRing(count, target, done, Modifier.fillMaxSize())
     LightAsk(needLight)
     val wash by animateFloatAsState(if (done) 0.18f else 0f, tween(600), label = "wash")
     if (wash > 0f) Box(Modifier.fillMaxSize().background(Color(0xFFFFF0C8).copy(alpha = wash)))
@@ -278,7 +306,7 @@ private fun BoxScope.GateOverlay(
         Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Count(count, target, depth, done)
+        Count(count, done)
         Spacer(Modifier.height(44.dp))
         Spacer(Modifier.height(64.dp))
     }
@@ -327,27 +355,109 @@ private fun rememberSmooth(target: Map<Joint, Pt>): Map<Joint, Shown> {
     return shown
 }
 
-/** The lines and dots of what the camera tracks: shoulders, elbows, wrists, and a point for the head. */
+/** Round 7, 6: a soft light behind your head and shoulders that breathes with you, brighter at the bottom. */
 @Composable
-private fun Skeleton(joints: Map<Joint, Shown>, modifier: Modifier) {
+private fun BodyGlow(joints: Map<Joint, Shown>, depth: Float, modifier: Modifier) {
     Canvas(modifier) {
-        if (joints.isEmpty()) return@Canvas
-        val w = 1.4.dp.toPx()
-        listOf(
-            Joint.L_SHOULDER to Joint.R_SHOULDER,
-            Joint.L_SHOULDER to Joint.L_ELBOW, Joint.L_ELBOW to Joint.L_WRIST,
-            Joint.R_SHOULDER to Joint.R_ELBOW, Joint.R_ELBOW to Joint.R_WRIST,
-        ).forEach { (a, b) ->
-            val p = joints[a]; val q = joints[b]
-            if (p != null && q != null) drawLine(Color.White.copy(alpha = 0.4f * minOf(p.alpha, q.alpha)), p.at, q.at, w, StrokeCap.Round)
+        val l = joints[Joint.L_SHOULDER] ?: return@Canvas
+        val r = joints[Joint.R_SHOULDER] ?: return@Canvas
+        val mid = (l.at + r.at) / 2f
+        val width = (r.at - l.at).getDistance().coerceAtLeast(60.dp.toPx())
+        val head = joints[Joint.NOSE]?.at ?: (mid - Offset(0f, width * 0.6f))
+        val c = Offset(mid.x, (mid.y + head.y) / 2f)
+        val radius = width * 1.7f
+        val a = (0.28f + 0.22f * depth) * minOf(l.alpha, r.alpha)
+        drawCircle(
+            Brush.radialGradient(listOf(Mint.copy(alpha = a), Mint.copy(alpha = 0f)), center = c, radius = radius),
+            radius, c, blendMode = BlendMode.Screen,
+        )
+    }
+}
+
+/**
+ * Round 7, 4: two faint lines across the screen, where your shoulders start and how low to go, and one bright bar
+ * that follows your shoulders between them. When you are low enough the low line lights. The bar follows the depth the
+ * counter reads, so it touches the low line exactly when the push-up counts; the lines sit where your shoulders were.
+ */
+@Composable
+private fun DepthLines(joints: Map<Joint, Shown>, depth: Float, upY: Float, downY: Float, modifier: Modifier) {
+    Canvas(modifier) {
+        val l = joints[Joint.L_SHOULDER] ?: return@Canvas
+        val r = joints[Joint.R_SHOULDER] ?: return@Canvas
+        if (upY.isNaN()) return@Canvas
+        val a = minOf(l.alpha, r.alpha)
+        val arm = listOfNotNull(
+            joints[Joint.L_ELBOW]?.let { (it.at - l.at).getDistance() },
+            joints[Joint.R_ELBOW]?.let { (it.at - r.at).getDistance() },
+        ).average().toFloat().takeIf { !it.isNaN() } ?: 80.dp.toPx()
+        // Until a first bottom is seen, the low line is a guess: about half an upper arm below the start.
+        val low = if (downY.isNaN()) upY + arm * 0.5f else downY
+        val edge = 14.dp.toPx()
+        val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 5.dp.toPx()))
+        val reached = depth > 0.92f
+        drawLine(Color.White.copy(alpha = 0.35f * a), Offset(edge, upY), Offset(size.width - edge, upY), 1.dp.toPx(), pathEffect = dash)
+        if (reached) {
+            drawLine(Mint.copy(alpha = 0.35f * a), Offset(edge, low), Offset(size.width - edge, low), 7.dp.toPx(), StrokeCap.Round)
+            drawLine(Mint.copy(alpha = a), Offset(edge, low), Offset(size.width - edge, low), 2.dp.toPx(), StrokeCap.Round)
+        } else {
+            drawLine(Color.White.copy(alpha = 0.35f * a), Offset(edge, low), Offset(size.width - edge, low), 1.dp.toPx(), pathEffect = dash)
         }
-        val r = 4.dp.toPx()
-        listOf(Joint.L_SHOULDER, Joint.R_SHOULDER, Joint.L_ELBOW, Joint.R_ELBOW, Joint.L_WRIST, Joint.R_WRIST).forEach { j ->
-            val p = joints[j] ?: return@forEach
-            drawCircle(Mint.copy(alpha = p.alpha), r, p.at)
-            drawCircle(Color.Black.copy(alpha = 0.3f * p.alpha), r, p.at, style = Stroke(1.dp.toPx()))
+        val y = upY + (low - upY) * depth
+        drawLine(Color.White.copy(alpha = a), Offset(l.at.x, y), Offset(r.at.x, y), 3.dp.toPx(), StrokeCap.Round)
+    }
+}
+
+/** Round 7, 3: the screen's own edge counts. A thin line runs around it from the top, a tenth per push-up. */
+@Composable
+private fun EdgeRing(count: Int, target: Int, done: Boolean, modifier: Modifier) {
+    val p by animateFloatAsState(if (done) 1f else count / target.toFloat(), tween(500), label = "ring")
+    Canvas(modifier) {
+        val i = 7.dp.toPx()
+        val r = 28.dp.toPx()
+        val w = size.width
+        val h = size.height
+        val path = Path().apply {
+            moveTo(w / 2, i)
+            lineTo(w - i - r, i)
+            arcTo(androidx.compose.ui.geometry.Rect(w - i - 2 * r, i, w - i, i + 2 * r), -90f, 90f, false)
+            lineTo(w - i, h - i - r)
+            arcTo(androidx.compose.ui.geometry.Rect(w - i - 2 * r, h - i - 2 * r, w - i, h - i), 0f, 90f, false)
+            lineTo(i + r, h - i)
+            arcTo(androidx.compose.ui.geometry.Rect(i, h - i - 2 * r, i + 2 * r, h - i), 90f, 90f, false)
+            lineTo(i, i + r)
+            arcTo(androidx.compose.ui.geometry.Rect(i, i, i + 2 * r, i + 2 * r), 180f, 90f, false)
+            lineTo(w / 2, i)
         }
-        joints[Joint.NOSE]?.let { drawCircle(Color.White.copy(alpha = 0.9f * it.alpha), 3.dp.toPx(), it.at) }
+        val stroke = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round)
+        drawPath(path, Color.White.copy(alpha = 0.16f), style = stroke)
+        if (p > 0f) {
+            val m = PathMeasure().apply { setPath(path, false) }
+            val part = Path()
+            m.getSegment(0f, m.length * p, part, true)
+            drawPath(part, Color.White, style = stroke)
+        }
+    }
+}
+
+/**
+ * A very soft click for each push-up: the first few ms of a real bamboo knock, very quiet. It plays as an alarm
+ * sound, so it is heard on a silent phone too, and it never vibrates (a buzz would slide the phone on the floor).
+ */
+private class RepClick(ctx: Context) {
+    private val pool = SoundPool.Builder().setMaxStreams(2).setAudioAttributes(
+        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+    ).build()
+    private val id = pool.load(ctx.applicationContext, R.raw.rep_click, 1)
+
+    fun play() {
+        pool.play(id, VOLUME, VOLUME, 1, 0, 1f)
+    }
+
+    fun release() = pool.release()
+
+    private companion object {
+        const val VOLUME = 0.5f
     }
 }
 
@@ -394,9 +504,9 @@ private fun SunGlyph(modifier: Modifier, alpha: Float = 1f) {
     }
 }
 
-/** The count, and ten dots that light one by one; the next dot grows as you go down. A ✓ when all are done. */
+/** The count, and a ✓ when all are done. (Round 7: the screen's edge counts too, so the ten dots went.) */
 @Composable
-private fun Count(count: Int, target: Int, depth: Float, done: Boolean) {
+private fun Count(count: Int, done: Boolean) {
     val tick by animateFloatAsState(if (done) 1f else 0f, tween(700), label = "tick")
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.testTag("gate-count")) {
         Box(Modifier.height(64.dp), contentAlignment = Alignment.Center) {
@@ -410,18 +520,6 @@ private fun Count(count: Int, target: Int, depth: Float, done: Boolean) {
                         lineTo(size.width * 0.94f, size.height * 0.12f)
                     }
                     drawPath(p, Color.White.copy(alpha = tick), style = Stroke(4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Canvas(Modifier.size((target * 13).dp, 10.dp)) {
-            val gap = size.width / target
-            for (i in 0 until target) {
-                val c = Offset(gap * (i + 0.5f), size.height / 2)
-                when {
-                    i < count -> drawCircle(Color.White, 2.8.dp.toPx(), c)
-                    i == count && !done -> drawCircle(Color.White.copy(alpha = 0.3f + 0.5f * depth), (2.2f + 1.2f * depth).dp.toPx(), c)
-                    else -> drawCircle(Color.White.copy(alpha = 0.3f), 2.2.dp.toPx(), c)
                 }
             }
         }
@@ -493,7 +591,7 @@ private val sampleJoints = mapOf(
 private fun GateOverlayPreview() {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF4B4F55), Color(0xFF2F3236), Color(0xFF1D1C1B))))) {
         GateOverlay(
-            hasCamera = true, joints = sampleJoints, count = 4, target = 10, depth = 0.5f, done = false,
+            hasCamera = true, joints = sampleJoints, count = 4, target = 10, depth = 0.5f, upY = 1000f, downY = 1090f, done = false,
             onAskCamera = {}, needLight = false, waking = 0, onWaking = {},
         )
     }
@@ -504,8 +602,19 @@ private fun GateOverlayPreview() {
 private fun GateOverlayNoCameraPreview() {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         GateOverlay(
-            hasCamera = false, joints = emptyMap(), count = 0, target = 10, depth = 0f, done = false,
+            hasCamera = false, joints = emptyMap(), count = 0, target = 10, depth = 0f, upY = Float.NaN, downY = Float.NaN, done = false,
             onAskCamera = {}, needLight = false, waking = 42, onWaking = {},
+        )
+    }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Composable
+private fun GateOverlayLowPreview() {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF4B4F55), Color(0xFF2F3236), Color(0xFF1D1C1B))))) {
+        GateOverlay(
+            hasCamera = true, joints = sampleJoints.mapValues { Pt(it.value.x, it.value.y + 90f) }, count = 7, target = 10, depth = 1f,
+            upY = 1000f, downY = 1090f, done = false, onAskCamera = {}, needLight = false, waking = null, onWaking = {},
         )
     }
 }
@@ -513,7 +622,7 @@ private fun GateOverlayNoCameraPreview() {
 @Preview
 @Composable
 private fun CountPreview() {
-    Box(Modifier.background(Color.Black).padding(16.dp)) { Count(7, 10, 0.6f, false) }
+    Box(Modifier.background(Color.Black).padding(16.dp)) { Count(7, false) }
 }
 
 @Preview
@@ -527,7 +636,7 @@ private fun CameraGlyphPreview() {
 private fun GateOverlayDarkPreview() {
     Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0C))) {
         GateOverlay(
-            hasCamera = true, joints = emptyMap(), count = 0, target = 10, depth = 0f, done = false,
+            hasCamera = true, joints = emptyMap(), count = 0, target = 10, depth = 0f, upY = Float.NaN, downY = Float.NaN, done = false,
             onAskCamera = {}, needLight = true, waking = null, onWaking = {},
         )
     }

@@ -1,5 +1,30 @@
 package com.riziuzi.bamboo.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,21 +34,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -68,21 +89,16 @@ import kotlinx.coroutines.launch
 private val SleepTone = Color(0xFF1F4A52)
 private val Warn = Color(0xFFB5553C)
 
-/** "9:00 AM – 11:00 AM · 4 check-ins", or for sleep "11:00 PM – wake 6:30 AM". */
-private fun span(item: PlanItem): String {
-    val from = DayPlan.label(item.startMinute)
-    val to = DayPlan.label(DayPlan.endMinute(item))
-    return if (item.blockType == BlockType.FOCUS.name) {
-        val n = Rules.sessionsFor(item.minutes)
-        "$from – $to · $n check-in${if (n == 1) "" else "s"} · ${com.riziuzi.bamboo.ui.plants.PlantSpecies.of(item.plant).name}"
-    } else {
-        "$from – wake $to with ${Rules.WAKE_PUSHUPS} push-ups"
-    }
-}
+/** How the day is shown: the line (home), every block opened (the calendar), or the 24-hour dial. */
+private enum class DayMode { LINE, CAL, DIAL }
 
 /**
  * The day planner (handbook Ch 1 and 2): focus blocks and sleep or nap blocks anywhere in the day, in any order.
  * The plan repeats every day; each block starts by itself at its time, with a quiet note 5 minutes before.
+ *
+ * Round 7 (your pick, round-6 design 5, "The line opens into the calendar"): the line is home. Tap a stop and only
+ * that block opens to its real length; tap it again to change it. Double-tap and every stop opens: the calendar.
+ * Pinch for the 24-hour dial; spread to come back.
  */
 @Composable
 fun ScheduleScreen() {
@@ -90,10 +106,10 @@ fun ScheduleScreen() {
     val dao = remember { BambooDb.get(ctx).dao() }
     val itemsL = rememberLocal("plan", eager = true) { dao.planFlow() }
     val items = itemsL?.value ?: emptyList()
+    val tags = rememberLocal("tags", eager = true) { dao.tagsFlow() }?.value ?: emptyList()
     var editing by remember { mutableStateOf<PlanItem?>(null) }
     var adding by remember { mutableStateOf(false) }
     val now = remember(items) { System.currentTimeMillis() }
-    val next = DayPlan.next(items, now)
 
     Column(Modifier.fillMaxSize().background(Bamboo.Paper).statusBarsPadding().navigationBarsPadding().testTag("schedule")) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -103,67 +119,23 @@ fun ScheduleScreen() {
             TestBadge(Modifier.padding(end = 16.dp))
         }
         SlowNote(itemsL == null, Modifier.align(Alignment.CenterHorizontally), dark = true)
-        if (itemsL == null) {
-            Spacer(Modifier.weight(1f))
-        } else LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item {
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Bamboo.Mint).padding(18.dp).testTag("schedule-next"),
-                ) {
-                    Text("NEXT", style = MaterialTheme.typography.labelMedium, color = Bamboo.InkSoft)
-                    Spacer(Modifier.height(4.dp))
-                    if (next == null) {
-                        Text("Nothing planned yet", style = MaterialTheme.typography.titleMedium, color = Bamboo.Ink)
-                    } else {
-                        Text(
-                            "${DayPlan.title(next.item)} at ${clockTime(next.startUtc)} ${DayPlan.dayWord(next.startUtc, now)}",
-                            style = MaterialTheme.typography.titleMedium, color = Bamboo.Ink,
-                        )
-                        Text("Starts by itself in ${untilLabel(now, next.startUtc)}", style = MaterialTheme.typography.bodyMedium, color = Bamboo.InkSoft)
-                    }
-                }
-            }
-            item {
-                Text(
-                    "Your day · it repeats every day",
-                    style = MaterialTheme.typography.labelLarge, color = Bamboo.InkSoft,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (itemsL != null) {
+                DayPlanView(
+                    items = items,
+                    colors = tags.associate { it.name to tagColor(it.color) },
+                    nowMinute = java.time.LocalTime.now().let { it.hour * 60 + it.minute },
+                    next = DayPlan.next(items, now)?.let { n -> n.item to "${clockTime(n.startUtc)} ${DayPlan.dayWord(n.startUtc, now)}".trim() },
+                    onEdit = { editing = it },
+                    onAdd = { adding = true },
                 )
             }
-            if (items.isEmpty()) {
-                item {
-                    Text(
-                        "Add a focus block or a sleep block. Each one starts by itself at its time.",
-                        style = MaterialTheme.typography.bodyMedium, color = Bamboo.InkSoft,
-                    )
-                }
-            }
-            items(items, key = { it.id }) { item ->
-                PlanRow(item) { editing = item }
-            }
-            item {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "A quiet note comes ${DayPlan.REMIND_MINUTES} minutes before each block. If another block is still running at that time, the planned one is skipped.",
-                    style = MaterialTheme.typography.bodySmall, color = Bamboo.InkSoft,
-                )
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), horizontalArrangement = Arrangement.Center) {
-            Button(
-                onClick = { adding = true },
-                modifier = Modifier.fillMaxWidth(0.7f).height(50.dp).testTag("plan-add"),
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = Bamboo.Emerald, contentColor = Color.White),
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Add a block", style = MaterialTheme.typography.labelLarge)
-            }
+            // Add a block: one round + at the bottom right.
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(20.dp).size(56.dp).clip(CircleShape).background(Bamboo.Emerald)
+                    .clickable { adding = true }.testTag("plan-add"),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Rounded.Add, contentDescription = "Add a block", tint = Color.White, modifier = Modifier.size(26.dp)) }
         }
     }
 
@@ -176,33 +148,332 @@ fun ScheduleScreen() {
     }
 }
 
-/** One planned block on the timeline: the start time on the left, the block as a card on the right. */
-@Composable
-private fun PlanRow(item: PlanItem, onClick: () -> Unit) {
-    val focus = item.blockType == BlockType.FOCUS.name
-    val tone = if (focus) Bamboo.Emerald else SleepTone
-    Row(Modifier.fillMaxWidth().heightIn(min = 76.dp), verticalAlignment = Alignment.Top) {
-        Column(Modifier.width(72.dp).padding(top = 14.dp)) {
-            Text(DayPlan.label(item.startMinute), style = TabularDigits.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), color = Bamboo.Ink)
-        }
-        Row(
-            Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Bamboo.Card).clickable(onClick = onClick)
-                .testTag("plan-${item.id}"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.width(6.dp).height(76.dp).background(tone))
-            Box(Modifier.padding(start = 14.dp).size(34.dp).clip(CircleShape).background(tone.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                Icon(if (focus) Icons.Rounded.Spa else Icons.Rounded.Bedtime, contentDescription = null, tint = tone, modifier = Modifier.size(18.dp))
-            }
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
-                Text(
-                    "${DayPlan.title(item)} · ${lengthLabel(item.minutes)}",
-                    style = MaterialTheme.typography.titleMedium, color = Bamboo.Ink,
-                )
-                Text(span(item), style = MaterialTheme.typography.bodySmall, color = Bamboo.InkSoft)
+/** A block's colour: its subject's tag colour for focus (green without one), night blue for sleep, softer for a nap. */
+private fun toneOf(item: PlanItem, colors: Map<String, Color>): Color = when {
+    item.blockType == BlockType.FOCUS.name -> item.subject?.let { colors[it] } ?: Bamboo.Emerald
+    item.nap -> Color(0xFF5E8C94)
+    else -> SleepTone
+}
+
+/** Two fingers: [onPinch] gets the zoom once it is clearly in (below 1) or out (above 1). Read before scrolling sees it. */
+private fun Modifier.pinchToFold(onPinch: (Float) -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        var zoom = 1f
+        var fired = false
+        while (true) {
+            val e = awaitPointerEvent(PointerEventPass.Initial)
+            if (e.changes.none { it.pressed }) break
+            if (e.changes.count { it.pressed } >= 2) {
+                zoom *= e.calculateZoom()
+                e.changes.forEach { if (it.positionChanged()) it.consume() }
+                if (!fired && (zoom < 0.8f || zoom > 1.25f)) {
+                    fired = true
+                    onPinch(zoom)
+                }
             }
         }
     }
+}
+
+/**
+ * The day in three shapes. [next] is the next block and when it starts ("2:10 PM today"), for the dial's middle.
+ * The line and the calendar are one list: the calendar is every stop opened, with the gaps between blocks to scale.
+ */
+@Composable
+private fun DayPlanView(
+    items: List<PlanItem>,
+    colors: Map<String, Color>,
+    nowMinute: Int,
+    next: Pair<PlanItem, String>?,
+    onEdit: (PlanItem) -> Unit,
+    onAdd: () -> Unit,
+    startMode: DayMode = DayMode.LINE,
+    startOpen: String? = null,
+) {
+    val haptic = LocalHapticFeedback.current
+    var mode by remember { mutableStateOf(startMode) }
+    var open by remember { mutableStateOf(startOpen) }
+    val toggleAll = {
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        mode = if (mode == DayMode.CAL) DayMode.LINE else DayMode.CAL
+        open = null
+    }
+    Box(
+        Modifier.fillMaxSize()
+            .pinchToFold { z ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                mode = when {
+                    z < 1f -> DayMode.DIAL
+                    mode == DayMode.DIAL -> DayMode.LINE
+                    else -> DayMode.CAL
+                }
+            }
+            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { if (mode == DayMode.DIAL) mode = DayMode.LINE else toggleAll() }) },
+    ) {
+        AnimatedContent(
+            targetState = mode == DayMode.DIAL,
+            transitionSpec = {
+                (fadeIn(tween(320)) + scaleIn(tween(380), initialScale = if (targetState) 1.25f else 0.8f)) togetherWith
+                    (fadeOut(tween(220)) + scaleOut(tween(300), targetScale = if (targetState) 0.8f else 1.25f))
+            },
+            label = "day-mode",
+        ) { dial ->
+            if (dial) {
+                DayDial(items, colors, nowMinute, next, Modifier.fillMaxSize().testTag("schedule-dial"))
+            } else if (items.isEmpty()) {
+                EmptyLine(onAdd)
+            } else {
+                DayLine(
+                    items, colors, nowMinute, all = mode == DayMode.CAL, open = open,
+                    onTap = { item ->
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (mode == DayMode.CAL || open == item.id) onEdit(item) else open = item.id
+                    },
+                    onDoubleTap = toggleAll,
+                )
+            }
+        }
+    }
+}
+
+/** dp per minute for an opened block, and its smallest and largest height. */
+private const val OPEN_DP_PER_MIN = 0.9f
+private val OPEN_MIN = 64.dp
+private val OPEN_MAX = 220.dp
+private val STOP = 56.dp
+
+/** The line with a stop per block. [all]: every stop is open and the gaps between them are to scale. */
+@Composable
+private fun DayLine(
+    items: List<PlanItem>,
+    colors: Map<String, Color>,
+    nowMinute: Int,
+    all: Boolean,
+    open: String?,
+    onTap: (PlanItem) -> Unit,
+    onDoubleTap: () -> Unit,
+) {
+    val nowAfter = items.indexOfLast { it.startMinute <= nowMinute } // -1: now is before the first block
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 20.dp, top = 8.dp, bottom = 96.dp)
+            .testTag("schedule-line"),
+    ) {
+        if (nowAfter == -1) NowMark()
+        items.forEachIndexed { i, item ->
+            val isOpen = all || open == item.id
+            val tone = toneOf(item, colors)
+            val end = item.startMinute + item.minutes
+            val live = nowMinute in item.startMinute until end || nowMinute + 24 * 60 in item.startMinute until end
+            Stop(item, tone, isOpen, live, onTap = { onTap(item) }, onDoubleTap = onDoubleTap)
+            if (i == nowAfter && !live) NowMark()
+            if (i < items.lastIndex) {
+                // The gap to the next block: to scale in the calendar, one step on the line.
+                val gapMin = (items[i + 1].startMinute - end).coerceAtLeast(0)
+                val gap by animateDpAsState(
+                    if (all) (gapMin * 0.45f).dp.coerceIn(10.dp, 120.dp) else 10.dp,
+                    tween(420), label = "gap",
+                )
+                LineSegment(gap)
+            }
+        }
+    }
+}
+
+/** The vertical line on its own, between two stops. */
+@Composable
+private fun LineSegment(height: androidx.compose.ui.unit.Dp) {
+    Row(Modifier.height(height)) {
+        Box(Modifier.width(64.dp))
+        Box(Modifier.padding(start = 13.dp).width(2.dp).fillMaxHeight().background(Bamboo.Track))
+    }
+}
+
+/** Now, on the line: a small coral dot. */
+@Composable
+private fun NowMark() {
+    Row(Modifier.height(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(64.dp))
+        Box(Modifier.padding(start = 8.dp).size(12.dp).clip(CircleShape).background(NowTone))
+        Box(Modifier.padding(start = 8.dp).weight(1f).height(1.5.dp).background(NowTone.copy(alpha = 0.5f)))
+    }
+}
+
+private val NowTone = Color(0xFFFF7468)
+
+/**
+ * One stop: its time on the left, a dot on the line, the name and span. Opened, the stop grows into a block as tall
+ * as the block is long, like a piece of the calendar, with its check-ins and plant.
+ */
+@Composable
+private fun Stop(item: PlanItem, tone: Color, isOpen: Boolean, live: Boolean, onTap: () -> Unit, onDoubleTap: () -> Unit) {
+    val focus = item.blockType == BlockType.FOCUS.name
+    val openH = (item.minutes * OPEN_DP_PER_MIN).dp.coerceIn(OPEN_MIN, OPEN_MAX)
+    val h by animateDpAsState(if (isOpen) openH else STOP, tween(420), label = "stop")
+    val k by animateFloatAsState(if (isOpen) 1f else 0f, tween(420), label = "open")
+    Row(
+        Modifier.fillMaxWidth().height(h)
+            .pointerInput(item.id) { detectTapGestures(onTap = { onTap() }, onDoubleTap = { onDoubleTap() }) }
+            .testTag("plan-${item.id}"),
+    ) {
+        Text(
+            DayPlan.label(item.startMinute), style = TabularDigits.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+            color = Bamboo.InkSoft, modifier = Modifier.width(64.dp).padding(top = 18.dp),
+        )
+        Box(Modifier.fillMaxHeight().width(28.dp)) {
+            Box(Modifier.align(Alignment.TopCenter).width(2.dp).fillMaxHeight().background(Bamboo.Track))
+            // The dot: a ring while the block is running now.
+            Box(
+                Modifier.align(Alignment.TopCenter).padding(top = 16.dp).size(20.dp).clip(CircleShape)
+                    .background(if (live) Bamboo.Paper else tone)
+                    .border(if (live) 3.dp else 0.dp, tone, CircleShape),
+            )
+        }
+        Box(
+            Modifier.padding(start = 8.dp).weight(1f).fillMaxHeight().padding(vertical = 4.dp)
+                .clip(RoundedCornerShape(14.dp)).background(tone.copy(alpha = 0.16f * k)),
+        ) {
+            Box(Modifier.width(3.dp).fillMaxHeight().background(tone.copy(alpha = k)))
+            Column(Modifier.padding(start = 12.dp, end = 10.dp, top = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        if (focus) Icons.Rounded.Spa else Icons.Rounded.Bedtime, contentDescription = null, tint = tone,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        item.subject?.takeIf { focus } ?: DayPlan.title(item),
+                        style = MaterialTheme.typography.titleMedium, color = Bamboo.Ink, maxLines = 1,
+                    )
+                }
+                Text(
+                    "${DayPlan.label(item.startMinute)} – ${DayPlan.label(DayPlan.endMinute(item))} · ${lengthLabel(item.minutes)}",
+                    style = MaterialTheme.typography.bodySmall, color = Bamboo.InkSoft, maxLines = 1,
+                )
+                if (k > 0.5f) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(Modifier.alpha((k - 0.5f) * 2f), verticalAlignment = Alignment.CenterVertically) {
+                        if (focus) {
+                            // One small dot per check-in, and the plant it grows.
+                            repeat(Rules.sessionsFor(item.minutes)) {
+                                Box(Modifier.padding(end = 4.dp).size(6.dp).clip(CircleShape).background(tone.copy(alpha = 0.7f)))
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            Box(Modifier.size(26.dp)) {
+                                com.riziuzi.bamboo.ui.plants.GrowingPlant(
+                                    com.riziuzi.bamboo.ui.plants.PlantSpecies.of(item.plant), 100f, Modifier.fillMaxSize(),
+                                    settled = true, idleMotion = false, touch = false,
+                                )
+                            }
+                        } else {
+                            Text("${Rules.WAKE_PUSHUPS} ↑", style = MaterialTheme.typography.labelMedium, color = tone)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** No blocks yet: a faint line with three empty stops, and the + to add one. Never blank. */
+@Composable
+private fun EmptyLine(onAdd: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(start = 16.dp, top = 16.dp).testTag("schedule-line")) {
+        listOf("7:00 AM", "9:00 AM", "10:30 PM").forEachIndexed { i, t ->
+            Row(Modifier.height(STOP).clickable(onClick = onAdd)) {
+                Text(t, style = TabularDigits.copy(fontSize = 12.sp), color = Bamboo.InkSoft.copy(alpha = 0.5f), modifier = Modifier.width(64.dp).padding(top = 18.dp))
+                Box(Modifier.fillMaxHeight().width(28.dp)) {
+                    Box(Modifier.align(Alignment.TopCenter).width(2.dp).fillMaxHeight().background(Bamboo.Track.copy(alpha = 0.6f)))
+                    Box(
+                        Modifier.align(Alignment.TopCenter).padding(top = 16.dp).size(20.dp).clip(CircleShape).background(Bamboo.Paper)
+                            .border(1.5.dp, Bamboo.Track, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { if (i == 1) Icon(Icons.Rounded.Add, contentDescription = null, tint = Bamboo.InkSoft, modifier = Modifier.size(14.dp)) }
+                }
+            }
+        }
+    }
+}
+
+/** The whole day as a 24-hour dial: midnight on top, each block an arc in its colour, now a dot, the next block in the middle. */
+@Composable
+private fun DayDial(items: List<PlanItem>, colors: Map<String, Color>, nowMinute: Int, next: Pair<PlanItem, String>?, modifier: Modifier) {
+    val track = Bamboo.Track
+    val soft = Bamboo.InkSoft
+    val measurer = rememberTextMeasurer()
+    val small = MaterialTheme.typography.labelSmall.copy(color = soft)
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val r = size.minDimension * 0.34f
+            val c = center
+            val w = 14.dp.toPx()
+            val box = androidx.compose.ui.geometry.Rect(c.x - r, c.y - r, c.x + r, c.y + r)
+            drawCircle(track, r, c, style = Stroke(w + 4.dp.toPx()))
+            items.forEach { item ->
+                drawArc(
+                    toneOf(item, colors), item.startMinute / 1440f * 360f - 90f, (item.minutes / 1440f * 360f).coerceAtLeast(2f), false,
+                    box.topLeft, box.size, style = Stroke(w, cap = StrokeCap.Round),
+                )
+            }
+            listOf(0 to "12a", 360 to "6a", 720 to "12p", 1080 to "6p").forEach { (m, t) ->
+                val a = Math.toRadians(m / 1440.0 * 360 - 90)
+                val p = Offset(c.x + (r + 26.dp.toPx()) * kotlin.math.cos(a).toFloat(), c.y + (r + 26.dp.toPx()) * kotlin.math.sin(a).toFloat())
+                val l = measurer.measure(t, small)
+                drawText(l, topLeft = Offset(p.x - l.size.width / 2f, p.y - l.size.height / 2f))
+            }
+            val a = Math.toRadians(nowMinute / 1440.0 * 360 - 90)
+            val p = Offset(c.x + r * kotlin.math.cos(a).toFloat(), c.y + r * kotlin.math.sin(a).toFloat())
+            drawCircle(Color.White, 8.dp.toPx(), p)
+            drawCircle(NowTone, 6.dp.toPx(), p)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (next != null) {
+                Text(next.second, style = TabularDigits.copy(fontSize = 22.sp, fontWeight = FontWeight.Light), color = Bamboo.Ink)
+                Text(next.first.subject ?: DayPlan.title(next.first), style = MaterialTheme.typography.bodySmall, color = Bamboo.InkSoft)
+            } else {
+                Icon(Icons.Rounded.Add, contentDescription = null, tint = Bamboo.InkSoft, modifier = Modifier.size(22.dp))
+            }
+        }
+    }
+}
+
+private val previewPlan = listOf(
+    PlanItem("p1", BlockType.FOCUS.name, 8 * 60, 90, false, 0L, subject = "Polity", plant = 0),
+    PlanItem("p2", BlockType.FOCUS.name, 10 * 60, 60, false, 0L, subject = "Maths", plant = 1),
+    PlanItem("p3", BlockType.SLEEP_WAKE.name, 14 * 60, 30, true, 0L),
+    PlanItem("p4", BlockType.FOCUS.name, 15 * 60, 90, false, 0L, subject = null, plant = 2),
+    PlanItem("p5", BlockType.SLEEP_WAKE.name, 22 * 60 + 30, 480, false, 0L),
+)
+private val previewColors = mapOf("Polity" to Color(0xFF5B8FB9), "Maths" to Color(0xFFE0B23D))
+
+@androidx.compose.ui.tooling.preview.Preview(widthDp = 360, heightDp = 640)
+@Composable
+private fun DayPlanViewPreview() {
+    Box(Modifier.background(Bamboo.Paper)) {
+        DayPlanView(previewPlan, previewColors, 14 * 60 + 10, previewPlan[3] to "3:00 PM today", {}, {}, startOpen = "p1")
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(widthDp = 360, heightDp = 900)
+@Composable
+private fun DayPlanViewCalendarPreview() {
+    Box(Modifier.background(Bamboo.Paper)) {
+        DayPlanView(previewPlan, previewColors, 14 * 60 + 10, previewPlan[3] to "3:00 PM today", {}, {}, startMode = DayMode.CAL)
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(widthDp = 360, heightDp = 640)
+@Composable
+private fun DayDialPreview() {
+    Box(Modifier.background(Bamboo.Paper)) {
+        DayDial(previewPlan, previewColors, 14 * 60 + 10, previewPlan[3] to "3:00 PM today", Modifier.fillMaxSize())
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(widthDp = 360, heightDp = 300)
+@Composable
+private fun EmptyLinePreview() {
+    Box(Modifier.background(Bamboo.Paper)) { EmptyLine {} }
 }
 
 private enum class Kind(val label: String) { FOCUS("Focus"), NIGHT("Night sleep"), NAP("Nap") }

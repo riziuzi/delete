@@ -21,11 +21,10 @@ object AlarmSounds {
     data class Loop(val key: String, val name: String, val res: Int)
 
     /**
-     * One kind of bamboo for the grove: its one-shots (played in turn), how high it sounds, how far apart each
-     * bamboo knocks (× the grove's own rhythm), and whether each knock has a soft second knock (the shishi-odoshi's
-     * tube falling back on the stone).
+     * One kind of bamboo for the grove: its one-shots (played in turn), how high it sounds, and how far apart each
+     * bamboo knocks (× the grove's own rhythm).
      */
-    data class Kind(val key: String, val name: String, val shots: List<Int>, val rate: Float = 1f, val gap: Float = 1f, val rebound: Boolean = false)
+    data class Kind(val key: String, val name: String, val shots: List<Int>, val rate: Float = 1f, val gap: Float = 1f)
 
     val birds = listOf(
         Loop("woodpigeon", "Wood pigeon and birds", R.raw.alarm_bird_woodpigeon),
@@ -44,8 +43,6 @@ object AlarmSounds {
     val bamboos = listOf(
         Kind("chime_short", "Real bamboo chimes (short)", listOf(R.raw.alarm_chime_short_a, R.raw.alarm_chime_short_b), gap = 1.3f),
         Kind("knocker", "Bamboo knocker", listOf(R.raw.bamboo_knock)),
-        Kind("plonk", "Wait for it… plonk!", listOf(R.raw.bamboo_knock), rate = 0.78f, gap = 2.1f),
-        Kind("shishi", "Shishi-odoshi", listOf(R.raw.bamboo_knock), rate = 0.62f, gap = 2.6f, rebound = true),
         Kind("chime_breeze", "Real bamboo chimes in the breeze", listOf(R.raw.alarm_chime_breeze_a, R.raw.alarm_chime_breeze_b), gap = 1.4f),
         Kind("chime_round", "Round bamboo chime", listOf(R.raw.alarm_chime_round_a, R.raw.alarm_chime_round_b), gap = 1.4f),
         Kind("chime_nordic", "Bamboo chimes, nordic forest", listOf(R.raw.alarm_chime_nordic_a, R.raw.alarm_chime_nordic_b), gap = 1.4f),
@@ -68,7 +65,8 @@ object AlarmSounds {
     /** What is starred (★) in Settings, and whether a different one of each plays every morning. */
     data class State(val bird: String, val bamboo: String, val bed: String, val everyMorning: Boolean = false)
 
-    val DEFAULT = State(bird = "woodpigeon", bamboo = "chime_short", bed = "bamboo_birds")
+    /** Round 7: the sound under the alarm is "Woods, birds, rustling leaves" by default. */
+    val DEFAULT = State(bird = "woodpigeon", bamboo = "chime_short", bed = "woods_leaves")
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("alarmsounds", Context.MODE_PRIVATE)
     private val flow = MutableStateFlow<State?>(null)
@@ -82,6 +80,12 @@ object AlarmSounds {
 
     private fun read(ctx: Context): State {
         val p = prefs(ctx)
+        // Round 7: the old default under-sound was saved along with any other ★, so move it to the new default once.
+        if (!p.getBoolean("bed7", false)) {
+            val e = p.edit().putBoolean("bed7", true)
+            if (p.getString("bed", null) == "bamboo_birds") e.putString("bed", DEFAULT.bed)
+            e.apply()
+        }
         return State(
             bird = p.getString("bird", null)?.takeIf { k -> birds.any { it.key == k } } ?: DEFAULT.bird,
             bamboo = p.getString("bamboo", null)?.takeIf { k -> bamboos.any { it.key == k } } ?: DEFAULT.bamboo,
@@ -164,7 +168,6 @@ object AlarmPreview {
                 main.postDelayed({
                     val id = ids[n % ids.size]
                     p.play(id, 0.9f * (1f - pan.coerceAtLeast(0f)), 0.9f * (1f + pan.coerceAtMost(0f)), 1, 0, (r * kind.rate).coerceIn(0.5f, 2f))
-                    if (kind.rebound) main.postDelayed({ p.play(id, 0.35f, 0.35f, 1, 0, (r * kind.rate * 1.12f).coerceIn(0.5f, 2f)) }, 170)
                 }, delay)
             }
             main.postDelayed({ stop() }, (3_800L * kind.gap).toLong() + 3_000L)

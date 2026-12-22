@@ -110,7 +110,7 @@ enum class Tab(val label: String, val icon: ImageVector) {
     VOICE("Voice", Icons.Rounded.Mic),
     /** How the home draws the day (lantern arc or Saturn ring), and the focus sound. */
     SETTINGS("Settings", Icons.Rounded.Settings),
-    /** The desk camera's photos of the last week, each with its time and whether a face was found. */
+    /** The desk camera's photos, each with its time and whether a face was found; kept until you delete them. */
     DESK_PHOTOS("Desk photos", Icons.Rounded.PhotoCamera),
     /** A practice copy for trying out future days (listed under the tools at the bottom of the side panel). */
     TEST("Test", Icons.Rounded.Science),

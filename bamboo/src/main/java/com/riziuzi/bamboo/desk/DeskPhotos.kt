@@ -8,13 +8,11 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * The desk check's photos, kept on the phone for [KEEP_DAYS] days so the student can see each one: when it was
- * taken, whether a face was found and where. They stay in Bamboo's private folder (no gallery, no upload) and are
- * removed after a week.
+ * The desk check's photos, kept on the phone so the student can see each one: when it was taken, whether a face was
+ * found and where. They stay in Bamboo's private folder (no gallery, no upload). Round 7: every photo is kept until
+ * the student selects it and deletes it; nothing is removed by itself, and nothing goes to the cloud unless they sync.
  */
 object DeskPhotos {
-    const val KEEP_DAYS = 7
-    private const val MAX = 400
 
     /** One check: [result] is yes / no / dark / error; [face] is the face found, as fractions of the photo. */
     data class Photo(val timeMs: Long, val result: String, val blockId: String?, val file: File?, val face: RectF?)
@@ -46,18 +44,22 @@ object DeskPhotos {
         synchronized(this) {
             val a = runCatching { JSONArray(prefs(ctx).getString("list", "[]")) }.getOrDefault(JSONArray())
             a.put(o)
-            prefs(ctx).edit().putString("list", keep(ctx, a, timeMs).toString()).apply()
+            prefs(ctx).edit().putString("list", a.toString()).apply()
         }
     }
 
-    /** Drops entries older than a week (and their files), and keeps at most [MAX]. */
-    private fun keep(ctx: Context, a: JSONArray, now: Long): JSONArray {
-        val cut = now - KEEP_DAYS * 24 * 3_600_000L
-        val items = (0 until a.length()).map { a.getJSONObject(it) }.sortedBy { it.getLong("t") }
-        val (old, fresh) = items.partition { it.getLong("t") < cut }
-        val over = (fresh.size - MAX).coerceAtLeast(0)
-        (old + fresh.take(over)).forEach { o -> o.optString("f").takeIf { it.isNotEmpty() }?.let { File(dir(ctx), it).delete() } }
-        return JSONArray().apply { fresh.drop(over).forEach { put(it) } }
+    /** Deletes the photos taken at [times] (the ones the student selected), and their files. */
+    fun delete(ctx: Context, times: Set<Long>) {
+        if (times.isEmpty()) return
+        synchronized(this) {
+            val a = runCatching { JSONArray(prefs(ctx).getString("list", "[]")) }.getOrDefault(JSONArray())
+            val left = JSONArray()
+            for (i in 0 until a.length()) {
+                val o = a.getJSONObject(i)
+                if (o.getLong("t") in times) o.optString("f").takeIf { it.isNotEmpty() }?.let { File(dir(ctx), it).delete() } else left.put(o)
+            }
+            prefs(ctx).edit().putString("list", left.toString()).apply()
+        }
     }
 
     /** Removes every photo now (the gallery's bin button). */

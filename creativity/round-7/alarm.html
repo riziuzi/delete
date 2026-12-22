@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 7 · The alarm with the water bamboo</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@200;300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>
+  .how { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-top: 12px; }
+  .how div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; font-size: 13px; color: var(--soft); }
+  .how b { color: var(--ink); font-weight: 500; display: block; }
+  .snd { margin-top: 14px; }
+  .snd.on { border-color: #3f7d5f; color: var(--green); background: #0b1a13; }
+  .dz.hear .wf { box-shadow: 0 0 0 2px #7fd18b; }
+</style>
+</head>
+<body><main id="app"></main>
+<script src="kit.js"></script>
+<script src="flow.js"></script>
+<script src="wf.js"></script>
+<script>
+const { lerp, clamp, ease, rng } = Kit;
+// Every phone acts out the same 16 seconds of a morning (sped up):
+// ringing → you touch it → the quiet minute (the tube fills with water, silent) → it tips, knocks, and the alarm is back
+// with one more bamboo → push-ups pour the water → after 10 the tube tips one last time and the alarm is over.
+const TL = 16;
+function phase(T) {
+  if (T < 4) return { k: 'ring', u: T / 4, n: 2 };
+  if (T < 9) return { k: 'quiet', u: (T - 4) / 5, n: 2 };
+  if (T < 12.5) return { k: 'ring2', u: (T - 9) / 3.5, n: 3 };
+  if (T < 15.3) { const u = (T - 12.5) / 2.8; return { k: 'push', u, n: 3, reps: Math.min(10, Math.floor(u * 11)) }; }
+  return { k: 'done', u: (T - 15.3) / .7, n: 3 };
+}
+// One knock of a shishi-odoshi: it fills, tips and pours, swings back and knocks on its stone.
+// th > 0 tips the closed (right) end down onto the stone; the open end (left) is up under the spout.
+function cyc(t, P) {
+  const u = ((t % P) + P) % P, F = P - .72;
+  if (u < F) { const f = u / F; return { th: lerp(.36, .2, f * f), fill: f, pour: 0, knock: 0 }; }
+  const v = u - F;
+  if (v < .16) return { th: lerp(.2, -.48, (v / .16) ** 2), fill: 1, pour: 0, knock: 0 };
+  if (v < .42) return { th: -.48, fill: 1 - (v - .16) / .26, pour: 1, knock: 0 };
+  if (v < .54) return { th: lerp(-.48, .42, ((v - .42) / .12) ** 2), fill: 0, pour: 0, knock: 0 };
+  const w = (v - .54) / .18;
+  return { th: .42 - .06 * Math.sin(Math.min(1, w) * Math.PI / 2), fill: 0, pour: 0, knock: Math.max(0, 1 - w) };
+}
+const rest = f => ({ th: lerp(.36, .2, f * f), fill: f, pour: 0, knock: 0 });
+// The main tube through the morning. off staggers the extra bamboos.
+function tube(T, ph, off = 0, P = 3.2) {
+  if (ph.k === 'ring') return cyc(T + 1.3 + off, P);
+  if (ph.k === 'quiet') return off ? rest(0) : rest(ph.u);
+  if (ph.k === 'ring2') return cyc(T - 9 + (2.8 - .72) + off * .7, 2.8);
+  if (ph.k === 'push') { if (off) return rest(0); const f = ph.reps / 10; return T > 15.0 ? cyc((T - 15.0) + (3 - .72), 3) : rest(f); }
+  return rest(0);
+}
+
+// ---------- drawing
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+// The tube on its post. o: col, node, inside, water, ink (outline), post, stone, flat (no shading).
+function shishi(ctx, x, y, L, s, o = {}) {
+  const d = L * .15, col = o.col || '#8fb25a', node = o.node || '#5f7f35';
+  // the post and the stone under the closed end
+  ctx.strokeStyle = o.post || '#6b5a44'; ctx.lineWidth = d * .55; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + L * .52); ctx.stroke();
+  if (o.stone !== false) { ctx.fillStyle = o.stone || '#6d7378'; ctx.beginPath(); ctx.ellipse(x + L * .47, y + L * .27, L * .13, L * .08, 0, 0, Math.PI * 2); ctx.fill(); }
+  ctx.save(); ctx.translate(x, y); ctx.rotate(s.th);
+  // body, with the open end cut on a slant
+  const g = o.flat ? col : (() => { const gr = ctx.createLinearGradient(0, -d / 2, 0, d / 2); gr.addColorStop(0, o.hi || '#c9dd8e'); gr.addColorStop(.45, col); gr.addColorStop(1, o.lo || '#5d7d33'); return gr; })();
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(-L / 2 + d * .9, -d / 2); ctx.lineTo(L / 2 - d * .2, -d / 2); ctx.quadraticCurveTo(L / 2, -d / 2, L / 2, 0); ctx.quadraticCurveTo(L / 2, d / 2, L / 2 - d * .2, d / 2); ctx.lineTo(-L / 2, d / 2); ctx.closePath(); ctx.fill();
+  if (o.ink) { ctx.strokeStyle = o.ink; ctx.lineWidth = o.inkW || 1.2; ctx.stroke(); }
+  // the opening
+  ctx.fillStyle = o.inside || '#2c3a1c'; ctx.beginPath(); ctx.ellipse(-L / 2 + d * .45, 0, d * .5, d * .2, Math.PI / 2 - .55, 0, Math.PI * 2); ctx.fill();
+  // water inside
+  if (s.fill > .02) { ctx.fillStyle = o.water || 'rgba(120,190,230,.85)'; ctx.globalAlpha = .9; rr(ctx, -L / 2 + d * .5, -d * .2, L * .42 * s.fill, d * .42, d * .2); ctx.fill(); ctx.globalAlpha = 1; }
+  // joints
+  ctx.strokeStyle = node; ctx.lineWidth = Math.max(1, d * .12);
+  [-.05, .28].forEach(p => { ctx.beginPath(); ctx.moveTo(L * p, -d / 2); ctx.lineTo(L * p, d / 2); ctx.stroke(); });
+  ctx.restore();
+  // the pivot
+  ctx.fillStyle = o.post || '#6b5a44'; ctx.beginPath(); ctx.arc(x, y, d * .28, 0, Math.PI * 2); ctx.fill();
+  return { mouth: [x - Math.cos(s.th) * L / 2, y - Math.sin(s.th) * L / 2] };
+}
+// The spout above the open end and its thin stream, which falls into the tube or, when it has tipped, past it.
+function spout(ctx, x, y, L, s, o = {}) {
+  const mx = x - Math.cos(.36) * L / 2 + L * .02, my = y - Math.sin(.36) * L / 2, top = my - L * .3;
+  ctx.strokeStyle = o.col || '#7d9a4a'; ctx.lineWidth = L * .07; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(mx - L * .45, top - L * .1); ctx.lineTo(mx + 2, top); ctx.stroke();
+  if (o.flow === false) return;
+  const end = s.th > .1 ? my - L * .02 : (o.floor || y + L * .55);
+  ctx.strokeStyle = o.water || 'rgba(170,215,240,.8)'; ctx.lineWidth = Math.max(1, L * .012);
+  ctx.beginPath(); ctx.moveTo(mx + 3, top + 2); ctx.lineTo(mx + 3, end); ctx.stroke();
+  // pouring out of the mouth
+  if (s.pour) { const mo = [x - Math.cos(s.th) * L / 2, y - Math.sin(s.th) * L / 2]; ctx.lineWidth = L * .04 * (s.fill + .3); ctx.beginPath(); ctx.moveTo(mo[0], mo[1]); ctx.quadraticCurveTo(mo[0] - 6, mo[1] + 10, mo[0] - 4, o.floor || y + L * .55); ctx.stroke(); }
+}
+function basin(ctx, x, y, w, o = {}) {
+  ctx.fillStyle = o.stone || '#4d5458'; ctx.beginPath(); ctx.ellipse(x, y, w / 2, w * .16, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = o.water || '#2d4f63'; ctx.beginPath(); ctx.ellipse(x, y - 2, w * .42, w * .11, 0, 0, Math.PI * 2); ctx.fill();
+}
+// Ripples on the water, one set per knock.
+function ripples(ctx, list, t, x, y, w, col = 'rgba(200,230,255,', flat = .26) {
+  for (const k of list) { const a = t - k; if (a < 0 || a > 1.6) continue; for (let j = 0; j < 3; j++) { const b = a - j * .18; if (b < 0) continue; ctx.strokeStyle = col + Math.max(0, .6 * (1 - b / 1.4)) + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, y, w * b * .4, w * b * .4 * flat, 0, 0, Math.PI * 2); ctx.stroke(); } }
+}
+function finger(ctx, x, y, a, r = 13) { if (a <= 0) return; ctx.fillStyle = `rgba(255,255,255,${.55 * a})`; ctx.strokeStyle = `rgba(20,30,26,${.4 * a})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+// Fingers act out the beats: ['tap', t, x, y] · ['hold', t, x, y, dur] · ['drag', t, x1, y1, x2, y2].
+function hands(ctx, T, g) {
+  for (const b of g) {
+    const [kind, t0] = b, dt = T - t0;
+    if (kind === 'tap' && dt > -.25 && dt < .35) finger(ctx, b[2], b[3], 1 - Math.abs(dt) / .35, 13 + Math.max(0, -dt) * 20);
+    if (kind === 'hold' && dt > -.2 && dt < b[4] + .2) { finger(ctx, b[2], b[3], 1); const p = clamp(dt / b[4]); ctx.strokeStyle = '#7fd18b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b[2], b[3], 22, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); ctx.stroke(); }
+    if (kind === 'drag' && dt > -.15 && dt < .75) { const p = ease(clamp(dt / .6)); finger(ctx, lerp(b[2], b[4], p), lerp(b[3], b[5], p), dt < .6 ? 1 : (.75 - dt) / .15); }
+  }
+}
+const clock = (ctx, x, y, size, col, font = '200') => { ctx.fillStyle = col; ctx.font = `${font} ${size}px Roboto`; ctx.textAlign = 'center'; ctx.fillText('6:30', x, y); ctx.textAlign = 'left'; };
+// The push-up icon from the app's own set.
+function pushIcon(ctx, x, y, s, col) { ctx.save(); ctx.translate(x - s / 2, y - s / 2); ctx.scale(s / 20, s / 20); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.7; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.arc(15.5, 6, 2, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.moveTo(2, 14.5); ctx.lineTo(18, 14.5); ctx.moveTo(4, 13); ctx.lineTo(13, 9); ctx.lineTo(15, 13); ctx.stroke(); ctx.restore(); }
+function repDots(ctx, cx, y, reps, on, off, gap = 12) { for (let i = 0; i < 10; i++) { ctx.fillStyle = i < reps ? on : off; ctx.beginPath(); ctx.arc(cx + (i - 4.5) * gap, y, i < reps ? 3.4 : 2.6, 0, Math.PI * 2); ctx.fill(); } }
+function stalks(ctx, n, h, x0, dx, col, nodeCol, top = 60) { for (let i = 0; i < n; i++) { const x = x0 + i * dx; ctx.fillStyle = col; ctx.fillRect(x, top + i * 7, 6, h - top - i * 7); ctx.fillStyle = nodeCol; for (let y = top + 40 + i * 7; y < h; y += 46) ctx.fillRect(x - 1, y, 8, 2); } }
+// A soft glow behind the tube when it is quiet.
+function glow(ctx, x, y, r, col) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+function sky(ctx, w, h, stops) { const g = ctx.createLinearGradient(0, 0, 0, h); stops.forEach(([o, c]) => g.addColorStop(o, c)); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); }
+const dawn = (ph, T) => ph.k === 'done' ? clamp(ph.u) : 0;
+
+// ---------- the designs: each draws one frame at time T (0–16 s) and lists its captions and gestures
+const designs = [
+  { kind: 'ui', name: 'Touch the bamboo for a quiet minute', from: 'Google Clock · one big target, no small buttons',
+    idea: 'The whole screen is the morning: the time, and the water bamboo knocking in the middle. Touch it and the quiet minute starts: the sound stops and the tube fills with water, which is the minute itself. When it is full it tips, knocks, and the alarm is back with one more bamboo. The push-up symbol at the bottom opens the camera; each push-up pours more water in, and the tenth tips it for the last time.',
+    learn: 'The water is the timer, so you can see the minute without numbers.',
+    caps: [[0, 'Ringing: it knocks; two bamboos'], [4, 'Touch it: the quiet minute. The tube fills, silent'], [9, 'Full: it tips, knocks, and one more bamboo joins'], [12.5, 'The push-up symbol: each push-up pours water in'], [15.3, 'The tenth tips it: the alarm is over']],
+    hands: [['tap', 3.9, 120, 250], ['tap', 12.4, 120, 452]],
+    draw(ctx, w, h, T, ph, S) {
+      const L = 150, x = 128, y = 236;
+      sky(ctx, w, h, [[0, '#04060a'], [.7, '#0b1422'], [1, lerp(0, 1, dawn(ph)) ? '#3a2a24' : '#14202e']]);
+      if (ph.k === 'done') { glow(ctx, w / 2, h, 260 * ph.u, 'rgba(255,190,120,.35)'); }
+      stalks(ctx, ph.n, h, 14, 14, '#16261a', '#22381f', 120);
+      const s = tube(T, ph); S.knocked(s, 0);
+      if (ph.k === 'quiet') { glow(ctx, x, y, 110, 'rgba(120,190,230,.12)'); }
+      clock(ctx, w / 2, 96, 54, ph.k === 'quiet' ? '#6e8496' : '#e8eee9');
+      basin(ctx, x - 70, 360, 96, { stone: '#1c2226', water: '#13263a' }); ripples(ctx, S.knocks, T, x - 70, 357, 96);
+      spout(ctx, x, y, L, s, { col: '#4e6a35', floor: 352 }); shishi(ctx, x, y, L, s, { col: '#6f8f45', hi: '#a9c36f', lo: '#3f5a22', stone: '#2b3134', post: '#3b3024' });
+      if (ph.k === 'push') repDots(ctx, w / 2, 420, ph.reps, '#7fd18b', '#2a3531');
+      ctx.globalAlpha = ph.k === 'done' ? .3 : 1; ctx.strokeStyle = '#2a3531'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(w / 2, 452, 19, 0, Math.PI * 2); ctx.stroke(); pushIcon(ctx, w / 2, 452, 20, '#9fb0a8'); ctx.globalAlpha = 1;
+      if (ph.k === 'done') { ctx.fillStyle = '#7fd18b'; ctx.font = '500 20px Roboto'; ctx.textAlign = 'center'; ctx.fillText('✓', w / 2, 140); ctx.textAlign = 'left'; }
+    } },
+
+  { kind: 'ui', name: 'Hold it to quiet it', from: 'Apple Watch · hold to confirm; Android: swipe up to dismiss',
+    idea: 'A half-asleep tap should not quiet the alarm. Hold the bamboo for a second (a ring fills under your finger) and the quiet minute starts; the tube fills as the minute passes. To end the morning, swipe up from the stone: the push-ups open, and the tube fills one measure per push-up.',
+    learn: 'A hold and a swipe are hard to do by accident.',
+    caps: [[0, 'Ringing'], [3, 'Hold the bamboo: a ring fills'], [4, 'The quiet minute: the tube fills'], [9, 'It tips: back, with one more bamboo'], [12.1, 'Swipe up from the stone: the push-ups'], [15.3, 'Ten push-ups, the last knock: done']],
+    hands: [['hold', 3, 112, 238, 1], ['drag', 12.0, 120, 470, 120, 330]],
+    draw(ctx, w, h, T, ph, S) {
+      const L = 140, x = 128, y = 240;
+      sky(ctx, w, h, [[0, '#0a0d12'], [1, '#121a24']]);
+      if (ph.k === 'done') glow(ctx, w / 2, 0, 300 * ph.u, 'rgba(255,214,150,.3)');
+      const s = tube(T, ph); S.knocked(s, 0);
+      clock(ctx, w / 2, 88, 46, '#dfe6e2', '300');
+      ctx.fillStyle = '#5d6b66'; ctx.font = '10px Roboto'; ctx.textAlign = 'center'; ctx.fillText(ph.k === 'quiet' ? '' : '♪ ' + '•'.repeat(ph.n), w / 2, 108); ctx.textAlign = 'left';
+      basin(ctx, x - 64, 362, 90, { stone: '#20272b', water: '#16303f' }); ripples(ctx, S.knocks, T, x - 64, 359, 90);
+      spout(ctx, x, y, L, s, { col: '#557040', floor: 355 }); shishi(ctx, x, y, L, s, { stone: '#30383c', post: '#3d3326' });
+      if (ph.k === 'quiet') { ctx.strokeStyle = 'rgba(127,209,139,.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 92, -Math.PI / 2, -Math.PI / 2 + ph.u * Math.PI * 2); ctx.stroke(); }
+      if (ph.k === 'push') repDots(ctx, w / 2, 430, ph.reps, '#7fd18b', '#2a3531');
+      if (ph.k !== 'push' && ph.k !== 'done') { ctx.strokeStyle = '#3a4642'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(108, 462); ctx.lineTo(120, 454); ctx.lineTo(132, 462); ctx.stroke(); pushIcon(ctx, w / 2, 478, 16, '#6a7a73'); }
+    } },
+
+  { kind: 'ui', name: 'A row of water bamboos', from: 'Calm · Headspace: the scene is the alarm',
+    idea: 'The grove you hear is the grove you see: small water bamboos in a row along a stream, each knocking at its own pace. Every 30 seconds another one joins. Touch anywhere and all of them go still for the quiet minute; the first one fills as the minute passes, then tips, and they all start again, one more than before.',
+    learn: 'Seeing the bamboos join makes the alarm feel like it is growing, not shouting.',
+    caps: [[0, 'Two water bamboos knocking'], [4, 'Touch anywhere: all of them go still'], [9, 'The first one tips: they start again, three now'], [12.5, 'Push-ups: water pours into the first'], [15.3, 'Done']],
+    hands: [['tap', 3.9, 170, 330], ['tap', 12.4, 120, 462]],
+    draw(ctx, w, h, T, ph, S) {
+      sky(ctx, w, h, [[0, '#06090c'], [.55, '#0d1620'], [1, '#0f1d22']]);
+      if (ph.k === 'done') glow(ctx, w / 2, 280, 260 * ph.u, 'rgba(255,200,140,.25)');
+      clock(ctx, w / 2, 86, 42, '#dfe6e2', '200');
+      ctx.fillStyle = '#123040'; ctx.fillRect(0, 336, w, 30);
+      const n = ph.k === 'ring' || ph.k === 'quiet' ? 2 : 3;
+      for (let i = 0; i < 3; i++) {
+        const show = i < n ? 1 : 0; if (!show) continue;
+        const appear = i === 2 ? clamp((T - 9) / .6) : 1;
+        ctx.globalAlpha = appear;
+        const x = 52 + i * 70, y = 270 + (i % 2) * 8, s = tube(T, ph, i ? i * .9 + .4 : 0, 2.6 + i * .5);
+        if (i === 0) S.knocked(s, 0); else S.knocked(s, i);
+        spout(ctx, x, y, 66, s, { col: '#4e6a35', floor: 340, water: 'rgba(170,215,240,.6)' });
+        shishi(ctx, x, y, 66, s, { stone: '#2b3134', post: '#3b3024' });
+        ctx.globalAlpha = 1;
+      }
+      ripples(ctx, S.knocks, T, w / 2, 350, 170, 'rgba(200,230,255,', .12);
+      if (ph.k === 'push') repDots(ctx, w / 2, 410, ph.reps, '#7fd18b', '#2a3531');
+      ctx.globalAlpha = ph.k === 'done' ? .3 : 1; pushIcon(ctx, w / 2, 462, 20, '#9fb0a8'); ctx.globalAlpha = 1;
+    } },
+
+  { kind: 'ui', name: 'Push-ups pour the water', from: 'Strava · Duolingo: the goal fills as you do it',
+    idea: 'The way out is the main thing on the screen. The camera opens in a round window above; under it, the water bamboo. Each push-up you do pours one measure of water into the tube, which tilts a little more each time; the tenth tips it and the alarm stops with one last knock. Touching the stone gives the quiet minute.',
+    learn: 'Make the hard thing visible and satisfying.',
+    caps: [[0, 'Ringing; the camera waits above'], [4, 'Touch the stone: the quiet minute'], [9, 'Back, one more bamboo'], [12.5, 'Push-ups: one measure of water each'], [15.3, 'The tenth tips it: done']],
+    hands: [['tap', 3.9, 200, 318]],
+    draw(ctx, w, h, T, ph, S) {
+      const L = 136, x = 126, y = 300;
+      sky(ctx, w, h, [[0, '#05070a'], [1, '#0e161d']]);
+      if (ph.k === 'done') glow(ctx, w / 2, h / 2, 280 * ph.u, 'rgba(255,200,140,.25)');
+      // the round camera window with the pose dots
+      const cam = ph.k === 'push' || ph.k === 'done';
+      ctx.save(); ctx.beginPath(); ctx.arc(w / 2, 130, 70, 0, Math.PI * 2); ctx.clip();
+      const g = ctx.createLinearGradient(0, 60, 0, 200); g.addColorStop(0, cam ? '#6f5f52' : '#151b20'); g.addColorStop(1, cam ? '#3b3f45' : '#0c1014'); ctx.fillStyle = g; ctx.fillRect(0, 60, w, 140);
+      if (cam) { const dip = Math.abs(Math.sin(ph.u * Math.PI * 10)) * 10; ctx.strokeStyle = '#9be8a8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(70, 150); ctx.lineTo(120, 128 + dip); ctx.lineTo(170, 120 + dip * .6); ctx.stroke(); [[70, 150], [120, 128 + dip], [170, 120 + dip * .6]].forEach(([a, b]) => { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(a, b, 3, 0, Math.PI * 2); ctx.fill(); }); }
+      else clock(ctx, w / 2, 145, 40, '#dfe6e2', '200');
+      ctx.restore();
+      ctx.strokeStyle = cam ? '#7fd18b' : '#2a3531'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(w / 2, 130, 72, -Math.PI / 2, -Math.PI / 2 + (cam ? Math.min(1, (ph.reps || 10) / 10) : 1) * Math.PI * 2); ctx.stroke();
+      const s = tube(T, ph); S.knocked(s, 0);
+      basin(ctx, x - 62, 410, 88, { stone: '#1c2226', water: '#13263a' }); ripples(ctx, S.knocks, T, x - 62, 407, 88);
+      spout(ctx, x, y, L, s, { col: '#4e6a35', floor: 402, flow: ph.k !== 'push' }); shishi(ctx, x, y, L, s, { stone: '#3a4246', post: '#3b3024' });
+      if (ph.k === 'push') { ctx.fillStyle = '#e8eee9'; ctx.font = '300 26px Roboto'; ctx.textAlign = 'center'; ctx.fillText(String(ph.reps), w / 2, 470); ctx.textAlign = 'left'; }
+    } },
+
+  { kind: 'ui', name: 'Press the bamboo down', from: 'The Android alarm\'s slide-to-snooze · a lever you can feel',
+    idea: 'The tube is a lever. Press its open end down with your thumb, the way the water does, and it gives with a soft tick, then rises slowly as the quiet minute fills it. Lift the stone end up instead and the push-ups open. Your hand does what the water does.',
+    learn: 'The gesture copies the object, so it needs no label.',
+    caps: [[0, 'Ringing'], [3.4, 'Press the open end down: the quiet minute'], [4.2, 'It rises slowly as it fills'], [9, 'It tips: back, one more bamboo'], [12.0, 'Lift the stone end up: the push-ups'], [15.3, 'Done']],
+    hands: [['drag', 3.3, 66, 205, 66, 262], ['drag', 11.9, 186, 270, 186, 200]],
+    draw(ctx, w, h, T, ph, S) {
+      const L = 150, x = 126, y = 240;
+      sky(ctx, w, h, [[0, '#070a0e'], [1, '#101a20']]);
+      if (ph.k === 'done') glow(ctx, w / 2, h, 300 * ph.u, 'rgba(255,190,120,.3)');
+      let s = tube(T, ph);
+      if (T > 3.3 && T < 4.2) s = { th: lerp(s.th, -.42, ease(clamp((T - 3.3) / .6))), fill: 0, pour: 0, knock: 0 };
+      if (ph.k === 'quiet') s = { th: lerp(-.42, .36, ease(ph.u)), fill: ph.u, pour: 0, knock: 0 };
+      if (T > 11.9 && T < 12.6) s = { th: lerp(.36, -.3, ease(clamp((T - 11.9) / .6))), fill: 0, pour: 0, knock: 0 };
+      S.knocked(s, 0);
+      clock(ctx, w / 2, 92, 50, '#dfe6e2', '200');
+      basin(ctx, x - 70, 362, 96, { stone: '#1c2226', water: '#13263a' }); ripples(ctx, S.knocks, T, x - 70, 359, 96);
+      spout(ctx, x, y, L, s, { col: '#4e6a35', floor: 354 }); shishi(ctx, x, y, L, s, { stone: '#2b3134', post: '#3b3024' });
+      ctx.fillStyle = '#4a5a54'; ctx.font = '12px Roboto'; ctx.fillText('↓', 40, 210); ctx.fillText('↑', 196, 300);
+      if (ph.k === 'push') repDots(ctx, w / 2, 430, ph.reps, '#7fd18b', '#2a3531');
+    } },
+
+  // ---------------------------------------------------------------- painting and art
+  { kind: 'art', name: 'Ink and mist', from: 'Hasegawa Tōhaku · <i>Pine Trees</i>, ink on paper in morning mist',
+    idea: 'Tōhaku painted pines in ink so soft they seem to come out of fog. The alarm is a sheet of washi: the water bamboo in a few ink strokes, the bamboos behind it in pale wash. Each knock spreads a ring of ink on the water. In the quiet minute the mist thickens and the ink fades; when it tips, the strokes come back darker, with one more stalk.',
+    learn: 'Grey ink on warm paper is gentle at 6:30.',
+    caps: [[0, 'Ink knocking in the mist'], [4, 'Touch: the mist thickens, the tube fills'], [9, 'It tips: darker, one more stalk'], [12.5, 'Push-ups: each one a drop of ink'], [15.3, 'Done']],
+    hands: [['tap', 3.9, 120, 250], ['tap', 12.4, 120, 462]],
+    draw(ctx, w, h, T, ph, S) {
+      const L = 150, x = 128, y = 240, ink = ph.k === 'quiet' ? 'rgba(40,40,40,.35)' : ph.k === 'ring2' ? '#141414' : '#2c2c2c';
+      ctx.fillStyle = '#efeae0'; ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < ph.n + 1; i++) { ctx.fillStyle = `rgba(60,60,60,${.06 + i * .03})`; const sx = 22 + i * 52; ctx.fillRect(sx, 40, 5 + i, h); for (let yy = 80 + i * 30; yy < h; yy += 60) ctx.fillRect(sx - 2, yy, 9 + i, 2); }
+      const s = tube(T, ph); S.knocked(s, 0);
+      clock(ctx, w / 2, 90, 44, ink, '200');
+      ctx.strokeStyle = ink; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(x - 70, 360, 50, 9, 0, 0, Math.PI * 2); ctx.stroke();
+      ripples(ctx, S.knocks, T, x - 70, 360, 100, 'rgba(30,30,30,', .18);
+      spout(ctx, x, y, L, s, { col: ink, water: 'rgba(60,60,60,.5)', floor: 356 });
+      shishi(ctx, x, y, L, s, { col: 'rgba(0,0,0,0)', flat: true, ink, inkW: 2, node: ink, inside: ink, water: 'rgba(40,40,40,.35)', post: ink, stone: 'rgba(40,40,40,.25)' });
+      const mist = ph.k === 'quiet' ? .45 * Math.sin(Math.min(1, ph.u * 1.3) * Math.PI / 2) : 0;
+      if (mist) { ctx.fillStyle = `rgba(239,234,224,${mist})`; ctx.fillRect(0, 0, w, h); }
+      if (ph.k === 'push') for (let i = 0; i < ph.reps; i++) { ctx.fillStyle = '#1a1a1a'; ctx.beginPath(); ctx.arc(w / 2 + (i - 4.5) * 13, 430, 3.6, 0, Math.PI * 2); ctx.fill(); }
+      if (ph.k === 'done') { ctx.fillStyle = `rgba(190,60,40,${ph.u})`; rr(ctx, w - 54, h - 70, 30, 30, 4); ctx.fill(); }
+    } },
+
+  { kind: 'art', name: 'Rain at dawn, in woodblock', from: 'Utagawa Hiroshige · <i>Sudden Shower over Shin-Ōhashi</i>',
+    idea: 'Hiroshige printed rain as fine straight lines over flat colour, with skies that fade from indigo to peach. The alarm is such a print: dawn grading down the screen, the water bamboo in flat greens, rain falling while it rings. In the quiet minute the rain stops; when the alarm comes back the rain is heavier and another bamboo stands behind. After the push-ups the rain clears into a peach morning.',
+    learn: 'Weather is a gentle way to say "louder".',
+    caps: [[0, 'Rain while it rings'], [4, 'Touch: the rain stops, the tube fills'], [9, 'Heavier rain, one more bamboo'], [12.5, 'Push-ups'], [15.3, 'The rain clears: morning']],
+    hands: [['tap', 3.9, 120, 250], ['tap', 12.4, 120, 462]],
+    draw(ctx, w, h, T, ph, S) {
+      const L = 150, x = 128, y = 250, d = dawn(ph);
+      sky(ctx, w, h, [[0, d ? '#f2b98c' : '#1f3150'], [.5, d ? '#f6d7b0' : '#3d5378'], [1, d ? '#f9e9d2' : '#c98d6b']]);
+      ctx.fillStyle = '#26402b'; for (let i = 0; i < ph.n + 1; i++) { const sx = 18 + i * 60; ctx.fillRect(sx, 120 - i * 10, 8, h); for (let yy = 150; yy < h; yy += 50) { ctx.fillStyle = '#1b2e1f'; ctx.fillRect(sx - 1, yy, 10, 3); ctx.fillStyle = '#26402b'; } }
+      ctx.fillStyle = '#3a5f78'; ctx.fillRect(0, 368, w, h - 368);
+      const s = tube(T, ph); S.knocked(s, 0);
+      clock(ctx, w / 2, 92, 46, '#fff4e6', '300');
+      ripples(ctx, S.knocks, T, x - 70, 380, 110, 'rgba(255,255,255,', .2);
+      spout(ctx, x, y, L, s, { col: '#556b2f', water: 'rgba(230,240,250,.85)', floor: 372 });
+      shishi(ctx, x, y, L, s, { flat: true, col: '#7d9b3a', node: '#4c6420', inside: '#2c3a1c', post: '#4b3a28', stone: '#59616a' });
+      const rain = ph.k === 'ring' ? 40 : ph.k === 'ring2' || ph.k === 'push' ? 80 : 0;
+      ctx.strokeStyle = 'rgba(30,40,60,.45)'; ctx.lineWidth = .8; const R = rng(7);
+      for (let i = 0; i < rain; i++) { const rx = R() * w, ry = ((R() * h + T * 520) % (h + 40)) - 20; ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 5, ry + 22); ctx.stroke(); }
+      if (ph.k === 'push') repDots(ctx, w / 2, 440, ph.reps, '#fff4e6', 'rgba(255,255,255,.3)');
+    } },
+
+  { kind: 'art', name: 'The raked garden from above', from: 'Ryōan-ji · the dry garden of raked gravel',
+    idea: 'Seen from above, like the gravel garden at Ryōan-ji. The water bamboo sits at the edge of a round stone basin; each knock sends a ring through the raked gravel. In the quiet minute a rake draws one slow circle around the basin, and that circle is the minute. Push-ups lay ten stones on the gravel, one each.',
+    learn: 'A view from above turns sound into rings you can see.',
+    caps: [[0, 'Each knock sends a ring through the gravel'], [4, 'Touch: the rake draws one slow circle'], [9, 'The circle closes: knocking again'], [12.5, 'Push-ups: a stone for each'], [15.3, 'Ten stones: done']],
+    hands: [['tap', 3.9, 120, 250], ['tap', 12.4, 120, 462]],
+    draw(ctx, w, h, T, ph, S) {
+      const cx = 120, cy = 270;
+      ctx.fillStyle = '#d9d3c4'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(120,110,95,.35)'; ctx.lineWidth = 1;
+      for (let y = 30; y < h; y += 7) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+      ctx.fillStyle = '#d9d3c4'; ctx.beginPath(); ctx.arc(cx, cy, 96, 0, Math.PI * 2); ctx.fill();
+      for (let r = 46; r < 96; r += 7) { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); }
+      const s = tube(T, ph); S.knocked(s, 0);
+      for (const k of S.knocks) { const a = T - k; if (a < 0 || a > 2) continue; ctx.strokeStyle = `rgba(80,70,55,${.5 * (1 - a / 2)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, 40 + a * 90, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.fillStyle = '#7d8286'; ctx.beginPath(); ctx.arc(cx, cy, 38, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#3c5566'; ctx.beginPath(); ctx.arc(cx, cy, 28, 0, Math.PI * 2); ctx.fill();
+      // the tube from above: it shortens as it tips toward you
+      ctx.save(); ctx.translate(cx + 42, cy - 40); ctx.rotate(-.7); const len = 90 * Math.cos(s.th) + 10; ctx.fillStyle = '#7e9e4c'; rr(ctx, -len / 2, -7, len, 14, 7); ctx.fill(); ctx.fillStyle = '#4f6a2a'; ctx.fillRect(-4, -7, 2, 14); ctx.fillStyle = s.fill > .05 ? '#8fc6e8' : '#2c3a1c'; ctx.beginPath(); ctx.arc(-len / 2 + 6, 0, 5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      if (ph.k === 'quiet') { ctx.strokeStyle = '#5a4e3c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 110, -Math.PI / 2, -Math.PI / 2 + ph.u * Math.PI * 2); ctx.stroke(); }
+      clock(ctx, w / 2, 86, 44, '#4a4234', '300');
+      if (ph.k === 'push' || ph.k === 'done') for (let i = 0; i < (ph.reps ?? 10); i++) { const a = i / 10 * Math.PI * 2; ctx.fillStyle = '#5d5a55'; ctx.beginPath(); ctx.ellipse(cx + Math.cos(a) * 140 * .78, cy + 150 + Math.sin(a) * 22, 6, 4, 0, 0, Math.PI * 2); ctx.fill(); }
+    } },
+
+  { kind: 'art', name: 'A balancing mobile', from: 'Alexander Calder · the hanging mobiles',
+    idea: 'Calder hung shapes from wires so they balance and turn. The alarm is a mobile on cream: the water bamboo is one arm, a red disc the weight on the other. It dips and knocks as the water fills it; every 30 seconds another arm with another bamboo is hung below. In the quiet minute the mobile hangs still while the tube fills.',
+    learn: 'Balance is a calm picture of a loud thing.',
+    caps: [[0, 'The mobile dips and knocks'], [4, 'Touch: it hangs still while it fills'], [9, 'It dips: one more arm hung below'], [12.5, 'Push-ups fill it'], [15.3, 'Balanced: done']],
+    hands: [['tap', 3.9, 120, 230], ['tap', 12.4, 120, 462]],
+    draw(ctx, w, h, T, ph, S) {
+      ctx.fillStyle = '#f3ecdc'; ctx.fillRect(0, 0, w, h);
+      clock(ctx, w / 2, 86, 42, '#1d1d1d', '300');
+      const arm = (x, y, len, th, col, isTube, s) => {
+        ctx.strokeStyle = '#1d1d1d'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x, y - 40); ctx.lineTo(x, y); ctx.stroke();
+        ctx.save(); ctx.translate(x, y); ctx.rotate(th); ctx.beginPath(); ctx.moveTo(-len / 2, 0); ctx.lineTo(len / 2, 0); ctx.stroke();
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(len / 2, 6, 12, 0, Math.PI * 2); ctx.fill();
+        if (isTube) { ctx.fillStyle = '#e2b33c'; rr(ctx, -len / 2 - 22, -4, 44, 14, 7); ctx.fill(); ctx.fillStyle = '#1d1d1d'; ctx.fillRect(-len / 2 - 4, -4, 2, 14); if (s.fill > .03) { ctx.fillStyle = '#2b5fa8'; rr(ctx, -len / 2 - 20, 0, 18 * s.fill, 7, 3); ctx.fill(); } }
+        else { ctx.fillStyle = '#1d1d1d'; ctx.beginPath(); ctx.arc(-len / 2, 6, 8, 0, Math.PI * 2); ctx.fill(); }
+        ctx.restore();
+      };
+      const s = tube(T, ph); S.knocked(s, 0);
+      arm(120, 200, 130, -s.th * .8, '#d6362a', true, s);
+      for (let i = 1; i < ph.n; i++) { const si = tube(T, ph, i * .9 + .4, 2.6 + i * .5); S.knocked(si, i); const a = i === 2 ? clamp((T - 9) / .6) : 1; ctx.globalAlpha = a; arm(120 + (i % 2 ? -30 : 30), 200 + i * 80, 100, -si.th * .8, i % 2 ? '#2b5fa8' : '#1d1d1d', true, si); ctx.globalAlpha = 1; }
+      for (const k of S.knocks) { const a = T - k; if (a < 0 || a > .5) continue; ctx.strokeStyle = `rgba(214,54,42,${1 - a * 2})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(185, 206, 16 + a * 30, 0, Math.PI * 2); ctx.stroke(); }
+      if (ph.k === 'push') repDots(ctx, w / 2, 452, ph.reps, '#d6362a', '#d9cfba');
+    } },
+
+  { kind: 'art', name: 'Light on the water', from: 'Claude Monet · <i>The Water Lily Pond</i> at Giverny',
+    idea: 'Monet painted the light on his pond in small dabs that shimmer. The alarm is that pond at first light, dabbed in blues and greens, with the water bamboo at its edge; each knock sets the dabs trembling outward. The quiet minute lets the pond go glassy while the tube fills; after the push-ups the dabs turn gold, the sun on the water.',
+    learn: 'Light that shimmers wakes you more softly than a flash.',
+    caps: [[0, 'Each knock makes the light tremble'], [4, 'Touch: the pond goes glassy'], [9, 'It tips: trembling again, stronger'], [12.5, 'Push-ups'], [15.3, 'Gold light: done']],
+    hands: [['tap', 3.9, 120, 250], ['tap', 12.4, 120, 462]],
+    draw(ctx, w, h, T, ph, S) {
+      const L = 140, x = 140, y = 232, d = dawn(ph);
+      ctx.fillStyle = d ? '#e9d9b0' : '#2d4a5e'; ctx.fillRect(0, 0, w, h);
+      const s = tube(T, ph); S.knocked(s, 0);
+      let shake = 0; for (const k of S.knocks) { const a = T - k; if (a > 0 && a < 1.2) shake = Math.max(shake, 1 - a / 1.2); }
+      const still = ph.k === 'quiet' ? .15 : 1, R = rng(3);
+      const pal = d ? ['#f2c46d', '#e9a94b', '#f7e1a0', '#cfd8b0'] : ['#3f6f8a', '#5b8fa8', '#7fb0a0', '#2f5a4a', '#9cc3c9', '#41705a'];
+      for (let i = 0; i < 420; i++) { const px = R() * w, py = 120 + R() * (h - 120), c = pal[Math.floor(R() * pal.length)]; const j = (Math.sin(T * 3 + i) * 1.5 + shake * 5 * Math.sin(T * 30 + i)) * still; ctx.fillStyle = c; ctx.globalAlpha = .75; ctx.beginPath(); ctx.ellipse(px + j, py, 4 + R() * 3, 1.6 + R(), 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.globalAlpha = 1;
+      for (let i = 0; i < 5; i++) { const lx = 30 + i * 44, ly = 400 + (i % 2) * 30; ctx.fillStyle = '#4f7a3a'; ctx.beginPath(); ctx.ellipse(lx, ly, 16, 7, 0, .3, Math.PI * 2 - .1); ctx.fill(); ctx.fillStyle = '#f2b6c4'; ctx.beginPath(); ctx.arc(lx + 3, ly - 3, 3, 0, Math.PI * 2); ctx.fill(); }
+      clock(ctx, w / 2, 86, 44, d ? '#5a4a2a' : '#e8f0ee', '300');
+      spout(ctx, x, y, L, s, { col: '#4e6a35', floor: 350, water: 'rgba(220,240,255,.7)' }); shishi(ctx, x, y, L, s, { stone: '#55606a', post: '#4b3a28' });
+      if (ph.k === 'push') repDots(ctx, w / 2, 460, ph.reps, '#f7e1a0', 'rgba(255,255,255,.25)');
+    } },
+];
+
+// ---------- run the phones
+let ac = null, knockBuf = null, hearing = -1;
+async function initAudio() {
+  if (ac) return; ac = new (window.AudioContext || window.webkitAudioContext)();
+  try { const r = await fetch('/raw/bamboo_knock.ogg'); knockBuf = await ac.decodeAudioData(await r.arrayBuffer()); } catch (e) { }
+}
+function knock(rate = 1, gain = .7) { if (!ac || !knockBuf) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = knockBuf; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g).connect(ac.destination); s.start(); }
+
+function mount() {
+  document.querySelectorAll('.dz').forEach(el => {
+    const i = +el.dataset.i, d = designs[i], ph0 = el.querySelector('.wf');
+    ph0.innerHTML = '<canvas style="position:absolute;inset:0;width:100%;height:100%"></canvas>';
+    const cap = document.createElement('div'); cap.className = 'cap'; ph0.after(cap);
+    const S = { knocks: [], last: {} };
+    S.knocked = (s, id) => { const was = S.last[id] || 0; if (s.knock > .5 && was <= .5) { S.knocks.push(S.T); if (S.knocks.length > 12) S.knocks.shift(); if (hearing === i) knock(id ? 1.15 + id * .12 : 1, id ? .45 : .75); } S.last[id] = s.knock; };
+    let lastT = 0;
+    Kit.loop(ph0.querySelector('canvas'), st => {
+      const T = st.t % TL; if (T < lastT) { S.knocks = []; S.last = {}; } lastT = T; S.T = T;
+      const ph = phase(T);
+      d.draw(st.ctx, st.w, st.h, T, ph, S);
+      hands(st.ctx, T, d.hands || []);
+      const c = [...d.caps].reverse().find(x => T >= x[0]); if (c && cap.textContent !== c[1]) cap.textContent = c[1];
+    });
+    ph0.addEventListener('click', async () => { await initAudio(); hearing = hearing === i ? -1 : i; document.querySelectorAll('.dz').forEach(x => x.classList.toggle('hear', +x.dataset.i === hearing)); });
+  });
+}
+
+WF.page({
+  title: 'The alarm with the water bamboo', page: 'Alarm screen',
+  lead: 'You liked the bamboo water instrument (the shishi-odoshi) and want it moving on the alarm, with touching it doing what the alarm does now. Every phone acts out the same morning, sped up: ringing, the quiet minute, back with one more bamboo, then the push-ups. Tap a phone to hear its knocks (the app\'s real bamboo knock).',
+  before: `<div class="how"><div><b>Ringing</b>it fills, tips and knocks; a new bamboo joins every 30 s</div><div><b>The quiet minute</b>the tube fills with water, silent: the water is the minute</div><div><b>Back, stronger</b>full, it tips and knocks; one more bamboo</div><div><b>The only way out</b>push-ups; each pours water in, the tenth tips it for the last time</div></div>`,
+  designs: designs.map(d => ({ ...d, draw: () => '', dark: true })),
+  after_render: mount,
+});
+</script>
+</body>
+</html>

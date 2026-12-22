@@ -96,6 +96,21 @@ Each page has comment boxes; the copy button gathers picks and comments from eve
 
 `flow.js` animates the wireframes step by step, with a finger for taps, drags and pinches (`?step=N` freezes them). `kit.js` sends picks and comments to the gallery server (`POST /picks?round=r6`) whenever a page is open, so nothing has to be pasted.
 
+## Round 7: every pick from rounds 5 and 6
+
+[round-7/index.html](round-7/index.html). The app now has round-6 Schedule design 5 (the line opens into the calendar, with a pinch to the dial), Settings design 2 (three cards that open), the push-up screen from round-5 picks 3, 4 and 6 with a soft click per rep, desk photos that stay until they are selected and deleted, and the sound changes.
+
+- Check today: chats on the lines of 1 and 3, with design 2's banner
+- Habit Analytics with Desk merged in: summary, then each day, then the weeks (large phones)
+- Alarm: a moving shishi-odoshi drawn on canvas; tap a phone to hear the real knock
+- Lantern arc round 2: one clickable prototype, five rises after a block, five undo symbols for a skip, and the issues
+- Night check: the motion of round-6 designs 1 and 2 in the style of 7, by evening and by day
+- Home: skies, suns, moons and stars through the day (a time slider and `?h=`)
+- App logo: ten new icons, all named Bamboo
+- sounds: five winds for focus, five mic pairs and three push-up clicks, served from `round-7/snd/` (CC0, Freesound)
+
+Picks go to `POST /picks?round=r7`.
+
 ## Plant wireframes
 
 [plant-wireframes/index.html](plant-wireframes/index.html): low-fidelity wireframes of the plant screens.

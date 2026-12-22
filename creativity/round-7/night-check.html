@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 7 · Night check</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>
+  #st button { font-size: 15px; padding: 8px 16px; }
+  @keyframes flick { 0%, 100% { opacity: .85; transform: scale(1) } 30% { opacity: 1; transform: scale(1.04) } 60% { opacity: .78; transform: scale(.98) } }
+  .flk { animation: flick 1.9s ease-in-out infinite; }
+</style>
+</head>
+<body><main id="app"></main>
+<script src="kit.js"></script>
+<script src="flow.js"></script>
+<script src="wf.js"></script>
+<script>
+const { icon: I } = WF;
+// Round 6 asked: the motion of 1 (the gap opens into the card, swipe ✓ ✕) and 2 (the cards in a sheet, the day
+// shrinking to a small map with a ring), in the look of 7 (one lantern in the dark, warm light, glow). Evening and day.
+const Y = h => 70 + (h - 7) * 25, NOW = 21.67;
+const W = [{ h: 10.5, t: '10:30', name: 'Polity', lit: true }, { h: 14.5, t: '2:30', name: 'Maths', lit: false }, { h: 18, t: '6:00', name: 'DSA', lit: true }];
+const TH = {
+  night: { bg: '#0d0a07', ink: '#bfae98', hours: '#5f4f3e', line: 'rgba(255,220,170,.16)', lit: 'linear-gradient(#ffcf8a,#e8913a)', litGlow: '0 0 8px rgba(255,180,90,.6)', gap: '#c0703a', gapBg: '#0d0a07', ok: '#ffcf8a', no: '#5a4a3a',
+    card: 'radial-gradient(circle at 30% 18%,#f8e4bf,#c99a62 95%)', cardInk: '#3a2410', cardShadow: '0 0 34px rgba(255,170,90,.28)', glow: 'rgba(255,190,110,.32)', lamp: 'radial-gradient(circle at 50% 42%,#fff0c8,#f2a650 68%,#c4692c)', lampShadow: '0 0 18px rgba(255,180,90,.75)',
+    sheet: 'linear-gradient(#24190f,#140e08)', btn: 'rgba(58,36,16,.18)', photo: 'sepia(.55) brightness(.88)', coin: '#ffcf8a', dark: true },
+  day: { bg: '#f5efe3', ink: '#6b5236', hours: '#b9a78c', line: '#e4d8c3', lit: 'linear-gradient(#f3b35c,#e08a3a)', litGlow: '0 0 6px rgba(240,160,80,.35)', gap: '#d9894a', gapBg: '#f5efe3', ok: '#eda352', no: '#cbbda6',
+    card: 'linear-gradient(165deg,#fffaf0,#f1dfbd)', cardInk: '#4a3420', cardShadow: '0 12px 30px rgba(160,110,50,.22)', glow: 'rgba(255,200,120,.38)', lamp: 'radial-gradient(circle at 50% 40%,#fffbe8,#ffd27a 60%,#f0a040)', lampShadow: '0 0 14px rgba(255,190,100,.6)',
+    sheet: 'linear-gradient(#fffaf2,#f6ecd9)', btn: 'rgba(120,80,30,.10)', photo: 'sepia(.12)', coin: '#d08a3a', dark: false },
+};
+const R = ['drag', 80, 330, 205, 316], L = ['drag', 160, 330, 35, 316];
+const OUTR = 'transform:translateX(270px) rotate(16deg);opacity:0', OUTL = 'transform:translateX(-270px) rotate(-16deg);opacity:0';
+const TOP = 'transform:none;opacity:1', S1 = 'transform:translateY(-10px) scale(.94);opacity:.8', S2 = 'transform:translateY(-20px) scale(.88);opacity:.5';
+const bar = th => `<div class="ab" style="left:0;right:0;top:18px;z-index:30"><div class="tb" style="color:${th.ink}">${I.menu}<span class="g1">Night check</span><span style="opacity:.8">${th.dark ? I.moon(14, th.ink) : I.sun(14, th.ink)}</span></div></div>`;
+const bg = (th, extra = '') => `<div class="ab" style="inset:0;background:${th.bg}"></div>${extra}`;
+const okB = (th, s = 30) => `<div class="ctr" style="width:${s}px;height:${s}px;border-radius:50%;background:${th.btn};color:${th.cardInk}">${I.check(12)}</div>`;
+const noB = (th, s = 30) => `<div class="ctr" style="width:${s}px;height:${s}px;border-radius:50%;background:${th.btn};color:${th.cardInk};opacity:.7">${I.cross(11)}</div>`;
+const gapAt = (w, d = 12) => `left:${34.5 - d / 2}px;top:${Y(w.h) + 7 - d / 2}px;width:${d}px;height:${d}px;border-radius:50%`;
+// The day: a dim line, the part lit so far (warm), the three gaps as embers, a ring for "you are here".
+function day(th, o = {}) {
+  return `<div data-k="day" style="left:0;top:0;width:240px;height:500px;transform-origin:0 0;${o.style || ''}">
+    ${[7, 9, 11, 13, 15, 17, 19, 21, 23].map(h => `<div class="ab" style="left:10px;top:${Y(h) - 6}px;font-size:8px;color:${th.hours}">${h > 12 ? h - 12 : h}</div>`).join('')}
+    <div class="ab" style="left:33px;top:70px;width:3px;height:${Y(NOW) - 70}px;background:${th.line};border-radius:2px"></div>
+    <div data-k="warm" style="left:33px;top:70px;width:3px;height:${o.warm0 ?? 0}px;background:${th.lit};box-shadow:${th.litGlow};border-radius:2px"></div>
+    ${W.map((w, i) => `<div data-k="g${i}" style="${gapAt(w)};background:${th.gapBg};border:2px solid ${th.gap};box-shadow:0 0 8px ${th.gap}"></div>` + (o.labels === false ? '' : `<div class="ab" style="left:50px;top:${Y(w.h) + 1}px;font-size:8.5px;color:${th.ink};opacity:.8">${w.t} · ${w.name}</div>`)).join('')}
+    <div data-k="mk" style="${gapAt(W[0], 26)};border:2.5px solid ${th.ok};opacity:0;box-shadow:0 0 12px ${th.glow}"></div>
+    ${o.lamp ? `<div data-k="lp" class="flk" style="left:28px;top:50px;width:14px;height:18px;border-radius:42% 42% 34% 34%;background:${th.lamp};box-shadow:${th.lampShadow};z-index:5"></div>` : ''}
+    ${o.extra || ''}</div>`;
+}
+const MK = i => `top:${Y(W[i].h) + 7 - 13}px;opacity:1`;
+const LP = h => `top:${Y(h) - 3}px`;
+const WARM = h => `height:${Y(h) - 70}px`;
+// A card's inside, laid out at full size.
+const inner = (th, w, o = {}) => `<div class="ph ${w.lit ? 'lit' : ''}" style="position:absolute;left:10px;top:10px;right:10px;height:${o.ph || 150}px;border-radius:12px;filter:${th.photo}"></div>
+  <div style="position:absolute;left:14px;top:${(o.ph || 150) + 20}px;font-size:15px;font-weight:600;color:${th.cardInk}">${w.t}</div>
+  <div style="position:absolute;left:14px;top:${(o.ph || 150) + 40}px;font-size:9px;color:${th.cardInk};opacity:.7">${w.name}</div>
+  <div style="position:absolute;left:0;right:0;bottom:16px;display:flex;justify-content:space-around">${noB(th)}${okB(th)}</div>`;
+const CARD = 'left:24px;top:196px;width:192px;height:276px;border-radius:18px;opacity:1';
+const card = (th, w, i, start, o = {}) => `<div data-k="c${i}" style="${start};background:${o.bg || th.card};box-shadow:${th.cardShadow};overflow:hidden;z-index:${20 - i};${o.style || ''}">${inner(th, w, o)}${o.over || ''}</div>`;
+const glowEl = (th, at = 'left:-60px;top:80px') => `<div data-k="li" style="${at};width:360px;height:360px;border-radius:50%;background:radial-gradient(${th.glow},transparent 62%);opacity:0;pointer-events:none"></div>`;
+const done = th => `<div data-k="done" class="pill" style="left:82px;top:56px;opacity:0;background:${th.dark ? 'rgba(255,207,138,.14)' : 'rgba(224,138,58,.12)'};color:${th.coin};display:flex;align-items:center;gap:4px;white-space:nowrap;z-index:25">${I.check(10)} +6 ${I.coin(11)}</div>`;
+const MINI = 'transform:translate(84px,40px) scale(.33)';
+// The answers, the same in every design: ✓, ✕, ✓, each with the line lighting behind it.
+const answer = (o = {}) => [
+  { d: 1500, c: 'Swipe right: ✓ studied. The line warms to it', f: R, s: { c0: OUTR, c1: TOP, c2: S1, g0: 'background:#ffcf8a', mk: MK(1), warm: WARM(10.5), ...(o.lamp ? { lp: LP(14.5) } : {}), ...(o.s1 || {}) } },
+  { d: 1500, c: 'Swipe left: ✕ not studied. It stays dark', f: L, s: { c1: OUTL, c2: TOP, g1: 'border-color:#5a4a3a;box-shadow:none', mk: MK(2), warm: WARM(14.5), ...(o.lamp ? { lp: LP(18) } : {}), ...(o.s2 || {}) } },
+  { d: 1200, c: 'Swipe right: ✓', f: R, s: { c2: OUTR, g2: 'background:#ffcf8a', mk: 'opacity:0', warm: WARM(18), ...(o.lamp ? { lp: LP(NOW) } : {}), ...(o.s3 || {}) } },
+];
+const fixDay = (th, steps) => steps.map(s => { const x = { ...s, s: { ...(s.s || {}) } }; for (const k in x.s) x.s[k] = x.s[k].replace(/#ffcf8a/g, th.ok).replace(/#5a4a3a/g, th.no); return x; });
+
+const designs = [
+  // ---------------------------------------------------------------- UI designers
+  { kind: 'ui', name: 'The gap opens, the day steps back', from: 'Material container transform (1) · a sheet over a map (2)',
+    idea: 'Opens on the day in the dark, the three unanswered half hours glowing like embers. Tap one: it grows into a warm card while the whole day shrinks to a small map above it, a ring on the half hour you are on. Swipe ✓ or ✕; the line warms behind each ✓ and the ring moves on. After the last, the card folds back into its gap and the day returns, lit.',
+    learn: 'The card comes out of the gap, so you never lose your place.',
+    draw: s => bg(TH[s]) + bar(TH[s]),
+    flow: s => { const th = TH[s]; return { html: glowEl(th) + day(th) + W.map((w, i) => card(th, w, i, gapAt(w) + ';opacity:0')).join('') + done(th),
+      steps: fixDay(th, [
+        { d: 1800, c: s === 'night' ? 'Evening: three half hours glow on the line' : 'Day: three half hours wait on the line' },
+        { d: 2000, c: 'Tap one: it opens into the card; the day steps back', f: ['tap', 35, 164], s: { day: MINI, mk: MK(0), li: 'opacity:1', c0: CARD, c1: CARD + ';' + S1, c2: CARD + ';' + S2 } },
+        ...answer(),
+        { d: 2600, c: 'The day returns, lit', s: { day: 'transform:none', li: 'opacity:0', done: 'opacity:1' } },
+      ]) }; } },
+
+  { kind: 'ui', name: 'Pull the light up', from: 'Apple Maps · Google Maps: a sheet with detents (2) · a card stack (1)',
+    idea: 'A warm edge glows at the bottom with how many are waiting. Pull it up: the cards rise out of it as a stack and the day shrinks to the top, with the lantern standing on the first gap. Swipe through the stack; the lantern walks down the little day to each one. Pull down any time and the day is back.',
+    learn: 'Something glowing at the edge invites a pull.',
+    draw: s => bg(TH[s]) + bar(TH[s]),
+    flow: s => { const th = TH[s]; const sh = `<div data-k="sh" style="left:0;top:438px;width:240px;height:400px;background:${th.sheet};border-radius:22px 22px 0 0;box-shadow:0 -8px 30px ${th.glow};z-index:10"><div class="ab" style="left:104px;top:8px;width:32px;height:4px;border-radius:2px;background:${th.gap};opacity:.6"></div><div data-k="cnt" class="ab" style="left:0;right:0;top:22px;text-align:center;color:${th.ok};font-size:14px">3</div></div>`;
+      return { html: day(th, { lamp: true }) + sh + W.map((w, i) => card(th, w, i, 'left:24px;top:520px;width:192px;height:276px;border-radius:18px;opacity:1')).join('') + done(th),
+      steps: fixDay(th, [
+        { d: 1800, c: 'The day; a warm edge below says 3' },
+        { d: 2100, c: 'Pull it up: the stack rises, the day shrinks; the lantern stands on the first', f: ['drag', 120, 452, 120, 220], s: { sh: 'top:186px', day: MINI, lp: LP(10.5), mk: MK(0), c0: CARD, c1: CARD + ';' + S1, c2: CARD + ';' + S2 } },
+        ...answer({ lamp: true }),
+        { d: 2400, c: 'Pull down: the day, lit to now', f: ['drag', 120, 200, 120, 450], s: { sh: 'top:438px', day: 'transform:none', done: 'opacity:1' }, h: { cnt: '✓' } },
+      ]) }; } },
+
+  { kind: 'ui', name: 'The day as a thread at the edge', from: 'iOS Photos · a scrubber at the side (2) · cards in a stack (1)',
+    idea: 'Tap a gap: the card grows out of it and the day slides to the left edge as a thin glowing thread, so the card gets the whole screen. The stack behind the card shows how many are left. Each ✓ warms the thread; at the end the thread swings back out into the full day.',
+    learn: 'A thin thread keeps the day in view without taking room.',
+    draw: s => bg(TH[s]) + bar(TH[s]),
+    flow: s => { const th = TH[s]; const C = 'left:46px;top:96px;width:182px;height:350px;border-radius:18px;opacity:1';
+      return { html: glowEl(th, 'left:-40px;top:60px') + day(th) + W.map((w, i) => card(th, w, i, gapAt(w) + ';opacity:0', { ph: 220 })).join('') + done(th),
+      steps: fixDay(th, [
+        { d: 1700, c: 'The day, three embers' },
+        { d: 2000, c: 'Tap one: the day slides to the edge as a thread', f: ['tap', 35, 164], s: { day: 'transform:translate(-14px,30px) scale(.84,.84)', mk: MK(0), li: 'opacity:1', c0: C, c1: C + ';transform:translate(6px,-8px);opacity:.7', c2: C + ';transform:translate(12px,-16px);opacity:.45' } },
+        { d: 1500, c: 'Swipe right: ✓; the thread warms', f: R, s: { c0: OUTR, c1: C, c2: C + ';transform:translate(6px,-8px);opacity:.7', g0: 'background:#ffcf8a', mk: MK(1), warm: WARM(10.5) } },
+        { d: 1500, c: 'Swipe left: ✕', f: L, s: { c1: OUTL, c2: C, g1: 'border-color:#5a4a3a;box-shadow:none', mk: MK(2), warm: WARM(14.5) } },
+        { d: 1200, c: 'Swipe right: ✓', f: R, s: { c2: OUTR, g2: 'background:#ffcf8a', mk: 'opacity:0', warm: WARM(18) } },
+        { d: 2400, c: 'The thread swings back into the day', s: { day: 'transform:none', li: 'opacity:0', done: 'opacity:1' } },
+      ]) }; } },
+
+  { kind: 'ui', name: 'Every ✓ lights the way', from: 'Apple Fitness · rings that fill as you go',
+    idea: 'The same open and swipe, but the reward is the light. Behind the card the little day fills with warm light up to each ✓, and the lantern walks down to the next gap. After the last answer the day grows back and a soft wave of light runs down the whole line, top to now.',
+    learn: 'Make finishing feel like something glows because of you.',
+    draw: s => bg(TH[s]) + bar(TH[s]),
+    flow: s => { const th = TH[s]; const wave = `<div data-k="wv" style="left:24px;top:70px;width:21px;height:30px;border-radius:10px;background:radial-gradient(${th.ok},transparent 70%);opacity:0"></div>`;
+      return { html: glowEl(th) + day(th, { lamp: true, extra: wave }) + W.map((w, i) => card(th, w, i, gapAt(w) + ';opacity:0')).join('') + done(th),
+      steps: fixDay(th, [
+        { d: 1700, c: 'The lantern waits at the top of the day' },
+        { d: 2000, c: 'Tap a gap: the card; the lantern walks to it', f: ['tap', 35, 164], s: { day: MINI, mk: MK(0), lp: LP(10.5), li: 'opacity:1', c0: CARD, c1: CARD + ';' + S1, c2: CARD + ';' + S2 } },
+        ...answer({ lamp: true }),
+        { d: 1100, c: 'The day grows back', s: { day: 'transform:none', li: 'opacity:0' } },
+        { d: 2200, c: 'A wave of light runs down to now', s: { wv: `top:${Y(NOW) - 15}px;opacity:1`, done: 'opacity:1' } },
+      ]) }; } },
+
+  { kind: 'ui', name: 'Peek, half, full', from: 'Apple Maps · three heights for one sheet',
+    idea: 'The sheet has three heights. At the bottom it peeks: three small warm dots. Pull to half: the day sits above, small, and the first card is half size, enough to answer with ✓ ✕. Pull to full for the photo big. Swipe works at both heights; pull down to close.',
+    learn: 'Let people choose how much they want to see.',
+    draw: s => bg(TH[s]) + bar(TH[s]),
+    flow: s => { const th = TH[s]; const sh = `<div data-k="sh" style="left:0;top:446px;width:240px;height:420px;background:${th.sheet};border-radius:22px 22px 0 0;box-shadow:0 -8px 30px ${th.glow};z-index:10"><div class="ab" style="left:104px;top:8px;width:32px;height:4px;border-radius:2px;background:${th.gap};opacity:.6"></div><div class="ab r" style="left:0;right:0;top:22px;justify-content:center;gap:6px">${W.map((_, i) => `<span data-k="pd${i}" style="position:relative;width:8px;height:8px;border-radius:50%;background:${th.ok};box-shadow:0 0 8px ${th.ok}"></span>`).join('')}</div></div>`;
+      const HALF = 'left:44px;top:300px;width:152px;height:186px;border-radius:16px;opacity:1', FULL = 'left:24px;top:150px;width:192px;height:326px;border-radius:18px;opacity:1';
+      return { html: day(th) + sh + W.map((w, i) => card(th, w, i, 'left:44px;top:520px;width:152px;height:186px;border-radius:16px;opacity:1', { ph: 92 })).join('') + done(th),
+      steps: fixDay(th, [
+        { d: 1700, c: 'It peeks: three warm dots' },
+        { d: 1900, c: 'Pull to half: the day above, a small card', f: ['drag', 120, 456, 120, 300], s: { sh: 'top:282px', day: 'transform:translate(80px,40px) scale(.3)', mk: MK(0), c0: HALF, c1: HALF + ';' + S1, c2: HALF + ';' + S2 } },
+        { d: 1500, c: 'Swipe right: ✓', f: R, s: { c0: OUTR, c1: HALF, c2: HALF + ';' + S1, g0: 'background:#ffcf8a', mk: MK(1), warm: WARM(10.5), pd0: 'opacity:.25' } },
+        { d: 1900, c: 'Pull to full: the photo big', f: ['drag', 120, 290, 120, 140], s: { sh: 'top:136px', day: 'transform:translate(96px,30px) scale(.22)', c1: FULL, c2: FULL + ';' + S1 } },
+        { d: 1500, c: 'Swipe left: ✕', f: L, s: { c1: OUTL, c2: FULL, g1: 'border-color:#5a4a3a;box-shadow:none', mk: MK(2), warm: WARM(14.5), pd1: 'opacity:.25' } },
+        { d: 1200, c: 'Swipe right: ✓', f: R, s: { c2: OUTR, g2: 'background:#ffcf8a', mk: 'opacity:0', warm: WARM(18), pd2: 'opacity:.25' } },
+        { d: 2200, c: 'Pull down: the day, lit', f: ['drag', 120, 150, 120, 450], s: { sh: 'top:446px', day: 'transform:none', done: 'opacity:1' } },
+      ]) }; } },
+
+  // ---------------------------------------------------------------- painting and art
+  { kind: 'art', name: 'Gold light from one side', from: 'Rembrandt · <i>The Night Watch</i>, gold light falling from the left',
+    idea: 'Rembrandt let gold light fall from one side so some faces shine and others sink into brown shadow. The card is lit from the upper left: its left half glows, its right falls into shadow, and the little day sits in the dark corner above. ✓ pulls the next card into the light; ✕ leaves it in shadow. By day the light is softer, like a window.',
+    learn: 'Light from one side gives depth with no decoration.',
+    draw: s => bg(TH[s], `<div class="ab" style="left:-120px;top:-80px;width:420px;height:420px;background:radial-gradient(${TH[s].glow},transparent 60%)"></div>`) + bar(TH[s]),
+    flow: s => { const th = TH[s]; const side = `linear-gradient(115deg,${s === 'night' ? '#f8e2b4' : '#fffaf0'} 0%,${s === 'night' ? '#c99a62' : '#efd9b3'} 55%,${s === 'night' ? '#3a2410' : '#c9b08c'} 100%)`;
+      return { html: day(th) + W.map((w, i) => card(th, w, i, gapAt(w) + ';opacity:0', { bg: side })).join('') + done(th),
+      steps: fixDay(th, [
+        { d: 1800, c: 'Light from the upper left, the day in it' },
+        { d: 2000, c: 'Tap a gap: the card turns into the light', f: ['tap', 35, 164], s: { day: 'transform:translate(150px,46px) scale(.3)', mk: MK(0), c0: CARD, c1: CARD + ';' + S1 + ';filter:brightness(.6)', c2: CARD + ';' + S2 + ';filter:brightness(.4)' } },
+        ...answer({ s1: { c1: TOP + ';filter:none' }, s2: { c2: TOP + ';filter:none' } }),
+        { d: 2500, c: 'Back in the light, the day lit', s: { day: 'transform:none', done: 'opacity:1' } },
+      ]) }; } },
+
+  { kind: 'art', name: 'Everyone around one light', from: 'Joseph Wright of Derby · <i>An Experiment on a Bird in the Air Pump</i>',
+    idea: 'Wright painted people gathered around one candle, their faces lit from the middle. Here the open card is that candle\'s circle: the little day curls into a ring around it, each half hour a point on the ring, and the lantern sits on the one you are answering. ✓ lights its point; at the end the ring opens back into the line.',
+    learn: 'A ring around one light makes the moment feel gathered, not listed.',
+    draw: s => bg(TH[s]) + bar(TH[s]),
+    flow: s => { const th = TH[s]; const ring = `<div data-k="rg" style="left:20px;top:60px;width:200px;height:200px;border-radius:50%;border:2px solid ${th.line};opacity:0;transform:scale(.6)">${[0, 1, 2].map(i => { const a = -Math.PI / 2 + (i + 1) * Math.PI / 2.2; return `<div data-k="rp${i}" style="left:${94 + 96 * Math.cos(a)}px;top:${94 + 96 * Math.sin(a)}px;width:12px;height:12px;border-radius:50%;border:2px solid ${th.gap};background:${th.bg}"></div>`; }).join('')}<div data-k="rl" class="flk" style="left:88px;top:-10px;width:24px;height:30px;border-radius:42% 42% 34% 34%;background:${th.lamp};box-shadow:${th.lampShadow}"></div></div>`;
+      const pos = i => { const a = -Math.PI / 2 + (i + 1) * Math.PI / 2.2; return `left:${88 + 96 * Math.cos(a)}px;top:${88 + 96 * Math.sin(a) - 6}px`; };
+      const C = 'left:50px;top:110px;width:140px;height:212px;border-radius:70px 70px 18px 18px;opacity:1';
+      return { html: glowEl(th, 'left:-60px;top:-20px') + day(th) + ring + W.map((w, i) => card(th, w, i, gapAt(w) + ';opacity:0', { ph: 92 })).join('') + done(th),
+      steps: fixDay(th, [
+        { d: 1700, c: 'The day as a line' },
+        { d: 2100, c: 'Tap a gap: the line curls into a ring around one light', f: ['tap', 35, 164], s: { day: 'opacity:0', rg: 'opacity:1;transform:none', rl: pos(0), li: 'opacity:1', c0: C, c1: C + ';' + S1, c2: C + ';' + S2 } },
+        { d: 1500, c: 'Swipe right: ✓; its point lights', f: R, s: { c0: OUTR, c1: TOP, c2: S1, rp0: `background:${th.ok}`, rl: pos(1), g0: 'background:#ffcf8a', warm: WARM(10.5) } },
+        { d: 1500, c: 'Swipe left: ✕', f: L, s: { c1: OUTL, c2: TOP, rp1: 'border-color:#5a4a3a', rl: pos(2), g1: 'border-color:#5a4a3a;box-shadow:none', warm: WARM(14.5) } },
+        { d: 1200, c: 'Swipe right: ✓', f: R, s: { c2: OUTR, rp2: `background:${th.ok}`, g2: 'background:#ffcf8a', warm: WARM(18) } },
+        { d: 2400, c: 'The ring opens back into the line', s: { rg: 'opacity:0;transform:scale(.6)', day: 'opacity:1', li: 'opacity:0', done: 'opacity:1' } },
+      ]) }; } },
+
+  { kind: 'art', name: 'A shaft of light', from: 'Caravaggio · <i>The Calling of Saint Matthew</i>',
+    idea: 'In Caravaggio a single shaft of light cuts across the dark room and lands on the one person who matters. Here a soft diagonal beam falls on the half hour you are answering. Tap it and the card opens inside the beam; each swipe moves the beam down the day to the next gap, until it rests on now.',
+    learn: 'A beam says "this one" without a word.',
+    draw: s => bg(TH[s]) + bar(TH[s]),
+    flow: s => { const th = TH[s]; const beam = h => `left:-40px;top:${Y(h) - 260}px;opacity:1`;
+      const bm = `<div data-k="bm" style="left:-40px;top:${Y(10.5) - 260}px;width:120px;height:560px;transform:rotate(-28deg);transform-origin:50% 100%;background:linear-gradient(90deg,transparent,${th.glow} 40%,${th.glow} 60%,transparent);opacity:1;pointer-events:none"></div>`;
+      return { html: bm + day(th) + W.map((w, i) => card(th, w, i, gapAt(w) + ';opacity:0')).join('') + done(th),
+      steps: fixDay(th, [
+        { d: 1800, c: 'A beam of light falls on the first gap' },
+        { d: 2000, c: 'Tap it: the card opens in the beam', f: ['tap', 35, 164], s: { day: MINI, mk: MK(0), bm: 'left:60px;top:-60px;opacity:1', c0: CARD, c1: CARD + ';' + S1 + ';filter:brightness(.55)', c2: CARD + ';' + S2 + ';filter:brightness(.4)' } },
+        ...answer({ s1: { c1: TOP + ';filter:none' }, s2: { c2: TOP + ';filter:none' } }),
+        { d: 2500, c: 'The beam rests on now', s: { day: 'transform:none', bm: beam(NOW), done: 'opacity:1' } },
+      ]) }; } },
+
+  { kind: 'art', name: 'Lit from below', from: 'Gerrit van Honthorst · the candle held low, faces lit from below',
+    idea: 'Honthorst held the candle low, so faces glow from beneath and the top of the picture stays dark. The lantern sits at the bottom of the screen; the card rises above it, warm along its lower edge, dimmer at the top where the little day sits. Each ✓ brightens the flame a little; at the end it lights the whole day.',
+    learn: 'Light from below is the light of a lamp at night: close and warm.',
+    draw: s => bg(TH[s]) + bar(TH[s]),
+    flow: s => { const th = TH[s]; const low = `linear-gradient(0deg,${s === 'night' ? '#f8e0b0' : '#fff7e6'} 0%,${s === 'night' ? '#c99a62' : '#f1dfbd'} 55%,${s === 'night' ? '#5a3a1c' : '#e6d2ae'} 100%)`;
+      const fl = `<div data-k="fl" class="flk" style="left:106px;top:452px;width:28px;height:36px;border-radius:42% 42% 34% 34%;background:${th.lamp};box-shadow:${th.lampShadow};z-index:22"></div><div data-k="fg" style="left:-20px;top:240px;width:280px;height:280px;border-radius:50%;background:radial-gradient(${th.glow},transparent 62%);opacity:.5"></div>`;
+      const C = 'left:24px;top:150px;width:192px;height:280px;border-radius:18px;opacity:1';
+      return { html: fl + day(th) + W.map((w, i) => card(th, w, i, gapAt(w) + ';opacity:0', { bg: low })).join('') + done(th),
+      steps: fixDay(th, [
+        { d: 1800, c: 'A lantern waits at the bottom' },
+        { d: 2000, c: 'Tap a gap: the card rises over the flame', f: ['tap', 35, 164], s: { day: 'transform:translate(84px,22px) scale(.3)', mk: MK(0), c0: C, c1: C + ';' + S1, c2: C + ';' + S2, fg: 'opacity:1' } },
+        ...answer({ s1: { fl: 'transform:scale(1.12)' }, s2: {}, s3: { fl: 'transform:scale(1.25)' } }),
+        { d: 2400, c: 'The flame lights the whole day', s: { day: 'transform:none', fg: 'left:-80px;top:120px;width:400px;height:400px;opacity:1', done: 'opacity:1' } },
+      ]) }; } },
+
+  { kind: 'art', name: 'Paper lamp by night, window by day', from: 'The Japanese <i>andon</i> paper lamp · Johannes Vermeer\'s window light',
+    idea: 'At night the cards are andon lamps: glowing paper in a thin wooden frame, rising out of a warm sheet (the pull from 2). By day the same cards sit in window light, like the left side of a Vermeer room: a soft square of sun falls across them. ✓ lights the paper; ✕ leaves it plain.',
+    learn: 'One object that belongs to evening and to day.',
+    draw: s => bg(TH[s], s === 'day' ? `<div class="ab" style="left:-30px;top:120px;width:180px;height:300px;transform:skewY(-12deg);background:linear-gradient(90deg,rgba(255,236,200,.7),transparent)"></div>` : '') + bar(TH[s]),
+    flow: s => { const th = TH[s]; const frame = `<div class="ab" style="inset:6px;border:2px solid ${s === 'night' ? '#5a3a1c' : '#a58a66'};border-radius:12px;pointer-events:none"></div><div class="ab" style="left:6px;right:6px;top:50%;height:2px;background:${s === 'night' ? '#5a3a1c' : '#a58a66'};opacity:.5"></div><div class="ab" style="top:6px;bottom:6px;left:50%;width:2px;background:${s === 'night' ? '#5a3a1c' : '#a58a66'};opacity:.35"></div>`;
+      const paper = s === 'night' ? 'radial-gradient(circle at 50% 55%,#fff0cf,#e6b877 70%,#a8743c)' : 'linear-gradient(100deg,#fffdf6,#f6ead2 60%,#e8d6b4)';
+      const sh = `<div data-k="sh" style="left:0;top:440px;width:240px;height:400px;background:${th.sheet};border-radius:22px 22px 0 0;box-shadow:0 -8px 30px ${th.glow};z-index:10"><div class="ab" style="left:104px;top:8px;width:32px;height:4px;border-radius:2px;background:${th.gap};opacity:.6"></div></div>`;
+      return { html: day(th, { lamp: true }) + sh + W.map((w, i) => card(th, w, i, 'left:24px;top:520px;width:192px;height:276px;border-radius:14px;opacity:1', { bg: paper, over: frame })).join('') + done(th),
+      steps: fixDay(th, [
+        { d: 1800, c: s === 'night' ? 'Evening: a warm edge waits below' : 'Day: window light, a sheet below' },
+        { d: 2100, c: 'Pull it up: the lamps rise', f: ['drag', 120, 452, 120, 220], s: { sh: 'top:186px', day: MINI, lp: LP(10.5), mk: MK(0), c0: CARD, c1: CARD + ';' + S1, c2: CARD + ';' + S2 } },
+        ...answer({ lamp: true }),
+        { d: 2400, c: 'Pull down: the day, lit', f: ['drag', 120, 200, 120, 450], s: { sh: 'top:440px', day: 'transform:none', done: 'opacity:1' } },
+      ]) }; } },
+];
+
+WF.page({
+  title: 'Night check: open like 1 and 2, lit like 7', page: 'Night check',
+  lead: 'You asked for the motion of 1 (the gap opens into the card, swipe ✓ or ✕) and 2 (the day shrinks to a small map with a ring) in the look of 7 (dark, warm, one lantern, glow), as an evening mode and a day mode. Switch between them here; every phone acts out its taps.',
+  states: [['night', '☾  Evening'], ['day', '☀  Day']],
+  designs: designs.map(d => ({ ...d, dark: s => s === 'night' })),
+});
+</script>
+</body>
+</html>

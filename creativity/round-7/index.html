@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 7</title>
+<link rel="stylesheet" href="../round-3/style.css">
+<style>
+  .hub { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 18px; }
+  .hub a { display: block; text-decoration: none; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; color: var(--ink); transition: border-color .2s; }
+  .hub a:hover { border-color: #3f7d5f; }
+  .hub a b { font-weight: 500; font-size: 16px; }
+  .hub a p { font-size: 13px; margin: 4px 0 8px; }
+  .built li { color: var(--soft); font-size: 14px; margin: 4px 0; }
+  .built b { color: var(--ink); font-weight: 500; }
+  .older a { color: var(--soft); margin-right: 14px; }
+  .sent { opacity: .25; transition: opacity .4s } .sent.on { opacity: 1; color: #7fd18b }
+</style>
+</head>
+<body><main>
+<a class="back" href="../round-6/index.html">← round 6</a>
+<h1>Round 7</h1>
+<p class="lead">Your picks and comments from round 5 and round 6, all of them. Every page sends your new picks to me by itself while it is open.</p>
+
+<div class="card">
+  <h3>Built in the app this round</h3>
+  <ul class="built">
+    <li><b>Schedule</b> is your design 5: the line is home. Tap a stop and that block opens to its real length; tap again to change it. Double-tap and every stop opens (the calendar). Pinch for the 24-hour dial, spread to come back. A round + adds a block.</li>
+    <li><b>Settings</b> is your design 2: three cards (Morning, Day, Night) that say what each is set to. Tap one and it opens while the others make room. Home and Test are two small rows at the bottom (Test light red). The magnifier searches.</li>
+    <li><b>Push-ups</b> use your picks 3, 4 and 6. Nothing is drawn on your arms. A soft glow sits behind you, two faint lines show where to start and how low to go, and the screen's edge fills a tenth per push-up. Each push-up makes a very soft click with no vibration.</li>
+    <li><b>Sounds:</b> plonk, shishi-odoshi, Bamboo wind and the bamboo mic sounds are gone. The birds reach full volume at 2 minutes. Woods, birds, rustling leaves now plays under the alarm. Real water drops play on the check-in mic, and four other real pairs are in Voice.</li>
+    <li><b>Desk photos</b> stay until you choose them: long-press to select, then the bin. They are saved to the cloud only if you sync.</li>
+  </ul>
+</div>
+
+<div class="hub">
+  <a href="check-today.html"><b>Check today · the chat</b><p>On the lines of 1 and 3, with design 2's banner (how much is done, and the mood colours).</p><span class="chip ask">5 + 5</span></a>
+  <a href="analytics.html"><b>Habit Analytics, with Desk inside</b><p>The summary first, then each day, then the weeks. Desk ideas 1, 2, 3 and 5, and the six things you added.</p><span class="chip ask">5 + 5</span></a>
+  <a href="alarm.html"><b>Alarm · the water bamboo</b><p>A moving shishi-odoshi: touch it for the quiet minute, push-ups pour the water.</p><span class="chip ask">5 + 5</span></a>
+  <a href="lantern-arc.html"><b>Lantern arc, round 2</b><p>Everything together with the string that tilts, lanterns that rise into the sky, undo for a skip, and the issues.</p><span class="chip ask">prototype · 5 + 5 · 5</span></a>
+  <a href="night-check.html"><b>Night check</b><p>The motion of 1 and 2 in the style of 7, by evening and by day.</p><span class="chip ask">5 + 5</span></a>
+  <a href="home.html"><b>Home · skies</b><p>Different skies, suns, moons and stars through the day and night. Slide the time.</p><span class="chip ask">5 + 5</span></a>
+  <a href="logo.html"><b>App logo</b><p>Ten new icons, all called Bamboo, on real home screens, light and dark.</p><span class="chip ask">5 + 5</span></a>
+  <a href="sounds.html"><b>Sounds</b><p>Five winds instead of Bamboo wind, five mic pairs, three push-up clicks. ▶ and ★.</p><span class="chip ask">listen and pick</span></a>
+</div>
+
+<div class="card older">
+  <h3>Earlier rounds</h3>
+  <p><a href="../round-6/index.html">Round 6</a><a href="../round-5/index.html">Round 5</a><a href="../round-4/index.html">Round 4</a><a href="../round-3/index.html">Round 3</a></p>
+</div>
+
+<div class="decide">
+  <h3>All your picks</h3>
+  <p class="muted">They reach me by themselves whenever a page is open <span data-sent class="sent">✓</span> The button is only a spare.</p>
+  <p style="margin-top:12px"><button class="copy" data-copy>Copy all my picks and comments</button></p>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>Kit.bind('Round 7');</script>
+</body>
+</html>

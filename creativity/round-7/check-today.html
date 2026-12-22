@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 7 · Check today</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;1,300&family=Roboto+Flex:slnt,wdth,wght@-10..0,25..151,300..600&family=Cormorant+Garamond:ital@1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+</head>
+<body><main id="app"></main>
+<script src="kit.js"></script>
+<script src="flow.js"></script>
+<script src="wf.js"></script>
+<script>
+const { icon: I, SUBJ } = WF;
+// Round 5 asked for: the chat (1) and grouped by block (3), with the top banner from 2 showing how much got done and
+// the colours of how it went. Today at 3:40 pm, three blocks so far and one still to come.
+const BL = [
+  { n: 'Polity', t: '9 – 10:30', ck: [[9, '9:00', 'reading polity, fundamental rights', 'up'], [9.5, '9:30', 'notes on article 21', 'up'], [10, '10:00', '', 'off']] },
+  { n: 'Maths', t: '10:30 – 12', ck: [[10.5, '10:30', 'permutations, a bit stuck', 'flat'], [11, '11:00', 'uh, a short break', 'down'], [11.5, '11:30', 'solved the hard one!', 'up']] },
+  { n: 'History', t: '2 – 3:30', ck: [[14, '2:00', 'the mughals, akbar', 'up'], [14.5, '2:30', 'sleepy after lunch', 'down'], [15, '3:00', 'revising the dates', 'flat']] },
+  { n: 'DSA', t: '6 – 7', ck: [], next: '6:00' },
+];
+BL.forEach(b => { b.c = SUBJ[b.n]; b.done = b.ck.filter(c => c[3] === 'up' || c[3] === 'flat').length; });
+const NOW = 15.67;
+const MOOD = { up: '#3fb98a', flat: '#e9b949', down: '#e58a7b', off: '#cfd6d2' };
+const TINT = { up: '#dcf2e5', flat: '#fbefcf', down: '#fbe1dc', off: '#eceeed' };
+const ALL = BL.flatMap(b => b.ck.map(c => ({ h: c[0], t: c[1], said: c[2], m: c[3], b })));
+const DONE = ALL.filter(c => c.m === 'up' || c.m === 'flat').length, DUE = ALL.length, PCT = Math.round(DONE / DUE * 100);
+const at = h => ALL.find(c => c.h === h);
+const words = (c, st = '') => c.said ? `<span class="flex" style="${st}">${c.said}</span>` : `<span style="opacity:.55">···</span>`;
+const bar = (ink = 'inherit', right = '') => `<div class="ab" style="left:0;right:0;top:18px;z-index:9"><div class="tb" style="color:${ink}">${I.menu}<span class="g1">Check today</span>${right}</div></div>`;
+
+// The banner (design 2 of round 5): the day's half hours, coloured by how each went, and how much got done.
+function strip(o = {}) {
+  const n = 26, from = 8, w = o.w || 200, gap = o.gap ?? 1.5, cw = (w - gap * (n - 1)) / n;
+  return `<div class="r" style="gap:${gap}px;width:${w}px;align-items:flex-end">${Array.from({ length: n }, (_, i) => {
+    const h = from + i / 2, c = at(h), fut = h > NOW, hl = o.hl === h;
+    const bg = c ? MOOD[c.m] : fut ? (o.fut || '#e6eae8') : (o.none || '#eef1ef');
+    return `<div style="width:${cw}px;height:${o.h || 18}px;border-radius:${o.rad ?? 3}px;background:${bg};opacity:${c || fut ? 1 : .6};${hl ? 'box-shadow:0 0 0 1.5px #1d2a24;' : ''}${Math.abs(h - NOW) < .26 ? 'outline:1.5px solid #ff7468;outline-offset:1px;' : ''}"></div>`;
+  }).join('')}</div>`;
+}
+const pctRing = (p, s = 34, c = '#2f9e73', bg = '#e3e8e5', w = 4) => { const r = (s - w) / 2, L = 2 * Math.PI * r; return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}"><circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="${bg}" stroke-width="${w}"/><circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${L * p / 100} ${L}" transform="rotate(-90 ${s / 2} ${s / 2})"/></svg>`; };
+const banner = (o = {}) => `<div class="r" style="gap:8px;padding:8px 10px;background:${o.bg || '#fff'};border-radius:14px">
+  <div style="position:relative">${pctRing(PCT, 34, o.ring || '#2f9e73')}<div class="ab ctr" style="inset:0;font-size:9px;font-weight:600">${PCT}</div></div>
+  <div class="g1">${strip({ w: o.w || 166, hl: o.hl })}<div class="r s" style="justify-content:space-between;margin-top:2px;font-size:7px"><span>8</span><span>12</span><span>4</span><span>8</span></div></div></div>`;
+const dot = (m, s = 7) => `<span class="dt" style="width:${s}px;height:${s}px;background:${MOOD[m]}"></span>`;
+// One of your answers, as a chat bubble: your words, the time inside, how it went as a reaction on the corner.
+const bubble = (c, o = {}) => `<div class="r" style="justify-content:flex-end;padding:0 12px 0 40px;margin:${o.m ?? 5}px 0;position:relative">
+  <div style="max-width:170px;background:${o.bg || TINT[c.m]};border-radius:14px 14px 4px 14px;padding:5px 9px 4px;font-size:10.5px;${c.m === 'off' ? 'border:1px dashed #c4ccc8;background:transparent;' : ''}${o.style || ''}">${words(c)}<span class="s" style="font-size:7px;margin-left:6px">${c.t}</span></div>
+  <div class="ab" style="right:7px;bottom:-4px">${dot(c.m, 9)}</div></div>`;
+// A block as a chip across the thread, like the date chips in a chat.
+const chip = (b, o = {}) => `<div class="r" style="justify-content:center;margin:${o.m ?? 9}px 0 3px"><span class="pill r" style="display:inline-flex;gap:5px;background:${o.bg || '#e9eeeb'};color:${o.ink || '#1d2a24'}"><span class="dt" style="background:${b.c}"></span>${b.n}<span class="s">${b.t}</span>${b.ck.length ? `<b style="color:${b.c}">${b.done}/${b.ck.length}</b>` : ''}</span></div>`;
+const nextUp = (b, ink = '#9aa6a1') => `<div class="r" style="justify-content:flex-end;padding:0 14px;margin-top:4px;gap:3px;color:${ink}">${[0, 1, 2].map(i => `<span class="dt" style="background:currentColor;opacity:${.3 + i * .2}"></span>`).join('')}<span class="s" style="margin-left:4px">${b.next}</span></div>`;
+const empty = (ink = '#9aa6a1') => `<div class="ab c" style="left:0;right:0;top:200px;align-items:center;gap:10px;color:${ink}"><span class="s">9:00</span><div style="background:#dcefe5;border-radius:14px 14px 4px 14px;padding:8px 12px" class="r">${[0, 1, 2].map(i => `<span class="dt" style="background:#2f9e73;opacity:${.3 + i * .25}"></span>`).join('')}</div></div>`;
+
+const designs = [
+  // ---------------------------------------------------------------- UI designers
+  { kind: 'ui', name: 'One thread, blocks as chips', from: 'WhatsApp · the date chips in a chat',
+    idea: 'One chat of the whole day. Each block is a chip across the thread, the way chats show the date: "Maths · 10:30 – 12 · 2/3". Your words are bubbles; how it went sits on the corner like a reaction. The banner stays on top. Tap a cell in it and the chat jumps to that answer.',
+    learn: 'Chips across a thread group it without boxes.',
+    draw: s => bar() + (s === 'empty' ? empty() : ''),
+    flow: s => s === 'empty' ? null : {
+      html: `<div data-k="th" style="left:0;top:104px;width:240px">${BL.map(b => chip(b) + b.ck.map((c, i) => `<div data-k="b${b.n}${i}" style="position:relative">${bubble({ h: c[0], t: c[1], said: c[2], m: c[3] })}</div>`).join('') + (b.next ? nextUp(b) : '')).join('')}</div>
+        <div class="ab" style="left:0;right:0;top:18px;height:82px;background:#f4f5f2;z-index:7"></div><div data-k="bn" style="left:10px;top:52px;width:220px;z-index:8">${banner()}</div>`,
+      steps: [
+        { d: 1800, c: 'The day as one chat; blocks are chips' },
+        { d: 1700, c: 'Scroll: the banner stays', f: ['drag', 120, 400, 120, 260], s: { th: 'transform:translateY(-150px)' } },
+        { d: 2000, c: 'Tap a cell in the banner: it jumps to that answer', f: ['tap', 104, 66], s: { th: 'transform:translateY(-118px)', bMaths1: 'transform:scale(1.06)' }, h: { bn: banner({ hl: 11 }) } },
+        { d: 1500, c: '', s: { bMaths1: 'transform:none' } },
+      ] } },
+
+  { kind: 'ui', name: 'Each block is a chat', from: 'WhatsApp · the list of chats',
+    idea: 'The page is a list of today\'s blocks, like a list of chats: the subject\'s ring shows how much got done, the last thing you said is the preview, and its colour dots run along the side. Tap a block and it opens into its own thread. The banner stays above both.',
+    learn: 'A list of chats is the most familiar way to group conversations.',
+    draw: s => bar() + (s === 'empty' ? empty() : ''),
+    flow: s => {
+      if (s === 'empty') return null;
+      const row = (b, i) => `<div data-k="r${i}" style="left:10px;top:${106 + i * 52}px;width:220px;height:46px;background:#fff;border-radius:14px;overflow:hidden">
+        <div class="r" style="gap:8px;padding:6px 9px"><div style="position:relative">${pctRing(b.ck.length ? b.done / b.ck.length * 100 : 0, 34, b.c)}<div class="ab ctr b" style="inset:0;font-size:9px;color:${b.c}">${b.n[0]}</div></div>
+        <div class="g1" style="min-width:0"><div class="r"><b class="g1">${b.n}</b><span class="s" style="font-size:7.5px">${b.ck.length ? b.ck[b.ck.length - 1][1] : b.next}</span></div>
+        <div class="r" style="gap:4px"><span class="s g1" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b.ck.length ? (b.ck.filter(c => c[2]).pop() || ['', '', '···'])[2] : '···'}</span>${b.ck.map(c => dot(c[3], 5)).join('')}</div></div></div></div>`;
+      const thr = `<div data-k="op" style="left:10px;top:158px;width:220px;height:46px;background:#fff;border-radius:14px;overflow:hidden;opacity:0;z-index:6">
+        <div class="r" style="gap:6px;padding:8px 10px">${I.back}<b>Maths</b><span class="s">10:30 – 12</span></div>${BL[1].ck.map(c => bubble({ h: c[0], t: c[1], said: c[2], m: c[3] }, { m: 8 })).join('')}</div>`;
+      return {
+        html: BL.map(row).join('') + thr + `<div data-k="bn" style="left:10px;top:52px;width:220px;z-index:8">${banner()}</div>`,
+        steps: [
+          { d: 1800, c: 'Today\'s blocks, like a list of chats' },
+          { d: 2200, c: 'Tap Maths: it opens into its thread', f: ['tap', 120, 182], s: { op: 'top:104px;height:330px;opacity:1', r0: 'opacity:0', r2: 'opacity:0', r3: 'opacity:0' }, h: { bn: banner({ hl: 11 }) } },
+          { d: 1800, c: 'Back: the list again', f: ['tap', 22, 116], s: { op: 'top:158px;height:46px;opacity:0', r0: 'opacity:1', r2: 'opacity:1', r3: 'opacity:1' }, h: { bn: banner() } },
+        ] };
+    } },
+
+  { kind: 'ui', name: 'Bamboo asks, you answer', from: 'iMessage · a two-sided conversation',
+    idea: 'Both sides of the check-in: a small ✦ on the left where Bamboo asked (just the symbol), your words on the right. Blocks sit in sections with the subject colour running down the side. When a check-in comes in, the ✦ appears, you answer, and its cell in the banner fills with its colour.',
+    learn: 'Seeing the question makes your answer read like a reply, not a log.',
+    draw: s => bar() + (s === 'empty' ? empty() : ''),
+    flow: s => {
+      if (s === 'empty') return null;
+      const ask = `<div class="r" style="padding:0 12px;margin-top:4px"><span class="ctr" style="width:18px;height:18px;border-radius:9px 9px 9px 3px;background:#e3e9f6;color:#2B4F9E;font-size:9px">✦</span></div>`;
+      const sec = (b, extra = '') => `<div style="margin:6px 10px;border-left:3px solid ${b.c};padding:2px 0 4px;background:#fff;border-radius:0 12px 12px 0"><div class="r" style="padding:4px 10px;gap:6px"><b>${b.n}</b><span class="s g1">${b.t}</span><b style="color:${b.c}">${b.done}/${b.ck.length}</b></div>${b.ck.map(c => ask + bubble({ h: c[0], t: c[1], said: c[2], m: c[3] }, { m: 2, style: 'margin-right:-2px' })).join('')}${extra}</div>`;
+      return {
+        html: `<div data-k="th" style="left:0;top:104px;width:240px">${sec(BL[1])}${sec(BL[2], `<div data-k="nw" style="position:relative;opacity:0;height:0;overflow:hidden">${ask}${bubble({ h: 15.5, t: '3:30', said: 'last chapter done', m: 'up' }, { m: 2 })}</div>`)}</div>
+          <div class="ab" style="left:0;right:0;top:18px;height:82px;background:#f4f5f2;z-index:7"></div><div data-k="bn" style="left:10px;top:52px;width:220px;z-index:8">${banner()}</div>`,
+        steps: [
+          { d: 1800, c: 'Bamboo asked (✦), you answered' },
+          { d: 1500, c: 'Scroll to now', f: ['drag', 120, 420, 120, 300], s: { th: 'transform:translateY(-150px)' } },
+          { d: 2200, c: 'A new check-in: you answer, its cell fills', s: { nw: 'opacity:1;height:58px' } },
+          { d: 1500, c: '' },
+        ] };
+    } },
+
+  { kind: 'ui', name: 'The banner folds as you scroll', from: 'Material 3 · the large top bar that collapses',
+    idea: 'At the top of the page the banner is big: how much got done as a number, a ribbon of how it went (green, amber, red, by share), and the strip. Scroll and it folds into one thin strip, with the block you are reading pinned under it.',
+    learn: 'Big when you arrive, out of the way when you read.',
+    draw: s => bar() + (s === 'empty' ? empty() : ''),
+    flow: s => {
+      if (s === 'empty') return null;
+      const share = ['up', 'flat', 'down', 'off'].map(m => [m, ALL.filter(c => c.m === m).length]);
+      const big = `<div data-k="bg" style="left:10px;top:52px;width:220px;height:108px;background:#fff;border-radius:16px;overflow:hidden;z-index:8">
+        <div class="r" style="padding:10px 12px 4px;gap:8px"><span style="font-size:30px;font-weight:300;line-height:1">${PCT}%</span><span class="s">${DONE} of ${DUE}</span></div>
+        <div class="r" style="margin:2px 12px;height:8px;border-radius:4px;overflow:hidden">${share.map(([m, n]) => `<div style="flex:${n};background:${MOOD[m]}"></div>`).join('')}</div>
+        <div style="margin:8px 12px 0">${strip({ w: 196, h: 14 })}</div></div>
+        <div data-k="sm" style="left:10px;top:52px;width:220px;height:30px;background:#fff;border-radius:12px;opacity:0;z-index:9;padding:7px 8px" class="r"><b style="font-size:10px;width:26px">${PCT}%</b>${strip({ w: 172, h: 14, hl: 14.5 })}</div>
+        <div data-k="pin" style="left:0;top:84px;width:240px;opacity:0;z-index:8">${chip(BL[2], { m: 0, bg: '#1d2a24', ink: '#fff' })}</div>`;
+      return {
+        html: `<div data-k="th" style="left:0;top:164px;width:240px">${BL.map(b => chip(b) + b.ck.map(c => bubble({ h: c[0], t: c[1], said: c[2], m: c[3] })).join('') + (b.next ? nextUp(b) : '')).join('')}</div>` + big,
+        steps: [
+          { d: 1900, c: 'Big banner: done, how it went, the day' },
+          { d: 2100, c: 'Scroll: it folds into one thin strip; the block stays pinned', f: ['drag', 120, 420, 120, 200], s: { bg: 'height:30px;opacity:0', sm: 'opacity:1', pin: 'opacity:1', th: 'transform:translateY(-250px)' } },
+          { d: 1800, c: 'Back to the top: it opens again', f: ['drag', 120, 200, 120, 420], s: { bg: 'height:108px;opacity:1', sm: 'opacity:0', pin: 'opacity:0', th: 'transform:none' } },
+        ] };
+    } },
+
+  { kind: 'ui', name: 'Swipe from block to block', from: 'Telegram folders · Instagram story bars',
+    idea: 'The banner is cut into today\'s blocks, each as wide as it was long and filled with its colours. Below, one block\'s chat. Swipe sideways to the next block; its part of the banner lights up. The last page is the one still to come, with three soft dots at its time.',
+    learn: 'Paging keeps each block on one calm screen.',
+    draw: s => bar() + (s === 'empty' ? empty() : ''),
+    flow: s => {
+      if (s === 'empty') return null;
+      const seg = (on) => `<div class="r" style="gap:4px">${BL.map((b, i) => `<div style="flex:${Math.max(b.ck.length, 1.4)};padding:3px;border-radius:7px;background:${i === on ? '#1d2a24' : 'transparent'}"><div class="r" style="gap:1.5px">${(b.ck.length ? b.ck : [[0, '', '', 'fut']]).map(c => `<div style="flex:1;height:14px;border-radius:3px;background:${MOOD[c[3]] || '#e3e8e5'}"></div>`).join('')}</div></div>`).join('')}</div><div class="r s" style="gap:4px;margin-top:3px">${BL.map((b, i) => `<span style="flex:${Math.max(b.ck.length, 1.4)};text-align:center;${i === on ? 'color:#1d2a24;font-weight:600' : ''}">${b.n}</span>`).join('')}</div>`;
+      const page = (b, i) => `<div class="ab" style="left:${i * 240}px;top:0;width:240px">
+        <div class="r" style="padding:8px 16px;gap:6px"><span class="dt" style="background:${b.c};width:9px;height:9px"></span><b style="font-size:13px">${b.n}</b><span class="s g1">${b.t}</span>${b.ck.length ? `<b style="color:${b.c}">${b.done}/${b.ck.length}</b>` : ''}</div>
+        ${b.ck.map(c => bubble({ h: c[0], t: c[1], said: c[2], m: c[3] }, { m: 10 })).join('')}${b.next ? `<div style="height:60px"></div>` + nextUp(b) : ''}</div>`;
+      return {
+        html: `<div data-k="pg" style="left:0;top:112px;width:960px;height:360px">${BL.map(page).join('')}</div><div data-k="sg" style="left:12px;top:56px;width:216px">${seg(0)}</div>`,
+        steps: [
+          { d: 1800, c: 'The banner, cut into blocks; Polity\'s chat below' },
+          { d: 1700, c: 'Swipe: Maths', f: ['drag', 200, 300, 40, 300], s: { pg: 'transform:translateX(-240px)' }, h: { sg: seg(1) } },
+          { d: 1700, c: 'Swipe: History', f: ['drag', 200, 300, 40, 300], s: { pg: 'transform:translateX(-480px)' }, h: { sg: seg(2) } },
+          { d: 1700, c: 'Swipe: DSA, still to come', f: ['drag', 200, 300, 40, 300], s: { pg: 'transform:translateX(-720px)' }, h: { sg: seg(3) } },
+        ] };
+    } },
+
+  // ---------------------------------------------------------------- painting and art
+  { kind: 'art', name: 'Paper strips on the stalk', from: 'Tanabata · wishes written on <i>tanzaku</i> and hung on bamboo',
+    idea: 'On Tanabata people write wishes on paper strips and hang them on a bamboo. Here the day is the stalk, each block a joint, and your words hang from it as strips dyed by how it went. They sway a little. The banner is the stalk seen small: joints filled in as the day goes. Tap a strip and it turns to face you.',
+    learn: 'Your words become something hung on the plant, not rows in a table.',
+    draw: s => {
+      const strips = s === 'empty' ? '' : BL.slice(0, 3).map((b, bi) => b.ck.map((c, i) => `<div class="ab bob" style="left:${58 + i * 58}px;top:${118 + bi * 118}px;width:44px;height:${c[2] ? 92 : 50}px;background:${c[3] === 'off' ? 'transparent' : TINT[c[3]]};border:${c[3] === 'off' ? '1px dashed #c4ccc8' : '0'};border-top:3px solid ${MOOD[c[3]]};animation-delay:${(bi * 3 + i) * .4}s;padding:5px 4px;transform-origin:50% 0;writing-mode:vertical-rl;font-size:10px;box-shadow:0 2px 6px rgba(0,0,0,.06)">${c[2] ? `<span class="flex">${c[2].split(',')[0]}</span>` : ''}</div><div class="ab" style="left:${79 + i * 58}px;top:${108 + bi * 118}px;width:1px;height:10px;background:#9aa6a1"></div>`).join('')).join('');
+      return `<div class="ab" style="inset:0;background:#f3f1e8"></div>` + bar('#24301f') +
+        `<div class="ab" style="left:12px;right:12px;top:54px;height:20px" class="r">${BL.map((b, i) => `<div class="ab" style="left:${i * 54}px;top:4px;width:50px;height:10px;border-radius:3px;background:linear-gradient(90deg,${b.c}cc,${b.c}77 50%,${b.c}cc);opacity:${b.ck.length ? 1 : .3}"></div>`).join('')}</div>
+        <div class="ab" style="left:30px;top:96px;width:200px;height:6px;border-radius:3px;background:#6f9a5a"></div>${[1, 2, 3].map(i => `<div class="ab" style="left:30px;top:${96 + i * 118}px;width:200px;height:6px;border-radius:3px;background:#6f9a5a"></div>`).join('')}
+        ${BL.slice(0, 3).map((b, i) => `<div class="ab s" style="left:6px;top:${102 + i * 118}px;writing-mode:vertical-rl;color:${b.c}">${b.n}</div>`).join('')}${strips}` + (s === 'empty' ? empty('#6f7a64') : '');
+    } },
+
+  { kind: 'art', name: 'Fields of colour', from: 'Mark Rothko · the colour-field paintings',
+    idea: 'Rothko stacked soft-edged fields of colour that you feel more than read. The banner is three soft fields, one per block, each tinted by how that block went and as tall as it was long. Under each field, its words in quiet type. A good morning glows green-gold; a sleepy afternoon sits rose.',
+    learn: 'A feeling first, then the details.',
+    dark: true,
+    draw: s => {
+      const blend = b => { const m = b.ck.map(c => c[3]); const k = m.filter(x => x === 'up').length >= 2 ? 'up' : m.includes('down') ? 'down' : 'flat'; return MOOD[k]; };
+      return `<div class="ab" style="inset:0;background:#2a1714"></div>` + bar('#e9d6c8') +
+        (s === 'empty' ? `<div class="ab" style="left:24px;right:24px;top:70px;height:330px;border-radius:6px;background:#4a2a24;filter:blur(3px);opacity:.8"></div>` + empty('#b89a8c')
+          : BL.slice(0, 3).map((b, i) => `<div class="ab" style="left:22px;right:22px;top:${66 + i * 132}px;height:118px;border-radius:8px;background:${blend(b)};opacity:.55;filter:blur(4px)"></div>
+          <div class="ab c" style="left:34px;right:34px;top:${74 + i * 132}px;gap:5px;color:#fff6ef"><span style="font-size:8px;letter-spacing:.6px;opacity:.8">${b.n.toUpperCase()} · ${b.done}/${b.ck.length}</span>${b.ck.map(c => `<span class="flex" style="font-size:11px;opacity:${c[2] ? .95 : .45}">${c[2] || '···'}</span>`).join('')}</div>`).join(''));
+    } },
+
+  { kind: 'art', name: 'Squares inside squares', from: 'Josef Albers · <i>Homage to the Square</i>',
+    idea: 'Albers nested squares to show how colours change each other. The banner is one such picture: the outer square is how much got done, the inner ones are the day\'s colours by share. Each block in the chat below wears a small version of its own; your words are plain bubbles under it.',
+    learn: 'One small picture can carry both how much and how it felt.',
+    draw: s => {
+      const sq = (b, sz) => { const ms = b ? b.ck.map(c => c[3]) : ALL.map(c => c.m); const cnt = ['up', 'flat', 'down'].map(m => [m, ms.filter(x => x === m).length]).filter(x => x[1]).sort((a, z) => z[1] - a[1]); let h = `<div style="width:${sz}px;height:${sz}px;background:#e9eee6;position:relative;flex:none">`; cnt.forEach(([m], i) => { const k = sz * (0.78 - i * 0.2); h += `<div class="ab" style="left:${(sz - k) / 2}px;top:${(sz - k) * 0.62}px;width:${k}px;height:${k}px;background:${MOOD[m]}"></div>`; }); return h + '</div>'; };
+      return `<div class="ab" style="inset:0;background:#f2efe6"></div>` + bar() +
+        `<div class="ab r" style="left:14px;right:14px;top:56px;gap:12px">${sq(null, 70)}<div class="c"><span style="font-size:26px;font-weight:300">${PCT}%</span><span class="s">${DONE} of ${DUE}</span></div></div>` +
+        (s === 'empty' ? empty() : `<div class="ab" style="left:0;right:0;top:138px">${BL.slice(1, 3).map(b => `<div class="r" style="gap:8px;padding:8px 14px 2px">${sq(b, 22)}<b>${b.n}</b><span class="s">${b.t}</span></div>` + b.ck.map(c => bubble({ h: c[0], t: c[1], said: c[2], m: c[3] }, { bg: '#fff' })).join('')).join('')}</div>`);
+    } },
+
+  { kind: 'art', name: 'The day as a handscroll', from: 'Japanese <i>emakimono</i> · the Genji scrolls with golden clouds',
+    idea: 'A handscroll is read by unrolling it sideways, scene by scene, with golden clouds between scenes. The day unrolls right to left: each block is a scene, your words are written into it in the colour of how it went, and gold clouds part the blocks. A thin scroll at the top shows where you are.',
+    learn: 'Moving through time sideways feels like a journey, not a list.',
+    flow: s => {
+      if (s === 'empty') return null;
+      const cloud = x => [[0, 60], [14, 130], [-6, 210], [10, 290], [-2, 370]].map(([dx, y]) => `<div class="ab" style="left:${x + dx - 8}px;top:${y + 60}px;width:62px;height:15px;border-radius:8px;background:linear-gradient(90deg,transparent,#e2bf6e 22%,#d9ad4f 78%,transparent);opacity:.9"></div>`).join('');
+      const scene = (b, i) => `<div class="ab" style="left:${i * 200 + 20}px;top:90px;width:180px;height:340px"><div style="font-size:9px;letter-spacing:.6px;color:${b.c}">${b.n.toUpperCase()} · ${b.t}</div>${b.ck.map((c, j) => `<div style="margin-top:${16 + j * 6}px;padding:6px 8px;border-left:3px solid ${MOOD[c[3]]};font-size:12px" class="serif">${c[2] || '···'} <span class="s" style="font-family:Roboto;font-style:normal;font-size:7.5px">${c[1]}</span></div>`).join('')}${b.next ? `<div class="s" style="margin-top:30px">${b.next} ···</div>` : ''}</div>`;
+      const mini = `<div class="ab" style="left:14px;top:58px;width:212px;height:14px;border-radius:7px;background:#e4dcc6;overflow:hidden">${BL.map((b, i) => `<div class="ab" style="left:${i * 53}px;width:50px;top:0;height:14px" class="r">${b.ck.map((c, j) => `<div class="ab" style="left:${4 + j * 15}px;top:4px;width:12px;height:6px;border-radius:3px;background:${MOOD[c[3]]}"></div>`).join('')}</div>`).join('')}</div>`;
+      return {
+        html: `<div class="ab" style="inset:0;background:#f1e9d6"></div>${bar('#3a2a14')}${mini}<div data-k="win" style="left:14px;top:56px;width:56px;height:18px;border-radius:9px;border:2px solid #3a2a14"></div>
+          <div data-k="sc" style="left:0;top:0;width:820px;height:500px">${BL.map(scene).join('')}${[200, 400, 600].map(x => cloud(x - 26)).join('')}</div>`,
+        steps: [
+          { d: 1800, c: 'The morning\'s scene; gold clouds part the blocks' },
+          { d: 1900, c: 'Drag: the day unrolls', f: ['drag', 200, 300, 40, 300], s: { sc: 'transform:translateX(-200px)', win: 'left:67px' } },
+          { d: 1900, c: 'The afternoon', f: ['drag', 200, 300, 40, 300], s: { sc: 'transform:translateX(-400px)', win: 'left:120px' } },
+          { d: 1700, c: 'What is still to come', f: ['drag', 200, 300, 40, 300], s: { sc: 'transform:translateX(-580px)', win: 'left:170px' } },
+        ] };
+    },
+    draw: s => s === 'empty' ? `<div class="ab" style="inset:0;background:#f1e9d6"></div>${bar('#3a2a14')}` + empty('#8a7a5a') : '' },
+
+  { kind: 'art', name: 'Pale lines', from: 'Agnes Martin · the pale grids and bands',
+    idea: 'Agnes Martin painted pale bands and pencil lines so quiet they feel like breathing. Every half hour is one band across the screen, tinted very lightly by how it went. Your words are written thin on their band; the block names sit in the margin. The banner is the same bands, pressed small.',
+    learn: 'Quiet enough to look at every night.',
+    draw: s => {
+      const rows = Array.from({ length: 16 }, (_, i) => 8.5 + i / 2);
+      return `<div class="ab" style="inset:0;background:#f7f4ee"></div>` + bar('#5a5a52') +
+        `<div class="ab" style="left:14px;right:14px;top:56px;height:16px" class="r">${rows.map((h, i) => { const c = at(h); return `<div class="ab" style="left:${i * 13.2}px;width:12px;top:0;height:16px;background:${c ? MOOD[c.m] : '#ece8df'};opacity:${c ? .5 : 1}"></div>`; }).join('')}</div>` +
+        rows.map((h, i) => { const c = s === 'empty' ? null : at(h), b = BL.find(b => b.ck.length && b.ck[0][0] === h); return `<div class="ab" style="left:0;right:0;top:${84 + i * 25}px;height:24px;background:${c ? MOOD[c.m] : 'transparent'};opacity:${c ? .14 : 1}"></div><div class="ab" style="left:44px;right:12px;top:${84 + i * 25 + 23}px;height:1px;background:#d9d4c8"></div>
+          ${b && s !== 'empty' ? `<div class="ab s" style="left:8px;top:${84 + i * 25 + 7}px;font-size:7.5px;color:${b.c}">${b.n}</div>` : ''}${c ? `<div class="ab" style="left:48px;top:${84 + i * 25 + 6}px;font-size:10.5px;font-weight:300;color:#3d3d36;letter-spacing:.2px">${c.said || '·'}</div>` : ''}`; }).join('');
+    } },
+];
+
+WF.page({
+  title: 'Check today: the chat', page: 'Check today',
+  lead: 'You liked the chat (1) and grouping by block (3), with the banner from 2: how much got done and the colours of how it went. Here are ten ways to put them together. Green went well, amber so-so, red not well, grey no answer. Each phone acts out its taps; ▶ / dots under it to pause or step.',
+  states: [['day', 'A day'], ['empty', 'Nothing yet']],
+  designs,
+});
+</script>
+</body>
+</html>

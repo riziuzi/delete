@@ -1,5 +1,42 @@
 package com.riziuzi.bamboo.ui.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.Grass
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.WbTwilight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,86 +82,263 @@ import com.riziuzi.bamboo.ui.MenuButton
 import com.riziuzi.bamboo.ui.lanterns.LanternDay
 import com.riziuzi.bamboo.ui.lanterns.skyAt
 
-/** Settings (B3): the wake-up's sounds, how the home draws the day, the focus sound, and Voice (its own page). */
+/** The plan's times the cards' summaries need: the night's bedtime and wake-up ("10:30 PM", "6:30 AM"). */
+internal data class NightTimes(val bed: String, val wake: String)
+
+/**
+ * Settings (round 7, your pick, round-6 design 2 "Three cards that open"): three calm cards say what each part of the
+ * day is set to (Morning "6:30 AM · Wood pigeon · 10 push-ups", Day, Night). Tap one and it opens into its rows while
+ * the others make room; tap it again to close. App and Test are two small rows at the bottom (Test light red). Search
+ * waits behind the magnifier in the corner.
+ */
 @Composable
 fun SettingsScreen() {
     val ctx = LocalContext.current
     val goTo = com.riziuzi.bamboo.ui.LocalGoTo.current
     val flow = remember { HomeSettings.state(ctx) }
     val s = flow.collectAsState().value ?: HomeSettings.now(ctx)
+    val alarm = remember { com.riziuzi.bamboo.sleep.AlarmSounds.state(ctx) }.collectAsState().value ?: com.riziuzi.bamboo.sleep.AlarmSounds.now(ctx)
+    val voice by remember { com.riziuzi.bamboo.voice.VoiceSettings.state(ctx) }.collectAsState()
+    val dao = remember { com.riziuzi.bamboo.data.BambooDb.get(ctx).dao() }
+    val plan = com.riziuzi.bamboo.ui.rememberLocal("plan", eager = true) { dao.planFlow() }?.value ?: emptyList()
+    val night = plan.firstOrNull { it.blockType != com.riziuzi.bamboo.core.BlockType.FOCUS.name && !it.nap }?.let {
+        NightTimes(com.riziuzi.bamboo.plan.DayPlan.label(it.startMinute), com.riziuzi.bamboo.plan.DayPlan.label(com.riziuzi.bamboo.plan.DayPlan.endMinute(it)))
+    }
     SettingsContent(
         s,
+        birdName = com.riziuzi.bamboo.sleep.AlarmSounds.bird(alarm.bird).name,
+        everyMorning = alarm.everyMorning,
+        night = night,
+        voiceLang = langLabel(voice.lang),
         onView = { HomeSettings.setDayView(ctx, it) },
         onSoundOn = { HomeSettings.setSoundOn(ctx, it) },
         onSound = { HomeSettings.setSound(ctx, it) },
         menu = { MenuButton(tint = Bamboo.Ink) },
-        onVoice = { goTo(com.riziuzi.bamboo.ui.Tab.VOICE) },
+        onGo = goTo,
     )
 }
+
+private fun langLabel(l: com.riziuzi.bamboo.voice.VoiceLang) = when (l) {
+    com.riziuzi.bamboo.voice.VoiceLang.ENGLISH -> "English"
+    com.riziuzi.bamboo.voice.VoiceLang.HINDI -> "हिंदी"
+    com.riziuzi.bamboo.voice.VoiceLang.MIX -> "हिं · En"
+}
+
+/** The three parts of the day, each a card. */
+private enum class Part(val label: String, val icon: ImageVector, val tone: Color) {
+    MORNING("Morning", Icons.Rounded.WbTwilight, Color(0xFFE8A34A)),
+    DAY("Day", Icons.Rounded.WbSunny, Color(0xFF5B8FB9)),
+    NIGHT("Night", Icons.Rounded.Bedtime, Color(0xFF8A7BD1)),
+}
+
+/** One thing search can find: what it is called, words it answers to, and the card (or page) it opens. */
+private class Find(val label: String, val words: String, val part: Part? = null, val tab: com.riziuzi.bamboo.ui.Tab? = null, val app: Boolean = false)
+
+private val findable = listOf(
+    Find("Alarm sound", "alarm sound birds bamboo wake morning ring", part = Part.MORNING),
+    Find("Push-ups", "push ups pushups wake alarm camera", part = Part.MORNING),
+    Find("Focus sound", "focus sound rain wind music ambience", part = Part.DAY),
+    Find("Voice", "voice mic microphone language hindi english listen commands mic sound", tab = com.riziuzi.bamboo.ui.Tab.VOICE),
+    Find("Check-ins", "check in checkin 30 minutes half hour", part = Part.DAY),
+    Find("Night sleep", "night sleep bed bedtime wake schedule", part = Part.NIGHT),
+    Find("Night check", "night check unanswered half hours", tab = com.riziuzi.bamboo.ui.Tab.NIGHT_CHECK),
+    Find("Home", "home lantern arc saturn ring day view look", app = true),
+    Find("Test", "test practice tools", tab = com.riziuzi.bamboo.ui.Tab.TEST),
+)
 
 @Composable
 private fun SettingsContent(
     s: HomeSettings.State,
+    birdName: String,
+    everyMorning: Boolean,
+    night: NightTimes?,
+    voiceLang: String,
     onView: (HomeSettings.DayView) -> Unit,
     onSoundOn: (Boolean) -> Unit,
     onSound: (HomeSettings.Sound) -> Unit,
     menu: @Composable () -> Unit,
-    onVoice: () -> Unit = {},
+    onGo: (com.riziuzi.bamboo.ui.Tab) -> Unit = {},
     alarm: @Composable () -> Unit = { AlarmSoundsSection() },
+    startOpen: Part? = null,
+    startSearch: String? = null,
 ) {
+    var open by remember { mutableStateOf(startOpen) }
+    var appOpen by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf(startSearch) }
+    val haptic = LocalHapticFeedback.current
+    val toggle = { p: Part ->
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        open = if (open == p) null else p
+    }
     Column(Modifier.fillMaxSize().background(Bamboo.Paper).statusBarsPadding().navigationBarsPadding().testTag("settings")) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             menu()
             Spacer(Modifier.width(4.dp))
-            Text("Settings", style = MaterialTheme.typography.titleLarge, color = Bamboo.Ink)
+            if (query == null) {
+                Text("Settings", style = MaterialTheme.typography.titleLarge, color = Bamboo.Ink, modifier = Modifier.weight(1f))
+                IconButton(onClick = { query = "" }, modifier = Modifier.testTag("settings-search")) {
+                    Icon(Icons.Rounded.Search, contentDescription = "Search", tint = Bamboo.InkSoft)
+                }
+            } else {
+                SearchField(query ?: "", { query = it }, Modifier.weight(1f))
+                IconButton(onClick = { query = null }) { Icon(Icons.Rounded.Close, contentDescription = "Close search", tint = Bamboo.InkSoft) }
+            }
         }
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-            Label("Morning · the alarm")
-            alarm()
-            Spacer(Modifier.height(22.dp))
-            Label("Home · how your day is drawn")
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                HomeSettings.DayView.entries.forEach { v ->
-                    ViewCard(v, selected = s.dayView == v, Modifier.weight(1f)) { onView(v) }
+        val q = query?.trim()?.lowercase().orEmpty()
+        if (query != null && q.isNotEmpty()) {
+            // Search: only the rows that match; a tap opens their card (or their page).
+            val hits = findable.filter { f -> f.label.lowercase().contains(q) || f.words.split(' ').any { it.startsWith(q) } }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(18.dp)).background(Bamboo.Card).testTag("settings-results")) {
+                if (hits.isEmpty()) Text("—", color = Bamboo.InkSoft, modifier = Modifier.padding(16.dp))
+                hits.forEach { f ->
+                    val tone = f.part?.tone ?: Bamboo.InkSoft
+                    SettingRow(f.part?.icon ?: if (f.app) Icons.Rounded.Home else f.tab?.icon ?: Icons.Rounded.Search, f.label, "", tone) {
+                        query = null
+                        when {
+                            f.tab != null -> onGo(f.tab)
+                            f.app -> appOpen = true
+                            else -> open = f.part
+                        }
+                    }
                 }
             }
-            Spacer(Modifier.height(22.dp))
-            Label("Focus sound")
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Bamboo.Card)) {
-                Row(Modifier.fillMaxWidth().clickable { onSoundOn(!s.soundOn) }.padding(horizontal = 16.dp, vertical = 12.dp).testTag("sound-on"), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Play a sound while I focus", fontSize = 15.sp, color = Bamboo.Ink)
-                        Text("Also on the focus screen: tap the speaker, long-press to change", fontSize = 12.sp, color = Bamboo.InkSoft)
-                    }
+            return@Column
+        }
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).animateContentSize(tween(380))) {
+            val pushups = "${com.riziuzi.bamboo.core.Rules.WAKE_PUSHUPS} push-ups"
+            PartCard(
+                Part.MORNING,
+                summary = listOfNotNull(night?.wake, if (everyMorning) "a new bird each morning" else birdName, pushups).joinToString(" · "),
+                open = open == Part.MORNING, onToggle = { toggle(Part.MORNING) },
+            ) {
+                alarm()
+                Spacer(Modifier.height(6.dp))
+                SettingRow(Icons.Rounded.FitnessCenter, "Push-ups", "${com.riziuzi.bamboo.core.Rules.WAKE_PUSHUPS}", Part.MORNING.tone)
+                SettingRow(Icons.Rounded.Grass, "A bamboo joins", "30 s", Part.MORNING.tone)
+                SettingRow(Icons.Rounded.Schedule, "Wake-up", night?.wake ?: "—", Part.MORNING.tone) { onGo(com.riziuzi.bamboo.ui.Tab.SCHEDULE) }
+            }
+            Spacer(Modifier.height(10.dp))
+            PartCard(
+                Part.DAY,
+                summary = listOf(if (s.soundOn) s.sound.label else "quiet focus", "check-in every 30 min", voiceLang).joinToString(" · "),
+                open = open == Part.DAY, onToggle = { toggle(Part.DAY) },
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { onSoundOn(!s.soundOn) }.padding(horizontal = 4.dp, vertical = 6.dp).testTag("sound-on"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Part.DAY.tone, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text("Focus sound", fontSize = 15.sp, color = Bamboo.Ink, modifier = Modifier.weight(1f))
                     Switch(s.soundOn, onCheckedChange = onSoundOn, colors = SwitchDefaults.colors(checkedTrackColor = Bamboo.Emerald, checkedThumbColor = Color.White))
                 }
-                HomeSettings.Sound.entries.forEach { snd ->
+                if (s.soundOn) HomeSettings.Sound.entries.forEach { snd ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { onSound(snd) }.padding(horizontal = 16.dp, vertical = 14.dp).testTag("sound-${snd.name.lowercase()}"),
+                        Modifier.fillMaxWidth().clickable { onSound(snd) }.padding(start = 36.dp, end = 4.dp, top = 8.dp, bottom = 8.dp).testTag("sound-${snd.name.lowercase()}"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(snd.label, fontSize = 15.sp, color = Bamboo.Ink, modifier = Modifier.weight(1f))
+                        Text(snd.label, fontSize = 14.sp, color = Bamboo.Ink, modifier = Modifier.weight(1f))
                         if (s.sound == snd) Text("✓", color = Bamboo.Emerald, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+                SettingRow(Icons.Outlined.ChatBubbleOutline, "Check-ins", "30 min", Part.DAY.tone)
+                SettingRow(Icons.Rounded.Mic, "Voice", voiceLang, Part.DAY.tone, tag = "settings-voice") { onGo(com.riziuzi.bamboo.ui.Tab.VOICE) }
             }
-            Spacer(Modifier.height(22.dp))
-            Label("Voice")
+            Spacer(Modifier.height(10.dp))
+            PartCard(
+                Part.NIGHT,
+                summary = night?.let { "bed ${it.bed} · wake ${it.wake}" } ?: "no night sleep planned",
+                open = open == Part.NIGHT, onToggle = { toggle(Part.NIGHT) },
+            ) {
+                SettingRow(Icons.Rounded.Bedtime, "Night sleep", night?.let { "${it.bed} – ${it.wake}" } ?: "—", Part.NIGHT.tone) { onGo(com.riziuzi.bamboo.ui.Tab.SCHEDULE) }
+                SettingRow(Icons.Rounded.Checklist, "Night check", "", Part.NIGHT.tone) { onGo(com.riziuzi.bamboo.ui.Tab.NIGHT_CHECK) }
+            }
+            Spacer(Modifier.height(18.dp))
+            // App and Test: two small rows at the bottom.
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Bamboo.Card)) {
+                SettingRow(Icons.Rounded.Home, "Home", s.dayView.label, Bamboo.InkSoft, tag = "settings-app") { appOpen = !appOpen }
+                if (appOpen) Row(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HomeSettings.DayView.entries.forEach { v ->
+                        ViewCard(v, selected = s.dayView == v, Modifier.weight(1f)) { onView(v) }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Bamboo.Card).clickable(onClick = onVoice)
-                    .padding(horizontal = 16.dp, vertical = 14.dp).testTag("settings-voice"),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(TestPink).clickable { onGo(com.riziuzi.bamboo.ui.Tab.TEST) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp).testTag("settings-test"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Mic, contentDescription = null, tint = Bamboo.Emerald, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Voice", fontSize = 15.sp, color = Bamboo.Ink)
-                    Text("Language · listening · mic sound · commands", fontSize = 12.sp, color = Bamboo.InkSoft)
-                }
-                Text("›", fontSize = 22.sp, color = Bamboo.InkSoft)
+                Icon(Icons.Rounded.Science, contentDescription = null, tint = TestRed, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(12.dp))
+                Text("Test", fontSize = 15.sp, color = TestRed, modifier = Modifier.weight(1f))
+                Text("›", fontSize = 20.sp, color = TestRed)
             }
             Spacer(Modifier.height(30.dp))
         }
+    }
+}
+
+private val TestPink = Color(0xFFFFE4E1)
+private val TestRed = Color(0xFFB3392E)
+
+/** A card for one part of the day: its symbol, name and summary; open, its rows below. */
+@Composable
+private fun PartCard(part: Part, summary: String, open: Boolean, onToggle: () -> Unit, rows: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (open) Bamboo.Card else part.tone.copy(alpha = 0.12f))
+            .testTag("settings-${part.name.lowercase()}"),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(part.icon, contentDescription = null, tint = part.tone, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(part.label, fontSize = 17.sp, fontWeight = FontWeight.Medium, color = Bamboo.Ink)
+                Text(summary, fontSize = 13.sp, color = Bamboo.InkSoft, maxLines = 1)
+            }
+            val turn by animateFloatAsState(if (open) 180f else 0f, tween(300), label = "chev")
+            Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = Bamboo.InkSoft, modifier = Modifier.rotate(turn))
+        }
+        AnimatedVisibility(open, enter = expandVertically(tween(380)) + fadeIn(tween(300)), exit = shrinkVertically(tween(320)) + fadeOut(tween(200))) {
+            Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) { rows() }
+        }
+    }
+}
+
+/** One row: a symbol, its name, its value in grey, and › when it goes somewhere. */
+@Composable
+private fun SettingRow(icon: ImageVector, label: String, value: String, tone: Color, tag: String? = null, onClick: (() -> Unit)? = null) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).let { if (onClick != null) it.clickable(onClick = onClick) else it }
+            .padding(horizontal = 4.dp, vertical = 12.dp).let { if (tag != null) it.testTag(tag) else it },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = tone, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(label, fontSize = 15.sp, color = Bamboo.Ink, modifier = Modifier.weight(1f))
+        if (value.isNotEmpty()) Text(value, fontSize = 14.sp, color = Bamboo.InkSoft)
+        if (onClick != null) Text("  ›", fontSize = 20.sp, color = Bamboo.InkSoft)
+    }
+}
+
+/** The search field that the magnifier opens. */
+@Composable
+private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Row(
+        modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(Bamboo.Card).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Search, contentDescription = null, tint = Bamboo.InkSoft, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        BasicTextField(
+            value, onChange, singleLine = true, textStyle = TextStyle(fontSize = 15.sp, color = Bamboo.Ink),
+            cursorBrush = SolidColor(Bamboo.Emerald), modifier = Modifier.weight(1f).focusRequester(focus).testTag("settings-search-field"),
+        )
     }
 }
 
@@ -176,13 +390,37 @@ private fun ViewCard(v: HomeSettings.DayView, selected: Boolean, modifier: Modif
     }
 }
 
+@Composable
+private fun SettingsSample(startOpen: Part? = null, startSearch: String? = null) {
+    SettingsContent(
+        HomeSettings.State(HomeSettings.DayView.ARC, true, HomeSettings.Sound.RAIN),
+        birdName = "Wood pigeon and birds", everyMorning = false, night = NightTimes("10:30 PM", "6:30 AM"), voiceLang = "English",
+        onView = {}, onSoundOn = {}, onSound = {}, menu = {},
+        alarm = { AlarmSoundsCard(com.riziuzi.bamboo.sleep.AlarmSounds.DEFAULT, null, { _, _ -> }, { _, _ -> }, {}) },
+        startOpen = startOpen, startSearch = startSearch,
+    )
+}
+
 @Preview(widthDp = 400, heightDp = 800)
 @Composable
-private fun SettingsContentPreview() {
-    SettingsContent(
-        HomeSettings.State(HomeSettings.DayView.ARC, false, HomeSettings.Sound.RAIN), {}, {}, {}, menu = {},
-        alarm = { AlarmSoundsCard(com.riziuzi.bamboo.sleep.AlarmSounds.DEFAULT, null, { _, _ -> }, { _, _ -> }, {}) },
-    )
+private fun SettingsContentPreview() = SettingsSample()
+
+@Preview(widthDp = 400, heightDp = 900)
+@Composable
+private fun SettingsDayOpenPreview() = SettingsSample(startOpen = Part.DAY)
+
+@Preview(widthDp = 400, heightDp = 500)
+@Composable
+private fun SettingsSearchPreview() = SettingsSample(startSearch = "sou")
+
+@Preview(widthDp = 400, heightDp = 260)
+@Composable
+private fun PartCardPreview() {
+    Box(Modifier.background(Bamboo.Paper).padding(16.dp)) {
+        PartCard(Part.NIGHT, "bed 10:30 PM · wake 6:30 AM", open = true, onToggle = {}) {
+            SettingRow(Icons.Rounded.Bedtime, "Night sleep", "10:30 PM – 6:30 AM", Part.NIGHT.tone) {}
+        }
+    }
 }
 
 @Preview(widthDp = 180, heightDp = 210)

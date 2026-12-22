@@ -76,8 +76,6 @@ class Sounds(private val ctx: Context) {
             val id = shots[shotTurn++ % shots.size]
             val rate = (b.rate * kind.rate * (0.98f + 0.04f * Math.random().toFloat())).coerceIn(0.5f, 2f)
             pool.play(id, left, right, 1, 0, rate)
-            // The shishi-odoshi's tube falls back on the stone: a softer second knock.
-            if (kind.rebound) main.postDelayed({ if (running) pool.play(id, left * 0.4f, right * 0.4f, 1, 0, (rate * 1.12f).coerceAtMost(2f)) }, 170)
             if (i == 0 && n >= 4) vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 60, 120, 60), -1))
         }
         updateLevels(elapsed)
@@ -85,7 +83,7 @@ class Sounds(private val ctx: Context) {
         main.postDelayed(starters[i], (grove[i].everyMs * kind.gap * jitter).toLong())
     }
 
-    /** The birds grow from soft to full over the first three minutes; the sound under them stays low. */
+    /** The birds grow from soft to full over the first two minutes; the sound under them stays low. */
     private fun updateLevels(elapsed: Long) {
         val t = (elapsed / BIRDS_FULL_MS.toFloat()).coerceIn(0f, 1f)
         val v = 0.22f + 0.78f * t
@@ -194,8 +192,8 @@ class Sounds(private val ctx: Context) {
         /** After the quiet minute the alarm is at least this far in (four bamboos). */
         const val RESUME_AT_MS = 3 * JOIN_MS
 
-        /** The birds reach full level three minutes in. */
-        const val BIRDS_FULL_MS = 180_000L
+        /** The birds reach full level two minutes in (round 7). */
+        const val BIRDS_FULL_MS = 120_000L
 
         /** The sound under it stays quiet. */
         const val BED_LEVEL = 0.45f
