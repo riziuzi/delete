@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 6 · Settings</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;1,300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>@keyframes wave { 0%, 100% { transform: scaleY(.35) } 50% { transform: scaleY(1) } } .wv span { display: inline-block; width: 2px; margin: 0 .5px; height: 9px; background: currentColor; border-radius: 1px; animation: wave .8s ease-in-out infinite; } .wv span:nth-child(2) { animation-delay: .2s } .wv span:nth-child(3) { animation-delay: .4s }</style>
+</head>
+<body><main id="app"></main>
+<script src="kit.js"></script>
+<script src="flow.js"></script>
+<script src="wf.js"></script>
+<script>
+const { icon: I } = WF;
+// Settings, grouped by the time of day they matter. Test stays last, light red.
+const G = [
+  { k: 'morning', name: 'Morning', ic: 'rise', col: '#e8a34a', rows: [['bell', 'Alarm sound', 'Wood pigeon'], ['leaf', 'Bamboos join', '30 s'], ['push', 'Push-ups', '10'], ['hush', 'Quiet minute', '1 min'], ['cam', 'Morning photo', 'off']] },
+  { k: 'day', name: 'Day', ic: 'sun', col: '#5b8fb9', rows: [['note', 'Focus sound', 'Bamboo wind'], ['chat', 'Check-ins', '30 min'], ['cam', 'Desk camera', 'on'], ['mic', 'Voice', 'हिं · En']] },
+  { k: 'night', name: 'Night', ic: 'moon', col: '#8a7bd1', rows: [['moon', 'Wind-down', '60 min'], ['check', 'Night check', '9:30']] },
+  { k: 'app', name: 'App', ic: 'home', col: '#7a8a84', rows: [['home', 'Home', 'lanterns'], ['key', 'Permissions', '✓']] },
+];
+const TESTROW = ['flask', 'Test', 'off'];
+const ico = (n, s, c) => I[n](s, c);
+const RH = 27; // row height
+const row = (r, o = {}) => `<div class="r" style="height:${RH}px;padding:0 ${o.pad || 10}px;gap:8px;${o.test ? 'background:#ffe4e1;color:#b3392e;border-radius:' + (o.rad || 10) + 'px;' : ''}${o.style || ''}">
+  <span style="color:${o.test ? '#b3392e' : o.ic || 'currentColor'};opacity:.85">${ico(r[0], 13, 'currentColor')}</span><span class="g1">${r[1]}</span><span class="s" style="${o.test ? 'color:#b3392e' : o.val ? 'color:' + o.val : ''}">${r[2]}</span><span class="f" style="font-size:9px">›</span></div>`;
+const groupHead = (g, ink = 'inherit') => `<div class="r" style="gap:5px;padding:10px 14px 4px;color:${ink};font-size:9px;letter-spacing:.4px;text-transform:uppercase;opacity:.75">${ico(g.ic, 11, 'currentColor')}${g.name}</div>`;
+const card = (inner, o = {}) => `<div style="margin:0 10px;background:${o.bg || '#fff'};border-radius:${o.rad || 13}px;overflow:hidden;${o.style || ''}">${inner}</div>`;
+const bar = (title = 'Settings', ink = 'inherit', right = '') => `<div class="ab" style="left:0;right:0;top:18px;z-index:5"><div class="tb" style="color:${ink}">${I.menu}<span class="g1">${title}</span>${right}</div></div>`;
+const backBar = (title, ink = 'inherit') => `<div class="tb" style="color:${ink}">${I.back}<span class="g1">${title}</span></div>`;
+const searchBox = (o = {}) => `<div data-k="${o.k || 'sb'}" class="r" style="left:${o.x || 10}px;top:${o.y || 52}px;width:${o.w || 220}px;height:28px;border-radius:14px;background:${o.bg || '#e7ebe9'};padding:0 10px;gap:6px;color:${o.ink || '#6a7a73'};${o.style || ''}">${I.search(11)}<span data-k="${o.q || 'sq'}" style="position:static">Search</span></div>`;
+
+// ---------- the alarm sound picker: the sounds you picked; ★ is the one it starts with
+const PICK = [
+  { g: 'Birds', ic: 'leaf', rows: ['Wood pigeon and birds', 'Bulbul, koel, nightingale', 'Koel singing', 'Magpie-robin', 'The dawn chorus'], more: 5 },
+  { g: 'Bamboos', ic: 'note', rows: ['Bamboo chimes, short', 'Chimes in the breeze', 'Shishi-odoshi', 'Bamboo knocker'], more: 4 },
+  { g: 'Under it', ic: 'hush', rows: ['Bamboo wind and birds', 'Forest stream, birdsong', 'Birds by a quiet stream'], more: 3 },
+];
+const wave = '<span class="wv"><span></span><span></span><span></span></span>';
+function picker(th = {}) {
+  const ink = th.ink || '#1d2a24', soft = th.soft || '#6a7a73', acc = th.acc || '#2f9e73', star = th.star || '#e0b23d';
+  let html = `<div class="ab" style="left:0;right:0;top:18px">${backBar('Alarm sound', ink)}</div><div class="ab" style="left:0;right:0;top:52px">`;
+  PICK.forEach((p, gi) => {
+    html += `<div class="r" style="gap:5px;padding:7px 14px 3px;font-size:9px;letter-spacing:.4px;text-transform:uppercase;color:${soft}">${ico(p.ic, 10, 'currentColor')}${p.g}</div>`;
+    html += `<div style="margin:0 10px;background:${th.card || '#fff'};border-radius:${th.rad ?? 12}px;${th.cardStyle || ''}">` + p.rows.map((r, i) => {
+      const id = gi + '-' + i;
+      return `<div class="r" style="height:22px;padding:0 8px;gap:7px;color:${ink}"><span data-k="pl${id}" class="ctr" style="position:relative;width:16px;height:16px;border-radius:8px;background:${th.playBg || '#eef2f0'};color:${acc}">${I.play(7)}</span><span class="g1" style="font-size:9.5px">${r}</span><span data-k="wv${id}" style="position:relative;color:${acc};opacity:0">${wave}</span><span data-k="st${id}" style="position:relative;color:${i === 0 ? star : '#cdd3d0'}">${I.star(10)}</span></div>`;
+    }).join('') + `<div style="height:14px;padding:0 32px;font-size:8.5px;color:${soft}">+ ${p.more} more</div></div>`;
+  });
+  return html + '</div>';
+}
+// The picker's flow: play one, make it the one it starts with.
+const pickSteps = (th = {}) => [
+  { d: 1700, c: 'Every sound you picked; ★ is the one it starts with' },
+  { d: 1900, c: 'Tap ▶ to listen', f: ['tap', 26, 132], s: { 'wv0-1': 'opacity:1' }, h: { 'pl0-1': '<b style="font-size:7px">❚❚</b>' } },
+  { d: 2000, c: 'Tap ★ to make it the morning alarm', f: ['tap', 216, 132], s: { 'st0-0': 'color:#cdd3d0', 'st0-1': 'color:' + (th.star || '#e0b23d') + ';transform:scale(1.25)' } },
+  { d: 1600, c: 'Each morning, or a different one each day', s: { 'wv0-1': 'opacity:0', 'st0-1': 'transform:none' }, h: { 'pl0-1': I.play(7) } },
+];
+const pickFlow = th => ({ html: picker(th), steps: pickSteps(th) });
+const flat = () => G.flatMap(g => g.rows.map(r => [g, r]));
+
+const designs = [
+  // ---------------------------------------------------------------- UI designers
+  { kind: 'ui', name: 'Search, then morning · day · night', from: 'Android Settings · iOS grouped lists',
+    idea: 'Your 1, 2 and 4 together, as plainly as possible: a search field on top, then the settings grouped by when they matter, morning, day, night, then the app itself. Test sits last in light red. Type a few letters and only the matching rows stay.',
+    learn: 'Group by the user\'s day, not by how the app is built.',
+    draw: s => s === 'alarm' ? '' : bar(),
+    flow: s => s === 'alarm' ? pickFlow() : {
+      html: searchBox() + `<div data-k="ls" style="left:0;top:86px;width:240px;height:400px;overflow:hidden">${G.map(g => groupHead(g) + card(g.rows.map(r => row(r)).join(''))).join('')}<div style="height:8px"></div>${card(row(TESTROW, { test: true, rad: 0 }))}</div>
+        <div data-k="rs" style="left:0;top:86px;width:240px;opacity:0">${groupHead(G[0])}${card(row(G[0].rows[0]))}${groupHead(G[1])}${card(row(G[1].rows[0]))}</div>
+        <div data-k="pk" style="left:240px;top:0;width:240px;height:500px;background:#f4f5f2;z-index:20">${picker()}</div>`,
+      steps: [
+        { d: 1800, c: 'Search on top; then morning · day · night · app' },
+        { d: 1300, c: 'Tap search', f: ['tap', 120, 66], s: { sb: 'box-shadow:0 0 0 1.5px #2f9e73' }, h: { sq: '|' } },
+        { d: 1900, c: 'Type "sou": only the two sounds stay', s: { ls: 'opacity:0', rs: 'opacity:1' }, h: { sq: 'sou<span style="opacity:.5">|</span>' } },
+        { d: 2200, c: 'Tap one: the alarm sound picker', f: ['tap', 120, 120], s: { pk: 'left:0' } },
+      ] } },
+
+  { kind: 'ui', name: 'Three cards that open', from: 'Google Fit · Apple Health: summary cards',
+    idea: 'Three calm cards say what each part of the day is set to (06:30 · wood pigeon). Tap one and it opens into its rows; the others make room. App and Test are two small rows at the bottom. Search hides behind the magnifier in the corner.',
+    learn: 'A summary first, the detail one tap away.',
+    draw: s => s === 'alarm' ? '' : bar('Settings', 'inherit', `<span data-k="sx" class="r" style="position:relative;opacity:.8">${I.search(12)}</span>`),
+    flow: s => {
+      if (s === 'alarm') return pickFlow({ card: '#fff' });
+      const sums = { morning: '6:30 · wood pigeon · 10 push-ups', day: 'bamboo wind · every 30 min', night: 'wind-down 9:30' };
+      const c = (g, i) => `<div data-k="c${i}" style="left:10px;top:${56 + i * 78}px;width:220px;height:70px;border-radius:16px;background:${g.col}1f;overflow:hidden">
+        <div style="height:70px"><div class="r" style="gap:7px;padding:14px 12px 2px;color:${g.col}">${ico(g.ic, 16, 'currentColor')}<span style="font-size:13px;color:#1d2a24">${g.name}</span></div><div class="s" style="padding:0 12px 0 35px">${sums[g.k]}</div></div>${g.rows.map(r => row(r, { ic: g.col })).join('')}</div>`;
+      const H = g => 70 + g.rows.length * RH + 6;
+      const pos = open => { const s = {}; let y = 56; G.slice(0, 3).forEach((g, i) => { const h = i === open ? H(g) : 70; s['c' + i] = `top:${y}px;height:${h}px`; y += h + 8; }); s.ca = `top:${y}px`; s.ct = `top:${y + 66}px`; return s; };
+      return {
+        html: G.slice(0, 3).map(c).join('') + `<div data-k="ca" style="left:10px;top:290px;width:220px;background:#fff;border-radius:13px">${G[3].rows.map(r => row(r)).join('')}</div><div data-k="ct" style="left:10px;top:356px;width:220px">${row(TESTROW, { test: true })}</div>
+          <div data-k="sf" style="left:200px;top:25px;width:28px;height:24px;border-radius:12px;background:#e7ebe9;opacity:0;z-index:6"></div>`,
+        steps: [
+          { d: 1800, c: 'Three cards: what each part of the day is set to', s: pos(-1) },
+          { d: 1900, c: 'Tap Morning: it opens into its rows', f: ['tap', 120, 80], s: pos(0) },
+          { d: 1900, c: 'Tap Day: Morning closes, Day opens', f: ['tap', 120, 56 + H(G[0]) + 8 + 24], s: pos(1) },
+          { d: 1800, c: 'The magnifier opens search', f: ['tap', 214, 37], s: { ...pos(-1), sf: 'left:44px;width:184px;opacity:1' } },
+        ] };
+    } },
+
+  { kind: 'ui', name: 'Pull down to search', from: 'iOS Settings · iOS Mail',
+    idea: 'The page is just the grouped list, nothing above it. Pull it down a little and the search field appears. Each group has its sun, half sun or moon; values sit on the right in grey. Test is last, light red.',
+    learn: 'Hide what is rarely needed, one gesture away.',
+    draw: s => s === 'alarm' ? '' : bar(),
+    flow: s => s === 'alarm' ? pickFlow({ card: '#fff', rad: 10 }) : {
+      html: searchBox({ y: 54, style: 'opacity:0' }) + `<div data-k="ls" style="left:0;top:48px;width:240px;height:440px;overflow:hidden">${G.map(g => groupHead(g) + card(g.rows.map(r => row(r)).join(''), { rad: 10 })).join('')}<div style="height:8px"></div>${card(row(TESTROW, { test: true, rad: 0 }), { rad: 10 })}</div>
+        <div data-k="rs" style="left:0;top:90px;width:240px;opacity:0">${card(row(G[0].rows[2]), { rad: 10 })}</div>`,
+      steps: [
+        { d: 1800, c: 'Only the grouped list' },
+        { d: 1800, c: 'Pull down a little: search appears', f: ['drag', 120, 150, 120, 200], s: { ls: 'top:86px', sb: 'opacity:1' } },
+        { d: 1800, c: 'Type "pu": Push-ups', s: { ls: 'top:86px;opacity:0', rs: 'opacity:1' }, h: { sq: 'pu' } },
+        { d: 1500, c: 'Let go: the list again', s: { ls: 'top:48px;opacity:1', rs: 'opacity:0', sb: 'opacity:0' }, h: { sq: 'Search' } },
+      ] } },
+
+  { kind: 'ui', name: 'The sun as an index', from: 'iOS Contacts A–Z index · Apple Weather hourly arc',
+    idea: 'A small arc of the sun sits on top: sunrise, sun, moon, gear. Tap a symbol and the list glides to that group, the dot moving along the arc. The search magnifier sits at the end of the arc.',
+    learn: 'An index can be a picture, not letters.',
+    draw: s => s === 'alarm' ? '' : bar(),
+    flow: s => {
+      if (s === 'alarm') return pickFlow();
+      const pts = [[38, 84], [92, 60], [148, 60], [202, 84]];
+      const H = g => 22 + g.rows.length * RH;
+      const off = i => G.slice(0, i).reduce((a, g) => a + H(g), 0);
+      return {
+        html: `<svg class="ab" style="left:0;top:48px" width="240" height="56"><path d="M20 46 Q120 -8 220 46" fill="none" stroke="#d4dad7" stroke-width="1.5" stroke-dasharray="2 3"/></svg>
+          ${G.map((g, i) => `<div class="ab ctr" style="left:${pts[i][0] - 11}px;top:${pts[i][1] - 11}px;width:22px;height:22px;border-radius:11px;background:#fff;color:${g.col};z-index:3">${ico(g.ic, 12, 'currentColor')}</div>`).join('')}
+          <div data-k="ai" style="left:${pts[0][0] - 14}px;top:${pts[0][1] - 14}px;width:28px;height:28px;border-radius:14px;border:1.5px solid #1d2a24;z-index:4"></div>
+          <div class="ab ctr" style="left:214px;top:96px;color:#6a7a73">${I.search(11)}</div>
+          <div class="ab" style="left:0;top:108px;width:240px;height:380px;overflow:hidden"><div data-k="ls" style="left:0;top:0;width:240px">${G.map(g => groupHead(g) + card(g.rows.map(r => row(r)).join(''))).join('')}<div style="height:8px"></div>${card(row(TESTROW, { test: true, rad: 0 }))}<div style="height:200px"></div></div></div>`,
+        steps: [
+          { d: 1800, c: 'A little sun arc on top: morning, day, night, app' },
+          { d: 1900, c: 'Tap the moon: the list glides to Night', f: ['tap', pts[2][0], pts[2][1]], s: { ls: `transform:translateY(${-off(2)}px)`, ai: `left:${pts[2][0] - 14}px;top:${pts[2][1] - 14}px` } },
+          { d: 1900, c: 'Tap the sun: Day', f: ['tap', pts[1][0], pts[1][1]], s: { ls: `transform:translateY(${-off(1)}px)`, ai: `left:${pts[1][0] - 14}px;top:${pts[1][1] - 14}px` } },
+          { d: 1700, c: 'Sunrise: back to Morning', f: ['tap', pts[0][0], pts[0][1]], s: { ls: 'transform:none', ai: `left:${pts[0][0] - 14}px;top:${pts[0][1] - 14}px` } },
+        ] };
+    } },
+
+  { kind: 'ui', name: 'Now on top', from: 'Google Assistant · iOS Siri suggestions',
+    idea: 'The group for this time of day comes first and open: at 2 pm the day settings, at 10 pm the night ones. The other groups wait below as one-line chips. Search stays on top.',
+    learn: 'The most likely thing, first, without asking.',
+    draw: s => s === 'alarm' ? '' : bar(),
+    flow: s => {
+      if (s === 'alarm') return pickFlow();
+      const blk = (g, i) => `<div data-k="g${i}" style="left:10px;top:0;width:220px;border-radius:14px;background:#fff;overflow:hidden">${groupHead(g, g.col)}${g.rows.map(r => row(r)).join('')}</div>`;
+      const chip = (g, i) => `<div data-k="h${i}" class="r" style="left:10px;top:0;width:220px;height:30px;border-radius:12px;background:#fff;padding:0 12px;gap:7px;color:${g.col}">${ico(g.ic, 12, 'currentColor')}<span style="color:#1d2a24">${g.name}</span><span class="g1"></span><span class="s">${g.rows.length}</span></div>`;
+      const H = g => 24 + g.rows.length * RH;
+      const lay = (first, extraOpen = -1) => {
+        const s = {}; let y = 88;
+        const order = [first, ...[0, 1, 2, 3].filter(i => i !== first)];
+        order.forEach((i, n) => {
+          const open = n === 0 || i === extraOpen;
+          s['g' + i] = `top:${y}px;opacity:${open ? 1 : 0};${open ? '' : 'pointer-events:none'}`;
+          s['h' + i] = `top:${y}px;opacity:${open ? 0 : 1}`;
+          y += (open ? H(G[i]) : 30) + 8;
+        });
+        s.t = `top:${y}px`; s.tm = '';
+        return s;
+      };
+      return {
+        html: searchBox() + G.map(blk).join('') + G.map(chip).join('') + `<div data-k="t" style="left:10px;top:400px;width:220px">${row(TESTROW, { test: true })}</div>
+          <div data-k="tm" class="pill" style="left:168px;top:26px;background:#e7ebe9;z-index:6">2 pm</div>`,
+        steps: [
+          { d: 2000, c: 'At 2 pm the day settings come first, open', s: lay(1) },
+          { d: 2200, c: 'At 10 pm the night ones move to the top', s: { ...lay(2), tm: 'background:#2b2f4a;color:#fff' }, h: { tm: '10 pm' } },
+          { d: 2000, c: 'Tap a chip to open that group too', f: ['tap', 120, 88 + H(G[2]) + 8 + 15], s: { ...lay(2, 0) } },
+          { d: 1500, c: '', s: { ...lay(1), tm: 'background:#e7ebe9;color:inherit' }, h: { tm: '2 pm' } },
+        ] };
+    } },
+
+  // ---------------------------------------------------------------- painting and art
+  { kind: 'art', name: 'Same list, three lights', from: 'Claude Monet · the <i>Rouen Cathedral</i> series',
+    idea: 'Monet painted one façade again and again at different hours. Here one plain list changes its light as you scroll: dawn pink-gold over the morning settings, pale noon blue over the day ones, indigo over the night. You always know which part of the day you are setting.',
+    learn: 'Light can do the grouping that headings usually do.',
+    dark: false,
+    draw: s => s === 'alarm' ? `<div class="ab" style="inset:0;background:linear-gradient(#f7dcc6,#f3e6d8)"></div>` : '',
+    flow: s => {
+      if (s === 'alarm') return pickFlow({ card: 'rgba(255,255,255,.7)', ink: '#3b2a20', soft: '#8a6a50' });
+      const H = g => 24 + g.rows.length * RH;
+      const off = i => G.slice(0, i).reduce((a, g) => a + H(g) + 4, 0);
+      const SKY = ['#f6d9c3', '#d9e8f3', '#1f2547'], INK = ['#3b2a20', '#1d2a3a', '#e5e8f5'];
+      return {
+        html: `<div data-k="sky" style="left:0;top:0;width:240px;height:500px;background:${SKY[0]}"></div><div data-k="tb" style="left:0;top:18px;width:240px;color:${INK[0]};z-index:5"><div class="tb">${I.menu}<span class="g1">Settings</span>${I.search(12)}</div></div>
+          <div class="ab" style="left:0;top:52px;width:240px;height:436px;overflow:hidden"><div data-k="ls" style="left:0;top:0;width:240px;color:${INK[0]}">${G.map(g => groupHead(g) + card(g.rows.map(r => row(r)).join(''), { bg: 'rgba(255,255,255,.38)' })).join('')}<div style="height:8px"></div>${card(row(TESTROW, { test: true, rad: 0 }))}<div style="height:220px"></div></div></div>`,
+        steps: [
+          { d: 1900, c: 'Dawn light over the morning settings', s: {} },
+          { d: 2000, c: 'Scroll: noon light over the day ones', f: ['drag', 120, 380, 120, 200], s: { ls: `transform:translateY(${-off(1)}px);color:${INK[1]}`, sky: `background:${SKY[1]}`, tb: `color:${INK[1]}` } },
+          { d: 2200, c: 'Scroll: the night ones in indigo', f: ['drag', 120, 380, 120, 240], s: { ls: `transform:translateY(${-off(2)}px);color:${INK[2]}`, sky: `background:${SKY[2]}`, tb: `color:${INK[2]}` } },
+          { d: 1700, c: 'Back to the top: dawn again', f: ['drag', 120, 150, 120, 420], s: { ls: `transform:none;color:${INK[0]}`, sky: `background:${SKY[0]}`, tb: `color:${INK[0]}` } },
+        ] };
+    } },
+
+  { kind: 'art', name: 'Pictograms', from: 'Otl Aicher · the 1972 Munich pictograms',
+    idea: 'Aicher drew a symbol for every sport so anyone could read them without words. Every setting gets one bold symbol in a square, the squares grouped on bands of the time of day\'s colour. Tap a symbol and its setting slides up from the bottom. Type and the other symbols fade.',
+    learn: 'If the symbols are good, the words can be small.',
+    draw: s => s === 'alarm' ? '' : bar(),
+    flow: s => {
+      if (s === 'alarm') return pickFlow({ rad: 0, star: '#e0b23d', acc: '#1d2a24' });
+      let y = 58, html = '';
+      const tiles = [];
+      [...G, { name: 'Test', col: '#ff9e94', rows: [TESTROW], test: true }].forEach(g => {
+        html += `<div class="ab" style="left:0;top:${y}px;width:240px;height:${Math.ceil(g.rows.length / 4) * 54 + 10}px;background:${g.test ? '#ffe4e1' : g.col + '1c'}"></div>`;
+        g.rows.forEach((r, i) => {
+          const x = 12 + (i % 4) * 56, ty = y + 6 + Math.floor(i / 4) * 54, id = tiles.length;
+          tiles.push({ x, y: ty, r });
+          html += `<div data-k="t${id}" class="ctr" style="left:${x}px;top:${ty}px;width:48px;height:48px;background:${g.test ? '#ff9e94' : g.col};color:#fff">${ico(r[0], 22, '#fff')}</div>`;
+        });
+        y += Math.ceil(g.rows.length / 4) * 54 + 14;
+      });
+      const match = [0, 5]; // "sound": the alarm and the focus sound
+      const fade = {}; tiles.forEach((t, i) => { fade['t' + i] = match.includes(i) ? '' : 'opacity:.12'; });
+      const back = {}; tiles.forEach((t, i) => { back['t' + i] = 'opacity:1'; });
+      return {
+        html: html + `<div data-k="sh" style="left:0;top:500px;width:240px;height:200px;background:#fff;border-top:3px solid #e8a34a;z-index:10;padding:14px">
+          <div class="r" style="gap:10px"><div class="ctr" style="width:40px;height:40px;background:#e8a34a">${I.bell(20, '#fff')}</div><div><div style="font:700 13px Roboto">Alarm sound</div><div class="s">Wood pigeon · bamboo chimes</div></div></div>
+          <div class="r" style="gap:6px;margin-top:14px">${['Birds', 'Bamboos', 'Under it'].map((t, i) => `<span class="pill" style="background:${i ? '#eef0ef' : '#1d2a24'};color:${i ? '#1d2a24' : '#fff'}">${t}</span>`).join('')}</div></div>`,
+        steps: [
+          { d: 1900, c: 'One symbol per setting, on bands of the time of day' },
+          { d: 2000, c: 'Tap the bell: its setting slides up', f: ['tap', 36, 88], s: { sh: 'top:330px' } },
+          { d: 1900, c: 'Type "sound": only the two sounds stay', s: { sh: 'top:500px', ...fade } },
+          { d: 1500, c: '', s: back },
+        ] };
+    } },
+
+  { kind: 'art', name: 'Tansu drawers', from: 'Japanese <i>tansu</i> chests',
+    idea: 'A tansu is a wooden chest of drawers, each with a round iron pull. Morning, day, night and app are four drawers; pull one and it slides out, its settings laid inside on pale paper. Test is the small drawer at the bottom, painted light red.',
+    learn: 'A physical metaphor makes "this group, then this setting" obvious.',
+    draw: s => s === 'alarm' ? `<div class="ab" style="inset:0;background:#efe6d6"></div>` : `<div class="ab" style="inset:0;background:#efe6d6"></div>` + bar('Settings', '#4a3020'),
+    flow: s => {
+      if (s === 'alarm') return pickFlow({ card: '#f8f2e6', ink: '#3a2618', soft: '#7a5a40', rad: 3, acc: '#8a5a3c', cardStyle: 'border:1.5px solid #b08a68' });
+      const DH = 54;
+      const drawer = (g, i, h0 = DH) => `<div data-k="d${i}" style="left:14px;top:0;width:212px;height:${h0}px;background:#8a5a3c;border-radius:3px;box-shadow:inset 0 0 0 3px #6e4529;overflow:hidden">
+        <div class="r" style="height:${h0}px;padding:0 14px;gap:8px;color:#f3e3c8">${ico(g.ic, 14, '#f3e3c8')}<span style="font-size:12px">${g.name}</span><span class="g1"></span><span style="width:16px;height:16px;border-radius:8px;background:radial-gradient(circle at 35% 35%,#5a5a5a,#1f1f1f);box-shadow:0 1px 2px rgba(0,0,0,.4)"></span></div>
+        <div style="margin:0 8px;background:#f8f2e6;border-radius:2px;color:#3a2618">${g.rows.map(r => row(r, { pad: 8 })).join('')}</div></div>`;
+      const H = g => DH + g.rows.length * RH + 8;
+      const lay = open => { const s = {}; let y = 60; G.forEach((g, i) => { const h = i === open ? H(g) : DH; s['d' + i] = `top:${y}px;height:${h}px`; y += h + 6; }); s.dt = `top:${y}px`; return s; };
+      return {
+        html: `<div class="ab" style="left:8px;top:54px;width:224px;height:${4 * (DH + 6) + 50}px;background:#6e4529;border-radius:5px"></div>` + G.map((g, i) => drawer(g, i)).join('') +
+          `<div data-k="dt" class="r" style="left:14px;top:300px;width:212px;height:34px;border-radius:3px;background:#ffd9d3;color:#b3392e;padding:0 14px;gap:8px;box-shadow:inset 0 0 0 3px #f0b7ad">${ico('flask', 12, '#b3392e')}<span>Test</span></div>`,
+        steps: [
+          { d: 1800, c: 'Four drawers, and a small red one for tests', s: lay(-1) },
+          { d: 2000, c: 'Pull Morning: its settings, laid inside', f: ['tap', 200, 87], s: lay(0) },
+          { d: 2000, c: 'Pull Night: Morning slides back', f: ['tap', 200, 60 + (DH + 6) * 2 + 27 + H(G[0]) - DH], s: lay(2) },
+          { d: 1500, c: '', s: lay(-1) },
+        ] };
+    } },
+
+  { kind: 'art', name: 'White reliefs', from: 'Ben Nicholson · the white reliefs',
+    idea: 'Nicholson carved shallow circles and squares into white board and let shadow do the drawing. All white: each group is a slightly raised panel, each setting a small circle carved into it, its value beside it. Tap a panel and it lifts toward you and opens.',
+    learn: 'With no colour at all, depth alone can group things.',
+    draw: s => `<div class="ab" style="inset:0;background:#f1f0ec"></div>` + (s === 'alarm' ? '' : bar('Settings', '#3a3a36')),
+    flow: s => {
+      if (s === 'alarm') return pickFlow({ card: '#f7f6f2', cardStyle: 'box-shadow:0 2px 6px rgba(0,0,0,.08),inset 0 1px 0 #fff', playBg: '#ecebe6', acc: '#3a3a36', star: '#3a3a36', ink: '#3a3a36', soft: '#8a8a84' });
+      const carved = r => `<span style="width:20px;height:20px;border-radius:10px;box-shadow:inset 1px 2px 3px rgba(0,0,0,.18),inset -1px -1px 2px #fff;display:grid;place-items:center;color:#8a8a84">${ico(r[0], 10, 'currentColor')}</span>`;
+      const panel = (g, i) => `<div data-k="p${i}" style="left:14px;top:0;width:212px;height:52px;border-radius:6px;background:#f7f6f2;box-shadow:0 2px 6px rgba(0,0,0,.08),inset 0 1px 0 #fff;overflow:hidden;color:#3a3a36">
+        <div class="r" style="height:52px;padding:0 12px;gap:6px">${g.rows.map(carved).join('')}<span class="g1"></span><span class="s">${g.name}</span></div>
+        ${g.rows.map(r => `<div class="r" style="height:${RH}px;padding:0 12px;gap:8px">${carved(r)}<span class="g1">${r[1]}</span><span class="s">${r[2]}</span></div>`).join('')}</div>`;
+      const H = g => 52 + g.rows.length * RH + 6;
+      const lay = open => { const s = {}; let y = 62; G.forEach((g, i) => { const o = i === open; s['p' + i] = `top:${y}px;height:${o ? H(g) : 52}px;transform:${o ? 'scale(1.03)' : 'none'};box-shadow:${o ? '0 10px 24px rgba(0,0,0,.14),inset 0 1px 0 #fff' : '0 2px 6px rgba(0,0,0,.08),inset 0 1px 0 #fff'};z-index:${o ? 5 : 1}`; y += (o ? H(g) : 52) + 10; }); s.pt = `top:${y}px`; return s; };
+      return {
+        html: G.map(panel).join('') + `<div data-k="pt" class="r" style="left:14px;top:330px;width:212px;height:34px;border-radius:6px;background:#ffe4e1;color:#b3392e;padding:0 12px;gap:8px">${ico('flask', 11, '#b3392e')}<span>Test</span></div>`,
+        steps: [
+          { d: 1900, c: 'Raised white panels; each setting a carved circle', s: lay(-1) },
+          { d: 2100, c: 'Tap a panel: it lifts and opens', f: ['tap', 120, 88], s: lay(0) },
+          { d: 2100, c: 'Tap Day', f: ['tap', 120, 62 + H(G[0]) + 10 + 26], s: lay(1) },
+          { d: 1400, c: '', s: lay(-1) },
+        ] };
+    } },
+
+  { kind: 'art', name: 'Bento box', from: 'The <i>makunouchi</i> bento',
+    idea: 'A bento gives the most room to what matters most and fits the rest neatly around it. The alarm gets the big compartment, focus sound and check-ins the middle ones, the rest small; morning, day and night run top to bottom. Tap a compartment and it fills the box.',
+    learn: 'Size can say what is used most, without a single heading.',
+    draw: s => `<div class="ab" style="inset:0;background:#2b2320"></div>` + (s === 'alarm' ? '' : bar('Settings', '#f3e6d6')),
+    dark: true,
+    flow: s => {
+      if (s === 'alarm') return pickFlow({ card: '#3a302b', ink: '#f3e6d6', soft: '#b8a594', playBg: '#4a3e37', acc: '#e8c47a', rad: 4 });
+      // [x, y, w, h, row, group colour]
+      const C = [[12, 58, 140, 130, G[0].rows[0], '#e8a34a', 1], [156, 58, 72, 63, G[0].rows[2], '#e8a34a'], [156, 125, 72, 63, G[0].rows[3], '#e8a34a'], [12, 192, 106, 64, G[0].rows[1], '#e8a34a'], [122, 192, 106, 64, G[0].rows[4], '#e8a34a'],
+        [12, 262, 140, 80, G[1].rows[0], '#5b8fb9', 1], [156, 262, 72, 80, G[1].rows[1], '#5b8fb9'], [12, 346, 106, 50, G[1].rows[2], '#5b8fb9'], [122, 346, 106, 50, G[1].rows[3], '#5b8fb9'],
+        [12, 402, 70, 48, G[2].rows[0], '#8a7bd1'], [86, 402, 70, 48, G[2].rows[1], '#8a7bd1'], [160, 402, 68, 48, TESTROW, '#ff9e94']];
+      const box = ([x, y, w, h, r, c, big], i) => `<div data-k="b${i}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:4px;background:${c === '#ff9e94' ? '#ffe4e1' : '#3a302b'};box-shadow:inset 0 0 0 1.5px ${c}55;color:${c === '#ff9e94' ? '#b3392e' : '#f3e6d6'};overflow:hidden;padding:8px">
+        <div style="color:${c === '#ff9e94' ? '#b3392e' : c}">${ico(r[0], big ? 20 : 13, 'currentColor')}</div><div style="font-size:${big ? 11 : 8.5}px;margin-top:4px">${r[1]}</div><div style="font-size:8px;opacity:.6">${r[2]}</div></div>`;
+      const fill = { b0: 'left:12px;top:58px;width:216px;height:392px;z-index:10;background:#3a302b' };
+      return {
+        html: C.map(box).join('') + `<div data-k="bx" style="left:24px;top:150px;width:192px;opacity:0;z-index:11;color:#f3e6d6">${PICK.map(p => `<div style="font-size:8.5px;color:#b8a594;margin:8px 0 3px">${p.g}</div>` + p.rows.slice(0, 3).map((r, i) => `<div class="r" style="height:20px;gap:6px">${I.play(7, '#e8c47a')}<span class="g1" style="font-size:9.5px">${r}</span><span style="color:${i ? '#5a4d45' : '#e0b23d'}">${I.star(9)}</span></div>`).join('')).join('')}</div>`,
+        steps: [
+          { d: 1900, c: 'The alarm gets the big compartment' },
+          { d: 2100, c: 'Tap it: it fills the box with its sounds', f: ['tap', 80, 120], s: { ...fill, bx: 'opacity:1;transition-delay:.3s' } },
+          { d: 1600, c: '', s: { b0: 'left:12px;top:58px;width:140px;height:130px;z-index:1', bx: 'opacity:0;transition-delay:0s' } },
+        ] };
+    } },
+];
+
+WF.page({
+  page: 'Settings', title: 'Settings',
+  lead: 'Your brief: along the lines of <b>grouped cards</b> (1), <b>search first</b> (2) and <b>morning · day · night</b> (4), but simple. Ten ways below; each acts out finding a setting. The second tab shows each one\'s <b>alarm sound picker</b>, with the birds, bamboos and sounds-under-it you picked on the Sounds page (★ is the one it starts with).',
+  states: [['home', 'Settings'], ['alarm', 'Alarm sound picker']],
+  designs,
+  extraQs: `<div class="q">Alarm sound each morning</div><div class="picks" data-q="alarm each morning"><button>Always the ★ one</button><button>A different one of mine each day</button></div>`,
+});
+</script>
+</body>
+</html>

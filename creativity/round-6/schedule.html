@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 6 · Schedule</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+</head>
+<body><main id="app"></main>
+<script src="kit.js"></script>
+<script src="flow.js"></script>
+<script src="wf.js"></script>
+<script>
+const { icon: I } = WF;
+// A planned day. Calendar: 6 am (y 64) to 11 pm, 23.5 px an hour. Line: one stop every 62 px. Dial: 24 hours round, midnight on top.
+const B = [
+  { s: 7, e: 7, name: 'Wake', icon: 'rise', col: '#e8a34a', k: 'wake' },
+  { s: 8, e: 9.5, name: 'Polity', col: '#5b8fb9', k: 'Polity' },
+  { s: 10, e: 11, name: 'Maths', col: '#e0b23d', k: 'Maths' },
+  { s: 15, e: 16.5, name: 'History', col: '#c9776b', k: 'History' },
+  { s: 18, e: 19, name: 'DSA', col: '#2f9e73', k: 'DSA' },
+  { s: 22.5, e: 22.5, name: 'Sleep', icon: 'moon', col: '#8a7bd1', k: 'sleep' },
+];
+const NOWH = 14.17;
+const Y = h => 64 + (h - 6) * 23.5, LT = i => 80 + i * 62;
+const CX = 120, CY = 262, RR = 80;
+const pol = (h, r = RR) => { const a = h / 24 * 2 * Math.PI - Math.PI / 2; return [CX + r * Math.cos(a), CY + r * Math.sin(a)]; };
+const arc = (h1, h2, r = RR) => { const [x1, y1] = pol(h1, r), [x2, y2] = pol(h2, r); return `M${x1.toFixed(1)} ${y1.toFixed(1)} A${r} ${r} 0 ${h2 - h1 > 12 ? 1 : 0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`; };
+const fmt = h => { const hh = Math.floor(h), m = Math.round((h - hh) * 60); return `${hh % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''}`; };
+const span = b => b.s === b.e ? fmt(b.s) : `${fmt(b.s)} – ${fmt(b.e)}`;
+const ic = {
+  cal: (c = 'currentColor') => `<svg width="12" height="12" viewBox="0 0 12 12"><rect x="1.5" y="2" width="9" height="8.5" rx="1.5" fill="none" stroke="${c}" stroke-width="1.3"/><path d="M1.5 5h9" stroke="${c}" stroke-width="1.3"/></svg>`,
+  line: (c = 'currentColor') => `<svg width="12" height="12" viewBox="0 0 12 12"><path d="M4 1.5v9" stroke="${c}" stroke-width="1.3"/><circle cx="4" cy="3" r="1.6" fill="${c}"/><circle cx="4" cy="8.5" r="1.6" fill="${c}"/><path d="M7 3h3.5M7 8.5h3.5" stroke="${c}" stroke-width="1.3"/></svg>`,
+  dial: (c = 'currentColor') => `<svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="${c}" stroke-width="1.3"/><path d="M6 6V3" stroke="${c}" stroke-width="1.3" stroke-linecap="round"/></svg>`,
+};
+const pastel = { wake: '#f0b37e', Polity: '#7fa3cf', Maths: '#f2c66d', History: '#e9a7b5', DSA: '#9fcfae', sleep: '#b9a3d6' };
+const bold = { wake: '#f08a3c', Polity: '#1f4e9a', Maths: '#f0b323', History: '#d5402b', DSA: '#2a7a5a', sleep: '#2b2b4a' };
+
+// ---------- themes: how blocks, labels, the line and the dial look in each view
+const base = {
+  bg: '#f4f5f2', ink: '#1d2a24', soft: '#6a7a73', grid: '#e3e8e5', nowc: '#ff7468', tgBg: '#e7ebe9', tgOn: '#fff', calInk: '#1d2a24',
+  col: b => b.col,
+  cal(b) { const c = this.col(b); return `left:44px;top:${Y(b.s)}px;width:180px;height:${Math.max(Y(b.e) - Y(b.s), 14)}px;border-radius:6px;background:${c}2e;border-left:3px solid ${c};opacity:1;transform:none`; },
+  line(b, i) { return `left:30px;top:${LT(i) - 4}px;width:24px;height:24px;border-radius:12px;background:${this.col(b)};border-left:0px solid ${this.col(b)};opacity:1;transform:none`; },
+  dial(b) { const [x, y] = pol(b.s); return `left:${x - 6}px;top:${y - 6}px;width:12px;height:12px;border-radius:6px;background:${this.col(b)};border-left:0px solid ${this.col(b)};opacity:1;transform:none`; },
+  nameCal: b => `left:52px;top:${Y(b.s) + 1}px;font-size:9px;opacity:1`,
+  vline: { cal: 'opacity:0', line: `left:41px;top:${LT(0) + 8}px;width:2px;height:${LT(5) - LT(0)}px;opacity:1`, dial: `left:120px;top:262px;width:2px;height:0;opacity:0` },
+  vlineStyle: 'background:#d4dad7',
+  ring: '#e3e8e5', arcW: 9,
+  dialExtra: () => '',
+  decor: '',
+};
+const T = {
+  ui: base,
+  bamboo: { ...base, bg: '#f3f1e8', ink: '#24301f', soft: '#6f7a64', grid: '#e6e3d6', tgBg: '#e4e0d2', nowc: '#b5452f',
+    cal(b) { const c = this.col(b), h = Math.max(Y(b.e) - Y(b.s), 10); return `left:98px;top:${Y(b.s)}px;width:42px;height:${h}px;border-radius:3px;background:linear-gradient(90deg,${c}dd,${c}88 45%,${c}dd);box-shadow:inset 0 2px 0 rgba(0,0,0,.2),inset 0 -2px 0 rgba(0,0,0,.2);border-left:0px solid ${c};opacity:1;transform:none`; },
+    line(b, i) { return `left:30px;top:${LT(i) + 4}px;width:24px;height:8px;border-radius:4px;background:${this.col(b)};box-shadow:none;border-left:0px solid ${this.col(b)};opacity:1;transform:none`; },
+    nameCal: b => `left:150px;top:${Y(b.s) + 1}px;font-size:9px;opacity:1`,
+    vline: { cal: 'left:100px;top:64px;width:38px;height:400px;border-radius:4px;opacity:1', line: `left:39px;top:${LT(0) + 8}px;width:6px;height:${LT(5) - LT(0)}px;border-radius:3px;opacity:1`, dial: 'left:120px;top:262px;width:0;height:0;opacity:0' },
+    vlineStyle: 'background:linear-gradient(90deg,#b9cf9f,#dbe8c8 45%,#a9c48c)',
+    ring: '#cfe0b8', arcW: 12,
+    dialExtra: () => `<circle cx="${CX}" cy="${CY}" r="${RR - 14}" fill="none" stroke="#b9cf9f" stroke-width="1.5"/><circle cx="${CX}" cy="${CY}" r="${RR + 9}" fill="none" stroke="#a9c48c" stroke-width="1.5"/>`,
+    decor: `<svg class="ab" style="right:-6px;top:52px;opacity:.16" width="90" height="120" viewBox="0 0 90 120">${[[60, 10, -30], [70, 40, -60], [50, 70, -20], [75, 85, -50]].map(([x, y, r]) => `<path d="M${x} ${y} q16 -8 30 -2 q-14 9 -30 2Z" fill="#24301f" transform="rotate(${r} ${x} ${y})"/>`).join('')}<path d="M78 0 Q70 60 82 120" stroke="#24301f" stroke-width="3" fill="none"/></svg>` },
+  incense: { ...base, bg: '#ebe6dc', ink: '#3a2a1e', soft: '#7a6a5a', grid: '#ddd5c6', tgBg: '#ddd5c6', nowc: '#f07a2a',
+    cal(b) { const c = this.col(b); return `left:44px;top:${Y(b.s)}px;width:180px;height:${Math.max(Y(b.e) - Y(b.s), 14)}px;border-radius:2px;background:#f6f2ea;border:1.2px solid #6b4a35;border-left:3px solid ${c};box-shadow:none;opacity:1;transform:none`; },
+    line(b, i) { return `left:34px;top:${LT(i)}px;width:16px;height:16px;border-radius:8px;background:${this.col(b)};border:1.2px solid #6b4a35;border-left:1.2px solid #6b4a35;box-shadow:0 0 0 3px #ebe6dc;opacity:1;transform:none`; },
+    vlineStyle: 'background:repeating-linear-gradient(#7a5a40 0 2px,transparent 2px 5px)',
+    ring: '#d6cdbb', arcW: 6,
+    dialExtra: () => `<circle cx="${CX}" cy="${CY}" r="${RR}" fill="none" stroke="#7a5a40" stroke-width="2" stroke-dasharray="1.5 4"/><path d="${arc(6, NOWH)}" fill="none" stroke="#b8b0a2" stroke-width="3"/>`,
+    decor: '<div class="ab" style="inset:46px 6px 14px;border:5px solid #6b4a35;border-radius:6px;opacity:.85"></div>' },
+  klint: { ...base, bg: '#f4e6dc', ink: '#3b2f3a', soft: '#7d6a73', grid: '#ead6ca', tgBg: '#ead6ca', nowc: '#c2456b', col: b => pastel[b.k],
+    cal(b) { return `left:44px;top:${Y(b.s)}px;width:180px;height:${Math.max(Y(b.e) - Y(b.s), 14)}px;border-radius:14px;background:${this.col(b)};border-left:0px solid transparent;box-shadow:none;opacity:1;transform:none`; },
+    line(b, i) { return `left:28px;top:${LT(i) - 6}px;width:28px;height:28px;border-radius:14px;background:${this.col(b)};box-shadow:inset 0 0 0 7px ${this.col(b)},inset 0 0 0 9px #fff8;border-left:0px solid transparent;opacity:1;transform:none`; },
+    vlineStyle: 'background:#e2c9bb', ring: '#ecd3c6', arcW: 12,
+    dialExtra: () => { let d = `M${CX} ${CY}`; for (let t = 3.4 * Math.PI; t < 6 * Math.PI; t += .2) d += ` L${(CX + Math.cos(t) * t * 2.9).toFixed(1)} ${(CY + Math.sin(t) * t * 2.9).toFixed(1)}`; return `<circle cx="${CX}" cy="${CY}" r="${RR + 12}" fill="none" stroke="#e9a7b5" stroke-width="1.5"/><path d="${d.replace(`M${CX} ${CY} L`, 'M')}" fill="none" stroke="#7fa3cf" stroke-width="1.4" opacity=".55"/>`; } },
+  jantar: { ...base, bg: 'linear-gradient(#eccab0,#dca684)', ink: '#5a3422', soft: '#86563c', grid: 'rgba(255,255,255,.45)', tgBg: 'rgba(255,255,255,.4)', nowc: '#7a2e14',
+    cal(b, i) { const c = this.col(b); return `left:${44 + i * 6}px;top:${Y(b.s)}px;width:${168 - i * 6}px;height:${Math.max(Y(b.e) - Y(b.s), 14)}px;border-radius:2px;background:#f7f1ea;border-left:4px solid ${c};box-shadow:4px 4px 0 rgba(120,60,30,.25);opacity:1;transform:none`; },
+    line(b, i) { return `left:34px;top:${LT(i)}px;width:16px;height:16px;border-radius:2px;background:#f7f1ea;box-shadow:inset 0 0 0 3px ${this.col(b)};border-left:0px solid transparent;opacity:1;transform:rotate(45deg)`; },
+    nameCal: b => `left:${52 + B.indexOf(b) * 6}px;top:${Y(b.s) + 1}px;font-size:9px;opacity:1`,
+    vlineStyle: 'background:#f7f1ea', ring: '#f7f1ea', arcW: 7,
+    dialExtra: () => { const [x, y] = pol(NOWH, RR + 6), [x1, y1] = pol(NOWH - .7, RR + 6), [x2, y2] = pol(NOWH + .7, RR + 6); return Array.from({ length: 12 }, (_, i) => { const [a, b2] = pol(i * 2, RR - 22), [c, d] = pol(i * 2, RR + 8); return `<path d="M${a} ${b2} L${c} ${d}" stroke="#f7f1ea" stroke-width="1.2"/>`; }).join('') + `<path d="M${CX} ${CY} L${x1} ${y1} L${x2} ${y2}Z" fill="rgba(90,40,20,.28)"/>`; },
+    decor: '' },
+  delaunay: { ...base, bg: '#f1ece2', ink: '#1d1d1d', soft: '#5a5a5a', grid: '#e2dccf', tgBg: '#e2dccf', nowc: '#d5402b', calInk: '#fff', col: b => bold[b.k],
+    cal(b) { return `left:20px;top:${Y(b.s)}px;width:200px;height:${Math.max(Y(b.e) - Y(b.s), 14)}px;border-radius:0;background:${this.col(b)};border-left:0px solid transparent;box-shadow:none;opacity:1;transform:none`; },
+    line(b, i) { return `left:26px;top:${LT(i) - 8}px;width:32px;height:32px;border-radius:16px;background:${this.col(b)};box-shadow:inset 0 0 0 6px ${this.col(b)},inset 0 0 0 10px #f1ece2;border-left:0px solid transparent;opacity:1;transform:none`; },
+    nameCal: b => `left:28px;top:${Y(b.s) + 1}px;font-size:9px;opacity:1`,
+    vlineStyle: 'background:#1d1d1d', ring: '#e2dccf', arcW: 14,
+    dialExtra: () => `<circle cx="${CX}" cy="${CY}" r="${RR - 20}" fill="none" stroke="#f0b323" stroke-width="7"/><circle cx="${CX}" cy="${CY}" r="${RR - 31}" fill="none" stroke="#1f4e9a" stroke-width="5"/>` },
+};
+
+// ---------- the phone's parts
+function parts(th, o = {}) {
+  const grid = `<div data-k="grid" style="left:0;top:0;width:240px;height:500px">${Array.from({ length: 18 }, (_, i) => `<div class="ab" style="left:36px;right:8px;top:${Y(6 + i)}px;height:1px;background:${th.grid}"></div>${i % 2 === 0 ? `<div class="ab" style="left:8px;top:${Y(6 + i) - 5}px;font-size:7.5px;color:${th.soft}">${fmt(6 + i)}</div>` : ''}`).join('')}</div>`;
+  const dial = `<svg data-k="dial" style="left:0;top:0;opacity:0;transform:scale(.6);transform-origin:${CX}px ${CY}px" width="240" height="500">
+    <circle cx="${CX}" cy="${CY}" r="${RR}" fill="none" stroke="${th.ring}" stroke-width="${th.arcW + 4}"/>${th.dialExtra()}
+    ${B.filter(b => b.e > b.s).map(b => `<path d="${arc(b.s, b.e)}" fill="none" stroke="${th.col(b)}" stroke-width="${th.arcW}" stroke-linecap="round"/>`).join('')}
+    ${[0, 6, 12, 18].map(h => { const [x, y] = pol(h, RR + 20); return `<text x="${x}" y="${y + 3}" text-anchor="middle" font-size="7.5" fill="${th.soft}">${['12a', '6a', '12p', '6p'][h / 6]}</text>`; }).join('')}</svg>`;
+  const ctr = `<div data-k="ctr" style="left:70px;top:236px;width:100px;text-align:center;opacity:0;color:${th.ink}"><div style="font:300 20px Roboto">2:10</div><div style="font-size:8.5px;color:${th.soft}">next · History 3</div></div>`;
+  const vl = `<div data-k="vl" style="${th.vlineStyle};opacity:0"></div>`;
+  const blocks = B.map((b, i) => `<div data-k="b${i}" style="${th.cal(b, i)}"></div>`).join('');
+  const labels = B.map((b, i) => `<div data-k="n${i}" class="r" style="gap:3px;white-space:nowrap;color:${th.ink};${th.nameCal(b)}">${b.icon ? I[b.icon](10, th.col(b)) : ''}${b.name}</div><div data-k="m${i}" style="white-space:nowrap;color:${th.soft};left:182px;top:${Y(b.s) + 1}px;font-size:8px;opacity:.8">${span(b)}</div>`).join('');
+  const now = `<div data-k="now" style="left:40px;top:${Y(NOWH)}px;width:188px;height:1.5px;border-radius:1px;background:${th.nowc};z-index:4"></div>`;
+  return th.decor + grid + vl + dial + ctr + blocks + labels + now + (o.extra || '');
+}
+// Every element's place in one view.
+function view(v, th, o = {}) {
+  const s = {};
+  s.grid = v === 'cal' ? 'opacity:1' : 'opacity:0';
+  s.vl = th.vline[v];
+  s.dial = v === 'dial' ? 'opacity:1;transform:none' : 'opacity:0;transform:scale(.6)';
+  s.ctr = v === 'dial' ? 'opacity:1' : 'opacity:0';
+  B.forEach((b, i) => {
+    s['b' + i] = (o.open === i && v === 'line') ? `left:30px;top:${LT(i) - 4}px;width:190px;height:${24 + (b.e - b.s) * 30}px;border-radius:12px;background:${th.col(b)}38;border-left:3px solid ${th.col(b)};opacity:1;transform:none` : th[v](b, i);
+    const shift = o.open !== undefined && v === 'line' && i > o.open ? (B[o.open].e - B[o.open].s) * 30 : 0;
+    const [x, y] = pol(b.s, RR + 20);
+    s['n' + i] = v === 'cal' ? th.nameCal(b) + `;color:${b.e > b.s ? th.calInk : th.ink}` : v === 'line' ? `left:${o.open === i ? 40 : 64}px;top:${LT(i) - 2 + shift}px;font-size:11.5px;opacity:1;color:${th.ink}` : `left:${x - 10}px;top:${y - 4}px;font-size:7px;opacity:0`;
+    s['m' + i] = v === 'cal' ? `left:182px;top:${Y(b.s) + 1}px;font-size:8px;opacity:${b.e > b.s ? .85 : 0};color:${b.e > b.s ? th.calInk : th.soft}` : v === 'line' ? `left:${o.open === i ? 40 : 64}px;top:${LT(i) + 13 + shift}px;font-size:8.5px;opacity:.8;color:${th.soft}` : `left:${x}px;top:${y}px;font-size:7px;opacity:0`;
+    if (shift) s['b' + i] = s['b' + i].replace(/top:([\d.]+)px/, (_, t) => `top:${+t + shift}px`);
+  });
+  const [nx, ny] = pol(NOWH);
+  s.now = v === 'cal' ? `left:40px;top:${Y(NOWH)}px;width:188px;height:1.5px;border-radius:1px` : v === 'line' ? `left:36px;top:${(LT(2) + LT(3)) / 2 + 5}px;width:12px;height:12px;border-radius:6px` : `left:${nx - 5}px;top:${ny - 5}px;width:10px;height:10px;border-radius:5px`;
+  return s;
+}
+const bar = (th, right = '') => `<div class="ab" style="left:0;right:0;top:18px;z-index:5"><div class="tb" style="color:${th.ink}">${I.menu}<span class="g1">Schedule</span>${right}</div></div>`;
+// The switch in the top bar: calendar | line, with a sliding highlight.
+const toggle = th => `<div class="ab" style="left:178px;top:25px;width:50px;height:20px;border-radius:10px;background:${th.tgBg};z-index:6">
+  <div data-k="tgi" style="left:2px;top:2px;width:23px;height:16px;border-radius:8px;background:${th.tgOn};box-shadow:0 1px 2px rgba(0,0,0,.12)"></div>
+  <div class="ab ctr" style="left:2px;top:2px;width:23px;height:16px;color:${th.ink}">${ic.cal()}</div><div class="ab ctr" style="left:25px;top:2px;width:23px;height:16px;color:${th.ink}">${ic.line()}</div></div>`;
+const TG = { cal: 'left:2px', line: 'left:25px' };
+const TAPCAL = ['tap', 191, 35], TAPLINE = ['tap', 214, 35], PIN = ['pinch-in', 120, 262], OUT = ['pinch-out', 120, 262];
+// The usual five steps: calendar → line → dial → line → calendar.
+function usual(th, names = {}) {
+  return [
+    { d: 1800, c: names.cal || 'Calendar day (1)', s: { ...view('cal', th), tgi: TG.cal } },
+    { d: 1900, c: names.toLine || 'Tap the switch: a line through the day (2)', f: TAPLINE, s: { ...view('line', th), tgi: TG.line } },
+    { d: 2100, c: names.toDial || 'Pinch: the day folds into the dial (3)', f: PIN, s: view('dial', th) },
+    { d: 1700, c: names.back || 'Spread: back to the line', f: OUT, s: view('line', th) },
+    { d: 1900, c: names.toCal || 'Tap the switch: calendar again', f: TAPCAL, s: { ...view('cal', th), tgi: TG.cal } },
+  ];
+}
+// Nothing planned: yesterday as a faint ghost to copy, and one + to plan.
+function empty(th, v = 'cal', o = {}) {
+  const s = view(v, th);
+  B.forEach((b, i) => { s['b' + i] += ';opacity:.22'; s['n' + i] += ';opacity:.35'; s['m' + i] += ';opacity:0'; });
+  return { html: parts(th, { extra: `<div data-k="again" class="r" style="left:62px;top:440px;gap:5px;padding:6px 12px;border-radius:99px;background:${th.tgBg};color:${th.ink};font-size:9.5px">↺ like yesterday</div>
+      <div data-k="plus" class="ctr" style="left:182px;top:432px;width:36px;height:36px;border-radius:18px;background:${th.ink};color:${th.bg.startsWith('linear') ? '#f7f1ea' : th.bg};font-size:20px">+</div>` + (o.extra || '') }),
+    steps: [{ d: 1e9, c: 'Nothing planned: yesterday as a ghost · ↺ copies it · + adds', s: { ...s, tgi: TG[v] || TG.cal } }] };
+}
+const bgOf = th => `<div class="ab" style="inset:0;background:${th.bg}"></div>`;
+
+const designs = [
+  // ---------------------------------------------------------------- UI designers
+  { kind: 'ui', name: 'A switch in the corner', from: 'Google Calendar · iOS segmented control',
+    idea: 'A small two-way switch in the top bar: calendar | line. Every block glides from its box into a dot on the line and back, so you can see they are the same plan. Pinch anywhere and it folds into the 24-hour dial; spread to unfold.',
+    learn: 'Morph between views instead of swapping them: the eye follows each block.',
+    draw: s => bgOf(T.ui) + bar(T.ui, '') + toggle(T.ui),
+    flow: s => s === 'empty' ? empty(T.ui) : { html: parts(T.ui), steps: usual(T.ui) } },
+
+  { kind: 'ui', name: 'Zoom levels, no switch', from: 'Apple Photos · Google Calendar: pinch between levels',
+    idea: 'No buttons. Spread for more detail (the calendar), pinch for less (the line), pinch again for the whole day as a dial. Three dots at the edge show where you are, like a zoom level.',
+    learn: 'When the views are zoom levels, the gesture explains itself.',
+    draw: s => bgOf(T.ui) + bar(T.ui),
+    flow: s => {
+      const th = T.ui;
+      const dots = `<div class="ab" style="left:228px;top:226px;width:6px;height:46px">${[0, 1, 2].map(i => `<div class="ab" style="left:0;top:${i * 18}px;width:6px;height:6px;border-radius:3px;background:#d4dad7"></div>`).join('')}<div data-k="zi" style="left:-1px;top:17px;width:8px;height:8px;border-radius:4px;background:#1d2a24"></div></div>`;
+      if (s === 'empty') return empty(th, 'line', { extra: dots });
+      const Z = i => `top:${i * 18 - 1}px`;
+      return { html: parts(th, { extra: dots }), steps: [
+        { d: 1700, c: 'Opens on the line (2)', s: { ...view('line', th), zi: Z(1) } },
+        { d: 2000, c: 'Spread: more detail, the calendar (1)', f: OUT, s: { ...view('cal', th), zi: Z(0) } },
+        { d: 1800, c: 'Pinch: the line again', f: PIN, s: { ...view('line', th), zi: Z(1) } },
+        { d: 2100, c: 'Pinch again: the whole day as a dial (3)', f: PIN, s: { ...view('dial', th), zi: Z(2) } },
+        { d: 1800, c: 'Spread: back to the line', f: OUT, s: { ...view('line', th), zi: Z(1) } },
+      ] };
+    } },
+
+  { kind: 'ui', name: 'Swipe between the two', from: 'iOS home screen pages · Material tabs',
+    idea: 'Calendar and line sit side by side like two pages: swipe sideways to go from one to the other, two dots at the bottom. Pinch on either page to fold it into the dial.',
+    learn: 'Two views of equal weight can be two pages.',
+    draw: s => bgOf(T.ui) + bar(T.ui),
+    flow: s => {
+      const th = T.ui;
+      const dots = `<div class="ab r" style="left:108px;top:474px;gap:6px"><span class="dt" style="background:#d4dad7;width:6px;height:6px"></span><span class="dt" style="background:#d4dad7;width:6px;height:6px"></span></div><div data-k="pi" style="left:108px;top:474px;width:6px;height:6px;border-radius:3px;background:#1d2a24"></div>`;
+      if (s === 'empty') return empty(th, 'cal', { extra: dots });
+      return { html: parts(th, { extra: dots }), steps: [
+        { d: 1700, c: 'Calendar (1), page one', s: { ...view('cal', th), pi: 'left:108px' } },
+        { d: 1900, c: 'Swipe: the line (2), page two', f: ['drag', 200, 300, 40, 300], s: { ...view('line', th), pi: 'left:120px' } },
+        { d: 2100, c: 'Pinch: the dial (3)', f: PIN, s: { ...view('dial', th), pi: 'opacity:0' } },
+        { d: 1700, c: 'Spread: back', f: OUT, s: { ...view('line', th), pi: 'left:120px;opacity:1' } },
+        { d: 1800, c: 'Swipe back: calendar', f: ['drag', 40, 300, 200, 300], s: { ...view('cal', th), pi: 'left:108px' } },
+      ] };
+    } },
+
+  { kind: 'ui', name: 'Three at the bottom', from: 'Structured · Things: a view bar you can reach',
+    idea: 'A small floating bar at the bottom with three symbols: calendar, line, dial. One thumb reaches all three, and pinch still works for anyone who knows it.',
+    learn: 'Put view switches where the thumb is, and keep the gesture as a shortcut.',
+    draw: s => bgOf(T.ui) + bar(T.ui),
+    flow: s => {
+      const th = T.ui;
+      const pill = `<div class="ab" style="left:78px;top:438px;width:84px;height:28px;border-radius:14px;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.12);z-index:8"><div data-k="vi" style="left:3px;top:3px;width:26px;height:22px;border-radius:11px;background:#e4f5ec"></div>${['cal', 'line', 'dial'].map((k, i) => `<div class="ab ctr" style="left:${3 + i * 26}px;top:3px;width:26px;height:22px;color:#1d2a24">${ic[k]()}</div>`).join('')}</div>`;
+      if (s === 'empty') return empty(th, 'cal', { extra: pill });
+      const V = i => `left:${3 + i * 26}px`;
+      return { html: parts(th, { extra: pill }), steps: [
+        { d: 1700, c: 'Calendar (1)', s: { ...view('cal', th), vi: V(0) } },
+        { d: 1800, c: 'Tap ⋮: the line (2)', f: ['tap', 120, 452], s: { ...view('line', th), vi: V(1) } },
+        { d: 2100, c: 'Tap ◯: the dial (3)', f: ['tap', 146, 452], s: { ...view('dial', th), vi: V(2) } },
+        { d: 1800, c: 'Or spread: back to the line', f: OUT, s: { ...view('line', th), vi: V(1) } },
+        { d: 1800, c: 'Tap ▤: calendar', f: ['tap', 94, 452], s: { ...view('cal', th), vi: V(0) } },
+      ] };
+    } },
+
+  { kind: 'ui', name: 'The line opens into the calendar', from: 'Structured · an accordion list',
+    idea: 'The line is home. Tap a stop and only that block opens to its real length, like a piece of the calendar. Double-tap the line and every stop opens: the whole calendar. Pinch for the dial.',
+    learn: 'Let people open the detail they need, one block or all of them.',
+    draw: s => bgOf(T.ui) + bar(T.ui),
+    flow: s => {
+      const th = T.ui;
+      if (s === 'empty') return empty(th, 'line');
+      return { html: parts(th), steps: [
+        { d: 1700, c: 'Opens on the line (2)', s: view('line', th) },
+        { d: 1900, c: 'Tap a stop: it opens to its real length', f: ['tap', 42, LT(1) + 8], s: view('line', th, { open: 1 }) },
+        { d: 2000, c: 'Double-tap: every stop opens, the calendar (1)', f: ['tap', 130, 300], s: view('cal', th) },
+        { d: 2100, c: 'Pinch: the dial (3)', f: PIN, s: view('dial', th) },
+        { d: 1800, c: 'Spread: the line again', f: OUT, s: view('line', th) },
+      ] };
+    } },
+
+  // ---------------------------------------------------------------- painting and art
+  { kind: 'art', name: 'The bamboo and its cut end', from: 'Wen Tong · "the whole bamboo in the mind before the brush"',
+    idea: 'Wen Tong said to hold the whole bamboo in your mind before painting it; a planned day is that. The calendar is one bamboo stem, each block an internode as long as the block. Switch to the line and the stem thins to a stalk with rings for nodes. Pinch and you look at the stem from its cut end: the ring is the dial.',
+    learn: 'The app\'s own plant can be the calendar, the line and the dial.',
+    draw: s => bgOf(T.bamboo) + bar(T.bamboo) + toggle(T.bamboo),
+    flow: s => s === 'empty' ? empty(T.bamboo) : { html: parts(T.bamboo), steps: usual(T.bamboo, { cal: 'One stem; each block an internode', toLine: 'Tap the switch: the stem thins to a line with rings', toDial: 'Pinch: the stem seen from its cut end, the dial' }) } },
+
+  { kind: 'art', name: 'Incense clock', from: 'Edo-period <i>kōdokei</i>, clocks that burn a trail of incense',
+    idea: 'In Edo Japan time was told by a trail of incense burning through a box of ash. The day is that trail: in the calendar it runs through wooden compartments; on the line it is a dotted trail; in the dial it coils round, ash grey behind the glowing ember of now.',
+    learn: 'Show the past as spent and the future as fresh, with one glowing point between.',
+    draw: s => bgOf(T.incense) + bar(T.incense) + toggle(T.incense),
+    flow: s => {
+      const th = T.incense;
+      const ember = '<div data-k="em" style="opacity:0"></div>';
+      if (s === 'empty') return empty(th);
+      const steps = usual(th, { cal: 'The trail through wooden compartments', toLine: 'The switch: a dotted trail', toDial: 'Pinch: it coils round; ash behind, the ember at now' });
+      steps.forEach(st => { st.s.now = (st.s.now || '') + ';box-shadow:0 0 10px 3px rgba(240,122,42,.6)'; });
+      return { html: parts(th, { extra: ember }), steps };
+    } },
+
+  { kind: 'art', name: 'Soft circles and petals', from: 'Hilma af Klint · <i>The Ten Largest</i>',
+    idea: 'Af Klint painted the stages of life as soft pastel petals, circles and spirals. Blocks are petals in the calendar, ringed circles on the line, and in the dial the day turns round a quiet spiral.',
+    learn: 'Pastels and round shapes make a full plan feel light.',
+    draw: s => bgOf(T.klint) + bar(T.klint) + toggle(T.klint),
+    flow: s => s === 'empty' ? empty(T.klint) : { html: parts(T.klint), steps: usual(T.klint, { cal: 'Blocks as soft petals', toLine: 'The switch: ringed circles on a line', toDial: 'Pinch: the day round a spiral' }) } },
+
+  { kind: 'art', name: 'Jantar Mantar', from: 'The Jantar Mantar, Jaipur (1730s)',
+    idea: 'Jai Singh\'s observatory tells the time with marble scales and the sun\'s shadow. The calendar is a flight of marble steps, one per block; the line is the bright edge of the great sundial with its marks; the dial is the round Ram Yantra, the shadow pointing at now.',
+    learn: 'A place you know can carry the whole idea of time.',
+    draw: s => bgOf(T.jantar) + bar(T.jantar) + toggle(T.jantar),
+    flow: s => s === 'empty' ? empty(T.jantar) : { html: parts(T.jantar), steps: usual(T.jantar, { cal: 'Marble steps, one per block', toLine: 'The switch: the edge of the sundial', toDial: 'Pinch: the round yantra; the shadow points at now' }) } },
+
+  { kind: 'art', name: 'Bands and discs', from: 'Sonia Delaunay · <i>Rythme</i> and the simultaneous discs',
+    idea: 'Delaunay painted both: bands of strong colour and round discs. The calendar is full-width colour bands; the line is a row of small discs; the dial is one big simultaneous disc with the day round its edge.',
+    learn: 'Strong colour lets you read the day without reading words.',
+    draw: s => bgOf(T.delaunay) + bar(T.delaunay) + toggle(T.delaunay),
+    flow: s => s === 'empty' ? empty(T.delaunay) : { html: parts(T.delaunay), steps: usual(T.delaunay, { cal: 'Colour bands', toLine: 'The switch: small discs', toDial: 'Pinch: one big disc' }) } },
+];
+
+WF.page({
+  page: 'Schedule', title: 'Schedule',
+  lead: 'Your brief: the <b>calendar day</b> (1) and the <b>line through the day</b> (2) with a switch between them, and a <b>pinch that folds into the dial</b> (3), quick but smooth. Each phone acts it out; the blocks keep their identity as they move, so you can see one plan in three shapes. Tap ❚❚ to pause or a dot for one step.',
+  states: [['data', 'A planned day'], ['empty', 'Nothing planned']],
+  designs,
+  extraQs: `<div class="q">Opens on</div><div class="picks" data-q="opens on"><button>Calendar</button><button>Line</button><button>The one I used last</button></div>
+    <div class="q">Switch between calendar and line by</div><div class="picks" data-q="switch by" data-multi><button>A switch at the top</button><button>Swipe sideways</button><button>Bar at the bottom</button><button>Zoom</button></div>`,
+});
+</script>
+</body>
+</html>

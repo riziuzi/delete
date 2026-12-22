@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Voice settings (round 3, ☰ › Voice), kept on the phone. English (India) is the default language, so a check-in no
- * longer goes through the Hindi model. The mic sound is Utho's bowl unless changed. "Listen for" feeds
+ * longer goes through the Hindi model. The mic sound is a real bamboo chime and knock unless changed. "Listen for" feeds
  * [com.riziuzi.bamboo.focus.FocusTiming]. (The check-in interval stays 30 min: the block rules are built on it.)
  */
 object VoiceSettings {
@@ -21,7 +21,8 @@ object VoiceSettings {
         val listenSec: Int = 25,
     )
 
-    val EARCONS = listOf("bowl", "chime", "drop", "none")
+    /** "bamboo" (round 6) is a real recording: a bamboo chime as the mic opens, a soft knock as it closes. */
+    val EARCONS = listOf("bamboo", "bowl", "chime", "drop", "none")
     val LISTEN = 6..30
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("voice_settings", Context.MODE_PRIVATE)
@@ -41,7 +42,9 @@ object VoiceSettings {
             soundAlikes = p.getBoolean("alikes", true),
             punctuation = p.getBoolean("punct", true),
             commands = p.getBoolean("commands", true),
-            earcon = p.getString("earcon", null)?.takeIf { it in EARCONS } ?: Earcons.DEFAULT,
+            // Round 6: the made-up bowl sounded artificial, so the saved bowl moves once to the real bamboo.
+            earcon = p.getString("earcon", null)?.takeIf { it in EARCONS }
+                ?.let { if (it == "bowl" && !p.getBoolean("earcon6", false)) Earcons.DEFAULT else it } ?: Earcons.DEFAULT,
             listenSec = p.getInt("listen", 25).coerceIn(LISTEN),
         )
     }
@@ -51,7 +54,7 @@ object VoiceSettings {
         prefs(ctx).edit()
             .putString("lang", s.lang.name).putBoolean("google", s.googleVoice).putBoolean("hinglish", s.hinglishWriting)
             .putBoolean("alikes", s.soundAlikes).putBoolean("punct", s.punctuation).putBoolean("commands", s.commands)
-            .putString("earcon", s.earcon).putInt("listen", s.listenSec)
+            .putString("earcon", s.earcon).putBoolean("earcon6", true).putInt("listen", s.listenSec)
             .apply()
         VoicePrefs.googleVoice = s.googleVoice
         flow?.value = s

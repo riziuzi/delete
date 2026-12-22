@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 6 · App logo</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&family=Noto+Serif+JP:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>
+.home { margin: 22px 0 8px; border-radius: 26px; padding: 26px 18px 18px; background: linear-gradient(160deg, #2b3f4f, #4b6b6a 55%, #c9a77c); display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 18px 8px; max-width: 760px; }
+.home div { display: flex; flex-direction: column; align-items: center; gap: 6px; font: 11px Roboto, sans-serif; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.home svg { filter: drop-shadow(0 2px 4px rgba(0,0,0,.25)); }
+.lg { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 30px 18px; margin-top: 14px; }
+.lg .it { display: flex; flex-direction: column; align-items: center; }
+.lg .sizes { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+.lg .sizes span { font-size: 10px; color: var(--faint); }
+.lg .nm { font-size: 14px; color: var(--ink); margin-top: 10px; }
+.lg .from { font-size: 11.5px; color: var(--warm); margin-top: 2px; text-align: center; }
+.lg .idea { font-size: 12.5px; color: var(--soft); margin-top: 6px; max-width: 250px; text-align: center; line-height: 1.4; }
+.lg .learn { font-size: 12px; color: var(--faint); margin-top: 4px; max-width: 250px; text-align: center; font-style: italic; }
+</style>
+</head>
+<body><main id="app"></main>
+<script src="kit.js"></script>
+<script src="wf.js"></script>
+<script>
+// Each logo is drawn on Android's 108 x 108 adaptive-icon canvas; the launcher masks it (squircle, circle...).
+// bg: background layer; fg(mono): the foreground, or one colour for Android's themed icons.
+const leafPath = (x, y, a, L, w = .26) => `<path d="M0 0Q${L * .45} ${-L * w} ${L} 0Q${L * .45} ${L * w * .7} 0 0Z" transform="translate(${x} ${y}) rotate(${a})"/>`;
+const L = [
+  { id: 'today', name: 'Today', from: 'the placeholder in the app now',
+    bg: '<rect width="108" height="108" fill="#2BA379"/>',
+    fg: m => `<g fill="${m || '#E9F8E6'}"><path d="M50,78 L50,34 Q54,30 58,34 L58,78 Q54,82 50,78 Z"/></g><g fill="${m ? 'none' : '#2BA379'}"><path d="M49,62h10v2.5h-10z M49,47h10v2.5h-10z"/></g><g fill="${m || '#E2F7C3'}"><path d="M58,46 Q70,36 80,40 Q70,48 58,48 Z"/><path d="M50,58 Q38,50 28,54 Q38,62 50,60 Z"/></g>` },
+
+  { kind: 'ui', name: 'One leaf', from: 'Material product icons · one bold shape',
+    idea: 'A single bamboo leaf, drawn large and clean across the icon, its midrib cut out. Reads at any size, even as a tiny notification icon.',
+    learn: 'One shape you can recognise at 24 px beats a picture.',
+    bg: '<defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3cc08f"/><stop offset="1" stop-color="#1c8a63"/></linearGradient></defs><rect width="108" height="108" fill="url(#g1)"/>',
+    fg: m => `<path d="M30 80Q44 42 82 27Q70 62 30 80Z" fill="${m || '#f3fbef'}"/><path d="M33 77Q54 54 79 30" stroke="${m ? '#000' : '#1f9a6d'}" stroke-width="2.2" fill="none" stroke-linecap="round" ${m ? 'opacity="0"' : ''}/>` },
+
+  { kind: 'ui', name: 'Stalk and leaf', from: 'Flat two-tone icons · Headspace, Calm',
+    idea: 'A short bamboo stalk with two nodes and one leaf, flat in two greens on warm paper. Friendly and quiet next to loud app icons.',
+    learn: 'A soft background makes a simple mark feel premium.',
+    bg: '<rect width="108" height="108" fill="#f4efe1"/>',
+    fg: m => `<g transform="rotate(12 54 56)"><rect x="47" y="26" width="13" height="58" rx="6.5" fill="${m || '#3a9c5a'}"/><g fill="${m ? 'none' : '#f4efe1'}"><rect x="46" y="44" width="15" height="2.6" rx="1.3"/><rect x="46" y="63" width="15" height="2.6" rx="1.3"/></g></g><g fill="${m || '#7cc35e'}">${leafPath(60, 44, -32, 30, .3)}</g>` },
+
+  { kind: 'ui', name: 'The lantern', from: 'Warm night icons · Calm, Sleep Cycle',
+    idea: 'Your favourite thing in the app: one paper lantern glowing on night blue, a bamboo leaf painted on its paper. Warm, and unlike any other icon on the phone.',
+    learn: 'Use the app\'s own best symbol.',
+    bg: '<defs><linearGradient id="g3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2f57"/><stop offset="1" stop-color="#0d1630"/></linearGradient><radialGradient id="h3"><stop offset="0" stop-color="#ffb963" stop-opacity=".55"/><stop offset="1" stop-color="#ffb963" stop-opacity="0"/></radialGradient></defs><rect width="108" height="108" fill="url(#g3)"/><circle cx="54" cy="58" r="38" fill="url(#h3)"/>',
+    fg: m => `${m ? '' : '<defs><radialGradient id="p3" cx=".5" cy=".42"><stop offset="0" stop-color="#fff0c8"/><stop offset=".7" stop-color="#f2a650"/><stop offset="1" stop-color="#c4692c"/></radialGradient></defs>'}
+      <path d="M54 22v10" stroke="${m || '#c9b48a'}" stroke-width="1.6"/><rect x="45" y="31" width="18" height="4" rx="1.5" fill="${m || '#3a2a1a'}"/><rect x="45" y="80" width="18" height="4" rx="1.5" fill="${m || '#3a2a1a'}"/>
+      <ellipse cx="54" cy="58" rx="20" ry="24" fill="${m || 'url(#p3)'}"/>${m ? '' : [-14, -7, 0, 7, 14].map(d => `<path d="M${54 + d} 35Q${54 + d * 1.5} 58 ${54 + d} 81" stroke="#d98a3c" stroke-width=".8" fill="none" opacity=".6"/>`).join('')}
+      <g fill="${m ? '#000' : '#3f8a45'}" ${m ? 'opacity="0"' : ''}>${leafPath(47, 64, -40, 15)}</g><path d="M54 84v7" stroke="${m || '#c4692c'}" stroke-width="2" stroke-linecap="round"/>` },
+
+  { kind: 'ui', name: 'The island in its bubble', from: 'Icons that are the app in miniature · Apple Weather',
+    idea: 'The home screen, tiny: a lighter disc on green, the floating island and three bamboo culms. Open the app and you see the icon come alive.',
+    learn: 'When the icon matches the first screen, opening the app feels continuous.',
+    bg: '<rect width="108" height="108" fill="#36a77f"/><circle cx="54" cy="54" r="32" fill="#58bd96"/>',
+    fg: m => `<path d="M34 66Q36 80 52 86Q68 80 74 66Z" fill="${m || '#7a4e32'}"/><ellipse cx="54" cy="66" rx="20" ry="5" fill="${m || '#a9d86e'}"/>
+      <g stroke="${m || '#3f8f45'}" stroke-width="2.4" stroke-linecap="round"><path d="M48 66Q47 46 44 30"/><path d="M55 66Q56 44 58 26"/><path d="M61 66Q63 50 68 36"/></g>
+      <g fill="${m || '#86c75e'}">${leafPath(44, 34, -150, 11)}${leafPath(44, 40, 20, 10)}${leafPath(58, 30, -40, 12)}${leafPath(58, 38, 200, 10)}${leafPath(67, 40, -20, 10)}</g>` },
+
+  { kind: 'ui', name: 'Focus ring', from: 'Apple Activity rings · timer apps',
+    idea: 'A ring three-quarters full around a small sprout: the timer and the growing, both at once. Dark background so it glows on any wallpaper.',
+    learn: 'Say "focus" and "grow" in one mark.',
+    bg: '<rect width="108" height="108" fill="#0f2119"/>',
+    fg: m => `<circle cx="54" cy="54" r="26" fill="none" stroke="${m || '#9be8a8'}" stroke-opacity="${m ? 1 : .18}" stroke-width="7" ${m ? 'opacity=".35"' : ''}/><path d="M54 28A26 26 0 1 1 28 54" fill="none" stroke="${m || '#9be8a8'}" stroke-width="7" stroke-linecap="round"/>
+      <path d="M54 68V52" stroke="${m || '#e8f8ec'}" stroke-width="2.6" stroke-linecap="round"/><g fill="${m || '#e8f8ec'}">${leafPath(54, 54, -35, 13, .32)}${leafPath(54, 58, -150, 11, .32)}</g>` },
+
+  { kind: 'art', name: 'Ensō and a sprig', from: 'Zen ensō · Hakuin and Sengai',
+    idea: 'One brush circle, left open, with a small bamboo sprig inside and a red seal. Says calm, practice, and every day a little more.',
+    learn: 'An unfinished circle invites you to come back.',
+    bg: '<rect width="108" height="108" fill="#f3eee3"/>',
+    fg: m => `<path d="M70 30A28 28 0 1 0 82 52" fill="none" stroke="${m || '#1d1d1d'}" stroke-width="7.5" stroke-linecap="round"/><path d="M73 33A24 24 0 0 0 66 29" fill="none" stroke="${m || '#1d1d1d'}" stroke-width="2" opacity=".6"/>
+      <path d="M52 70Q53 56 56 44" stroke="${m || '#3b6a44'}" stroke-width="2.2" fill="none" stroke-linecap="round"/><g fill="${m || '#4f8a52'}">${leafPath(56, 46, -30, 13)}${leafPath(54, 54, 200, 12)}${leafPath(55, 50, -70, 9)}</g>
+      <rect x="74" y="66" width="9" height="9" rx="1.5" fill="${m || '#b8362c'}"/>` },
+
+  { kind: 'art', name: 'Bamboo crest', from: 'Japanese <i>kamon</i> · the bamboo-leaf crests',
+    idea: 'Japanese families mark their things with a round crest; many are bamboo leaves. Three leaves turning in a circle, white on indigo: an emblem, symmetrical and timeless.',
+    learn: 'Symmetry makes a small mark look deliberate and strong.',
+    bg: '<rect width="108" height="108" fill="#1f2d4d"/>',
+    fg: m => `<circle cx="54" cy="54" r="29" fill="none" stroke="${m || '#f1ece0'}" stroke-width="3"/><g fill="${m || '#f1ece0'}">${[0, 120, 240].map(a => `<g transform="rotate(${a} 54 54)">${leafPath(55, 49, -100, 25, .27)}${leafPath(57, 50, -56, 19, .27)}</g>`).join('')}</g>` },
+
+  { kind: 'art', name: 'Cut-paper leaves', from: 'Henri Matisse · the cut-outs',
+    idea: 'Late in life Matisse painted with scissors: bold paper shapes in ultramarine, green and yellow. Bamboo leaves cut from coloured paper, a little uneven, with a yellow sun. Joyful, handmade.',
+    learn: 'A little roughness feels human among perfect icons.',
+    bg: '<rect width="108" height="108" fill="#f6f1e5"/>',
+    fg: m => `<circle cx="72" cy="34" r="9" fill="${m || '#f2c230'}"/><path d="M28 82Q38 52 68 40Q58 66 28 82Z" fill="${m || '#2a5fbf'}"/><path d="M44 86Q58 66 84 64Q70 82 44 86Z" fill="${m || '#2e9d57'}"/><path d="M30 60Q34 40 50 28Q48 48 30 60Z" fill="${m || '#2e9d57'}"/>` },
+
+  { kind: 'art', name: 'The seal', from: 'Seal carving · Chinese and Japanese <i>hanko</i>',
+    idea: 'Painters sign their work with a red stone seal. The icon is that seal, carved with 竹, bamboo: red, square, unmistakable. Like signing each day.',
+    learn: 'A character can be a complete logo.',
+    bg: '<rect width="108" height="108" fill="#c23b2e"/>',
+    fg: m => `<rect x="27" y="27" width="54" height="54" rx="5" fill="none" stroke="${m || '#fbefe6'}" stroke-width="3"/><text x="54" y="69" text-anchor="middle" font-family="'Noto Serif JP', serif" font-weight="700" font-size="40" fill="${m || '#fbefe6'}">竹</text>` },
+
+  { kind: 'art', name: 'Moon through bamboo', from: 'Utagawa Hiroshige · the moonlit prints',
+    idea: 'Hiroshige often framed a full moon behind dark leaves, the sky shaded deep indigo at the top. A pale moon with a bamboo stem and leaves across it: night, rest, and the morning to come.',
+    learn: 'Contrast of dark and light makes a mark that works at night and by day.',
+    bg: '<defs><linearGradient id="g10" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14244d"/><stop offset=".5" stop-color="#2d4c86"/><stop offset="1" stop-color="#6d8fbf"/></linearGradient></defs><rect width="108" height="108" fill="url(#g10)"/>',
+    fg: m => `<circle cx="58" cy="50" r="25" fill="${m || '#f3ead0'}" ${m ? 'opacity=".35"' : ''}/><path d="M40 92Q44 54 38 16" stroke="${m || '#10203f'}" stroke-width="5" fill="none"/><g fill="${m ? 'none' : '#f3ead0'}" opacity=".4"><rect x="36" y="40" width="7" height="1.6"/><rect x="37" y="62" width="7" height="1.6"/></g>
+      <g fill="${m || '#10203f'}">${leafPath(40, 34, 28, 28, .16)}${leafPath(40, 36, 52, 24, .16)}${leafPath(40, 34, 150, 18, .16)}${leafPath(41, 58, 34, 26, .16)}${leafPath(41, 60, 62, 20, .16)}${leafPath(40, 24, -12, 16, .16)}</g>` },
+];
+
+const MASK = { squircle: 'M54 0C18 0 0 18 0 54s18 54 54 54 54-18 54-54S90 0 54 0Z', circle: 'M54 0a54 54 0 1 0 0.01 0Z', rounded: 'M24 0h60a24 24 0 0 1 24 24v60a24 24 0 0 1-24 24H24A24 24 0 0 1 0 84V24A24 24 0 0 1 24 0Z' };
+let uid = 0;
+function icon(l, size, mask = 'squircle', mono) {
+  const id = 'm' + (uid++);
+  const bg = mono ? `<rect width="108" height="108" fill="${mono[0]}"/>` : l.bg.replace(/id="(\w+)"/g, (_, x) => `id="${x}${id}"`).replace(/url\(#(\w+)\)/g, (_, x) => `url(#${x}${id})`);
+  const fg = (mono ? l.fg(mono[1]) : l.fg()).replace(/id="(\w+)"/g, (_, x) => `id="${x}${id}"`).replace(/url\(#(\w+)\)/g, (_, x) => `url(#${x}${id})`);
+  return `<svg width="${size}" height="${size}" viewBox="0 0 108 108"><defs><clipPath id="${id}"><path d="${MASK[mask]}"/></clipPath></defs><g clip-path="url(#${id})">${bg}${fg}</g></svg>`;
+}
+const esc = WF.esc;
+const names = L.slice(1).map((l, i) => `${i + 1} · ${l.name}`);
+const card = (l, i) => `<div class="it">${icon(l, 150)}
+  <div class="sizes">${icon(l, 48, 'circle')}${icon(l, 48, 'rounded')}${icon(l, 40, 'circle', ['#d7e8dc', '#1e4d36'])}${icon(l, 40, 'circle', ['#24302a', '#cfe8da'])}</div>
+  <div class="sizes"><span>round</span><span style="margin-left:22px">rounded</span><span style="margin-left:14px">themed</span><span style="margin-left:6px">themed dark</span></div>
+  <div class="nm">${i + 1} · ${esc(l.name)}</div><div class="from">${l.from}</div><div class="idea">${l.idea}</div><div class="learn">${l.learn}</div></div>`;
+
+document.getElementById('app').innerHTML = `
+  <a class="back" href="index.html">← round 6</a>
+  <h1>App logo</h1>
+  <p class="lead">Ten logos for Bamboo: five the way icon designers would do it, five carried over from painting and art. Each is drawn on Android's adaptive-icon canvas, so it is shown with the shapes phones cut it into, and as the one-colour <b>themed icon</b> Android 13+ makes from it. First, all of them at real size on a home screen, next to today's placeholder.</p>
+  <div class="home">${L.map((l, i) => `<div>${icon(l, 54)}${i ? i + ' · ' : ''}${esc(l.name.split(' ').slice(0, 2).join(' '))}</div>`).join('')}</div>
+  <div class="group"><h3>From icon designers <span style="font-size:12px;color:var(--faint);font-weight:400">how good apps do it</span></h3><div class="lg">${L.slice(1, 6).map((l, i) => card(l, i)).join('')}</div></div>
+  <div class="group"><h3>From painting and art <span style="font-size:12px;color:var(--faint);font-weight:400">what an artist would make of it</span></h3><div class="lg">${L.slice(6).map((l, i) => card(l, i + 5)).join('')}</div></div>
+  <div class="decide">
+    <h3>Your picks · App logo</h3>
+    <div class="q">Which ones do you like? (pick as many as you want)</div>
+    <div class="picks" data-q="liked" data-multi>${names.map(n => `<button>${esc(n)}</button>`).join('')}</div>
+    <div class="q">If only one</div>
+    <div class="picks" data-q="favourite">${names.map(n => `<button>${esc(n)}</button>`).join('')}</div>
+    <div class="q">Background</div><div class="picks" data-q="background"><button>Green</button><button>Night blue</button><button>Paper</button><button>Whatever fits the logo</button></div>
+    <div class="note"><label>Comments · App logo</label><textarea data-c="App logo" placeholder="Mix two, change a colour, anything…"></textarea></div>
+    <p class="muted" style="margin-top:10px">Your picks reach me by themselves <span data-sent class="sent">✓</span></p>
+  </div>`;
+Kit.bind('App logo');
+</script>
+</body>
+</html>

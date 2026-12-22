@@ -83,6 +83,19 @@ Each page has comment boxes; the copy button gathers picks and comments from eve
 
 `wf.js` draws the small wireframe phones and the page of ten (`WF.page`); `kit.js` gained `pick`/`saved` for pages with their own pick buttons.
 
+## Round 6: moving wireframes, the logo, and the sounds in the app
+
+[round-6/index.html](round-6/index.html). The app now has the picked alarm sounds (free CC0 recordings from Freesound that match the YouTube picks), the picker in Settings, and the new side panel.
+
+- sounds: every file the app plays, with its source and a sped-up demo of the whole alarm growing; ✕ removes one (the gallery serves them from `bamboo/src/main/res/raw` at `/raw/`)
+- Night check: zoom into the half hour, then the cards, swipe, and back; floating lanterns
+- Schedule: calendar and line with a switch, pinch out to the dial
+- Settings: along the lines of round 5's 1, 2 and 4
+- Home: what makes Forest's circle feel good, then ten bubbles (canvas, animated, noon / focus / night)
+- App logo: ten icons on the 108 dp adaptive canvas, in four masks, light and dark, on a home screen
+
+`flow.js` animates the wireframes step by step, with a finger for taps, drags and pinches (`?step=N` freezes them). `kit.js` sends picks and comments to the gallery server (`POST /picks?round=r6`) whenever a page is open, so nothing has to be pasted.
+
 ## Plant wireframes
 
 [plant-wireframes/index.html](plant-wireframes/index.html): low-fidelity wireframes of the plant screens.

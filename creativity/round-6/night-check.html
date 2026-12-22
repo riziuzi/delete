@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 6 · Night check</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+</head>
+<body><main id="app"></main>
+<script src="kit.js"></script>
+<script src="flow.js"></script>
+<script src="wf.js"></script>
+<script>
+const { icon: I } = WF;
+// The day from 7 am (y 70) to 11 pm (y 470), 25 px an hour. Now is 9:40 pm.
+const Y = h => 70 + (h - 7) * 25, NOW = 21.67;
+// Three half hours went unanswered today.
+const W = [
+  { h: 10.5, t: '10:30', name: 'Polity', col: '#5b8fb9', lit: true },
+  { h: 14.5, t: '2:30', name: 'Maths', col: '#e0b23d', lit: false },
+  { h: 18, t: '6:00', name: 'DSA', col: '#2f9e73', lit: true },
+];
+const GREEN = '#2f9e73', GREY = '#c9d2ce', RED = '#ff7468';
+const ok = (s = 30) => `<div class="ctr" style="width:${s}px;height:${s}px;border-radius:50%;background:#e4f5ec;color:${GREEN}">${I.check(12)}</div>`;
+const no = (s = 30) => `<div class="ctr" style="width:${s}px;height:${s}px;border-radius:50%;background:#eceeed;color:#8a9792">${I.cross(11)}</div>`;
+const bar = (ink = 'inherit') => `<div class="ab" style="left:0;right:0;top:18px;z-index:2"><div class="tb" style="color:${ink}">${I.menu}<span class="g1">Night check</span></div></div>`;
+const hours = (c = '#9aa6a1', x = 8) => [7, 9, 11, 13, 15, 17, 19, 21, 23].map(h => `<div class="ab" style="left:${x}px;top:${Y(h) - 6}px;font-size:8px;color:${c}">${h > 12 ? h - 12 : h}</div>`).join('');
+const gapAt = w => `left:30px;top:${Y(w.h)}px;width:10px;height:14px;border-radius:5px`;
+const CARD = 'left:20px;top:64px;width:200px;height:340px;border-radius:18px;opacity:1';
+const TOP = 'transform:none;opacity:1', S1 = 'transform:translateY(12px) scale(.94);opacity:.85', S2 = 'transform:translateY(24px) scale(.88);opacity:.6';
+const OUTR = 'transform:translateX(270px) rotate(16deg);opacity:0', OUTL = 'transform:translateX(-270px) rotate(-16deg);opacity:0';
+const R = ['drag', 80, 250, 205, 236], L = ['drag', 160, 250, 35, 236], UP = ['drag', 120, 330, 120, 110], DOWN = ['drag', 120, 200, 120, 430];
+
+// The day as a line (design 3 of round 5): solid where answered, red gaps where not.
+function day(o = {}) {
+  const lc = o.line || GREEN;
+  return `<div data-k="day" style="left:0;top:0;width:240px;height:500px;transform-origin:0 0">${hours(o.hours)}
+    <div class="ab" style="left:33px;top:70px;width:3px;height:${Y(NOW) - 70}px;background:${lc};border-radius:2px"></div>
+    <div class="ab" style="left:33px;top:${Y(NOW)}px;width:3px;height:${470 - Y(NOW)}px;background:${o.future || '#dfe5e2'};border-radius:2px"></div>
+    <div class="ab" style="left:29px;top:${Y(NOW) - 5}px;width:11px;height:11px;border-radius:50%;background:${o.bg || '#f4f5f2'};border:2px solid ${lc}"></div>
+    ${W.map((w, i) => `<div data-k="g${i}" style="${gapAt(w)};background:${o.gap || RED}"></div>` + (o.labels === false ? '' : `<div class="ab s" style="left:48px;top:${Y(w.h)}px">${w.t} · ${w.name}</div>`)).join('')}
+    ${o.extra || ''}</div>`;
+}
+// A card's inside, laid out at full size: it shows more of itself as the card grows.
+const inner = w => `<div class="ph ${w.lit ? 'lit' : ''}" style="position:absolute;left:10px;top:10px;width:180px;height:226px;border-radius:12px"></div>
+  <div style="position:absolute;left:14px;top:248px;font-size:15px;font-weight:600">${w.t}</div>
+  <div class="s" style="position:absolute;left:14px;top:270px"><span class="dt" style="background:${w.col}"></span> ${w.name}</div>
+  <div style="position:absolute;left:0;right:0;top:298px;display:flex;justify-content:space-around">${no()}${ok()}</div>`;
+const card = (w, i, extra = '') => `<div data-k="c${i}" style="${gapAt(w)};opacity:0;background:#fff;overflow:hidden;box-shadow:0 10px 28px rgba(0,0,0,.14);z-index:${20 - i};${extra}">${inner(w)}</div>`;
+const doneChip = (bg = '#e4f5ec', ink = GREEN) => `<div data-k="done" class="pill" style="left:84px;top:52px;opacity:0;background:${bg};color:${ink};gap:4px;display:flex;align-items:center;white-space:nowrap">${I.check(10)} +6 ${I.coin(11)}</div>`;
+
+
+const designs = [
+  // ---------------------------------------------------------------- UI designers
+  { kind: 'ui', name: 'The gap opens into the card', from: 'Material motion · container transform',
+    idea: 'Opens on the line. Tap a red gap and that gap itself grows into the card, with the other waiting cards stacked behind it. Swipe right ✓, left ✕; the line shows through, filling in. After the last card the screen settles back on the whole line. Pull down any time to go back early.',
+    learn: 'If the card grows out of the gap, you never lose your place in the day.',
+    draw: s => bar() + (s === 'empty' ? day({ gap: GREEN, labels: false }).replace('data-k="day"', 'class="ab"') + `<div class="ab c" style="left:60px;top:200px;gap:6px"><div style="font-size:15px">${I.check(14, GREEN)}</div><div class="r" style="gap:4px">${[1, 1, 1, 1, 1, 0, 0].map(v => `<span class="dt" style="background:${v ? GREEN : '#d9dfdc'}"></span>`).join('')}</div></div>` : ''),
+    flow: s => s === 'empty' ? null : {
+      html: day() + W.map((w, i) => card(w, i)).join('') + doneChip(),
+      steps: [
+        { d: 1700, c: 'Opens on the line: three red gaps' },
+        { d: 1900, c: 'Tap a gap: it grows into the card', f: ['tap', 35, 164], s: { day: 'opacity:.12', c0: CARD, c1: CARD + ';' + S1, c2: CARD + ';' + S2 } },
+        { d: 1500, c: 'Swipe right: ✓ studied', f: R, s: { c0: OUTR, c1: TOP, c2: S1, g0: 'background:' + GREEN } },
+        { d: 1500, c: 'Swipe left: ✕ not studied', f: L, s: { c1: OUTL, c2: TOP, g1: 'background:' + GREY } },
+        { d: 1100, c: 'Swipe right: ✓', f: R, s: { c2: OUTR, g2: 'background:' + GREEN } },
+        { d: 2600, c: 'Back on the whole line, filled in', s: { day: 'opacity:1', done: 'opacity:1' } },
+      ] } },
+
+  { kind: 'ui', name: 'Cards in a sheet under the line', from: 'Google Maps · Apple Music: a sheet you pull up',
+    idea: 'The line fills the screen and the waiting cards peek from the bottom. Pull them up: the day shrinks into a small map at the top, with a ring on the half hour you are looking at. ✓ or ✕ and the next card slides in while the ring moves down the day. Pull the sheet down for the whole line.',
+    learn: 'Keep the overview on screen while you work through the details.',
+    draw: s => bar() + (s === 'empty' ? day({ gap: GREEN, labels: false }).replace('data-k="day"', 'class="ab"') + `<div class="ab" style="left:0;right:0;bottom:0;height:54px;background:#fff;border-radius:18px 18px 0 0;display:grid;place-items:center;color:${GREEN}">${I.check(14)}</div>` : ''),
+    flow: s => s === 'empty' ? null : {
+      html: day({ extra: `<div data-k="mk" style="left:25px;top:${Y(10.5) - 5}px;width:20px;height:24px;border-radius:8px;border:2.5px solid #1d2a24;opacity:0"></div>` }) +
+        `<div data-k="sh" style="left:0;top:440px;width:240px;height:300px;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -6px 20px rgba(0,0,0,.08);overflow:hidden;z-index:20">
+          <div class="ab" style="left:104px;top:7px;width:32px;height:4px;border-radius:2px;background:#d4dad7"></div>
+          <div data-k="pk" class="r" style="left:0;width:240px;top:16px;justify-content:center;gap:4px;font-size:11px;color:${RED}">3</div>
+          <div data-k="row" style="left:0;top:36px;width:720px;height:250px">${W.map((w, i) => `<div class="ab" style="left:${20 + i * 240}px;top:0;width:200px;height:240px">
+            <div class="ph ${w.lit ? 'lit' : ''}" style="height:150px"></div><div style="font-size:13px;font-weight:600;margin-top:8px">${w.t}</div><div class="s"><span class="dt" style="background:${w.col}"></span> ${w.name}</div>
+            <div class="r" style="justify-content:space-around;margin-top:8px">${no()}${ok()}</div></div>`).join('')}</div></div>`,
+      steps: [
+        { d: 1700, c: 'The whole line; the cards wait below' },
+        { d: 1900, c: 'Pull them up: the day shrinks to the top', f: ['drag', 120, 452, 120, 230], s: { sh: 'top:206px', day: 'transform:translate(70px,26px) scale(.36)', mk: 'opacity:1' } },
+        { d: 1500, c: '✓ and the next card slides in', f: ['tap', 167, 448], s: { row: 'transform:translateX(-240px)', g0: 'background:' + GREEN, mk: `top:${Y(14.5) - 5}px` }, h: { pk: '2' } },
+        { d: 1500, c: '✕', f: ['tap', 73, 448], s: { row: 'transform:translateX(-480px)', g1: 'background:' + GREY, mk: `top:${Y(18) - 5}px` }, h: { pk: '1' } },
+        { d: 1200, c: '✓', f: ['tap', 167, 448], s: { g2: 'background:' + GREEN, mk: 'opacity:0' }, h: { pk: `<span style="color:${GREEN}">${I.check(11)}</span>` } },
+        { d: 2400, c: 'Pull down: the whole line again', f: ['drag', 120, 216, 120, 440], s: { sh: 'top:440px', day: 'transform:none' } },
+      ] } },
+
+  { kind: 'ui', name: 'Zoom into the half hour', from: 'Apple Calendar · Google Photos: pinch to zoom',
+    idea: 'Spread two fingers on a gap and the line itself zooms in until that half hour fills the screen, with its card on it. Swipe ✓ or ✕ and the view glides along the line to the next gap, so you feel the day pass under you. Pinch and you are back to the whole day.',
+    learn: 'One view at two zoom levels feels like one place, not two screens.',
+    draw: s => bar() + (s === 'empty' ? `<div class="ab" style="left:0;top:0;right:0;bottom:0">${hours()}</div>` + [0, 1, 2, 3, 4, 5, 6].map(i => `<div class="ab" style="left:${44 + i * 26}px;top:70px;width:3px;height:${i === 6 ? Y(NOW) - 70 : 400}px;border-radius:2px;background:${i === 6 ? GREEN : '#cfe3d6'}"></div>`).join('') + `<div class="ab s" style="left:40px;top:478px;width:190px;display:flex;justify-content:space-between">${'MTWTFSS'.split('').map(d => `<span style="width:3px">${d}</span>`).join('')}</div>` : ''),
+    flow: s => {
+      if (s === 'empty') return null;
+      const K = 9, T = h => `transform:translate(${120 - 35 * K}px,${250 - (Y(h) + 7) * K}px) scale(${K})`;
+      const zc = (w, i) => `<div data-k="z${i}" style="left:44px;top:120px;width:152px;height:262px;border-radius:16px;background:rgba(255,255,255,.96);box-shadow:0 8px 24px rgba(0,0,0,.15);opacity:0;padding:8px">
+        <div class="ph ${w.lit ? 'lit' : ''}" style="height:170px"></div><div style="font-size:14px;font-weight:600;margin-top:8px">${w.t}</div><div class="s">${w.name}</div><div class="r" style="justify-content:space-around;margin-top:6px">${no(26)}${ok(26)}</div></div>`;
+      return {
+        html: day() + W.map(zc).join(''),
+        steps: [
+          { d: 1700, c: 'The whole day as a line' },
+          { d: 2000, c: 'Spread on a gap: the line grows into that half hour', f: ['pinch-out', 36, 164], s: { day: T(10.5), z0: 'opacity:1' } },
+          { d: 1900, c: '✓: it glides along the line to the next gap', f: R, s: { z0: OUTR, g0: 'background:' + GREEN, day: T(14.5), z1: 'opacity:1;transition-delay:.35s' } },
+          { d: 1900, c: '✕: on to the next', f: L, s: { z1: OUTL + ';transition-delay:0s', g1: 'background:' + GREY, day: T(18), z2: 'opacity:1;transition-delay:.35s' } },
+          { d: 1100, c: '✓', f: R, s: { z2: OUTR + ';transition-delay:0s', g2: 'background:' + GREEN } },
+          { d: 2400, c: 'Pinch: the whole day again', f: ['pinch-in', 120, 250], s: { day: 'transform:none' } },
+        ] };
+    } },
+
+  { kind: 'ui', name: 'Half hours as stories', from: 'Instagram · WhatsApp status: stories',
+    idea: 'Tap the line and the waiting half hours play full screen like stories, one bar each along the top. Swipe right ✓, left ✕; each bar fills green or grey as you go. After the last one the story shrinks back into the line, now whole.',
+    learn: 'Full-screen photos make it easy to remember what you were doing.',
+    draw: s => bar() + (s === 'empty' ? day({ gap: GREEN, labels: false }).replace('data-k="day"', 'class="ab"') + `<div class="ab" style="left:178px;top:56px;width:40px;height:40px;border-radius:50%;border:2px solid #d4dad7;padding:3px"><div class="ph lit" style="width:100%;height:100%;border-radius:50%"></div></div>` : ''),
+    flow: s => s === 'empty' ? null : {
+      html: day() + `<div data-k="st" style="${gapAt(W[0])};opacity:0;background:#0b0d0f;overflow:hidden;z-index:30">
+          ${W.map((w, i) => `<div data-k="p${i}" class="ph ${w.lit ? 'lit' : ''}" style="left:0;top:0;width:240px;height:500px;border-radius:0;opacity:${i ? 0 : 1}"></div>`).join('')}
+          <div class="ab" style="left:0;top:0;width:240px;height:500px;background:linear-gradient(rgba(0,0,0,.35),transparent 25%,transparent 70%,rgba(0,0,0,.6))"></div>
+          ${W.map((w, i) => `<div data-k="b${i}" style="left:${12 + i * 74}px;top:24px;width:68px;height:3px;border-radius:2px;background:rgba(255,255,255,${i ? .35 : .9})"></div>`).join('')}
+          <div data-k="tx" style="left:16px;top:420px;color:#fff;font-size:16px;width:200px">10:30 · Polity</div>
+          <div class="ab r" style="left:16px;right:16px;top:452px;justify-content:space-between;color:rgba(255,255,255,.6);font-size:11px"><span class="r" style="gap:3px">← ${I.cross(10)}</span><span class="r" style="gap:3px">${I.check(10)} →</span></div></div>`,
+      steps: [
+        { d: 1600, c: 'Opens on the line' },
+        { d: 1900, c: 'Tap: the half hours play like stories', f: ['tap', 35, 164], s: { st: 'left:0;top:0;width:240px;height:500px;border-radius:0;opacity:1' } },
+        { d: 1500, c: 'Swipe right ✓: its bar fills green', f: R, s: { b0: 'background:#7fe0a8', b1: 'background:rgba(255,255,255,.9)', p0: 'opacity:0', p1: 'opacity:1', g0: 'background:' + GREEN }, h: { tx: '2:30 · Maths' } },
+        { d: 1500, c: 'Swipe left ✕: grey', f: L, s: { b1: 'background:rgba(255,255,255,.3)', b2: 'background:rgba(255,255,255,.9)', p1: 'opacity:0', p2: 'opacity:1', g1: 'background:' + GREY }, h: { tx: '6:00 · DSA' } },
+        { d: 1100, c: '✓', f: R, s: { b2: 'background:#7fe0a8', g2: 'background:' + GREEN } },
+        { d: 2500, c: 'It shrinks back into the line, whole', s: { st: `left:33px;top:70px;width:3px;height:${Y(NOW) - 70}px;border-radius:2px;opacity:0` } },
+      ] } },
+
+  { kind: 'ui', name: 'Answer on the line', from: 'Gmail · Apple Mail: swipe a row',
+    idea: 'Each gap has a small row beside it. Sure of the answer? Swipe the row right for ✓ or left for ✕, right there on the line. Not sure? Tap it and the card opens with the desk photo. The fastest way when you remember the day well.',
+    learn: 'Let quick answers be quick and slow answers have a photo.',
+    draw: s => bar() + (s === 'empty' ? day({ gap: GREEN, labels: false }).replace('data-k="day"', 'class="ab"') + `<div class="ab r" style="left:56px;top:${Y(14) - 4}px;gap:4px">${I.coin(14)}<span style="font-size:13px">+42</span></div>` : ''),
+    flow: s => {
+      if (s === 'empty') return null;
+      const row = (w, i) => `<div data-k="v${i}" class="r" style="left:48px;top:${Y(w.h) - 6}px;width:176px;height:26px;border-radius:9px;background:${i === 1 ? '#eceeed' : '#d8f0e3'};color:${i === 1 ? '#8a9792' : GREEN};padding:0 9px;justify-content:${i === 1 ? 'flex-end' : 'flex-start'}">${i === 1 ? I.cross(11) : I.check(11)}</div>
+        <div data-k="r${i}" class="r" style="left:48px;top:${Y(w.h) - 6}px;width:176px;height:26px;border-radius:9px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.06);padding:0 6px;gap:6px;z-index:5">
+          <div class="ph ${w.lit ? 'lit' : ''}" style="width:18px;height:18px;border-radius:5px"></div><span class="b">${w.t}</span><span class="s g1">${w.name}</span><span class="f">›</span></div>`;
+      return {
+        html: day({ labels: false }) + W.map(row).join('') + card(W[1], 1) + doneChip(),
+        steps: [
+          { d: 1700, c: 'Each gap has a row beside it' },
+          { d: 1500, c: 'Sure? Swipe the row right: ✓', f: ['drag', 70, Y(10.5) + 7, 215, Y(10.5) + 7], s: { r0: 'transform:translateX(200px);opacity:0' } },
+          { d: 1900, c: 'Not sure? Tap it: the card opens', f: ['tap', 140, Y(14.5) + 7], s: { v0: 'width:0;opacity:0', g0: 'background:' + GREEN, c1: CARD, day: 'opacity:.15' } },
+          { d: 1600, c: 'Swipe left: ✕', f: L, s: { c1: OUTL, r1: 'opacity:0', v1: 'opacity:0', g1: 'background:' + GREY, day: 'opacity:1' } },
+          { d: 1500, c: 'Swipe right: ✓', f: ['drag', 70, Y(18) + 7, 215, Y(18) + 7], s: { r2: 'transform:translateX(200px);opacity:0' } },
+          { d: 2300, c: 'The line is whole', s: { v2: 'width:0;opacity:0', g2: 'background:' + GREEN, done: 'opacity:1' } },
+        ] };
+    } },
+
+  // ---------------------------------------------------------------- painting and art
+  { kind: 'art', name: 'Lanterns on the river', from: 'Tōrō nagashi, the lantern floating · Hiroshige\'s night prints',
+    idea: 'The line is a dark river through the day; each unanswered half hour is a small lantern floating at its time. Tap one and it floats up to you, the desk photo glowing through its paper. Swipe up ✓ and it rises into the sky as a star; swipe down ✕ and it drifts away downstream. The next lantern comes by itself.',
+    learn: 'The app\'s own lanterns, made quieter: one warm light per question.',
+    dark: true,
+    draw: s => `<div class="ab" style="inset:0;background:linear-gradient(#0a1322,#0d1828 60%,#0a1220)"></div>${bar('#cfd6e6')}` +
+      (s === 'empty' ? `<div class="ab" style="left:31px;top:70px;width:7px;height:400px;border-radius:4px;background:rgba(150,185,230,.25);filter:blur(1px)"></div>${[[150, 60], [176, 92], [128, 110]].map(([x, y]) => `<span class="ab twk" style="left:${x}px;top:${y}px;width:4px;height:4px;border-radius:50%;background:#fff3d0;box-shadow:0 0 8px #ffd98a"></span>`).join('')}<div class="ab" style="left:150px;top:220px;width:20px;height:20px;border-radius:50%;background:#e9e2c8;box-shadow:0 0 18px rgba(233,226,200,.4)"></div><div class="ab" style="left:146px;top:300px;width:28px;height:3px;border-radius:3px;background:rgba(233,226,200,.3)"></div><div class="ab" style="left:150px;top:310px;width:20px;height:2px;border-radius:3px;background:rgba(233,226,200,.18)"></div>` : ''),
+    flow: s => {
+      if (s === 'empty') return null;
+      const lan = (w, i) => `<div data-k="L${i}" style="left:26px;top:${Y(w.h) - 5}px;width:18px;height:22px;z-index:${20 - i}">
+        <div class="bob" style="position:absolute;inset:0;border-radius:42% 42% 34% 34%;background:radial-gradient(circle at 50% 42%,#fff0c8,#f2a650 68%,#c4692c);box-shadow:0 0 16px rgba(255,180,90,.55)"></div>
+        <div data-k="Lc${i}" style="left:14%;top:12%;width:72%;height:76%;opacity:0"><div class="ph ${w.lit ? 'lit' : ''}" style="width:100%;height:68%;opacity:.5;mix-blend-mode:multiply;border-radius:30% 30% 8px 8px"></div><div style="text-align:center;color:#5a2e10;font-size:13px;margin-top:6px">${w.t}</div><div style="text-align:center;color:#7a4a22;font-size:9px">${w.name}</div></div></div>`;
+      const BIG = 'left:45px;top:100px;width:150px;height:210px;transform:none', star = [[150, 60], null, [176, 92]];
+      return {
+        html: `<div data-k="day" style="left:0;top:0;width:240px;height:500px">${hours('#4f5d78')}<div class="ab" style="left:31px;top:70px;width:7px;height:400px;border-radius:4px;background:rgba(150,185,230,.25);filter:blur(1px)"></div>
+          ${W.map((w, i) => `<div data-k="m${i}" style="left:30px;top:${Y(w.h)}px;width:9px;height:12px;border-radius:5px;background:${i === 1 ? 'rgba(150,170,200,.35)' : '#ffcf8a'};box-shadow:0 0 8px ${i === 1 ? 'transparent' : 'rgba(255,190,110,.7)'};opacity:0"></div>`).join('')}</div>` +
+          [0, 2].map(i => `<span data-k="s${i}" style="left:${star[i][0]}px;top:${star[i][1]}px;width:4px;height:4px;border-radius:50%;background:#fff3d0;box-shadow:0 0 8px #ffd98a;opacity:0;transition-delay:.45s"></span>`).join('') + W.map(lan).join(''),
+        steps: [
+          { d: 1700, c: 'Unanswered half hours float on the river of the day' },
+          { d: 1900, c: 'Tap a lantern: it floats up to you', f: ['tap', 35, 162], s: { L0: BIG, Lc0: 'opacity:1', day: 'opacity:.35' } },
+          { d: 1900, c: 'Swipe up ✓: it rises and becomes a star · the next one comes', f: UP, s: { L0: `left:${star[0][0] - 2}px;top:${star[0][1] - 2}px;width:6px;height:7px;opacity:0`, Lc0: 'opacity:0', s0: 'opacity:1', m0: 'opacity:1', L1: BIG + ';transition-delay:.25s', Lc1: 'opacity:1' } },
+          { d: 1900, c: 'Swipe down ✕: it drifts away downstream', f: DOWN, s: { L1: 'left:28px;top:520px;width:10px;height:12px;opacity:0;transition-delay:0s', Lc1: 'opacity:0', m1: 'opacity:1', L2: BIG + ';transition-delay:.25s', Lc2: 'opacity:1' } },
+          { d: 1300, c: 'Swipe up ✓', f: UP, s: { L2: `left:${star[2][0] - 2}px;top:${star[2][1] - 2}px;width:6px;height:7px;opacity:0;transition-delay:0s`, Lc2: 'opacity:0', s2: 'opacity:1', m2: 'opacity:1' } },
+          { d: 2500, c: 'Still water; tonight\'s stars stay', s: { day: 'opacity:1' } },
+        ] };
+    } },
+
+  { kind: 'art', name: 'One lantern walks the day', from: 'Georges de La Tour · the candlelit paintings',
+    idea: 'La Tour lit whole scenes with one candle. Here the day is dark, and one small lantern waits at the top of the line. Tap it and it walks down to the first gap, lighting that card warm while everything else stays dark. ✓ warms the line behind it; then it walks on. At the end it rests at now, the day lit behind it.',
+    learn: 'Light only what you are deciding; let the rest wait in the dark.',
+    dark: true,
+    draw: s => `<div class="ab" style="inset:0;background:#0d0a07"></div>${bar('#bfae98')}` +
+      (s === 'empty' ? `<div class="ab" style="left:33px;top:70px;width:3px;height:${Y(NOW) - 70}px;border-radius:2px;background:linear-gradient(#ffcf8a,#e8913a);box-shadow:0 0 10px rgba(255,180,90,.5)"></div><div class="ab" style="left:-96px;top:${Y(NOW) - 130}px;width:260px;height:260px;border-radius:50%;background:radial-gradient(rgba(255,190,110,.28),transparent 65%)"></div><div class="ab glw" style="left:27px;top:${Y(NOW) - 10}px;width:15px;height:19px;border-radius:42% 42% 34% 34%;background:radial-gradient(circle at 50% 42%,#fff0c8,#f2a650 68%,#c4692c);box-shadow:0 0 18px rgba(255,180,90,.7)"></div>` : ''),
+    flow: s => {
+      if (s === 'empty') return null;
+      const LP = h => `left:27px;top:${Y(h) - 3}px`, LI = h => `left:-95px;top:${Y(h) - 123}px;opacity:1`, CD = h => `top:${Math.min(Y(h) - 60, 255)}px;opacity:1`;
+      const cc = (w, i) => `<div data-k="cc${i}" style="left:0;top:0;width:164px;height:214px;opacity:${i ? 0 : 1}"><div class="ph ${w.lit ? 'lit' : ''}" style="position:absolute;left:8px;top:8px;width:148px;height:140px;filter:sepia(.5) brightness(.9)"></div><div style="position:absolute;left:10px;top:156px;font-size:14px;color:#3a2410">${w.t} · ${w.name}</div><div style="position:absolute;left:0;right:0;top:178px;display:flex;justify-content:space-around">${no(28)}${ok(28)}</div></div>`;
+      return {
+        html: `<div data-k="li" style="left:-95px;top:-60px;width:260px;height:260px;border-radius:50%;background:radial-gradient(rgba(255,190,110,.32),transparent 65%);opacity:0"></div>
+          <div class="ab" style="left:33px;top:70px;width:2px;height:${Y(NOW) - 70}px;background:rgba(255,220,170,.16)"></div>
+          <div data-k="warm" style="left:33px;top:70px;width:2px;height:0;background:linear-gradient(#ffcf8a,#e8913a);box-shadow:0 0 8px rgba(255,180,90,.6)"></div>
+          ${W.map((w, i) => `<div data-k="d${i}" style="left:29px;top:${Y(w.h) + 2}px;width:10px;height:10px;border-radius:50%;border:1.5px solid #c0703a;background:#0d0a07"></div>`).join('')}
+          <div data-k="cd" style="left:58px;top:120px;width:164px;height:214px;border-radius:10px;background:radial-gradient(circle at 0 50%,#f6dfb6,#c99a62 90%);box-shadow:0 0 30px rgba(255,170,90,.25);opacity:0;overflow:hidden">${W.map(cc).join('')}</div>
+          <div data-k="lp" class="glw" style="left:27px;top:52px;width:15px;height:19px;border-radius:42% 42% 34% 34%;background:radial-gradient(circle at 50% 42%,#fff0c8,#f2a650 68%,#c4692c);box-shadow:0 0 18px rgba(255,180,90,.7);z-index:10"></div>`,
+        steps: [
+          { d: 1700, c: 'In the dark, one lantern waits at the top of the day' },
+          { d: 2000, c: 'Tap it: it walks to the first gap and lights its card', f: ['tap', 34, 61], s: { lp: LP(10.5), li: LI(10.5), cd: CD(10.5), warm: `height:${Y(10.5) - 70}px` } },
+          { d: 1900, c: '✓: the line behind it warms, and it walks on', f: R, s: { d0: 'background:#ffcf8a;border-color:#ffcf8a', lp: LP(14.5), li: LI(14.5), cd: CD(14.5), warm: `height:${Y(14.5) - 70}px`, cc0: 'opacity:0', cc1: 'opacity:1' } },
+          { d: 1900, c: '✕: it stays dark there; on to the next', f: L, s: { d1: 'border-color:#5a4a3a', lp: LP(18), li: LI(18), cd: CD(18), warm: `height:${Y(18) - 70}px`, cc1: 'opacity:0', cc2: 'opacity:1' } },
+          { d: 1600, c: '✓', f: R, s: { d2: 'background:#ffcf8a;border-color:#ffcf8a', lp: LP(NOW), li: LI(NOW), cd: 'opacity:0', warm: `height:${Y(NOW) - 70}px` } },
+          { d: 2300, c: 'It rests at now; the day lit behind it', s: { li: LI(NOW) + ';opacity:.7' } },
+        ] };
+    } },
+
+  { kind: 'art', name: 'Point, line, plane', from: 'Wassily Kandinsky · <i>Point and Line to Plane</i>',
+    idea: 'Kandinsky built pictures from three things: point, line, plane. The day is one black line; each unanswered half hour is a red point sitting in a break in it. Tap a point and it opens into a plane (the card). ✓ and the plane folds into a stroke that closes the break; ✕ and it shrinks to a small grey point set aside. The goal is one unbroken line.',
+    learn: 'Three shapes are enough; the finished state is a straight line.',
+    draw: s => `<div class="ab" style="inset:0;background:#f3efe6"></div>` + bar('#111') + (s === 'empty' ? `<div class="ab" style="left:33px;top:70px;width:2px;height:${Y(NOW) - 70}px;background:#111"></div><div class="ab" style="left:29px;top:${Y(NOW) - 4}px;width:10px;height:10px;border-radius:50%;background:#c33a2c"></div><div class="ab" style="left:150px;top:200px;width:40px;height:40px;border-radius:50%;background:#2c4f9e;opacity:.9"></div>` : ''),
+    flow: s => {
+      if (s === 'empty') return null;
+      const segs = [[70, Y(10.5)], [Y(10.5) + 14, Y(14.5)], [Y(14.5) + 14, Y(18)], [Y(18) + 14, Y(NOW)]];
+      const PL = 'left:52px;top:96px;width:170px;height:250px;border-radius:0;background:#f3efe6;border:2px solid #111;z-index:20';
+      const pt = (w, i) => `<div data-k="p${i}" style="left:28px;top:${Y(w.h) + 1}px;width:12px;height:12px;border-radius:50%;background:#c33a2c;border:0 solid #111;overflow:hidden;z-index:${10 - i}">
+        <div data-k="q${i}" style="left:0;top:0;width:166px;height:246px;opacity:0"><div class="ph ${w.lit ? 'lit' : ''}" style="position:absolute;left:23px;top:16px;width:120px;height:120px;border-radius:50%"></div>
+        <div style="position:absolute;left:14px;top:150px;font:500 16px Roboto;color:#111">${w.t}</div><div style="position:absolute;left:14px;top:172px;font-size:10px;color:#555">${w.name}</div>
+        <div style="position:absolute;left:14px;top:204px;width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-bottom:24px solid #e8b923"></div>
+        <div style="position:absolute;left:124px;top:202px;width:28px;height:28px;border-radius:50%;background:#2c4f9e"></div></div></div>`;
+      const LINE = w => `left:33px;top:${Y(w.h) - 1}px;width:2px;height:16px;border-radius:0;background:#111;border-width:0;z-index:1`, ASIDE = w => `left:46px;top:${Y(w.h) + 3}px;width:8px;height:8px;border-radius:50%;background:#9a958a;border-width:0;z-index:1`;
+      return {
+        html: segs.map(([a, b]) => `<div class="ab" style="left:33px;top:${a}px;width:2px;height:${b - a}px;background:#111"></div>`).join('') + W.map(pt).join(''),
+        steps: [
+          { d: 1700, c: 'One line; each unanswered half hour is a red point in a break' },
+          { d: 1900, c: 'Tap a point: it opens into a plane', f: ['tap', 34, Y(10.5) + 7], s: { p0: PL, q0: 'opacity:1' } },
+          { d: 1900, c: '✓ (blue circle): the plane folds into a stroke · the next point opens', f: R, s: { p0: LINE(W[0]), q0: 'opacity:0', p1: PL + ';transition-delay:.3s', q1: 'opacity:1' } },
+          { d: 1900, c: '✕ (yellow triangle): a small grey point, set aside', f: L, s: { p1: ASIDE(W[1]) + ';transition-delay:0s', q1: 'opacity:0', p2: PL + ';transition-delay:.3s', q2: 'opacity:1' } },
+          { d: 1300, c: '✓', f: R, s: { p2: LINE(W[2]) + ';transition-delay:0s', q2: 'opacity:0' } },
+          { d: 2400, c: 'Almost one unbroken line' },
+        ] };
+    } },
+
+  { kind: 'art', name: 'Folding paper lanterns', from: 'Isamu Noguchi · <i>Akari</i> light sculptures',
+    idea: 'Noguchi\'s Akari lamps are paper on thin ribs that fold flat into an envelope. Each gap is a lantern folded flat on the line. Tap and it unfolds into a tall glowing lantern, the desk photo showing through the paper. ✓ and it folds back flat as a warm segment of the line; ✕ and it folds grey. The next one unfolds by itself.',
+    learn: 'A card that folds into the line says "done" without a single word.',
+    draw: s => `<div class="ab" style="inset:0;background:#f2efe8"></div>` + bar('#3a342c') + (s === 'empty' ? `<div class="ab" style="left:33px;top:70px;width:3px;height:${Y(NOW) - 70}px;background:#cfc8bb"></div>${W.map((w, i) => `<div class="ab" style="left:31px;top:${Y(w.h)}px;width:7px;height:14px;border-radius:2px;background:${i === 1 ? '#d6d1c7' : '#f0b560'};box-shadow:${i === 1 ? 'none' : '0 0 8px rgba(240,170,80,.8)'}"></div>`).join('')}<div class="ab glw" style="left:22px;top:${Y(NOW) - 18}px;width:26px;height:36px;border-radius:13px 13px 11px 11px/8px 8px 6px 6px;background:repeating-linear-gradient(#fff8ea 0 4px,#eadfc6 4px 5px);box-shadow:0 0 18px rgba(255,200,120,.7)"></div>` : ''),
+    flow: s => {
+      if (s === 'empty') return null;
+      const FOLD = w => `left:22px;top:${Y(w.h) + 4}px;width:26px;height:6px;border-radius:2px`;
+      const OPEN = 'left:55px;top:74px;width:130px;height:320px;border-radius:65px 65px 55px 55px/40px 40px 30px 30px;box-shadow:0 0 40px rgba(255,200,120,.55),inset 0 0 30px rgba(255,190,110,.45);z-index:20';
+      const ak = (w, i) => `<div data-k="a${i}" style="${FOLD(w)};background:repeating-linear-gradient(#fff8ea 0 9px,#eadfc6 9px 10px);box-shadow:0 1px 2px rgba(0,0,0,.15);overflow:hidden;z-index:${10 - i}">
+        <div data-k="ac${i}" style="left:0;top:0;width:130px;height:320px;opacity:0"><div class="ph ${w.lit ? 'lit' : ''}" style="position:absolute;left:22px;top:70px;width:86px;height:110px;opacity:.45;mix-blend-mode:multiply"></div>
+        <div style="position:absolute;left:0;right:0;top:200px;text-align:center;font-size:15px;color:#6a4a22">${w.t}</div><div style="position:absolute;left:0;right:0;top:220px;text-align:center;font-size:9px;color:#8a6a42">${w.name}</div>
+        <div style="position:absolute;left:0;right:0;top:252px;display:flex;justify-content:space-around">${no(26)}${ok(26)}</div></div></div>`;
+      const WARM = w => `left:31px;top:${Y(w.h)}px;width:7px;height:14px;border-radius:2px;background:#f0b560;box-shadow:0 0 8px rgba(240,170,80,.8)`, GRY = w => `left:31px;top:${Y(w.h)}px;width:7px;height:14px;border-radius:2px;background:#d6d1c7;box-shadow:none`;
+      return {
+        html: `<div data-k="day" style="left:0;top:0;width:240px;height:500px">${hours('#a39f92')}<div class="ab" style="left:33px;top:70px;width:3px;height:${Y(NOW) - 70}px;background:#cfc8bb"></div></div>` + W.map(ak).join(''),
+        steps: [
+          { d: 1700, c: 'Each gap is a lantern folded flat on the line' },
+          { d: 2000, c: 'Tap: it unfolds, the photo glowing through the paper', f: ['tap', 35, Y(10.5) + 7], s: { a0: OPEN, ac0: 'opacity:1', day: 'opacity:.4' } },
+          { d: 2000, c: '✓: it folds back flat, a warm piece of the line · the next unfolds', f: R, s: { a0: WARM(W[0]), ac0: 'opacity:0', a1: OPEN + ';transition-delay:.35s', ac1: 'opacity:1' } },
+          { d: 2000, c: '✕: it folds grey', f: L, s: { a1: GRY(W[1]) + ';transition-delay:0s', ac1: 'opacity:0', a2: OPEN + ';transition-delay:.35s', ac2: 'opacity:1' } },
+          { d: 1400, c: '✓', f: R, s: { a2: WARM(W[2]) + ';transition-delay:0s', ac2: 'opacity:0' } },
+          { d: 2300, c: 'The line, with its warm pieces', s: { day: 'opacity:1' } },
+        ] };
+    } },
+
+  { kind: 'art', name: 'Constellation of the day', from: 'The Dunhuang Star Chart (about 700 CE)',
+    idea: 'The oldest star atlas draws the sky as dots joined by lines. Here today is a constellation down the sky, one star per hour; unanswered half hours are empty rings. Tap one and a lantern rises from the dark ground carrying its photo. Swipe up ✓ and it flies into the ring and becomes the missing star; ✕ and it sinks back. The day\'s shape is complete when every ring is filled.',
+    learn: 'A finished shape in the sky is a reward you can see at a glance.',
+    dark: true,
+    draw: s => {
+      const pts = Array.from({ length: 15 }, (_, i) => { const h = 7 + i; return [120 + 60 * Math.sin((h - 7) / 14 * Math.PI * 1.4), 64 + (h - 7) * 25]; });
+      const sky = `<div class="ab" style="inset:0;background:radial-gradient(circle at 50% 30%,#14204a,#0a1130 70%)"></div>${Array.from({ length: 26 }, (_, i) => `<span class="ab" style="left:${(i * 53) % 236}px;top:${(i * 37) % 440}px;width:1.5px;height:1.5px;border-radius:50%;background:#fff;opacity:${.15 + (i % 4) * .08}"></span>`).join('')}
+        <svg class="ab" style="left:0;top:0" width="240" height="500"><polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="rgba(200,215,255,.28)" stroke-width="1"/>${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="#e8ecff"/>`).join('')}</svg>
+        <div class="ab" style="left:0;right:0;bottom:0;height:46px;background:#060a1a;border-radius:60% 60% 0 0/22px 22px 0 0"></div>`;
+      return sky + `${bar('#cfd6e6')}` + (s === 'empty' ? `<svg class="ab" style="left:0;top:0" width="240" height="500">${W.map(w => { const h = w.h, x = 120 + 60 * Math.sin((h - 7) / 14 * Math.PI * 1.4), y = 64 + (h - 7) * 25; return `<circle cx="${x}" cy="${y}" r="3.2" fill="#fff3d0"/><circle cx="${x}" cy="${y}" r="7" fill="rgba(255,220,140,.18)"/>`; }).join('')}</svg>` : '');
+    },
+    flow: s => {
+      if (s === 'empty') return null;
+      const P = w => [120 + 60 * Math.sin((w.h - 7) / 14 * Math.PI * 1.4), 64 + (w.h - 7) * 25];
+      const BIG = 'left:52px;top:120px;width:136px;height:190px;opacity:1';
+      const ground = i => `left:${84 + i * 30}px;top:468px;width:12px;height:15px;opacity:1`;
+      const lan = (w, i) => `<div data-k="L${i}" style="${ground(i)};z-index:${20 - i}"><div style="position:absolute;inset:0;border-radius:42% 42% 34% 34%;background:radial-gradient(circle at 50% 42%,#fff0c8,#f2a650 68%,#c4692c);box-shadow:0 0 14px rgba(255,180,90,.55)"></div>
+        <div data-k="Lc${i}" style="left:12%;top:12%;width:76%;height:76%;opacity:0"><div class="ph ${w.lit ? 'lit' : ''}" style="width:100%;height:66%;opacity:.5;mix-blend-mode:multiply;border-radius:30% 30% 8px 8px"></div><div style="text-align:center;color:#5a2e10;font-size:13px;margin-top:6px">${w.t}</div><div style="text-align:center;color:#7a4a22;font-size:9px">${w.name}</div></div></div>`;
+      const ring = (w, i) => { const [x, y] = P(w); return `<div data-k="r${i}" style="left:${x - 6}px;top:${y - 6}px;width:12px;height:12px;border-radius:50%;border:1.5px dashed rgba(255,210,150,.8);background:transparent"></div>`; };
+      const INTO = w => { const [x, y] = P(w); return `left:${x - 4}px;top:${y - 5}px;width:8px;height:10px;opacity:0`; };
+      const FULL = 'border:1.5px solid #fff3d0;background:#fff3d0;box-shadow:0 0 12px #ffd98a;transform:scale(.6)';
+      return {
+        html: W.map(ring).join('') + W.map(lan).join(''),
+        steps: [
+          { d: 1800, c: 'Today as a constellation; three stars missing' },
+          { d: 2000, c: 'Tap a ring: a lantern rises from the ground with its photo', f: ['tap', P(W[0])[0], P(W[0])[1]], s: { L0: BIG, Lc0: 'opacity:1' } },
+          { d: 2000, c: 'Swipe up ✓: it flies into the ring and becomes the star', f: UP, s: { L0: INTO(W[0]), Lc0: 'opacity:0', r0: FULL + ';transition-delay:.4s', L1: BIG + ';transition-delay:.3s', Lc1: 'opacity:1' } },
+          { d: 2000, c: 'Swipe down ✕: it sinks back into the dark', f: DOWN, s: { L1: ground(1) + ';opacity:0;transition-delay:0s', Lc1: 'opacity:0', r1: 'opacity:.35', L2: BIG + ';transition-delay:.3s', Lc2: 'opacity:1' } },
+          { d: 1500, c: 'Swipe up ✓', f: UP, s: { L2: INTO(W[2]) + ';transition-delay:0s', Lc2: 'opacity:0', r2: FULL + ';transition-delay:.4s' } },
+          { d: 2400, c: 'The day\'s shape, nearly complete' },
+        ] };
+    } },
+];
+
+WF.page({
+  page: 'Night check', title: 'Night check',
+  lead: 'Your brief: open on <b>the line</b> (3), tap to get <b>one card at a time</b> (2), swipe through everything, and come back to the line. Below are ten ways to do exactly that; five of them bring in <b>the floating lanterns</b> (9) in a quiet way. Each phone acts out the flow: tap ❚❚ to pause, or a dot to see one step. Switch to "Nothing waiting" for the empty screen.',
+  states: [['data', 'Three half hours waiting'], ['empty', 'Nothing waiting']],
+  designs,
+  extraQs: `<div class="q">Answer with</div><div class="picks" data-q="answer with"><button>Swipe only</button><button>✓ ✕ buttons only</button><button>Both</button></div>
+    <div class="q">Lanterns in Night check</div><div class="picks" data-q="lanterns"><button>Yes, like 6</button><button>Yes, like 7</button><button>Yes, like 9</button><button>Yes, like 10</button><button>No lanterns here</button></div>`,
+});
+</script>
+</body>
+</html>

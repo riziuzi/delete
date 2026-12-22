@@ -51,7 +51,17 @@ const Kit = (() => {
   // ---------- picks + comments (kept in this browser; copied to paste in chat)
   const KEY = 'bamboo-r5-picks', CKEY = 'bamboo-r5-comments';
   const load = k => { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } };
-  function setPick(page, q, v) { const p = load(KEY); (p[page] = p[page] || {})[q] = v; localStorage.setItem(KEY, JSON.stringify(p)); }
+  // Picks also go to the gallery server, so they reach Claude without a paste (a chat paste is cut at 2000 characters).
+  let syncT = 0;
+  function sync(now) {
+    clearTimeout(syncT);
+    syncT = setTimeout(() => {
+      fetch('/picks?round=' + KEY.split('-')[1], { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ at: new Date().toISOString(), picks: load(KEY), comments: load(CKEY) }) })
+        .then(r => { if (r.ok) document.querySelectorAll('[data-sent]').forEach(e => e.classList.add('on')); }).catch(() => {});
+    }, now ? 0 : 700);
+  }
+  function setPick(page, q, v) { const p = load(KEY); (p[page] = p[page] || {})[q] = v; localStorage.setItem(KEY, JSON.stringify(p)); sync(); }
   function bind(page) {
     const saved = load(KEY)[page] || {};
     document.querySelectorAll('[data-q]').forEach(group => {
@@ -72,9 +82,10 @@ const Kit = (() => {
     document.querySelectorAll('textarea[data-c]').forEach(ta => {
       const id = page + ' › ' + ta.dataset.c;
       ta.value = cs[id] || '';
-      ta.addEventListener('input', () => { const c = load(CKEY); if (ta.value.trim()) c[id] = ta.value; else delete c[id]; localStorage.setItem(CKEY, JSON.stringify(c)); });
+      ta.addEventListener('input', () => { const c = load(CKEY); if (ta.value.trim()) c[id] = ta.value; else delete c[id]; localStorage.setItem(CKEY, JSON.stringify(c)); sync(); });
     });
     document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', copy));
+    sync(true);
   }
   function summary() {
     const p = load(KEY), c = load(CKEY), lines = [];

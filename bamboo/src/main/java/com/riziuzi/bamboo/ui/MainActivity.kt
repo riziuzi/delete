@@ -128,16 +128,6 @@ val LocalOpenMenu = staticCompositionLocalOf<() -> Unit> { {} }
 /** Switches to another screen (for example from the grove's next-block line to the Schedule). */
 val LocalGoTo = staticCompositionLocalOf<(Tab) -> Unit> { {} }
 
-private object Drawer {
-    val Surface = Color(0xFFF7FAF8)
-    val ActivePill = Color(0xFFE4F3EB)
-    val ActiveText = Color(0xFF257A57)
-    val Text = Color(0xFF2E3A35)
-    val IconTone = Color(0xFF687871)
-    val Divider = Color(0xFFE4ECE8)
-    val Footer = Color(0xFF8C9B94)
-}
-
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -309,68 +299,57 @@ fun BambooRoot() {
                     .verticalScroll(rememberScrollState())
                     .testTag("menu-panel"),
             ) {
-                Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 20.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(36.dp).clip(CircleShape).background(Drawer.ActivePill), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Spa, contentDescription = null, tint = Drawer.ActiveText, modifier = Modifier.size(20.dp))
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text("Bamboo", style = MaterialTheme.typography.titleLarge, color = Drawer.Text)
-                        Text("Study · sleep · grow", style = MaterialTheme.typography.bodyMedium, color = Drawer.IconTone)
-                    }
-                }
+                // You on top: your plant, the good days in a row and the coins (round 6).
+                val coins = rememberLocal("coins", eager = true) { com.riziuzi.bamboo.data.BambooDb.get(ctx).dao().coinBalance() }?.value
+                val lines = rememberPanelLines(ctx, panelShown to tab)
+                Spacer(Modifier.height(12.dp))
+                PanelHeader(lines.plant, lines.goodDays, coins)
                 // Under Terraced Mountain: its tier and plots, read from the phone (Ch 18.7 step 42).
                 val world = rememberLocal("world") { com.riziuzi.bamboo.world.WorldEngine.flow(ctx) }?.value
                 val mountainSub = world?.let { "Tier ${it.islandTier} · ${it.planted} plot${if (it.planted == 1) "" else "s"}" }
-                // The Night check's red count: the half hours still waiting for ✓ or ✕.
-                val nightCount = remember(panelShown, tab) { com.riziuzi.bamboo.focus.Attendance.open(ctx).size }
-                Tab.entries.filter { it !in TEST_TABS && it != Tab.SKIES && it != Tab.VOICE }.forEach { t ->
-                    PanelRow(
-                        t.label, t.icon, selected = t == tab, tag = "nav-${t.name.lowercase()}",
-                        // The line's space is kept from the start, so the panel never shifts when it arrives (Ch 18.5 step 17).
-                        sub = if (t == Tab.MOUNTAIN) mountainSub ?: " " else null,
-                        badge = if (t == Tab.NIGHT_CHECK) nightCount else 0,
-                    ) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        tab = t
-                        close()
-                    }
-                }
-                Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(Drawer.Divider))
-                PanelRow("Try the check-in", Icons.Rounded.Mic, selected = false, tag = "nav-try-checkin", test = true) {
+                fun go(t: Tab) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    close()
-                    ctx.startActivity(CheckInActivity.test(ctx))
-                }
-                PanelRow(Tab.TREE_LAB.label, Tab.TREE_LAB.icon, selected = tab == Tab.TREE_LAB, tag = "nav-tree-lab", test = true) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    tab = Tab.TREE_LAB
+                    tab = t
                     close()
                 }
-                PanelRow(Tab.TEST_HOME.label, Tab.TEST_HOME.icon, selected = tab == Tab.TEST_HOME, tag = "nav-test-home", sub = "New plants on the home screen", test = true) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    tab = Tab.TEST_HOME
-                    close()
-                }
-                PanelRow(Tab.LANTERN_SKY.label, Tab.LANTERN_SKY.icon, selected = tab == Tab.LANTERN_SKY, tag = "nav-lantern-sky", sub = "Creativity · your day as lanterns", test = true) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    tab = Tab.LANTERN_SKY
-                    close()
-                }
+                @Composable
+                fun row(t: Tab, sub: String? = null, badge: Int = 0) =
+                    PanelRow(t.label, t.icon, selected = t == tab, tag = "nav-${t.name.lowercase()}", sub = sub, badge = badge) { go(t) }
+                // Grouped, with live lines (round 6, design 1).
+                PanelGroup("Today")
+                row(Tab.GROVE)
+                row(Tab.NIGHT_CHECK, badge = lines.nightWaiting)
+                row(Tab.CHECK_TODAY, if (lines.heardToday > 0) "${lines.heardToday} heard" else null)
+                PanelGroup("Plan")
+                row(Tab.SCHEDULE, lines.next?.let { "next $it" })
+                row(Tab.STATS, lines.focusToday)
+                row(Tab.DESK_PHOTOS, lines.deskToday)
+                PanelGroup("Grow")
+                // The line's space is kept from the start, so the panel never shifts when it arrives (Ch 18.5 step 17).
+                row(Tab.MOUNTAIN, mountainSub ?: " ")
+                row(Tab.WORLD)
+                PanelGroup("You")
+                row(Tab.SETTINGS)
                 PanelRow("Permissions", Icons.Rounded.Lock, selected = false, tag = "nav-permissions") {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     close()
                     reviewGate = true
                 }
+                // Only for testing, folded together at the bottom in light red.
+                PanelGroup("Test")
+                PanelRow("Try the check-in", Icons.Rounded.Mic, selected = false, tag = "nav-try-checkin", test = true) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    close()
+                    ctx.startActivity(CheckInActivity.test(ctx))
+                }
+                PanelRow(Tab.TREE_LAB.label, Tab.TREE_LAB.icon, selected = tab == Tab.TREE_LAB, tag = "nav-tree-lab", test = true) { go(Tab.TREE_LAB) }
+                PanelRow(Tab.TEST_HOME.label, Tab.TEST_HOME.icon, selected = tab == Tab.TEST_HOME, tag = "nav-test-home", sub = "New plants on the home screen", test = true) { go(Tab.TEST_HOME) }
+                PanelRow(Tab.LANTERN_SKY.label, Tab.LANTERN_SKY.icon, selected = tab == Tab.LANTERN_SKY, tag = "nav-lantern-sky", sub = "Creativity · your day as lanterns", test = true) { go(Tab.LANTERN_SKY) }
                 // Test: the practice copy for trying out future days (its line says when it is on).
                 PanelRow(
                     Tab.TEST.label, Tab.TEST.icon, selected = tab == Tab.TEST, tag = "nav-test",
                     sub = if (com.riziuzi.bamboo.sandbox.Sandbox.isOn(ctx)) "On · practice copy" else null, test = true,
-                ) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    tab = Tab.TEST
-                    close()
-                }
+                ) { go(Tab.TEST) }
                 Spacer(Modifier.height(40.dp))
                 Text(
                     "Bamboo Sanctuary" + (build?.let { " • build $it" } ?: ""),
@@ -392,37 +371,6 @@ private fun ReviewGateOverlay(visible: Boolean, onClose: () -> Unit) {
         exit = androidx.compose.animation.slideOutHorizontally(tween(260)) { it } + androidx.compose.animation.fadeOut(tween(200)),
     ) {
         PermissionGate(GatePurpose.REVIEW, onReady = {}, onQuit = onClose)
-    }
-}
-
-@Composable
-private fun PanelRow(
-    label: String, icon: ImageVector, selected: Boolean, tag: String, sub: String? = null, badge: Int = 0,
-    test: Boolean = false, onClick: () -> Unit,
-) {
-    Row(
-        Modifier.padding(horizontal = 12.dp, vertical = 2.dp).fillMaxWidth().heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            // Only for testing: a light red background.
-            .background(if (selected) Drawer.ActivePill else if (test) TestRed.Light else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp)
-            .testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Icon(icon, contentDescription = null, tint = if (selected) Drawer.ActiveText else Drawer.IconTone, modifier = Modifier.size(22.dp))
-        Column(Modifier.padding(vertical = if (sub == null) 12.dp else 8.dp)) {
-            Text(label, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = if (selected) Drawer.ActiveText else Drawer.Text)
-            if (sub != null) Text(sub, fontSize = 12.sp, color = Drawer.Footer, modifier = Modifier.testTag("$tag-sub"))
-        }
-        if (badge > 0) {
-            Spacer(Modifier.weight(1f))
-            Box(
-                Modifier.heightIn(min = 19.dp).widthIn(min = 19.dp).clip(CircleShape).background(Color(0xFFFF7468)).padding(horizontal = 5.dp).testTag("$tag-badge"),
-                contentAlignment = Alignment.Center,
-            ) { Text("$badge", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Medium) }
-        }
     }
 }
 
@@ -448,15 +396,6 @@ fun TestMark(modifier: Modifier = Modifier) {
 @Composable
 private fun TestMarkPreview() {
     TestMark()
-}
-
-@Preview(widthDp = 300)
-@Composable
-private fun PanelRowTestPreview() {
-    Column(Modifier.background(Drawer.Surface)) {
-        PanelRow("Habit Analytics", Icons.Rounded.BarChart, selected = false, tag = "a") {}
-        PanelRow("Tree lab", Icons.Rounded.Park, selected = false, tag = "b", test = true) {}
-    }
 }
 
 /** The ☰ button at the top-left of every screen (48 dp target). */

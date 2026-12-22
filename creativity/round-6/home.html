@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 6 · Home</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@200;300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>
+.anat { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin: 18px 0 8px; }
+.anat > div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.anat b { color: var(--ink); font-weight: 500; font-size: 14px; }
+.anat p { font-size: 13px; margin: 4px 0 0; }
+.anat svg { display: block; margin-bottom: 8px; }
+.diag { border-left: 3px solid var(--warm); padding: 6px 12px; margin: 14px 0; max-width: 760px; }
+</style>
+</head>
+<body><main id="app"></main>
+<script src="kit.js"></script>
+<script src="flow.js"></script>
+<script src="wf.js"></script>
+<script>
+const { clamp, lerp, ease } = Kit;
+const TAU = Math.PI * 2;
+// ---------- painting helpers (phone is 300 x 625)
+const CX = 150, CY = 300;
+function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function vgrad(c, y0, y1, stops) { const g = c.createLinearGradient(0, y0, 0, y1); stops.forEach((s, i) => g.addColorStop(Array.isArray(s) ? s[0] : i / (stops.length - 1), Array.isArray(s) ? s[1] : s)); return g; }
+function rgrad(c, x, y, r0, r1, stops) { const g = c.createRadialGradient(x, y, r0, x, y, r1); stops.forEach((s, i) => g.addColorStop(Array.isArray(s) ? s[0] : i / (stops.length - 1), Array.isArray(s) ? s[1] : s)); return g; }
+function disc(c, x, y, r, fill) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = fill; c.fill(); }
+const rnd = Kit.rng(7);
+const STARS = Array.from({ length: 60 }, () => [rnd() * 300, rnd() * 420, rnd() * 1.3 + .3, rnd() * 6]);
+function stars(c, t, a = 1, maxY = 420) { STARS.forEach(([x, y, r, p]) => { if (y > maxY) return; c.globalAlpha = a * (.35 + .4 * Math.sin(t * 1.3 + p)); disc(c, x, y, r, '#fff'); }); c.globalAlpha = 1; }
+
+// One bamboo leaf: a slim blade from (0,0) along angle a.
+function leaf(c, x, y, a, L, col) { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = col; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(L * .42, -L * .17, L, 0); c.quadraticCurveTo(L * .45, L * .1, 0, 0); c.fill(); c.restore(); }
+// A little grove of bamboo standing at (cx, cy). o: culm, node, leaf, leaf2, g (growth 0..1), sway, flat.
+const CULMS = [[-13, .84, -.07], [-5, 1, -.02], [3, .93, .035], [10, 1.05, .06], [17, .72, .1], [-19, .62, -.13], [6, .58, .01]];
+function grove(c, cx, cy, s, t, o) {
+  const g = o.g ?? 1, sway = o.sway ?? 1;
+  CULMS.slice(0, o.n || 7).forEach(([dx, hf, lean], i) => {
+    const H = 118 * s * hf * (.32 + .68 * g);
+    const sw = (Math.sin(t * .85 + i * 1.7) * 2.6 + Math.sin(t * .33 + i) * 1.4) * s * sway;
+    const bx = cx + dx * s, by = cy, tx = bx + lean * H + sw, ty = by - H, mx = bx + lean * H * .4 + sw * .25, my = by - H * .5;
+    const P = u => [(1 - u) * (1 - u) * bx + 2 * (1 - u) * u * mx + u * u * tx, (1 - u) * (1 - u) * by + 2 * (1 - u) * u * my + u * u * ty];
+    const segs = Math.max(3, Math.round(7 * hf * (.45 + .55 * g)));
+    for (let k = 0; k < segs; k++) {
+      const u0 = k / segs, u1 = (k + 1) / segs, [x0, y0] = P(u0), [x1, y1] = P(u1 - .015);
+      c.strokeStyle = o.culm; c.lineWidth = (2.7 - 1.3 * u0) * s; c.lineCap = 'butt';
+      c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+      if (!o.flat) { c.strokeStyle = o.node; c.lineWidth = .9 * s; const [nx, ny] = P(u1); c.beginPath(); c.moveTo(nx - 2 * s, ny); c.lineTo(nx + 2 * s, ny); c.stroke(); }
+    }
+    for (let k = Math.max(2, Math.floor(segs * .38)); k <= segs; k++) {
+      const [x, y] = P(k / segs), side = (k + i) % 2 ? 1 : -1, top = k === segs;
+      const n = top ? 5 : 3;
+      for (let j = 0; j < n; j++) {
+        const droop = top ? -1.1 + j * .55 : .25 + j * .32;
+        const flut = Math.sin(t * 1.4 + i * 2 + k + j) * .07 * sway;
+        const a = side > 0 ? droop + flut : Math.PI - droop - flut;
+        leaf(c, x, y, top ? (j % 2 ? a : Math.PI - a) : a, (12 + j * 3.2) * s * (.55 + .45 * g), j % 2 ? o.leaf : o.leaf2);
+      }
+    }
+  });
+}
+// The floating island under the grove. o: grass, grass2, soil, soil2, flat
+function island(c, cx, cy, s, o) {
+  const rx = 52 * s, ry = 12 * s;
+  c.beginPath(); c.moveTo(cx - rx, cy);
+  c.bezierCurveTo(cx - rx * .96, cy + 27 * s, cx - 18 * s, cy + 58 * s, cx + 2 * s, cy + 66 * s);
+  c.bezierCurveTo(cx + 18 * s, cy + 56 * s, cx + rx * .96, cy + 25 * s, cx + rx, cy); c.closePath();
+  c.fillStyle = o.flat ? o.soil : vgrad(c, cy, cy + 66 * s, [o.soil, o.soil2]); c.fill();
+  if (!o.flat) {
+    c.save(); c.clip(); c.strokeStyle = 'rgba(0,0,0,.12)'; c.lineWidth = 1.2 * s;
+    [14, 28, 42].forEach(d => { c.beginPath(); c.moveTo(cx - rx, cy + d * s); c.quadraticCurveTo(cx, cy + (d + 9) * s, cx + rx, cy + (d - 3) * s); c.stroke(); });
+    c.restore();
+  }
+  c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, TAU);
+  c.fillStyle = o.flat ? o.grass : rgrad(c, cx - rx * .3, cy - ry, 2, rx * 1.2, [o.grass, o.grass2]); c.fill();
+  c.beginPath(); c.ellipse(cx, cy + 1.5 * s, rx, ry, 0, 0, Math.PI); c.strokeStyle = o.rim || 'rgba(0,0,0,.14)'; c.lineWidth = 2 * s; c.stroke();
+  c.beginPath(); c.ellipse(cx + 2 * s, cy - 1, 15 * s, 3.6 * s, 0, 0, TAU); c.fillStyle = o.hole || 'rgba(0,0,0,.25)'; c.fill();
+}
+// The island with its grove, the usual size.
+function plant(c, t, o = {}, x = CX, y = CY + 26, s = .9) {
+  island(c, x, y, s, o);
+  grove(c, x + 2 * s, y - 1, s, t, o);
+}
+const GREEN = { grass: '#a9d86e', grass2: '#6fae4c', soil: '#8a5b3c', soil2: '#4e3122', culm: '#4f9b48', node: '#2f6b2e', leaf: '#5fae4e', leaf2: '#86c75e' };
+const NIGHTP = { grass: '#5c8c6a', grass2: '#33604a', soil: '#4e3a30', soil2: '#2a1f1a', culm: '#3f7458', node: '#244836', leaf: '#4b8a66', leaf2: '#6aa380' };
+
+// The lantern arc of the day, with the now bead. o: line, lan (colours), ink
+function lanterns(c, t, o = {}) {
+  const A = [-12, 196], M = [150, 96], Bp = [312, 196];
+  const P = u => [(1 - u) * (1 - u) * A[0] + 2 * (1 - u) * u * M[0] + u * u * Bp[0], (1 - u) * (1 - u) * A[1] + 2 * (1 - u) * u * M[1] + u * u * Bp[1]];
+  c.setLineDash([2, 3]); c.strokeStyle = o.line || 'rgba(255,255,255,.55)'; c.lineWidth = 1;
+  c.beginPath(); for (let u = 0; u <= 1.001; u += .02) { const [x, y] = P(u); u ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); c.setLineDash([]);
+  const L = o.lan || ['#f4e3c4', '#cfe2f0', '#d5ecd9', '#f1d3b4', '#e2def5'];
+  [[.1, 26], [.28, 30], [.5, 18], [.72, 24], [.9, 20]].forEach(([u, len], i) => {
+    const [x, y] = P(u), sw = Math.sin(t * 1.1 + i * 1.9) * .06;
+    c.save(); c.translate(x, y); c.rotate(sw);
+    c.strokeStyle = o.line || 'rgba(255,255,255,.55)'; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, len); c.stroke();
+    if (o.glow) { c.fillStyle = rgrad(c, 0, len + 9, 0, 22, [o.glow, 'rgba(0,0,0,0)']); c.beginPath(); c.arc(0, len + 9, 22, 0, TAU); c.fill(); }
+    c.fillStyle = L[i % L.length]; c.beginPath(); c.ellipse(0, len + 9, 6.5, 9, 0, 0, TAU); c.fill();
+    c.fillStyle = o.cap || 'rgba(60,40,30,.6)'; c.fillRect(-3.5, len - 1, 7, 2); c.fillRect(-3.5, len + 17, 7, 2);
+    c.restore();
+  });
+  const [nx, ny] = P(.2 + .02 * Math.sin(t * .2));
+  c.fillStyle = rgrad(c, nx, ny, 0, 12, [o.now || 'rgba(255,255,230,.9)', 'rgba(255,255,230,0)']); c.beginPath(); c.arc(nx, ny, 12, 0, TAU); c.fill();
+  disc(c, nx, ny, 3, '#fff');
+}
+// Top bar, timer, tape and buttons. th: ink, faint, btnBg, btnInk, chip
+function chrome(c, st, mode, th, o = {}) {
+  const ink = th.ink, faint = th.faint || ink;
+  c.fillStyle = ink; c.font = '400 9px Roboto'; c.fillText('9:41', 16, 14);
+  c.fillRect(18, 34, 14, 1.6); c.fillRect(18, 39, 14, 1.6); c.fillRect(18, 44, 14, 1.6);
+  disc(c, 48, 39.5, 3.2, '#5b8fb9'); c.fillStyle = ink; c.font = '400 14px Roboto'; c.fillText('Maths ›', 56, 44.5);
+  if (!o.noCoins) { rr(c, 226, 28, 60, 23, 11.5); c.fillStyle = th.chip || 'rgba(255,255,255,.18)'; c.fill(); disc(c, 239, 39.5, 7, '#e0b23d'); c.fillStyle = ink; c.font = '500 11px Roboto'; c.fillText('1240', 250, 43.5); }
+  const p = st.focusP;
+  c.textAlign = 'center';
+  if (mode === 'focus') {
+    const left = Math.round(25 * 60 * (1 - p)), mm = Math.floor(left / 60), ss = left % 60;
+    c.font = `200 ${o.timerSize || 52}px Roboto`; c.fillStyle = ink; c.fillText(`${mm}:${String(ss).padStart(2, '0')}`, 150, o.timerY || 478);
+    c.font = '400 11px Roboto'; c.fillStyle = faint; c.globalAlpha = .7; c.fillText('End', 150, 546); c.globalAlpha = 1;
+  } else {
+    const m = st.mins || 25;
+    c.font = `200 ${o.timerSize || 52}px Roboto`; c.fillStyle = ink; c.fillText(`${m}:00`, 150, o.timerY || 478);
+    if (!o.noTape) { c.globalAlpha = .55; for (let i = 0; i < 31; i++) { c.fillStyle = faint; c.fillRect(60 + i * 6, (i % 5 ? 494 : 491), 1, i % 5 ? 6 : 10); } c.globalAlpha = 1; c.fillStyle = ink; c.fillRect(60 + (m / 5) * 6, 488, 1.6, 14); }
+    rr(c, 70, 518, 160, 38, 19); c.fillStyle = th.btnBg; c.fill(); c.fillStyle = th.btnInk; c.font = '500 13px Roboto'; c.fillText('Start focus', 150, 541.5);
+  }
+  rr(c, 100, 572, 100, 28, 14); c.fillStyle = th.seg || 'rgba(255,255,255,.14)'; c.fill();
+  rr(c, 103, 575, 48, 22, 11); c.fillStyle = th.segOn || 'rgba(255,255,255,.85)'; c.fill();
+  c.font = '500 10.5px Roboto'; c.fillStyle = th.segOnInk || th.btnInk; c.fillText('Focus', 127, 590); c.fillStyle = ink; c.globalAlpha = .75; c.fillText('Sleep', 175, 590); c.globalAlpha = 1;
+  c.textAlign = 'left';
+  rr(c, 112, 615, 76, 3, 1.5); c.fillStyle = ink; c.globalAlpha = .3; c.fill(); c.globalAlpha = 1;
+}
+// A ring around the bubble: track, progress, knob. In noon the knob moves to show it is the time control.
+function timeRing(c, st, mode, r, o = {}) {
+  const a0 = -Math.PI / 2;
+  c.lineWidth = o.w || 4; c.lineCap = 'round';
+  c.strokeStyle = o.track || 'rgba(255,255,255,.22)'; c.beginPath(); c.arc(CX, CY, r, 0, TAU); c.stroke();
+  const frac = mode === 'focus' ? st.focusP : (st.mins || 25) / 120;
+  c.strokeStyle = o.fill || '#fff'; c.beginPath(); c.arc(CX, CY, r, a0, a0 + TAU * frac); c.stroke();
+  if (o.knob !== false && mode !== 'focus') {
+    const a = a0 + TAU * frac, kx = CX + r * Math.cos(a), ky = CY + r * Math.sin(a);
+    c.save(); c.shadowColor = 'rgba(0,0,0,.25)'; c.shadowBlur = 6; c.shadowOffsetY = 2; disc(c, kx, ky, o.knobR || 9, o.knobCol || '#fff'); c.restore();
+  }
+}
+// Each frame: minutes for the noon demo (the knob or the tape being dragged) and focus progress.
+function frameState(st, mode) {
+  const k = .5 - .5 * Math.cos(st.t * .55);
+  st.mins = mode === 'focus' ? 25 : Math.round((25 + 20 * k) / 5) * 5;
+  st.focusP = mode === 'focus' ? (st.t % 16) / 16 : 0;
+  st.g = mode === 'focus' ? .45 + .55 * st.focusP : 1;
+}
+
+// ---------- the ten designs
+const N = m => m === 'night';
+const designs = [
+  { kind: 'ui', name: 'A stage, not a frame', from: 'What Forest gets right, done our way',
+    idea: 'The outline goes; the bubble becomes a filled disc one tone lighter than the sky, so the island stands on a stage instead of floating in nothing. A soft shadow under the island gives it weight. The ring around the disc is the time control: drag its knob round to set the minutes (watch it move), and while you focus it fills.',
+    learn: 'Fill the circle, give the plant weight, and let the circle be the control.',
+    paint(c, st, m) {
+      const n = N(m);
+      c.fillStyle = n ? '#163a40' : '#3aa982'; c.fillRect(0, 0, 300, 625);
+      if (n) stars(c, st.t, .7, 260);
+      lanterns(c, st.t, n ? { line: 'rgba(255,255,255,.35)', glow: 'rgba(255,200,120,.25)' } : {});
+      disc(c, CX, CY, 100, n ? '#1f4a51' : '#58bd96');
+      c.fillStyle = n ? 'rgba(0,0,0,.18)' : 'rgba(20,80,55,.16)'; c.beginPath(); c.ellipse(CX + 3, CY + 91, 34, 5, 0, 0, TAU); c.fill();
+      plant(c, st.t, { ...(n ? NIGHTP : GREEN), g: st.g });
+      timeRing(c, st, m, 110, n ? { track: 'rgba(255,255,255,.14)', fill: '#cfe8df' } : {});
+      chrome(c, st, m, n ? { ink: '#dfeeea', btnBg: '#cfe8df', btnInk: '#163a40', chip: 'rgba(255,255,255,.1)' } : { ink: '#fff', btnBg: '#fff', btnInk: '#2a8f6c' }, { noTape: true });
+    } },
+
+  { kind: 'ui', name: 'A pebble you can press', from: 'Apple Watch faces · soft, tactile objects',
+    idea: 'The disc is a smooth raised pebble: light from the top left, a soft shadow under it, and the island resting on it with its own little shadow. It sinks a hair when you press Start. The progress is a groove pressed into the pebble\'s edge.',
+    learn: 'A touch of real light and shadow makes a shape feel holdable.',
+    paint(c, st, m) {
+      const n = N(m);
+      c.fillStyle = n ? vgrad(c, 0, 625, ['#1d2a3a', '#16202c']) : vgrad(c, 0, 625, ['#b5e2cd', '#93d0b6']); c.fillRect(0, 0, 300, 625);
+      if (n) stars(c, st.t, .5, 240);
+      lanterns(c, st.t, n ? { line: 'rgba(255,255,255,.3)', glow: 'rgba(255,200,120,.2)' } : { line: 'rgba(30,90,70,.35)', cap: 'rgba(30,60,50,.5)' });
+      c.save(); c.shadowColor = n ? 'rgba(0,0,0,.5)' : 'rgba(30,100,75,.35)'; c.shadowBlur = 34; c.shadowOffsetY = 16;
+      disc(c, CX, CY, 102, rgrad(c, CX - 40, CY - 50, 10, 140, n ? ['#3c5068', '#26354a'] : ['#e6f7ee', '#a8dcc4'])); c.restore();
+      c.strokeStyle = n ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.7)'; c.lineWidth = 1.5; c.beginPath(); c.arc(CX, CY, 101, Math.PI * 1.05, Math.PI * 1.7); c.stroke();
+      c.lineWidth = 5; c.strokeStyle = n ? 'rgba(0,0,0,.25)' : 'rgba(40,110,80,.16)'; c.beginPath(); c.arc(CX, CY, 90, 0, TAU); c.stroke();
+      c.strokeStyle = n ? '#9be8a8' : '#2f9e73'; c.lineCap = 'round'; c.beginPath(); c.arc(CX, CY, 90, -Math.PI / 2, -Math.PI / 2 + TAU * (m === 'focus' ? st.focusP : st.mins / 120)); c.stroke();
+      c.fillStyle = 'rgba(0,0,0,.12)'; c.beginPath(); c.ellipse(CX + 3, CY + 86, 32, 5, 0, 0, TAU); c.fill();
+      plant(c, st.t, { ...(n ? NIGHTP : GREEN), g: st.g });
+      chrome(c, st, m, n ? { ink: '#dce6f0', btnBg: '#9be8a8', btnInk: '#14301f', chip: 'rgba(255,255,255,.08)', seg: 'rgba(255,255,255,.08)' } : { ink: '#1f4a3a', faint: '#1f4a3a', btnBg: '#2f9e73', btnInk: '#fff', chip: 'rgba(255,255,255,.5)', seg: 'rgba(255,255,255,.45)', segOn: '#fff', segOnInk: '#1f4a3a' });
+    } },
+
+  { kind: 'ui', name: 'A window into a landscape', from: 'Headspace · Calm: a scene inside a circle',
+    idea: 'Outside the circle, one flat colour; inside it, a small world: sky of the hour, far hills, drifting clouds, and your island in front. The tallest bamboo leaves poke past the edge, so the island seems to stand in the window, not be printed on it. While you focus, the sun crosses the window.',
+    learn: 'Depth inside a simple shape: calm outside, alive inside.',
+    paint(c, st, m) {
+      const n = N(m);
+      c.fillStyle = n ? '#12233a' : '#2f9e7a'; c.fillRect(0, 0, 300, 625);
+      lanterns(c, st.t, n ? { line: 'rgba(255,255,255,.3)', glow: 'rgba(255,200,120,.25)' } : {});
+      c.save(); c.beginPath(); c.arc(CX, CY, 102, 0, TAU); c.clip();
+      c.fillStyle = vgrad(c, CY - 102, CY + 102, n ? ['#0c1830', '#1d3556'] : ['#a9dff0', '#e6f5ec']); c.fillRect(0, CY - 110, 300, 220);
+      if (n) { stars(c, st.t, .9, 420); disc(c, 196, 248, 11, '#f1ead2'); }
+      else { const sp = m === 'focus' ? st.focusP : .3, sx = lerp(70, 230, sp), sy = CY - 30 - Math.sin(sp * Math.PI) * 40; disc(c, sx, sy, 12, rgrad(c, sx, sy, 2, 26, ['#fff6d6', 'rgba(255,240,200,0)'])); disc(c, sx, sy, 8, '#fff3c8');
+        [[(st.t * 4) % 300 - 40, 240, 1], [((st.t * 2.6) + 150) % 300 - 40, 270, .8]].forEach(([x, y, k]) => { c.fillStyle = 'rgba(255,255,255,.8)'; c.beginPath(); c.ellipse(x, y, 22 * k, 7 * k, 0, 0, TAU); c.ellipse(x + 14 * k, y - 4 * k, 14 * k, 7 * k, 0, 0, TAU); c.fill(); }); }
+      [[CY + 30, n ? '#1b3a4a' : '#9fcfb7', 14], [CY + 52, n ? '#16303e' : '#79bb98', 10], [CY + 74, n ? '#112532' : '#5aa57e', 7]].forEach(([y, col, amp], i) => { c.fillStyle = col; c.beginPath(); c.moveTo(40, 420); for (let x = 40; x <= 260; x += 6) c.lineTo(x, y - Math.sin(x / 34 + i * 2) * amp - Math.sin(x / 13 + i) * 3); c.lineTo(260, 420); c.fill(); });
+      c.restore();
+      c.strokeStyle = n ? 'rgba(255,255,255,.18)' : 'rgba(255,255,255,.5)'; c.lineWidth = 1.5; c.beginPath(); c.arc(CX, CY, 102, 0, TAU); c.stroke();
+      plant(c, st.t, { ...(n ? NIGHTP : GREEN), g: st.g }, CX, CY + 52, 1.12);
+      chrome(c, st, m, n ? { ink: '#dfe7f2', btnBg: '#dfe7f2', btnInk: '#12233a', chip: 'rgba(255,255,255,.1)' } : { ink: '#fff', btnBg: '#fff', btnInk: '#2a8f6c' });
+    } },
+
+  { kind: 'ui', name: 'A halo that breathes', from: 'Apple Breathe · Endel',
+    idea: 'No edge at all: a soft halo of light behind the island that slowly breathes, in and out every six seconds. While you focus, quiet rings ripple out from it like a pond. At night the halo turns to moonlight.',
+    learn: 'A slow breathing rhythm calms you before you even start.',
+    paint(c, st, m) {
+      const n = N(m);
+      c.fillStyle = vgrad(c, 0, 625, n ? ['#0b1626', '#18304a'] : ['#62c6a4', '#2c9a76']); c.fillRect(0, 0, 300, 625);
+      if (n) stars(c, st.t, .8, 300);
+      lanterns(c, st.t, n ? { line: 'rgba(255,255,255,.3)', glow: 'rgba(255,200,120,.25)' } : {});
+      const b = 1 + .05 * Math.sin(st.t * TAU / 6);
+      disc(c, CX, CY, 130 * b, rgrad(c, CX, CY, 10, 130 * b, n ? ['rgba(220,230,255,.32)', 'rgba(220,230,255,.08)', 'rgba(220,230,255,0)'] : ['rgba(255,255,255,.55)', 'rgba(255,255,255,.16)', 'rgba(255,255,255,0)']));
+      if (m === 'focus') for (let k = 0; k < 3; k++) { const ph = ((st.t / 3.2) + k / 3) % 1; c.strokeStyle = `rgba(255,255,255,${.35 * (1 - ph)})`; c.lineWidth = 1.2; c.beginPath(); c.arc(CX, CY, 70 + ph * 90, 0, TAU); c.stroke(); }
+      const bob = Math.sin(st.t * TAU / 6) * 2.5;
+      c.fillStyle = 'rgba(0,0,0,.1)'; c.beginPath(); c.ellipse(CX + 3, CY + 118, 34 - bob, 5, 0, 0, TAU); c.fill();
+      plant(c, st.t, { ...(n ? NIGHTP : GREEN), g: st.g }, CX, CY + 36 + bob);
+      chrome(c, st, m, n ? { ink: '#e3ebf7', btnBg: '#e3ebf7', btnInk: '#0f2238', chip: 'rgba(255,255,255,.1)' } : { ink: '#fff', btnBg: '#fff', btnInk: '#2a8f6c' });
+    } },
+
+  { kind: 'ui', name: 'The day around the bubble', from: 'Apple Watch Solar and Infograph faces',
+    idea: 'The lantern arc closes into a full ring around the bubble: the whole day, with each planned block a lantern hanging at its hour and a glowing bead at now. Inside it, the focus ring hugs the disc. One centred picture instead of an arc above and a bubble below.',
+    learn: 'Concentric rings let the day and the next 25 minutes live in one shape.',
+    paint(c, st, m) {
+      const n = N(m);
+      c.fillStyle = n ? '#14283a' : '#3aa982'; c.fillRect(0, 0, 300, 625);
+      if (n) stars(c, st.t, .6, 200);
+      const R = 132;
+      c.strokeStyle = n ? 'rgba(255,255,255,.2)' : 'rgba(255,255,255,.4)'; c.setLineDash([2, 3]); c.lineWidth = 1; c.beginPath(); c.arc(CX, CY, R, 0, TAU); c.stroke(); c.setLineDash([]);
+      for (let h = 0; h < 24; h++) { const a = h / 24 * TAU - Math.PI / 2; c.strokeStyle = n ? 'rgba(255,255,255,.25)' : 'rgba(255,255,255,.5)'; c.lineWidth = h % 6 ? 1 : 1.8; c.beginPath(); c.moveTo(CX + (R - 4) * Math.cos(a), CY + (R - 4) * Math.sin(a)); c.lineTo(CX + (R + (h % 6 ? 3 : 6)) * Math.cos(a), CY + (R + (h % 6 ? 3 : 6)) * Math.sin(a)); c.stroke(); }
+      [[8.5, '#cfe2f0'], [10.5, '#f4e3c4'], [15.5, '#f1d3b4'], [18.5, '#d5ecd9'], [22.5, '#e2def5']].forEach(([h, col], i) => {
+        const a = h / 24 * TAU - Math.PI / 2, x = CX + R * Math.cos(a), y = CY + R * Math.sin(a), sw = Math.sin(st.t + i) * .08;
+        c.save(); c.translate(x, y); c.rotate(sw); c.strokeStyle = 'rgba(255,255,255,.5)'; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 9); c.stroke();
+        if (n) { c.fillStyle = rgrad(c, 0, 16, 0, 16, ['rgba(255,200,120,.35)', 'rgba(255,200,120,0)']); c.beginPath(); c.arc(0, 16, 16, 0, TAU); c.fill(); }
+        c.fillStyle = col; c.beginPath(); c.ellipse(0, 16, 5.5, 7.5, 0, 0, TAU); c.fill(); c.restore();
+      });
+      const na = 14.17 / 24 * TAU - Math.PI / 2, nx = CX + R * Math.cos(na), ny = CY + R * Math.sin(na);
+      disc(c, nx, ny, 12, rgrad(c, nx, ny, 0, 12, ['rgba(255,255,230,.9)', 'rgba(255,255,230,0)'])); disc(c, nx, ny, 3.4, '#fff');
+      c.fillStyle = n ? '#9fb2c4' : 'rgba(255,255,255,.85)'; c.font = '400 8px Roboto'; c.textAlign = 'center'; [['12a', 0], ['6a', 6], ['12p', 12], ['6p', 18]].forEach(([l, h]) => { const a = h / 24 * TAU - Math.PI / 2; c.fillText(l, CX + (R + 16) * Math.cos(a), CY + (R + 16) * Math.sin(a) + 3); }); c.textAlign = 'left';
+      disc(c, CX, CY, 92, n ? '#1c3a50' : '#58bd96');
+      plant(c, st.t, { ...(n ? NIGHTP : GREEN), g: st.g }, CX, CY + 22, .84);
+      timeRing(c, st, m, 100, n ? { track: 'rgba(255,255,255,.12)', fill: '#cfe2f0', w: 3, knobR: 7 } : { w: 3, knobR: 7 });
+      chrome(c, st, m, n ? { ink: '#dfe9f2', btnBg: '#dfe9f2', btnInk: '#14283a', chip: 'rgba(255,255,255,.1)' } : { ink: '#fff', btnBg: '#fff', btnInk: '#2a8f6c' }, { noTape: true, timerY: 490 });
+    } },
+
+  // ---------------------------------------------------------------- painting and art
+  { kind: 'art', name: 'Moon gate', from: 'The round <i>moon gates</i> of Suzhou\'s gardens',
+    idea: 'Chinese gardens cut a perfect circle into a white wall so you see the garden beyond as a picture. The home is that wall: warm plaster, a line of roof tiles at the top, the lantern string across it. The bubble is the gate, and through it a green garden with your island. At night the wall turns blue with moonlight and a lantern glows beside the gate.',
+    learn: 'A circle cut into a wall feels like a doorway, not a sticker.',
+    paint(c, st, m) {
+      const n = N(m);
+      c.fillStyle = n ? '#38404f' : '#efe8dc'; c.fillRect(0, 0, 300, 625);
+      c.fillStyle = n ? 'rgba(255,255,255,.03)' : 'rgba(120,100,80,.05)'; for (let i = 0; i < 160; i++) c.fillRect((i * 73) % 300, (i * 131) % 625, 2, 1);
+      c.fillStyle = n ? '#222833' : '#5a5d63'; c.fillRect(0, 56, 300, 8); for (let x = 0; x < 300; x += 14) { c.beginPath(); c.arc(x + 7, 64, 7, 0, Math.PI); c.fill(); }
+      lanterns(c, st.t, n ? { line: 'rgba(255,255,255,.3)', glow: 'rgba(255,190,110,.35)', cap: 'rgba(0,0,0,.5)' } : { line: 'rgba(80,60,40,.45)', cap: 'rgba(80,50,30,.6)' });
+      c.save(); c.beginPath(); c.arc(CX, CY, 104, 0, TAU); c.clip();
+      c.fillStyle = vgrad(c, CY - 104, CY + 104, n ? ['#16213a', '#1d3a3a'] : ['#dff0e6', '#a9d6b2']); c.fillRect(0, CY - 110, 300, 220);
+      if (n) { disc(c, 110, 240, 10, '#f1ead2'); stars(c, st.t, .7, 420); }
+      c.fillStyle = n ? '#22343a' : '#93c49d'; c.beginPath(); c.moveTo(40, CY + 40); c.quadraticCurveTo(100, CY + 10, 160, CY + 34); c.quadraticCurveTo(220, CY + 52, 270, CY + 26); c.lineTo(270, 420); c.lineTo(40, 420); c.fill();
+      c.fillStyle = n ? '#2c3a44' : '#b8b4a8'; c.beginPath(); c.moveTo(210, CY + 50); c.bezierCurveTo(205, CY - 10, 236, CY - 22, 240, CY + 10); c.bezierCurveTo(250, CY + 30, 246, CY + 46, 236, CY + 52); c.fill();
+      c.fillStyle = n ? 'rgba(160,190,200,.12)' : 'rgba(255,255,255,.35)'; c.fillRect(0, CY + 50, 300, 16);
+      c.restore();
+      c.lineWidth = 9; c.strokeStyle = n ? '#4a5262' : '#ddd3c4'; c.beginPath(); c.arc(CX, CY, 108, 0, TAU); c.stroke();
+      c.lineWidth = 1.5; c.strokeStyle = n ? 'rgba(0,0,0,.35)' : 'rgba(110,90,70,.35)'; c.beginPath(); c.arc(CX, CY, 104, 0, TAU); c.stroke();
+      if (n) { c.fillStyle = rgrad(c, 270, 230, 0, 60, ['rgba(255,190,110,.35)', 'rgba(255,190,110,0)']); c.fillRect(200, 160, 100, 140); c.strokeStyle = '#222'; c.beginPath(); c.moveTo(270, 186); c.lineTo(270, 212); c.stroke(); c.fillStyle = '#ffcf8a'; c.beginPath(); c.ellipse(270, 226, 9, 13, 0, 0, TAU); c.fill(); }
+      plant(c, st.t, { ...(n ? NIGHTP : GREEN), g: st.g }, CX, CY + 50, 1.05);
+      if (m === 'focus') { c.strokeStyle = n ? '#ffcf8a' : '#7a5a3c'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.arc(CX, CY, 108, -Math.PI / 2, -Math.PI / 2 + TAU * st.focusP); c.stroke(); }
+      chrome(c, st, m, n ? { ink: '#e6e9f0', btnBg: '#ffcf8a', btnInk: '#3a2a10', chip: 'rgba(255,255,255,.08)', seg: 'rgba(255,255,255,.08)' } : { ink: '#4a3a2c', faint: '#4a3a2c', btnBg: '#4a3a2c', btnInk: '#f6efe3', chip: 'rgba(80,60,40,.08)', seg: 'rgba(80,60,40,.08)', segOn: '#fff', segOnInk: '#4a3a2c' });
+    } },
+
+  { kind: 'art', name: 'Ensō, brushed as you focus', from: 'Zen ensō · Sengai and Hakuin\'s circles',
+    idea: 'A Zen master draws the circle in one breath. Here the bubble is an ink circle on handmade paper. At rest it is a faint, complete ensō; when you start, a fresh stroke is brushed round it as the minutes pass, dry and textured where the brush runs out. The island is painted in soft ink and moss green; a small red seal signs the corner. At night the paper turns to black ink and the stroke to silver.',
+    learn: 'Progress drawn by hand feels earned, not counted.',
+    paint(c, st, m) {
+      const n = N(m);
+      c.fillStyle = n ? '#18181b' : '#f3eee3'; c.fillRect(0, 0, 300, 625);
+      c.strokeStyle = n ? 'rgba(255,255,255,.025)' : 'rgba(120,100,70,.06)'; c.lineWidth = .6; for (let i = 0; i < 90; i++) { const x = (i * 97) % 300, y = (i * 53) % 625; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 18, y + ((i % 5) - 2) * 3); c.stroke(); }
+      lanterns(c, st.t, n ? { line: 'rgba(220,215,200,.25)', lan: ['#4a4a50'], cap: 'rgba(0,0,0,.5)', now: 'rgba(230,225,210,.7)' } : { line: 'rgba(40,40,40,.3)', lan: ['#fbf7ee'], cap: 'rgba(40,40,40,.5)' });
+      const ink = n ? '#d8d2c4' : '#1d1d1d';
+      const brush = (frac, alpha) => { const a0 = -Math.PI * .42, steps = Math.max(2, Math.floor(160 * frac));
+        for (let k = 0; k < 6; k++) { c.strokeStyle = ink; c.globalAlpha = alpha * (k ? .22 : .85); c.lineCap = 'round';
+          c.beginPath(); for (let i = 0; i <= steps; i++) { const u = i / 160, a = a0 + u * TAU * .93, w = 1 + (k - 2.5) * 2.4, r = 102 + Math.sin(u * 9) * 2 + w; const x = CX + r * Math.cos(a), y = CY + r * Math.sin(a); i ? c.lineTo(x, y) : c.moveTo(x, y); }
+          c.lineWidth = k ? 1.4 : 9 - 4 * frac; c.stroke(); } c.globalAlpha = 1; };
+      brush(1, m === 'focus' ? .14 : .9);
+      if (m === 'focus') brush(st.focusP, .95);
+      plant(c, st.t, n ? { grass: '#6b7a66', grass2: '#4a5646', soil: '#3a3430', soil2: '#25211e', culm: '#8a9a86', node: '#5a6658', leaf: '#7e9078', leaf2: '#a3b39b', g: st.g, rim: 'rgba(0,0,0,.3)' } : { grass: '#9fae7e', grass2: '#7a8a5e', soil: '#6a5a4a', soil2: '#3e342c', culm: '#3b4a38', node: '#1e261d', leaf: '#4a5c44', leaf2: '#6f8462', g: st.g }, CX, CY + 40);
+      c.fillStyle = '#b8362c'; rr(c, 238, 400, 22, 22, 3); c.fill(); c.fillStyle = n ? '#18181b' : '#f3eee3'; c.font = '500 13px serif'; c.textAlign = 'center'; c.fillText('竹', 249, 416); c.textAlign = 'left';
+      chrome(c, st, m, n ? { ink: '#e0dacd', btnBg: '#e0dacd', btnInk: '#18181b', chip: 'rgba(255,255,255,.06)', seg: 'rgba(255,255,255,.06)', segOn: '#e0dacd' } : { ink: '#1d1d1d', btnBg: '#1d1d1d', btnInk: '#f3eee3', chip: 'rgba(0,0,0,.05)', seg: 'rgba(0,0,0,.06)', segOn: '#fff', segOnInk: '#1d1d1d' });
+    } },
+
+  { kind: 'art', name: 'Blue-green stillness', from: 'Kaii Higashiyama · <i>Green Echoes</i> and the lake paintings',
+    idea: 'Higashiyama painted quiet blue-green forests standing in still lakes, every tree mirrored. The background is that: soft bands of forest in mist, and a calm lake below. The bubble is a pale moon of mist behind the island, and the island is reflected in the water. Ripples cross the reflection now and then.',
+    learn: 'A mirror image doubles the calm without adding anything new.',
+    paint(c, st, m) {
+      const n = N(m);
+      const sky = n ? ['#0d1c33', '#163052'] : ['#d7ebe6', '#b9dcd5'];
+      c.fillStyle = vgrad(c, 0, 360, sky); c.fillRect(0, 0, 300, 625);
+      if (n) stars(c, st.t, .6, 220);
+      const trees = (y, col, h, seed) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, y + 40); for (let x = -10; x <= 310; x += 9) { const k = Kit.hash(x * .37 + seed); c.lineTo(x, y - h * (.5 + k * .5)); c.lineTo(x + 4.5, y - h * (.3 + k * .3)); } c.lineTo(310, y + 40); c.fill(); };
+      trees(238, n ? '#1b3a55' : '#9ccbc4', 40, 1); trees(258, n ? '#173250' : '#6fb2aa', 46, 2); trees(282, n ? '#112842' : '#3f8f88', 52, 3);
+      lanterns(c, st.t, n ? { line: 'rgba(255,255,255,.3)', glow: 'rgba(255,200,120,.25)' } : { line: 'rgba(30,70,70,.35)', cap: 'rgba(20,50,50,.5)' });
+      c.fillStyle = vgrad(c, 300, 625, n ? ['#10223c', '#0a1628'] : ['#7fbcb4', '#5aa39b']); c.fillRect(0, 302, 300, 323);
+      disc(c, CX, CY - 12, 96, rgrad(c, CX, CY - 12, 20, 96, n ? ['rgba(240,236,215,.5)', 'rgba(240,236,215,.12)', 'rgba(240,236,215,0)'] : ['rgba(255,255,255,.85)', 'rgba(255,255,255,.35)', 'rgba(255,255,255,0)']));
+      if (n) disc(c, CX, CY - 70, 14, '#f3edd6');
+      c.save(); c.translate(0, 2 * (CY + 6)); c.scale(1, -1); c.globalAlpha = .28; plant(c, st.t, { ...(n ? NIGHTP : GREEN), g: st.g }, CX, CY + 6); c.restore(); c.globalAlpha = 1;
+      for (let k = 0; k < 3; k++) { const ph = (st.t * .25 + k / 3) % 1; c.strokeStyle = `rgba(255,255,255,${.25 * (1 - ph)})`; c.lineWidth = 1; c.beginPath(); c.ellipse(CX, CY + 22, 40 + ph * 70, 4 + ph * 7, 0, 0, TAU); c.stroke(); }
+      plant(c, st.t, { ...(n ? NIGHTP : GREEN), g: st.g }, CX, CY + 6);
+      if (m === 'focus') { c.strokeStyle = n ? 'rgba(240,236,215,.8)' : 'rgba(255,255,255,.9)'; c.lineWidth = 2.5; c.lineCap = 'round'; c.beginPath(); c.arc(CX, CY - 12, 100, -Math.PI / 2, -Math.PI / 2 + TAU * st.focusP); c.stroke(); }
+      chrome(c, st, m, n ? { ink: '#e3ebf5', btnBg: '#e3ebf5', btnInk: '#10223c', chip: 'rgba(255,255,255,.08)' } : { ink: '#fff', btnBg: '#fff', btnInk: '#2f7e76', chip: 'rgba(255,255,255,.25)' });
+    } },
+
+  { kind: 'art', name: 'A sun in the haze', from: 'Olafur Eliasson · <i>The weather project</i> (Tate, 2003)',
+    idea: 'Eliasson hung a huge glowing sun in a hall full of mist, and people lay on the floor for hours just looking. The bubble is that sun: one big warm disc in a haze, your island standing against it as a dark shape. While you focus the sun slowly brightens. At night it becomes a pale, cool moon.',
+    learn: 'One huge simple light is enough to fill a screen with feeling.',
+    paint(c, st, m) {
+      const n = N(m);
+      c.fillStyle = vgrad(c, 0, 625, n ? ['#141a2c', '#252c44', '#1b2033'] : ['#f6dcae', '#eeb978', '#e2a062']); c.fillRect(0, 0, 300, 625);
+      lanterns(c, st.t, n ? { line: 'rgba(255,255,255,.25)', glow: 'rgba(255,200,120,.2)', cap: 'rgba(0,0,0,.4)' } : { line: 'rgba(90,50,20,.35)', lan: ['#fff1d8'], cap: 'rgba(90,50,20,.5)' });
+      const lift = m === 'focus' ? st.focusP : 0;
+      c.save(); c.shadowColor = n ? 'rgba(230,230,210,.55)' : 'rgba(255,200,90,.9)'; c.shadowBlur = 70;
+      disc(c, CX, CY - 4, 104, n ? '#e6e3d4' : `rgb(255,${Math.round(206 + 20 * lift)},${Math.round(104 + 40 * lift)})`); c.restore();
+      c.fillStyle = vgrad(c, CY + 30, CY + 120, n ? ['rgba(37,44,68,0)', 'rgba(37,44,68,.9)'] : ['rgba(238,185,120,0)', 'rgba(232,170,100,.85)']); c.fillRect(0, CY + 30, 300, 90);
+      const sil = n ? '#1c2235' : '#6a3f22';
+      plant(c, st.t, { grass: sil, grass2: sil, soil: sil, soil2: sil, culm: sil, node: sil, leaf: sil, leaf2: sil, flat: true, g: st.g, rim: 'rgba(0,0,0,0)', hole: 'rgba(0,0,0,0)' }, CX, CY + 40);
+      if (m === 'focus') { c.strokeStyle = n ? 'rgba(255,255,255,.7)' : 'rgba(255,250,235,.95)'; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath(); c.arc(CX, CY - 4, 114, -Math.PI / 2, -Math.PI / 2 + TAU * st.focusP); c.stroke(); }
+      chrome(c, st, m, n ? { ink: '#e8e6dc', btnBg: '#e8e6dc', btnInk: '#1c2235', chip: 'rgba(255,255,255,.08)' } : { ink: '#5a3218', faint: '#5a3218', btnBg: '#5a3218', btnInk: '#fbe7c4', chip: 'rgba(90,50,20,.1)', seg: 'rgba(90,50,20,.1)', segOn: '#fff4e0', segOnInk: '#5a3218' });
+    } },
+
+  { kind: 'art', name: 'Gold leaf and waves', from: 'Ogata Kōrin · <i>Red and White Plum Blossoms</i>, the Rinpa school',
+    idea: 'Kōrin painted flat, bold shapes on gold leaf, with water as rhythmic lines. The bubble is a disc of gold leaf (you can see the squares of the leaf), the background a deep green with Kōrin\'s flowing wave lines at the bottom, the island and bamboo flat and graphic. At night the gold turns to silver leaf, a moon.',
+    learn: 'Flat shapes and one precious material: graphic, rich and calm.',
+    paint(c, st, m) {
+      const n = N(m);
+      c.fillStyle = n ? '#141a36' : '#1f4239'; c.fillRect(0, 0, 300, 625);
+      const leafCol = n ? ['#c9ccd2', '#bcc0c7', '#d4d7dc'] : ['#d6b45c', '#cba84f', '#e0c06a'];
+      c.save(); c.beginPath(); c.arc(CX, CY, 104, 0, TAU); c.clip();
+      for (let y = CY - 110; y < CY + 110; y += 26) for (let x = CX - 110; x < CX + 110; x += 26) { c.fillStyle = leafCol[Math.floor(Kit.hash(x * 3.1 + y) * 3)]; c.fillRect(x, y, 26, 26); }
+      c.strokeStyle = n ? 'rgba(255,255,255,.25)' : 'rgba(255,240,190,.35)'; c.lineWidth = .6; for (let y = CY - 110; y < CY + 110; y += 26) { c.beginPath(); c.moveTo(0, y); c.lineTo(300, y); c.stroke(); }
+      const sh = (st.t * 30) % 400 - 100; c.fillStyle = 'rgba(255,255,255,.12)'; c.beginPath(); c.moveTo(sh, CY - 110); c.lineTo(sh + 40, CY - 110); c.lineTo(sh - 40, CY + 110); c.lineTo(sh - 80, CY + 110); c.fill();
+      c.restore();
+      c.strokeStyle = n ? '#8c93a8' : '#c9b37a'; c.lineWidth = 1.4;
+      for (let row = 0; row < 7; row++) { const y = 360 + row * 13; c.beginPath(); for (let x = -20; x <= 320; x += 4) { const yy = y + Math.sin(x / 22 + row * 1.3 + st.t * .5) * 5; x > -20 ? c.lineTo(x, yy) : c.moveTo(x, yy); } c.stroke(); }
+      lanterns(c, st.t, n ? { line: 'rgba(200,205,220,.35)', lan: ['#c9ccd2'], cap: 'rgba(0,0,0,.4)' } : { line: 'rgba(201,179,122,.6)', lan: ['#e0c06a', '#f3e6c4'], cap: 'rgba(40,30,10,.5)' });
+      plant(c, st.t, n ? { grass: '#3f6a5a', grass2: '#3f6a5a', soil: '#2a2a40', soil2: '#2a2a40', culm: '#1f3b4a', node: '#1f3b4a', leaf: '#2c5566', leaf2: '#3d6e7e', flat: true, g: st.g, rim: 'rgba(0,0,0,.2)' } : { grass: '#4f9a4a', grass2: '#4f9a4a', soil: '#5a3a26', soil2: '#5a3a26', culm: '#1f5a3a', node: '#1f5a3a', leaf: '#2a7a46', leaf2: '#3f9a58', flat: true, g: st.g, rim: 'rgba(0,0,0,.18)' }, CX, CY + 40);
+      if (m === 'focus') { c.strokeStyle = n ? '#dfe2e8' : '#f3e2a8'; c.lineWidth = 3; c.lineCap = 'butt'; c.beginPath(); c.arc(CX, CY, 112, -Math.PI / 2, -Math.PI / 2 + TAU * st.focusP); c.stroke(); }
+      chrome(c, st, m, n ? { ink: '#dfe2ea', btnBg: '#c9ccd2', btnInk: '#141a36', chip: 'rgba(255,255,255,.08)' } : { ink: '#f3e6c4', btnBg: '#d6b45c', btnInk: '#1f4239', chip: 'rgba(255,255,255,.08)', segOn: '#d6b45c', segOnInk: '#1f4239' });
+    } },
+];
+designs.forEach((d, i) => { d.draw = () => `<canvas data-i="${i}" class="ab" style="left:0;top:0;width:300px;height:625px"></canvas>`; d.dark = false; });
+
+// ---------- what makes Forest's circle feel good (patterns only, never its art)
+const mini = inner => `<svg width="210" height="70" viewBox="0 0 210 70">${inner}</svg>`;
+const before = `
+<p class="diag"><b>Why ours feels weak today:</b> the bubble is a thin outline, so the island floats in nothing; the outline, the arc, the timer and the button all speak at the same volume; and nothing in the circle can be touched.</p>
+<h3 style="margin-top:22px">What makes Forest's circle feel good</h3>
+<p class="muted">Patterns to borrow, never its pictures. Every design below uses most of them.</p>
+<div class="anat">
+  <div>${mini(`<circle cx="45" cy="35" r="26" fill="none" stroke="#9fb0a9" stroke-width="1.5"/><path d="M38 28l14 14M52 28 38 42" stroke="#ff7468" stroke-width="2"/><rect width="210" height="70" fill="none"/><circle cx="150" cy="35" r="30" fill="#3aa982"/><circle cx="150" cy="35" r="22" fill="#58bd96"/><path d="M143 36l5 5 9-11" stroke="#fff" stroke-width="2.2" fill="none"/>`)}<b>A stage, not a frame</b><p>The circle is filled, one tone lighter than the background. The plant stands on something.</p></div>
+  <div>${mini(['#2a8f6c', '#3aa982', '#58bd96', '#8fd6b6', '#d8f2e6'].map((c, i) => `<rect x="${10 + i * 40}" y="18" width="34" height="34" rx="8" fill="${c}"/>`).join(''))}<b>One colour family</b><p>Contrast comes from lightness, not from many hues, so nothing fights.</p></div>
+  <div>${mini(`<ellipse cx="105" cy="56" rx="40" ry="6" fill="rgba(0,0,0,.25)"/><path d="M75 48h60l-8 10H83Z" fill="#8a5b3c"/><path d="M105 48V16M105 26l-10-6M105 32l11-7" stroke="#86c75e" stroke-width="3" stroke-linecap="round"/>`)}<b>Weight</b><p>Ground and a soft shadow under the plant; it rests, it doesn't float.</p></div>
+  <div>${mini(`<circle cx="105" cy="35" r="26" fill="none" stroke="rgba(155,232,168,.3)" stroke-width="4"/><path d="M105 9a26 26 0 0 1 24 16" fill="none" stroke="#9be8a8" stroke-width="4" stroke-linecap="round"/><circle cx="129" cy="25" r="6" fill="#fff"/><path d="M140 14q8 6 6 16" fill="none" stroke="#f2c46b" stroke-width="1.5"/>`)}<b>The circle is the control</b><p>Drag round the edge to set the time; the same ring fills while you focus.</p></div>
+  <div>${mini(`<text x="105" y="40" font-size="26" font-weight="200" fill="#e8eeeb" text-anchor="middle" font-family="Roboto">25:00</text><rect x="70" y="48" width="70" height="14" rx="7" fill="#e8eeeb"/>`)}<b>One number, one button</b><p>Under the circle only the time and one clear action. Everything else is small.</p></div>
+  <div>${mini(`<path d="M80 55q4-20 0-40M105 55q6-22 2-44M130 55q-3-20 2-38" stroke="#86c75e" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M70 20q-6 4-4 10M145 22q6 4 4 10" stroke="#9fb0a9" stroke-width="1.2" fill="none"/>`)}<b>Small, slow motion</b><p>The plant sways and grows; nothing jumps. Motion says "alive", not "look at me".</p></div>
+</div>
+<p class="muted">What stays ours: the lantern arc of the day, the sky that follows the hour, the night, the island and its bamboo.</p>`;
+
+WF.page({
+  page: 'Home', title: 'Home · the bubble, in depth',
+  lead: 'You were disappointed with the last ten, and you pointed at Forest\'s circle. So first, what exactly makes it feel good; then ten homes drawn properly, each alive (the bamboo sways, the knob or tape moves, the ring fills). Switch between <b>Noon</b>, <b>Focusing</b> and <b>Night</b> above the designs.',
+  before,
+  states: [['noon', 'Noon'], ['focus', 'Focusing'], ['night', 'Night']],
+  large: true,
+  designs,
+  after_render: mode => document.querySelectorAll('canvas[data-i]').forEach(cv => {
+    const d = designs[+cv.dataset.i];
+    Kit.loop(cv, st => { frameState(st, mode); d.paint(st.ctx, st, mode); });
+  }),
+  extraQs: `<div class="q">The time is set by</div><div class="picks" data-q="time set by"><button>Dragging round the circle</button><button>The tape under the time</button><button>Both</button></div>
+    <div class="q">The lanterns</div><div class="picks" data-q="lanterns"><button>An arc above (as now)</button><button>A ring round the bubble (5)</button></div>`,
+});
+</script>
+</body>
+</html>

@@ -1,6 +1,9 @@
 package com.riziuzi.bamboo
 
 import android.Manifest
+import android.content.Intent
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import android.graphics.Bitmap
 import android.os.Build
 import android.view.KeyEvent
@@ -226,8 +229,27 @@ class BambooTour {
         }
     }
 
+    private fun mainResumed(): Boolean {
+        var resumed = false
+        instr.runOnMainSync {
+            resumed = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).any { it is MainActivity }
+        }
+        return resumed
+    }
+
+    /**
+     * The push-up screen is a task of its own. When it closes, Bamboo's screen can be left half way back (started,
+     * not resumed), and the test rule cannot close it from there: bring it back in front and wait until it is.
+     */
+    private fun bringMainToFront() {
+        if (mainResumed()) return
+        ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        runCatching { waitFor("Bamboo to be in front again", 10_000) { mainResumed() } }
+    }
+
     @After
     fun cleanUp() {
+        runCatching { bringMainToFront() }
         if (Sandbox.isOn(ctx)) Sandbox.forceOff(ctx)
         IslandScenes.current = null
         com.riziuzi.bamboo.text.Subjects.choose(ctx, null)

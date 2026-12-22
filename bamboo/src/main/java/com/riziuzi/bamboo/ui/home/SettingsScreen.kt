@@ -45,7 +45,7 @@ import com.riziuzi.bamboo.ui.MenuButton
 import com.riziuzi.bamboo.ui.lanterns.LanternDay
 import com.riziuzi.bamboo.ui.lanterns.skyAt
 
-/** Settings (B3): how the home draws the day, the focus sound, and Voice (its own page). */
+/** Settings (B3): the wake-up's sounds, how the home draws the day, the focus sound, and Voice (its own page). */
 @Composable
 fun SettingsScreen() {
     val ctx = LocalContext.current
@@ -70,6 +70,7 @@ private fun SettingsContent(
     onSound: (HomeSettings.Sound) -> Unit,
     menu: @Composable () -> Unit,
     onVoice: () -> Unit = {},
+    alarm: @Composable () -> Unit = { AlarmSoundsSection() },
 ) {
     Column(Modifier.fillMaxSize().background(Bamboo.Paper).statusBarsPadding().navigationBarsPadding().testTag("settings")) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -78,6 +79,9 @@ private fun SettingsContent(
             Text("Settings", style = MaterialTheme.typography.titleLarge, color = Bamboo.Ink)
         }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+            Label("Morning · the alarm")
+            alarm()
+            Spacer(Modifier.height(22.dp))
             Label("Home · how your day is drawn")
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 HomeSettings.DayView.entries.forEach { v ->
@@ -175,7 +179,10 @@ private fun ViewCard(v: HomeSettings.DayView, selected: Boolean, modifier: Modif
 @Preview(widthDp = 400, heightDp = 800)
 @Composable
 private fun SettingsContentPreview() {
-    SettingsContent(HomeSettings.State(HomeSettings.DayView.ARC, false, HomeSettings.Sound.RAIN), {}, {}, {}, menu = {})
+    SettingsContent(
+        HomeSettings.State(HomeSettings.DayView.ARC, false, HomeSettings.Sound.RAIN), {}, {}, {}, menu = {},
+        alarm = { AlarmSoundsCard(com.riziuzi.bamboo.sleep.AlarmSounds.DEFAULT, null, { _, _ -> }, { _, _ -> }, {}) },
+    )
 }
 
 @Preview(widthDp = 180, heightDp = 210)

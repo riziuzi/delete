@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 6 · sounds in the app</title>
+<link rel="stylesheet" href="../round-3/style.css">
+<style>
+  .list { margin-top: 6px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 9px 4px; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .play { flex: none; width: 38px; height: 38px; border-radius: 50%; background: #11251c; border: 1px solid #2f5a46; color: var(--green);
+          display: grid; place-items: center; cursor: pointer; font-size: 14px; user-select: none; }
+  .play.on { background: #3f9d72; color: #fff; border-color: #3f9d72; }
+  .name { flex: 1; min-width: 0; }
+  .name b { font-weight: 500; font-size: 15px; display: block; }
+  .name small { color: var(--soft); font-size: 12px; }
+  .name small a { color: var(--soft); }
+  .star { color: #f2b43c; font-size: 15px; margin-left: 6px; }
+  .row button { margin: 0; padding: 5px 11px; flex: none; }
+  .row button.on { border-color: #8a3b35; color: #ff8a80; background: #2a1312; }
+  .row.vetoed .name { opacity: .4; text-decoration: line-through; }
+  .grow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+  .grow select { background: #0f1714; color: var(--ink); border: 1px solid #23302b; border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 13px; max-width: 100%; }
+  .meter { height: 6px; border-radius: 3px; background: #16211c; margin-top: 12px; overflow: hidden; }
+  .meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2f7d5a, #7fd18b); transition: width .3s linear; }
+  .dots { display: flex; gap: 6px; margin-top: 10px; }
+  .dots i { width: 12px; height: 12px; border-radius: 50%; background: #1c2a24; transition: background .3s; }
+  .dots i.on { background: #7fd18b; }
+  .sent { opacity: .25; transition: opacity .4s } .sent.on { opacity: 1; color: #7fd18b }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← round 6</a>
+<h1>Sounds in the app</h1>
+<p class="lead">These are the files the app plays. The sounds you picked last round were YouTube videos, which can't go inside an app, so each one here is a free recording (CC0) found to match it. ▶ to listen; ✕ any you don't want and it goes.</p>
+
+<div class="card">
+  <h3>The whole alarm, growing</h3>
+  <p class="muted">Sped up: a bamboo joins every 4 seconds here, every 30 seconds in the app. The birds get louder as it grows.</p>
+  <div class="grow">
+    <select id="gBird"></select><select id="gBamboo"></select><select id="gBed"></select>
+    <span class="play" id="gPlay">▶</span>
+  </div>
+  <div class="dots" id="gDots"></div>
+  <div class="meter"><i id="gMeter"></i></div>
+</div>
+
+<div class="card"><h3>Birds</h3><div class="list" id="birds" data-q="✕ birds" data-multi></div></div>
+<div class="card"><h3>Bamboos</h3><p class="muted">Each plays the way one bamboo of the grove does: a few times, at different pitches and sides.</p><div class="list" id="bamboos" data-q="✕ bamboos" data-multi></div></div>
+<div class="card"><h3>Under it</h3><div class="list" id="beds" data-q="✕ under it" data-multi></div></div>
+<div class="card"><h3>The other places</h3><div class="list" id="other" data-q="✕ other" data-multi></div></div>
+
+<div class="card">
+  <h3>Not found</h3>
+  <p class="muted">Red-vented bulbul: the only free recording is two bulbuls fighting, so it isn't in. The bulbul does sing in "Bulbul, koel, crow, nightingale".<br>
+  Shishi-odoshi and "Wait for it… plonk!" are made from the real bamboo knock, played lower and slower; the shishi-odoshi adds the tube's soft second knock. No free recording of a real one turned up.</p>
+  <textarea data-c="Sounds in the app" placeholder="Anything about the sounds"></textarea>
+</div>
+
+<div class="decide">
+  <h3>Your picks</h3>
+  <p class="muted">They reach me by themselves <span data-sent class="sent">✓</span></p>
+  <p style="margin-top:12px"><button class="copy" data-copy>Copy all my picks and comments</button></p>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>
+const FS = id => `https://freesound.org/s/${id}/`;
+const birds = [
+  ['woodpigeon', 'Wood pigeon and birds', 59568, '3bagbrew', 'woodland in Fife'],
+  ['magpie_morning', 'Magpie and morning birds', 478637, 'soumen59', 'a magpie-robin at 5 am'],
+  ['garden', 'Birds chirping, garden morning', 157848, 'matucha', 'a garden at 5 am'],
+  ['calm_spring', 'Calm birds in the morning', 364663, 'jmiddlesworth', 'bird calls in spring'],
+  ['goa', 'Morning birds, calm', 272176, 'venaportae', 'morning in Palyem, North Goa'],
+  ['north_india', 'Bulbul, koel, crow, nightingale', 690626, 'Audiobaaz911', 'North Indian countryside'],
+  ['koel', 'Koel singing', 460466, 'ramblinglibrarian', 'one koel, its call three times'],
+  ['magpie_robin', 'Magpie-robin in a rainforest', 476338, 'alexanderweidner', 'oriental magpie-robin'],
+  ['dawn_chorus', 'The dawn chorus, woodland', 573080, 'squashy555', 'dawn chorus birdsong'],
+  ['scotland', 'Forest dawn chorus, Scotland', 463903, 'BurghRecords', 'birds in spring, Scotland'],
+  ['forest_wakes', 'When the forest wakes, spring', 269570, 'Vonora', 'cuckoo and nightingale'],
+];
+// key, name, shots, rate, gap, rebound, freesound id, user, note
+const bamboos = [
+  ['chime_short', 'Real bamboo chimes (short)', ['alarm_chime_short_a', 'alarm_chime_short_b'], 1, 1.3, false, 67046, 'gmni', 'bamboo wind chimes'],
+  ['knocker', 'Bamboo knocker', ['bamboo_knock'], 1, 1, false, 588244, 'Romeo_Kaleikau', 'a real bamboo knock'],
+  ['plonk', 'Wait for it… plonk!', ['bamboo_knock'], .78, 2.1, false, 588244, 'Romeo_Kaleikau', 'the same knock, lower and slower'],
+  ['shishi', 'Shishi-odoshi', ['bamboo_knock'], .62, 2.6, true, 588244, 'Romeo_Kaleikau', 'the knock, low, with a soft second knock'],
+  ['chime_breeze', 'Real bamboo chimes in the breeze', ['alarm_chime_breeze_a', 'alarm_chime_breeze_b'], 1, 1.4, false, 739142, 'GoatsheadCastle', 'wooden chimes outside'],
+  ['chime_round', 'Round bamboo chime', ['alarm_chime_round_a', 'alarm_chime_round_b'], 1, 1.4, false, 412416, 'Alex_hears_things', 'wooden wind chimes'],
+  ['chime_nordic', 'Bamboo chimes, nordic forest', ['alarm_chime_nordic_a', 'alarm_chime_nordic_b'], 1, 1.4, false, 586253, 'easy_thunder', 'windy chimes'],
+  ['chime_gentle', 'Bamboo chimes, gentle', ['alarm_chime_gentle_a', 'alarm_chime_gentle_b'], 1, 1.5, false, 378431, 'Kinoton', 'Koshi chimes'],
+  ['chime_sleep', 'Bamboo chimes for sleep', ['alarm_chime_sleep_a', 'alarm_chime_sleep_b'], 1, 1.6, false, 556153, 'NatBon', 'Zaphir chimes'],
+];
+const beds = [
+  ['bamboo_birds', 'Bamboo in the wind, with birds', 843520, 'tomasloos', 'wind through bamboo and a stream, Japan'],
+  ['stream_birdsong', 'Forest stream with birdsong', 559518, 'HighPeakEmma', 'birds singing near a stream'],
+  ['quiet_stream', 'Birds near a quiet stream', 446019, 'BurghRecords', 'a gentle stream'],
+  ['mountain_stream', 'Mountain stream, spring', 262647, 'darthbaul', 'a stream in a mountain forest'],
+  ['woodland_stream', 'Woodland stream, fallen leaves', 642775, 'nicoproson', 'a river gurgling in a forest'],
+  ['woods_leaves', 'Woods, birds, rustling leaves', 538001, 'katjajansen1997', 'birds twittering in a forest'],
+];
+const other = [
+  ['bamboo_wind', '"Bamboo wind" while you focus', 615748, 'nyoz', 'bamboos creaking and rustling in the wind', 'loop'],
+  ['snd_bamboo_open', 'The check-in: the mic opens', 67046, 'gmni', 'one bamboo chime', 'once'],
+  ['snd_bamboo_close', 'The check-in: the mic closes', 588244, 'Romeo_Kaleikau', 'a soft knock', 'once'],
+];
+const STAR = { birds: 'woodpigeon', bamboos: 'chime_short', beds: 'bamboo_birds' };
+
+let ac = null;
+const buffers = {};
+function ctx() { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; }
+async function buf(name) {
+  if (!buffers[name]) buffers[name] = fetch(`/raw/${name}.ogg`).then(r => r.arrayBuffer()).then(b => ctx().decodeAudioData(b));
+  return buffers[name];
+}
+let stopCur = null, curBtn = null;
+function stopAll() { if (stopCur) stopCur(); stopCur = null; if (curBtn) curBtn.classList.remove('on'), curBtn.textContent = '▶'; curBtn = null; }
+function hit(b, when, rate, pan, gain) {
+  const a = ctx(), s = a.createBufferSource(), g = a.createGain(), p = a.createStereoPanner();
+  s.buffer = b; s.playbackRate.value = Math.max(.5, Math.min(2, rate)); g.gain.value = gain; p.pan.value = pan;
+  s.connect(g).connect(p).connect(a.destination); s.start(when); return s;
+}
+function loopSrc(b, gain) {
+  const a = ctx(), s = a.createBufferSource(), g = a.createGain();
+  s.buffer = b; s.loop = true; g.gain.value = gain; s.connect(g).connect(a.destination); s.start(); return { s, g };
+}
+async function playLoop(btn, name, ms = 12000) {
+  const b = await buf(name); const l = loopSrc(b, .9);
+  const t = setTimeout(stopAll, ms);
+  stopCur = () => { clearTimeout(t); try { l.s.stop(); } catch (e) {} };
+}
+async function playOnce(btn, name) {
+  const b = await buf(name); const s = hit(b, ctx().currentTime, 1, 0, .9);
+  const t = setTimeout(stopAll, b.duration * 1000 + 100);
+  stopCur = () => { clearTimeout(t); try { s.stop(); } catch (e) {} };
+}
+async function playBamboo(btn, k) {
+  const [, , shots, rate, gap, rebound] = k;
+  const bs = await Promise.all(shots.map(buf));
+  const a = ctx(), t0 = a.currentTime + .05, srcs = [];
+  [[1, 0, 0], [.84, -.6, 1.3], [1.19, .6, 2.4], [1, -.2, 3.8]].forEach(([r, pan, at], n) => {
+    const b = bs[n % bs.length], w = t0 + at * gap;
+    srcs.push(hit(b, w, r * rate, pan, .9));
+    if (rebound) srcs.push(hit(b, w + .17, r * rate * 1.12, pan, .35));
+  });
+  const t = setTimeout(stopAll, (3.8 * gap + 3) * 1000);
+  stopCur = () => { clearTimeout(t); srcs.forEach(s => { try { s.stop(); } catch (e) {} }); };
+}
+function playBtn(onPlay) {
+  const p = document.createElement('span'); p.className = 'play'; p.textContent = '▶';
+  p.onclick = async () => {
+    if (curBtn === p) return stopAll();
+    stopAll(); curBtn = p; p.classList.add('on'); p.textContent = '■';
+    try { await onPlay(p); } catch (e) { stopAll(); }
+  };
+  return p;
+}
+function row(list, name, id, user, note, star, onPlay) {
+  const r = document.createElement('div'); r.className = 'row';
+  r.appendChild(playBtn(onPlay));
+  const n = document.createElement('div'); n.className = 'name';
+  n.innerHTML = `<b>${name}${star ? '<span class="star">★</span>' : ''}</b><small>${note} · <a href="${FS(id)}" target="_blank" rel="noopener">${user}</a> · CC0</small>`;
+  r.appendChild(n);
+  const x = document.createElement('button'); x.textContent = '✕'; x.dataset.v = name; x.title = "Don't want it";
+  x.addEventListener('click', () => setTimeout(() => r.classList.toggle('vetoed', x.classList.contains('on'))));
+  r.appendChild(x);
+  document.getElementById(list).appendChild(r);
+}
+birds.forEach(([k, name, id, user, note]) => row('birds', name, id, user, note, STAR.birds === k, () => playLoop(null, 'alarm_bird_' + k)));
+bamboos.forEach(b => row('bamboos', b[1], b[6], b[7], b[8], STAR.bamboos === b[0], () => playBamboo(null, b)));
+beds.forEach(([k, name, id, user, note]) => row('beds', name, id, user, note, STAR.beds === k, () => playLoop(null, 'alarm_bed_' + k)));
+other.forEach(([f, name, id, user, note, how]) => row('other', name, id, user, note, false, () => how === 'loop' ? playLoop(null, f) : playOnce(null, f)));
+
+// The whole alarm, growing (sped up).
+const sel = (id, items, star, label) => {
+  const s = document.getElementById(id);
+  items.forEach(it => { const o = document.createElement('option'); o.value = it[0]; o.textContent = it[1]; if (it[0] === star) o.selected = true; s.appendChild(o); });
+};
+sel('gBird', birds, STAR.birds); sel('gBamboo', bamboos, STAR.bamboos); sel('gBed', beds, STAR.beds);
+const dots = document.getElementById('gDots');
+for (let i = 0; i < 7; i++) dots.appendChild(document.createElement('i'));
+const grove = [[1, 0, 7], [.84, -.6, 5.3], [1.19, .6, 4.3], [.74, -.3, 3.7], [1.33, .8, 3.1], [.92, -.85, 2.6], [1.08, .35, 2.2]];
+const JOIN = 4, LEN = 40;
+const gp = document.getElementById('gPlay');
+gp.onclick = async () => {
+  if (curBtn === gp) return stopAll();
+  stopAll(); curBtn = gp; gp.classList.add('on'); gp.textContent = '■';
+  const kind = bamboos.find(b => b[0] === document.getElementById('gBamboo').value);
+  const [bb, bd, ...shots] = await Promise.all([buf('alarm_bird_' + document.getElementById('gBird').value), buf('alarm_bed_' + document.getElementById('gBed').value), ...kind[2].map(buf)]);
+  if (curBtn !== gp) return;
+  const a = ctx(), t0 = a.currentTime + .1, srcs = [];
+  const bed = loopSrc(bd, .45), bird = loopSrc(bb, .22);
+  bird.g.gain.setValueAtTime(.22, t0); bird.g.gain.linearRampToValueAtTime(1, t0 + 7 * JOIN);
+  let turn = 0;
+  grove.forEach(([r, pan, every], i) => {
+    let t = 1.2 + i * .7 + i * JOIN; // each bamboo starts when it joins
+    while (t < LEN) {
+      const n = Math.min(7, 1 + Math.floor(t / JOIN));
+      const level = Math.min(1, .45 + .08 * n) * (.85 + .15 * Math.random());
+      const b = shots[turn++ % shots.length];
+      srcs.push(hit(b, t0 + t, r * kind[3] * (.98 + .04 * Math.random()), pan, level * .8));
+      if (kind[5]) srcs.push(hit(b, t0 + t + .17, r * kind[3] * 1.12, pan, level * .32));
+      t += every * kind[4] * (.85 + .3 * Math.random()) * (JOIN / 30) * 2.2;
+    }
+  });
+  const meter = document.getElementById('gMeter');
+  const tick = setInterval(() => {
+    const el = a.currentTime - t0, n = Math.min(7, 1 + Math.floor(Math.max(0, el) / JOIN));
+    [...dots.children].forEach((d, i) => d.classList.toggle('on', i < n));
+    meter.style.width = Math.min(100, el / LEN * 100) + '%';
+  }, 200);
+  const end = setTimeout(stopAll, LEN * 1000);
+  stopCur = () => {
+    clearTimeout(end); clearInterval(tick);
+    [bed.s, bird.s, ...srcs].forEach(s => { try { s.stop(); } catch (e) {} });
+    [...dots.children].forEach(d => d.classList.remove('on')); meter.style.width = '0';
+  };
+};
+Kit.bind('Sounds in the app');
+document.querySelectorAll('.row button.on').forEach(b => b.closest('.row').classList.add('vetoed'));
+</script>
+</body>
+</html>

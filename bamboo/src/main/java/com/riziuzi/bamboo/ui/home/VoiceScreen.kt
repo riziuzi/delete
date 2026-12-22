@@ -478,6 +478,12 @@ private fun SoundTile(key: String, on: Boolean, onClick: () -> Unit) {
             val u = size.width / 22f
             val st = Stroke(1.6f * u, cap = StrokeCap.Round)
             when (key) {
+                // A bamboo stalk: two joints.
+                "bamboo" -> {
+                    drawLine(ink, Offset(11 * u, 2 * u), Offset(11 * u, 20 * u), 3.2f * u, StrokeCap.Round)
+                    listOf(8f, 14f).forEach { y -> drawLine(ink, Offset(8.5f * u, y * u), Offset(13.5f * u, y * u), 1.4f * u, StrokeCap.Round) }
+                    drawLine(ink, Offset(11 * u, 8 * u), Offset(17 * u, 4.5f * u), 1.4f * u, StrokeCap.Round)
+                }
                 "bowl" -> drawPath(Path().apply { moveTo(2 * u, 8 * u); lineTo(20 * u, 8 * u); cubicTo(20 * u, 14 * u, 16 * u, 17 * u, 11 * u, 17 * u); cubicTo(6 * u, 17 * u, 2 * u, 14 * u, 2 * u, 8 * u); close() }, ink, style = st)
                 "chime" -> listOf(6f to 15f, 11f to 18f, 16f to 12f).forEach { (x, y) -> drawLine(ink, Offset(x * u, 3 * u), Offset(x * u, y * u), 1.6f * u, StrokeCap.Round) }
                 "drop" -> drawPath(Path().apply { moveTo(11 * u, 2 * u); cubicTo(9 * u, 6 * u, 6 * u, 9 * u, 6 * u, 13 * u); cubicTo(6 * u, 19.5f * u, 16 * u, 19.5f * u, 16 * u, 13 * u); cubicTo(16 * u, 9 * u, 13 * u, 6 * u, 11 * u, 2 * u); close() }, ink, style = st)
@@ -526,7 +532,7 @@ private fun VoiceContentPreview() {
 @Composable
 private fun SoundTilePreview() {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.background(Color.White).padding(10.dp)) {
-        VoiceSettings.EARCONS.forEach { SoundTile(it, it == "bowl") {} }
+        VoiceSettings.EARCONS.forEach { SoundTile(it, it == "bamboo") {} }
     }
 }
 

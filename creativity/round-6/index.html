@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 6</title>
+<link rel="stylesheet" href="../round-3/style.css">
+<style>
+  .hub { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 18px; }
+  .hub a { display: block; text-decoration: none; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; color: var(--ink); transition: border-color .2s; }
+  .hub a:hover { border-color: #3f7d5f; }
+  .hub a b { font-weight: 500; font-size: 16px; }
+  .hub a p { font-size: 13px; margin: 4px 0 8px; }
+  .built li { color: var(--soft); font-size: 14px; margin: 3px 0; }
+  .cut { border-color: #a5683a; }
+  .cut a { color: #e0a36d; }
+  .later { border-style: dashed; opacity: .7; }
+  .sent { opacity: .25; transition: opacity .4s } .sent.on { opacity: 1; color: #7fd18b }
+</style>
+</head>
+<body><main>
+<a class="back" href="../round-5/index.html">← round 5</a>
+<h1>Round 6</h1>
+<p class="lead">Every page sends me your picks and comments by itself while it is open. Nothing to paste.</p>
+
+<div class="card cut">
+  <h3>Your last message was cut</h3>
+  <p class="muted">The chat stops a paste at 2,000 characters, and it stopped yours in the middle. Everything from "grove growth" to "…all these views including the habit analytics" never reached me: the push-up dots, the lantern arc, Check today, Desk photos and Analytics. Open the <a href="../round-5/index.html">round-5 hub</a> once, in the same browser, and those picks arrive by themselves.</p>
+</div>
+
+<div class="card">
+  <h3>Already built this round (in the app)</h3>
+  <ul class="built">
+    <li>Real recordings for the alarm: your 11 bird choices, 9 bamboos and 6 sounds under them. All are CC0 from Freesound. Defaults: Wood pigeon, Real bamboo chimes (short), and Bamboo in the wind with birds.</li>
+    <li>Settings › Morning: ▶ to listen and ★ to choose, plus "a different one each morning".</li>
+    <li>The birds grow from soft to full over three minutes. A new bamboo joins every 30 seconds. The quiet minute is still silent.</li>
+    <li>Real recordings in the other three places too: the "Bamboo wind" focus sound, the sound under the alarm on the push-up screen, and a real bamboo chime and knock when the check-in's mic opens and closes.</li>
+    <li>The side panel is design 1 with the top of design 5: your plant, good days in a row and coins on top; then Today, Plan, Grow and You, each with a live line; test pages light red at the bottom.</li>
+  </ul>
+</div>
+
+<div class="hub">
+  <a href="sounds.html"><b>Sounds in the app</b><p>Exactly what the app plays now, made from your picks. ✕ any you don't want.</p><span class="chip ask">listen and veto</span></a>
+  <a href="night-check.html"><b>Night check</b><p>Zoom into the half hour, open to the cards, swipe, and back. Floating lanterns, minimal.</p><span class="chip ask">5 + 5</span></a>
+  <a href="schedule.html"><b>Schedule</b><p>Calendar and line with a switch; pinch out to the dial.</p><span class="chip ask">5 + 5</span></a>
+  <a href="settings.html"><b>Settings</b><p>Along the lines of 1, 2 and 4, kept simple.</p><span class="chip ask">5 + 5</span></a>
+  <a href="home.html"><b>Home · the bubble</b><p>Why Forest's circle feels so good, and ten bubbles that try to beat it.</p><span class="chip ask">5 + 5</span></a>
+  <a href="logo.html"><b>App logo</b><p>Ten icons on the real adaptive shape, light and dark, on a home screen.</p><span class="chip ask">5 + 5</span></a>
+  <a class="later"><b>World</b><p>Coins into the world itself, a grown-up look, and people.</p><span class="chip">later</span></a>
+</div>
+
+<div class="decide">
+  <h3>All your picks</h3>
+  <p class="muted">They reach me by themselves whenever a page is open <span data-sent class="sent">✓</span> The button is only a spare.</p>
+  <p style="margin-top:12px"><button class="copy" data-copy>Copy all my picks and comments</button></p>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>Kit.bind('Round 6');</script>
+</body>
+</html>
