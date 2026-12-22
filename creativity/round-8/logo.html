@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 8 · App logo</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Josefin+Sans:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>
+.homes { display: flex; gap: 18px; flex-wrap: wrap; margin: 22px 0 8px; }
+.home { border-radius: 30px; padding: 30px 16px 18px; display: grid; grid-template-columns: repeat(4, 74px); gap: 20px 6px; width: max-content; position: relative; }
+.home.light { background: linear-gradient(170deg, #c8dbe6, #e9e1cf 60%, #d5c3a2); }
+.home.dark { background: linear-gradient(170deg, #000, #0b1512 60%, #10201b); }
+.home > div { display: flex; flex-direction: column; align-items: center; gap: 6px; font: 11.5px Roboto, sans-serif; position: relative; }
+.home.light > div { color: #1d2a24; } .home.dark > div { color: #eef2f0; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.home svg { filter: drop-shadow(0 2px 4px rgba(0,0,0,.22)); }
+.home .n { position: absolute; top: -8px; right: 6px; font-size: 9px; background: #7fd18b; color: #05210f; border-radius: 8px; padding: 0 5px; }
+.lg { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 30px 18px; margin-top: 14px; }
+.lg .it { display: flex; flex-direction: column; align-items: center; }
+.lg .sizes { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+.lg .sizes span { font-size: 10px; color: var(--faint); }
+.lg .wm { margin-top: 12px; display: flex; align-items: center; gap: 8px; background: #fff; color: #1E2B26; border-radius: 14px; padding: 8px 14px; border: 1px solid var(--line); }
+[data-theme=night] .lg .wm { background: #0F1A18; color: #E3ECE7; }
+.lg .nm { font-size: 14px; color: var(--ink); margin-top: 10px; }
+.lg .from { font-size: 11.5px; color: var(--warm); margin-top: 2px; text-align: center; }
+.lg .idea { font-size: 12.5px; color: var(--soft); margin-top: 6px; max-width: 250px; text-align: center; line-height: 1.4; }
+.orig { display: flex; gap: 14px; align-items: center; margin-top: 10px; font-size: 13px; color: var(--soft); }
+</style>
+</head>
+<body><main id="app"></main>
+<script src="kit.js"></script>
+<script src="wf.js"></script>
+<script>
+// Every logo is drawn on Android's 108 x 108 adaptive-icon canvas (the middle 66 is always shown); the launcher masks it.
+// fg(m): the foreground, or in one colour m for Android's themed icons.
+const leaf = (x, y, a, L, w = .26) => `<path d="M0 0Q${L * .45} ${-L * w} ${L} 0Q${L * .45} ${L * w * .7} 0 0Z" transform="translate(${x} ${y}) rotate(${a})"/>`;
+// The b: a stalk with a slanted cut top and a round base, and a round bowl joined to it.
+const STEM = (x = 34, w = 11, top = 21, bot = 83) => `M${x} ${top + 6}L${x + w} ${top}V${bot - w / 2}a${w / 2} ${w / 2} 0 0 1 -${w} 0Z`;
+const RING = (cx = 57, cy = 64, R = 18, r = 8) => `M${cx - R} ${cy}a${R} ${R} 0 1 0 ${2 * R} 0a${R} ${R} 0 1 0 ${-2 * R} 0ZM${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+const cutTop = (fill, x = 34, w = 11, top = 21) => `<ellipse cx="${x + w / 2}" cy="${top + 3}" rx="${w / 2}" ry="2.2" transform="rotate(-28 ${x + w / 2} ${top + 3})" fill="${fill}"/>`;
+const joints = (fill, ys = [34, 46], x = 34, w = 11) => ys.map(y => `<rect x="${x}" y="${y}" width="${w}" height="2.2" fill="${fill}"/>`).join('');
+// A wobbly closed shape, for the cut paper one.
+const wob = (pts) => 'M' + pts.map(p => p.join(' ')).join('L') + 'Z';
+const wcirc = (cx, cy, r, n, amp, s) => { const p = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, rr = r + amp * Math.sin(i * 2.3 + s) * Math.cos(i * 1.1 + s * 2); p.push([(cx + rr * Math.cos(a)).toFixed(1), (cy + rr * Math.sin(a)).toFixed(1)]); } return p; };
+
+const ORIG = { bg: '<rect width="108" height="108" fill="#f4efe2"/>', fg: m => `<rect x="36" y="22" width="11" height="62" rx="5.5" fill="${m || '#1f8a5c'}"/><path d="M47 60a17 17 0 1 1 0 .1" fill="none" stroke="${m || '#1f8a5c'}" stroke-width="10"/><g fill="${m ? 'none' : '#f4efe2'}"><rect x="36" y="38" width="11" height="2.2"/><rect x="36" y="54" width="11" height="2.2"/></g><g fill="${m || '#7cc46a'}">${leaf(46, 26, -38, 24, .3)}</g>` };
+
+const L = [
+  // ---------------------------------------------------------------- icon designers
+  { name: 'The clean b', from: 'Refined monogram · Behance, Medium: one letter, drawn carefully',
+    idea: 'Round 7\'s b, tidied: the stalk now has a slanted cut top with its hollow showing, two joints, a round base, and the bowl is a ring of the same weight. It uses the app\'s exact emerald on the app\'s paper colour.',
+    font: 'Roboto', fw: 500,
+    bg: '<rect width="108" height="108" fill="#F4F7F2"/>',
+    fg: m => `<path d="${RING()}" fill-rule="evenodd" fill="${m || '#34B082'}"/><path d="${STEM()}" fill="${m || '#34B082'}"/>${m ? '' : cutTop('#bfe6d3') + joints('#F4F7F2')}<g fill="${m || '#5FC796'}">${leaf(45, 26, -40, 24, .3)}</g>` },
+  { name: 'White on emerald', from: 'Bold tile · Bumble, Spotify: one colour you see from across the room',
+    idea: 'The same b, white on a solid emerald tile. It is the loudest of the ten on a home screen, and the joints and the hollow are cut through to the green, so it still reads as bamboo at 24 px.',
+    font: 'Roboto', fw: 700,
+    bg: '<rect width="108" height="108" fill="#34B082"/>',
+    fg: m => `<path d="${RING()}" fill-rule="evenodd" fill="${m || '#fff'}"/><path d="${STEM()}" fill="${m || '#fff'}"/>${m ? '' : cutTop('#9fdcc0') + joints('#34B082')}<g fill="${m || '#CDF3DE'}">${leaf(45, 26, -40, 24, .3)}</g>` },
+  { name: 'The bowl is the sun', from: 'Story icons · Headspace, Calm: one warm shape tells the mood',
+    idea: 'The bowl of the b is the sun from the home\'s day arc, and a dotted arc crosses the sky behind it. A green stalk, a gold sun, a light sky: the app\'s day, read as a "b".',
+    font: 'Roboto', fw: 300,
+    bg: '<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFE3EF"/><stop offset="1" stop-color="#EAF5EE"/></linearGradient></defs><rect width="108" height="108" fill="url(#sk)"/>',
+    fg: m => `${m ? '' : '<path d="M10 44Q54 12 98 44" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="2 3"/><circle cx="58" cy="65" r="25" fill="#fff6d6" opacity=".7"/>'}<circle cx="58" cy="65" r="17" fill="${m || '#E5B84B'}"/><path d="${STEM()}" fill="${m || '#2E8F68'}"/>${m ? '' : cutTop('#a9d8c2') + joints('#d6ecef')}<g fill="${m || '#34B082'}">${leaf(45, 26, -40, 24, .3)}</g>` },
+  { name: 'The bowl is a lantern', from: 'Hero-object icons · Airbnb, Duolingo: the thing people love, in the mark',
+    idea: 'Your favourite thing in the app, the lanterns, makes the b. The stalk is the stem and a glowing lantern hangs where the bowl goes, on the night teal of the home. At 24 px it is still a clear "b".',
+    font: 'Roboto', fw: 400,
+    bg: '<defs><linearGradient id="nt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1F4A52"/><stop offset="1" stop-color="#0B2B32"/></linearGradient><radialGradient id="lg"><stop offset="0" stop-color="#ffe7b0" stop-opacity=".55"/><stop offset="1" stop-color="#ffe7b0" stop-opacity="0"/></radialGradient></defs><rect width="108" height="108" fill="url(#nt)"/><g fill="#fff" opacity=".7"><circle cx="78" cy="24" r=".9"/><circle cx="88" cy="40" r=".7"/><circle cx="66" cy="16" r=".6"/></g>',
+    fg: m => `${m ? '' : '<circle cx="59" cy="65" r="30" fill="url(#lg)"/>'}<path d="M45 46h14v3" fill="none" stroke="${m || '#cfe8da'}" stroke-width="1.2" ${m ? 'opacity=".6"' : ''}/><rect x="54" y="47" width="10" height="3.2" rx="1" fill="${m || '#3a3a3a'}"/><rect x="54" y="80" width="10" height="3.2" rx="1" fill="${m || '#3a3a3a'}"/><ellipse cx="59" cy="65" rx="14" ry="16" fill="${m || '#F6E7C8'}"/>${m ? '' : '<g fill="none" stroke="#c9a46a" stroke-width=".8" opacity=".6"><ellipse cx="59" cy="65" rx="5" ry="16"/><ellipse cx="59" cy="65" rx="10" ry="16"/></g>'}<path d="${STEM()}" fill="${m || '#CFE8DA'}"/>${m ? '' : cutTop('#6f9f8c') + joints('#163f47')}<g fill="${m || '#9BE8A8'}">${leaf(45, 26, -40, 24, .3)}</g>` },
+  { name: 'A line of light at night', from: 'Neon and line icons · Threads, Arc: one stroke on black',
+    idea: 'For the dark home screen: the b drawn as one mint line on AMOLED black, glowing softly. The joints are small breaks in the line, and the leaf is an outline. It matches the app\'s new night mode.',
+    font: 'Josefin Sans', fw: 600,
+    bg: '<defs><filter id="gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.6"/></filter></defs><rect width="108" height="108" fill="#000"/>',
+    fg: m => { const g = c => `<g fill="none" stroke="${c}" stroke-width="5.5" stroke-linecap="round"><path d="M39.5 23V80" stroke-dasharray="10 4 8 4 100"/><circle cx="57" cy="64" r="13"/><path d="M42 27Q52 14 66 16Q58 27 42 27Z" stroke-width="3" stroke-linejoin="round"/></g>`; return m ? g(m) : `<g filter="url(#gl)" opacity=".85">${g('#5FD1A0')}</g>${g('#9BE8A8')}`; } },
+
+  // ---------------------------------------------------------------- painting and art
+  { name: 'The bowl is an ensō', from: 'Zen ink painting · the <i>ensō</i>, a circle in one breath (Hakuin, 18th century)',
+    idea: 'Zen monks painted the ensō, a circle in one brushstroke, left a little open. Here it is the bowl of the b. The stalk is three pressed ink strokes broken at the joints, with one leaf and a small red seal, on warm paper.',
+    font: 'Cormorant Garamond', fw: 600, it: true,
+    bg: '<rect width="108" height="108" fill="#F3EFE4"/>',
+    fg: m => { const c = m || '#1c1c1c', seg = (y0, y1) => `<path d="M35 ${y0 + 1}Q40 ${y0 - 1.5} 45.5 ${y0 + .5}L44.6 ${y1 - .5}Q40 ${y1 + 1.4} 35.6 ${y1}Z" fill="${c}"/>`;
+      return seg(22, 34) + seg(36.5, 48) + seg(50.5, 82) + `<path d="M48 54A14.5 14.5 0 1 1 50 78" fill="none" stroke="${c}" stroke-width="8.5" stroke-linecap="round"/><path d="M50 78q-3 1.5 -5 1" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round"/>${m ? '' : '<path d="M48.5 51A17.5 17.5 0 1 1 52 81" fill="none" stroke="#1c1c1c" stroke-width="1" opacity=".35" stroke-dasharray="6 2 1 3"/><rect x="73" y="76" width="9" height="9" rx="1" fill="#B8322A"/><path d="M75.5 78.5h4M77.5 78.5v4M75.5 82.5h4" stroke="#F3EFE4" stroke-width=".9"/>'}<g fill="${c}">${leaf(45, 25, -35, 26, .22)}</g>`; } },
+  { name: 'Woodblock b', from: 'Japanese woodblock prints · Hiroshige\'s blue skies and bands of mist',
+    idea: 'Hiroshige printed skies in deep blue fading down, with a red band at the top and pale mist across the middle. The b is cut like a woodblock: flat green inside dark outlines, standing in that sky with mist passing behind its bowl.',
+    font: 'Cormorant Garamond', fw: 600,
+    bg: '<defs><linearGradient id="wb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8453a"/><stop offset=".16" stop-color="#1d3c6a"/><stop offset=".7" stop-color="#5d8fbd"/><stop offset="1" stop-color="#cfdde6"/></linearGradient></defs><rect width="108" height="108" fill="url(#wb)"/><rect x="-6" y="58" width="120" height="12" rx="6" fill="#eef2f4" opacity=".55"/>',
+    fg: m => `<g fill="${m || '#5fa35a'}" stroke="${m ? 'none' : '#14241f'}" stroke-width="2" stroke-linejoin="round"><path d="${RING()}" fill-rule="evenodd"/><path d="${STEM()}"/></g>${m ? '' : `<path d="M34 34h11M34 46h11" stroke="#14241f" stroke-width="1.6"/>${cutTop('#d8e8c2')}`}<g fill="${m || '#3f8a45'}" stroke="${m ? 'none' : '#14241f'}" stroke-width="1.4">${leaf(45, 26, -40, 24, .3)}</g>` },
+  { name: 'Cut paper b', from: 'Henri Matisse\'s paper cut-outs · <i>Jazz</i> and <i>The Snail</i> (1940s – 50s)',
+    idea: 'At the end of his life Matisse cut shapes from painted paper with scissors and pinned them up. The b is cut the same way: wobbly paper edges, white on his blue, with one coral leaf like his seaweed shapes.',
+    font: 'Josefin Sans', fw: 600,
+    bg: '<rect width="108" height="108" fill="#1F4BB0"/><path d="M80 86q6-10 14-8q-4 9-14 8z" fill="#F2C14E"/>',
+    fg: m => { const outer = wcirc(57, 64, 18, 22, 1.3, 1), inner = wcirc(57, 64, 8, 14, .8, 3);
+      return `<path d="${wob(outer)}${wob(inner)}" fill-rule="evenodd" fill="${m || '#F4F1E8'}"/><path d="M33.6 27.5L45.4 20.6L46.3 33L44.6 47L46.1 62L45.3 79Q40.5 85.5 34.6 81.5L33.4 64L35 46.5L33.2 34Z" fill="${m || '#F4F1E8'}"/><g fill="${m || '#E86F5A'}"><path d="M45 26q8-10 18-11q-2 4-7 5q6 0 9-2q-4 7-12 8q4 1 7 0q-6 5-15 0z"/></g>`; } },
+  { name: 'Whiplash b', from: 'Art Nouveau · Alphonse Mucha\'s posters and Hector Guimard\'s curling iron (1900)',
+    idea: 'Art Nouveau drew plants as long whiplash curves inside gold rings. The stalk stands tall and slim with gold joints, and the bowl is a leaf that curls out and back around to it, framed by a thin double gold circle.',
+    font: 'Cormorant Garamond', fw: 600, it: true,
+    bg: '<rect width="108" height="108" fill="#EFE4CC"/><circle cx="54" cy="54" r="40" fill="none" stroke="#B8954A" stroke-width="1.4"/><circle cx="54" cy="54" r="37" fill="none" stroke="#B8954A" stroke-width=".6"/>',
+    fg: m => `<path d="M40 22.5L46 19.5V82Q43 85 40 82Z" fill="${m || '#5c7a3a'}"/>${m ? '' : '<path d="M40 34h6M40 47h6M40 60h6" stroke="#C9A24E" stroke-width="1.6"/>'}<path d="M46 50C66 40 82 60 71 75C63 86 49 83 46 76" fill="none" stroke="${m || '#5c7a3a'}" stroke-width="7.5" stroke-linecap="round"/><path d="M71 75C78 68 74 58 64 60C58 61 58 68 63 69" fill="none" stroke="${m || '#C9A24E'}" stroke-width="2" stroke-linecap="round"/><g fill="${m || '#8aa64a'}">${leaf(46, 24, -52, 28, .2)}</g>` },
+  { name: 'Celadon b', from: 'Goryeo celadon · Korean jade-green pottery with white inlay (12th century)',
+    idea: 'Korean potters glazed stoneware a soft jade green and inlaid white lines into it; the glaze crackled as it cooled. The b is a celadon piece on dark clay: jade glaze, fine crackle, and white inlay for the joints and the leaf\'s vein.',
+    font: 'Roboto', fw: 300,
+    bg: '<defs><linearGradient id="cd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9d8c8"/><stop offset="1" stop-color="#8dbaa4"/></linearGradient></defs><rect width="108" height="108" fill="#2C2722"/>',
+    fg: m => m ? `<path d="${RING()}" fill-rule="evenodd" fill="${m}"/><path d="${STEM()}" fill="${m}"/><g fill="${m}">${leaf(45, 26, -40, 24, .3)}</g>` :
+      `<clipPath id="cc"><path d="${RING()} ${STEM()}" clip-rule="evenodd"/></clipPath><path d="${RING()}" fill-rule="evenodd" fill="url(#cd)"/><path d="${STEM()}" fill="url(#cd)"/><g clip-path="url(#cc)" fill="none" stroke="#557a68" stroke-width=".5" opacity=".7"><path d="M30 30l9 6l4 10l-6 9l3 12M40 60l10-4l8 3l6-5l9 6M50 70l6 6l10-3M60 48l-3 8l5 6M36 70l6 4"/></g>${joints('#F4F1E6')}${cutTop('#e3efe8')}<g fill="#7fb09a">${leaf(45, 26, -40, 24, .3)}</g><path d="M46 25.5l17 -14" stroke="#F4F1E6" stroke-width=".9" transform="rotate(14 45 26)"/>` },
+];
+const MASK = { squircle: 'M54 0C18 0 0 18 0 54s18 54 54 54 54-18 54-54S90 0 54 0Z', circle: 'M54 0a54 54 0 1 0 0.01 0Z', rounded: 'M24 0h60a24 24 0 0 1 24 24v60a24 24 0 0 1-24 24H24A24 24 0 0 1 0 84V24A24 24 0 0 1 24 0Z' };
+let uid = 0;
+function icon(l, size, mask = 'squircle', mono) {
+  const id = 'm' + (uid++);
+  const fix = s => s.replace(/id="(\w+)"/g, (_, x) => `id="${x}${id}"`).replace(/url\(#(\w+)\)/g, (_, x) => `url(#${x}${id})`);
+  const bg = mono ? `<rect width="108" height="108" fill="${mono[0]}"/>` : fix(l.bg);
+  return `<svg width="${size}" height="${size}" viewBox="0 0 108 108"><defs><clipPath id="${id}"><path d="${MASK[mask]}"/></clipPath></defs><g clip-path="url(#${id})">${bg}${fix(mono ? l.fg(mono[1]) : l.fg())}</g></svg>`;
+}
+const OTHER = [['Clock', '#e9ecef', '#3a3f44'], ['Photos', '#fbe3d3', '#e0754a'], ['Maps', '#dff1e2', '#3a8f56'], ['Camera', '#e5e7ea', '#555']];
+const other = ([n, b, f]) => `<div><svg width="54" height="54" viewBox="0 0 108 108"><path d="${MASK.squircle}" fill="${b}"/><circle cx="54" cy="54" r="20" fill="none" stroke="${f}" stroke-width="7"/></svg>${n}</div>`;
+const esc = WF.esc;
+const names = L.map((l, i) => `${i + 1} · ${l.name}`);
+const wordmark = l => `<div class="wm">${icon(l, 30)}<span style="font:${l.it ? 'italic ' : ''}${l.fw} 19px '${l.font}',Roboto">Bamboo</span></div>`;
+const card = (l, i) => `<div class="it">${icon(l, 150)}
+  <div class="sizes">${icon(l, 48, 'circle')}${icon(l, 48, 'rounded')}${icon(l, 40, 'circle', ['#d7e8dc', '#1e4d36'])}${icon(l, 40, 'circle', ['#24302a', '#cfe8da'])}${icon(l, 24)}</div>
+  <div class="sizes"><span>round</span><span style="margin-left:22px">rounded</span><span style="margin-left:14px">themed</span><span style="margin-left:6px">themed dark</span><span style="margin-left:4px">24</span></div>
+  ${wordmark(l)}
+  <div class="nm">${i + 1} · ${esc(l.name)}</div><div class="from">${l.from}</div><div class="idea">${l.idea}</div></div>`;
+const home = cls => `<div class="home ${cls}">${OTHER.slice(0, 2).map(other).join('')}${L.map((l, i) => `<div><span class="n">${i + 1}</span>${icon(l, 54)}Bamboo</div>`).join('')}${OTHER.slice(2).map(other).join('')}</div>`;
+
+document.getElementById('app').innerHTML = `
+  <a class="back" href="index.html">← round 8</a>
+  <h1>App logo: ten ways to draw "the b is a stalk"</h1>
+  <p class="lead">You liked round 7's number 1, so all ten here are that idea: a lowercase b whose stem is a bamboo stalk. Five are how icon designers would push it, five are how an artist would. The name stays Bamboo under every icon and in every wordmark. First, all ten among other apps on a light and a dark home screen (the small numbers are only here to tell them apart).</p>
+  <div class="orig">${icon(ORIG, 54)}<span>Where it started: round 7, number 1</span></div>
+  <div class="homes">${home('light')}${home('dark')}</div>
+  <div class="group"><h3>From icon designers <span style="font-size:12px;color:var(--faint);font-weight:400">how good apps do it</span></h3><div class="lg">${L.slice(0, 5).map((l, i) => card(l, i)).join('')}</div></div>
+  <div class="group"><h3>From painting and art <span style="font-size:12px;color:var(--faint);font-weight:400">what an artist would make of it</span></h3><div class="lg">${L.slice(5).map((l, i) => card(l, i + 5)).join('')}</div></div>
+  <div class="decide">
+    <h3>Your picks · App logo</h3>
+    <div class="q">Which ones do you like? (pick as many as you want)</div>
+    <div class="picks" data-q="liked" data-multi>${names.map(n => `<button>${esc(n)}</button>`).join('')}</div>
+    <div class="q">If only one</div>
+    <div class="picks" data-q="favourite">${names.map(n => `<button>${esc(n)}</button>`).join('')}</div>
+    <div class="note"><label>Comments · App logo</label><textarea data-c="App logo" placeholder="Mix two, change a colour, anything…"></textarea></div>
+    <p class="muted" style="margin-top:10px">Your picks reach me by themselves <span data-sent class="sent">✓</span></p>
+  </div>`;
+Kit.bind('App logo');
+</script>
+</body>
+</html>

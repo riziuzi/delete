@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 8 · Night check</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>
+  .vrow { display: flex; gap: 22px; align-items: flex-start; margin-top: 14px; flex-wrap: wrap; }
+  .player { flex: none; width: 300px; position: sticky; top: 64px; }
+  .player .phone { width: 300px; height: 625px; border-radius: 34px; }
+  .player .cap { font-size: 13px; color: var(--green); margin-top: 8px; min-height: 36px; text-align: center; }
+  .player .ctl { display: flex; gap: 5px; align-items: center; justify-content: center; margin-top: 4px; }
+  .player .ctl button { margin: 0; padding: 0; width: 24px; height: 24px; font-size: 10px; }
+  .player .ctl i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); cursor: pointer; display: inline-block; }
+  .player .ctl i.on { background: var(--green); }
+  .strip { flex: 1; min-width: 300px; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px 12px; }
+  .strip figure { margin: 0; cursor: pointer; }
+  .strip .phone { width: 100%; height: auto; aspect-ratio: 300 / 625; border-radius: 20px; }
+  .strip figcaption { font-size: 12px; color: var(--soft); margin-top: 6px; line-height: 1.4; }
+  .strip figcaption b { display: block; color: var(--ink); font-weight: 500; font-size: 12.5px; }
+  .notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
+  .notes div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; font-size: 13px; color: var(--soft); }
+  .notes b { color: var(--ink); font-weight: 500; display: block; }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -2px; margin-right: 3px; border: 1px solid var(--line); }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← round 8</a>
+<h1>Night check: the gap opens, the day steps back</h1>
+<p class="lead">Your favourite, now in the app's own colours. By day: the paper background, white cards and emerald. At night: AMOLED black, dark green cards and mint, with the home's night teal at the top. Round 7's warm browns are gone. Switch with the toggle at the top. Tap any still to play from there.</p>
+
+<div class="vrow">
+  <div class="player"><div class="phone"><canvas id="pc"></canvas></div><div class="cap" id="cap"></div><div class="ctl" id="ctl"><button id="pp">❚❚</button></div></div>
+  <div class="strip" id="strip"></div>
+</div>
+
+<h2>What changed from round 7</h2>
+<div class="notes">
+  <div><b>Colours from the app</b><span class="sw" style="background:#F4F7F2"></span>paper <span class="sw" style="background:#34B082"></span>emerald <span class="sw" style="background:#FF7468"></span>the red gap (as on the arc) <span class="sw" style="background:#000"></span>black <span class="sw" style="background:#0F1A18"></span>card <span class="sw" style="background:#5FD1A0"></span>mint</div>
+  <div><b>The same red as the home</b>An unanswered half hour is the same red dot here as on the lantern arc, so you know it at once. A ✓ turns it green and a ✕ turns it grey.</div>
+  <div><b>Where it opens</b>The 9:30 pm note, ☾✓ in the side panel, or a tap on a red gap on the home arc. Each one opens straight into that card.</div>
+  <div><b>The card</b>Your desk photo from that half hour, the time, the block, then ✕ and ✓. Swipe or tap. +2 coins for each ✓.</div>
+</div>
+
+<div class="decide">
+  <h3>Your picks · Night check</h3>
+  <div class="q">The colours now</div>
+  <div class="picks" data-q="colours"><button>Matches the app</button><button>Close, see comment</button><button>Still off</button></div>
+  <div class="q">Build it?</div>
+  <div class="picks" data-q="build"><button>Yes, build it</button><button>Yes, with my changes below</button><button>Not yet</button></div>
+  <div class="note"><label>Comments · Night check</label><textarea data-c="Night check" placeholder="A step, a colour, anything…"></textarea></div>
+  <p class="muted" style="margin-top:10px">Your picks reach me by themselves <span data-sent class="sent">✓</span></p>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>
+const { clamp, lerp, ease } = Kit; const TAU = Math.PI * 2;
+const STEPS = [
+  ['Evening', 'The day as a line. Three half hours with no answer show red. The 9:30 pm note brings you here.', 2.8],
+  ['Tap a gap', 'It opens into a card with your desk photo, and the day steps back into a small map with a ring.', 2.6],
+  ['Swipe right: ✓', 'Studied. The line turns green up to it and the ring moves on.', 2.0],
+  ['Swipe left: ✕', 'Not studied. It goes grey.', 2.0],
+  ['Swipe right: ✓', 'The last one.', 2.0],
+  ['The day comes back', 'The card folds back into its gap; the whole line is answered; +4 coins.', 3.0],
+  ['Nothing waiting', 'Later that night: the moon with a ✓ over the answered day. Never blank.', 2.8],
+];
+const START = []; let acc = 0; STEPS.forEach(s => { START.push(acc); acc += s[2]; }); const PT = acc;
+const at = T => { let i = STEPS.length - 1; while (i > 0 && T < START[i]) i--; return [i, T - START[i]]; };
+
+// The day: half hours from 7 am to now. y = 7 am at 112, 28 px an hour. 'y' studied, 'n' not, 'g' no answer.
+const Yh = h => 112 + (h - 7) * 28, NOW = 21.5, LX = 64;
+const SLOTS = []; for (let h = 7; h < NOW; h += .5) SLOTS.push(h);
+const BASE = h => ([10.5, 14.5, 18].includes(h) ? 'g' : (h >= 12.5 && h < 14) || (h >= 19 && h < 20) || h === 16.5 ? 'n' : 'y');
+const GAPS = [{ h: 10.5, t: '10:30 – 11:00', name: 'Polity' }, { h: 14.5, t: '2:30 – 3:00', name: 'Maths' }, { h: 18, t: '6:00 – 6:30', name: 'DSA' }];
+
+const rr = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
+const txt = (ctx, s, x, y, o = {}) => { ctx.save(); ctx.globalAlpha *= o.a ?? 1; ctx.fillStyle = o.c; ctx.font = `${o.w || 400} ${o.s || 10}px Roboto`; ctx.textAlign = o.al || 'left'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); ctx.restore(); };
+// The app's own glyph (MoonCheckGlyph): a crescent; the outline version carries a tick inside.
+function moonCheck(ctx, x, y, r, col, fill) {
+  const u = r / 10; ctx.save(); ctx.translate(x - 10 * u, y - 10 * u);
+  const m = new Path2D(); m.moveTo(13.5 * u, 3.5 * u); m.bezierCurveTo(9.6 * u, 1.9 * u, 4.9 * u, 3.6 * u, 3.5 * u, 7.6 * u); m.bezierCurveTo(2 * u, 11.7 * u, 4.2 * u, 16.2 * u, 8.3 * u, 17.4 * u);
+  m.bezierCurveTo(11.7 * u, 18.4 * u, 15 * u, 16.4 * u, 16.5 * u, 13.1 * u); m.bezierCurveTo(13.4 * u, 13.6 * u, 10.6 * u, 11.3 * u, 10.4 * u, 8.2 * u); m.bezierCurveTo(10.3 * u, 6.3 * u, 11.5 * u, 4.5 * u, 13.5 * u, 3.5 * u); m.closePath();
+  if (fill) { ctx.fillStyle = col; ctx.fill(m); }
+  else { ctx.strokeStyle = col; ctx.lineWidth = 1.6 * u; ctx.lineJoin = ctx.lineCap = 'round'; ctx.stroke(m); ctx.beginPath(); ctx.moveTo(7 * u, 10.2 * u); ctx.lineTo(8.8 * u, 12 * u); ctx.lineTo(12 * u, 8.6 * u); ctx.stroke(); }
+  ctx.restore();
+}
+function coin(ctx, x, y, r) { ctx.fillStyle = '#F2C46B'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.strokeStyle = '#B98A2E'; ctx.lineWidth = r * .18; ctx.beginPath(); ctx.arc(x, y, r * .64, 0, TAU); ctx.stroke(); }
+function finger(ctx, x, y, press, a) { if (a <= 0) return; ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(120,140,130,.28)'; ctx.beginPath(); ctx.arc(x, y, 11, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(120,140,130,.8)'; ctx.lineWidth = 1.3; ctx.stroke(); if (press) { ctx.beginPath(); ctx.arc(x, y, 17, 0, TAU); ctx.stroke(); } ctx.restore(); }
+
+function deskPhoto(ctx, x, y, w, h, P, k) {
+  ctx.save(); rr(ctx, x, y, w, h, 14); ctx.clip();
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  if (P.night) { g.addColorStop(0, '#1a2a25'); g.addColorStop(1, '#0c1613'); } else { g.addColorStop(0, '#e6eee9'); g.addColorStop(1, '#cfdcd5'); }
+  ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  const lg = ctx.createRadialGradient(x + w * .25, y + h * .2, 2, x + w * .25, y + h * .2, w * .7); lg.addColorStop(0, P.night ? 'rgba(155,232,168,.22)' : 'rgba(255,255,255,.8)'); lg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = lg; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = P.night ? '#24332f' : '#b9c9c0'; ctx.fillRect(x, y + h * .72, w, h * .28);       // desk
+  ctx.fillStyle = P.night ? '#33463f' : '#f7faf8'; ctx.save(); ctx.translate(x + w * .52, y + h * .74); ctx.rotate(-.08 + k * .05); ctx.fillRect(-w * .2, -h * .12, w * .4, h * .2); ctx.restore(); // open book
+  ctx.strokeStyle = P.night ? '#4a5f57' : '#9fb2a8'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + w * .52, y + h * .63); ctx.lineTo(x + w * .52, y + h * .82); ctx.stroke();
+  ctx.fillStyle = P.night ? '#5FD1A0' : '#34B082'; ctx.globalAlpha = .7; ctx.fillRect(x + w * .14, y + h * .62, w * .1, h * .12); ctx.globalAlpha = 1; // a mug
+  ctx.restore();
+}
+function card(ctx, x, y, w, h, s, g, P, k, tilt, tint, dim = 0) {
+  ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(tilt); ctx.scale(s, s); ctx.translate(-w / 2, -h / 2);
+  if (P.night) { ctx.shadowColor = 'rgba(95,209,160,.18)'; ctx.shadowBlur = 26; } else { ctx.shadowColor = 'rgba(30,43,38,.14)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8; }
+  ctx.fillStyle = P.cd; rr(ctx, 0, 0, w, h, 22); ctx.fill(); ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = P.ln; ctx.lineWidth = 1; ctx.stroke();
+  deskPhoto(ctx, 12, 12, w - 24, h * .52, P, k);
+  txt(ctx, g.t, 18, h * .52 + 36, { c: P.tx, s: 17, w: 500 });
+  txt(ctx, g.name, 18, h * .52 + 58, { c: P.tx2, s: 12 });
+  const by = h - 42;
+  ctx.fillStyle = P.night ? '#2a1513' : '#FDECEB'; ctx.beginPath(); ctx.arc(w * .3, by, 22, 0, TAU); ctx.fill();
+  ctx.fillStyle = P.emBg; ctx.beginPath(); ctx.arc(w * .7, by, 22, 0, TAU); ctx.fill();
+  txt(ctx, '✕', w * .3, by + 1, { c: P.night ? '#FF7468' : '#D95B50', s: 16, w: 500, al: 'center' });
+  txt(ctx, '✓', w * .7, by + 1, { c: P.em, s: 18, w: 500, al: 'center' });
+  if (tint) { ctx.save(); ctx.globalAlpha = Math.abs(tint) * .9; rr(ctx, 0, 0, w, h, 22); ctx.fillStyle = tint > 0 ? (P.night ? 'rgba(95,209,160,.22)' : 'rgba(52,176,130,.16)') : (P.night ? 'rgba(255,116,104,.2)' : 'rgba(224,103,92,.14)'); ctx.fill();
+    txt(ctx, tint > 0 ? '✓' : '✕', w / 2, h * .3, { c: tint > 0 ? P.em : P.co, s: 64, w: 300, al: 'center' }); ctx.restore(); }
+  if (dim) { ctx.fillStyle = P.bg; ctx.globalAlpha = Math.min(.85, dim); rr(ctx, 0, 0, w, h, 22); ctx.fill(); }
+  ctx.restore();
+}
+
+function draw(ctx, T, P) {
+  const [i, u] = at(T);
+  // background: paper by day; black with the home's night teal at the top by night
+  ctx.fillStyle = P.bg; ctx.fillRect(0, 0, 300, 625);
+  if (P.night) { const g = ctx.createLinearGradient(0, 0, 0, 220); g.addColorStop(0, '#123C43'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 300, 220); for (let s = 0; s < 22; s++) { ctx.fillStyle = `rgba(255,255,240,${.25 + (s % 4) * .12})`; ctx.fillRect((s * 71.3) % 300, (s * 29.7) % 150, 1.1, 1.1); } }
+  // answers so far
+  const ans = [i > 2 || (i === 2 && u > .9) ? 'y' : 'g', i > 3 || (i === 3 && u > .9) ? 'n' : 'g', i > 4 || (i === 4 && u > .9) ? 'y' : 'g'];
+  const stat = h => { const gi = GAPS.findIndex(g => g.h === h); return gi >= 0 ? ans[gi] : BASE(h); };
+  const mini = i === 0 || i === 6 ? 0 : i === 1 ? ease(clamp((u - .35) / .9)) : i === 5 ? 1 - ease(clamp(u / .9)) : 1;
+  const active = i >= 2 && i <= 4 ? i - 2 : i === 1 ? 0 : -1;
+  // the top bar
+  ctx.strokeStyle = P.tx2; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; [0, 5, 10].forEach(d => { ctx.beginPath(); ctx.moveTo(20, 36 + d); ctx.lineTo(34, 36 + d); ctx.stroke(); });
+  moonCheck(ctx, 150, 41, 9, P.tx, true);
+  // the day, which shrinks to a small map
+  const sc = lerp(1, .36, mini);
+  ctx.save(); ctx.translate(lerp(0, 104, mini), lerp(0, 32, mini)); ctx.scale(sc, sc);
+  [7, 9, 11, 13, 15, 17, 19, 21].forEach(h => txt(ctx, h > 12 ? `${h - 12}` : `${h}`, 30, Yh(h), { c: P.tx3, s: 9, al: 'right' }));
+  SLOTS.forEach(h => {
+    const s = stat(h), y0 = Yh(h) + 1, y1 = Yh(h + .5) - 1;
+    ctx.strokeStyle = s === 'y' ? P.em : s === 'n' ? P.tk : P.ln; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(LX, y0 + 2); ctx.lineTo(LX, y1 - 2); ctx.stroke();
+  });
+  GAPS.forEach((g, k) => {
+    const y = Yh(g.h + .25), s = ans[k];
+    if (s === 'g') { const pulse = .5 + .5 * Math.sin(T * 3 + k); ctx.fillStyle = P.bg; ctx.beginPath(); ctx.arc(LX, y, 7, 0, TAU); ctx.fill(); ctx.strokeStyle = P.night ? '#FF7468' : '#E0675C'; ctx.lineWidth = 2.4; ctx.stroke();
+      ctx.save(); ctx.globalAlpha = .25 + .25 * pulse; ctx.beginPath(); ctx.arc(LX, y, 11 + 2 * pulse, 0, TAU); ctx.stroke(); ctx.restore(); }
+    else { ctx.fillStyle = s === 'y' ? P.em : P.tk; ctx.beginPath(); ctx.arc(LX, y, 6, 0, TAU); ctx.fill(); if (s === 'y') txt(ctx, '✓', LX, y + .5, { c: P.night ? '#000' : '#fff', s: 8, w: 500, al: 'center' }); }
+    txt(ctx, `${g.t.split(' ')[0]} · ${g.name}`, LX + 18, y, { c: s === 'g' ? P.tx : P.tx2, s: 11, a: 1 - mini });
+  });
+  // now
+  ctx.fillStyle = P.em; ctx.beginPath(); ctx.arc(LX, Yh(NOW), 4, 0, TAU); ctx.fill(); txt(ctx, 'now', LX + 12, Yh(NOW), { c: P.em, s: 9, a: 1 - mini });
+  // the ring on the half hour you are on
+  if (mini > .05 && active >= 0 && !(i === 4 && u > .9)) { const ring = i >= 2 && u > .9 ? Math.min(2, active + 1) : active; ctx.save(); ctx.globalAlpha = mini; ctx.strokeStyle = P.em; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(LX, Yh(GAPS[ring].h + .25), 18, 0, TAU); ctx.stroke(); ctx.restore(); }
+  ctx.restore();
+  // the cards
+  const CW = 220, CH = 330, CX = 40, CY = 222;
+  for (let k = 2; k >= 0; k--) {
+    let x = CX, y = CY, s = 1, tilt = 0, tint = 0, a = 1; var dim = 0;
+    if (i === 0 || i === 6 || i === 5) continue;
+    if (i === 1) { const gx = lerp(0, 104, 0) + LX, gy = Yh(GAPS[k].h + .25), m = mini; s = lerp(.06, 1 - .06 * k, m); x = lerp(gx - CW / 2, CX, m); y = lerp(gy - CH / 2, CY - 10 * k, m); a = clamp(m * 3); dim = .3 * k * m; }
+    else {
+      if (k < active) continue; // already answered
+      const j = k - active, dir = k === 1 ? -1 : 1;
+      if (j === 0) { const d = ease(clamp((u - .25) / .65)); x = CX + dir * d * 300; tilt = dir * d * .3; tint = dir * clamp(d * 2.2); a = 1 - clamp((d - .7) / .3); }
+      const lift = j > 0 ? ease(clamp((u - .7) / .4)) : 0, jj = j - lift;
+      if (j > 0) { s = 1 - .06 * jj; y = CY - 10 * jj; }
+      var dim = j > 0 ? .3 * jj : 0;
+    }
+    ctx.save(); ctx.globalAlpha = a; card(ctx, x, y, CW, CH, s, GAPS[k], P, k, tilt, tint, dim); ctx.restore();
+  }
+  // finger
+  if (i === 1) finger(ctx, LX, Yh(10.75), u > .15 && u < .4, clamp(1 - Math.abs(u - .3) * 2.5));
+  if (i >= 2 && i <= 4) { const dir = i === 3 ? -1 : 1, d = ease(clamp((u - .25) / .65)); finger(ctx, 150 + dir * d * 150, 330, d > 0 && d < 1, clamp(u * 4) * (1 - clamp((d - .8) / .2))); }
+  // the coins and the ending
+  if (i === 5) { const a = clamp((u - .8) / .4); ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = P.emBg; rr(ctx, 112, 62, 76, 26, 13); ctx.fill(); ctx.restore(); txt(ctx, '✓ +4', 124, 75, { c: P.em, s: 12, w: 500, a }); ctx.save(); ctx.globalAlpha = a; coin(ctx, 172, 75, 6.5); ctx.restore(); }
+  if (i === 6) { const a = clamp(u / .6); ctx.save(); ctx.globalAlpha = a; const gl = ctx.createRadialGradient(222, 150, 4, 222, 150, 70); gl.addColorStop(0, P.night ? 'rgba(243,239,216,.28)' : 'rgba(52,176,130,.16)'); gl.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gl; ctx.fillRect(140, 70, 170, 170); moonCheck(ctx, 214, 150, 30, P.night ? '#F3EFD8' : P.em, false); ctx.restore(); }
+}
+
+// ---------- the player and the stills
+const strip = document.getElementById('strip'), ctl = document.getElementById('ctl');
+strip.innerHTML = STEPS.map(([t, d], i) => `<figure data-i="${i}"><div class="phone"><canvas></canvas></div><figcaption><b>${i + 1} · ${t}</b>${d}</figcaption></figure>`).join('');
+ctl.insertAdjacentHTML('beforeend', STEPS.map((_, i) => `<i data-i="${i}"></i>`).join(''));
+const cap = document.getElementById('cap'), dots = [...ctl.querySelectorAll('i')];
+let off = 0, paused = false, pauseT = 0, last = -1;
+const st = Kit.loop(document.getElementById('pc'), s => {
+  const T = paused ? pauseT : (s.t + off) % PT; s.ctx.scale(s.w / 300, s.w / 300); draw(s.ctx, T, Kit.pal());
+  const [i] = at(T); if (i !== last) { last = i; cap.textContent = `${i + 1} · ${STEPS[i][0]}: ${STEPS[i][1]}`; dots.forEach((d, j) => d.classList.toggle('on', j === i)); }
+});
+const jump = i => { off = START[i] + .02 - st.t; if (paused) pauseT = START[i] + .02; };
+dots.forEach(d => d.onclick = () => jump(+d.dataset.i));
+strip.querySelectorAll('figure').forEach(f => f.onclick = () => { jump(+f.dataset.i); document.getElementById('pc').scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+document.getElementById('pp').onclick = e => { paused = !paused; pauseT = (st.t + off) % PT; e.target.textContent = paused ? '▶' : '❚❚'; if (!paused) off = pauseT - st.t; };
+const STILL_U = [1.4, 1.5, .5, .5, .5, 2.2, 1.8];
+function stills() {
+  strip.querySelectorAll('canvas').forEach((cv, i) => {
+    const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1); if (!r.width) return;
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr * r.width / 300, 0, 0, dpr * r.width / 300, 0, 0);
+    draw(ctx, START[i] + STILL_U[i], Kit.pal());
+  });
+}
+document.fonts.ready.then(stills); window.addEventListener('resize', stills); window.addEventListener('themechange', stills);
+Kit.bind('Night check');
+</script>
+</body>
+</html>

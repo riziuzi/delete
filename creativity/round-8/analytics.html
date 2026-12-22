@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 8 · Habit Analytics, the plan</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>
+  .phones { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-start; margin-top: 14px; }
+  .ph { width: 300px; background: var(--bg); border: 1px solid var(--line); border-radius: 30px; padding: 14px 12px 18px; box-sizing: border-box; font-family: Roboto, sans-serif; color: var(--tx); }
+  .ph.sm { width: 200px; border-radius: 22px; padding: 10px; }
+  .cap { font-size: 12.5px; color: var(--soft); margin-top: 8px; max-width: 300px; line-height: 1.4; }
+  .cap b { color: var(--ink); font-weight: 500; }
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; color: var(--tx2); }
+  .seg { display: flex; background: var(--tk); border-radius: 12px; padding: 3px; gap: 3px; margin-bottom: 10px; }
+  .seg span { flex: 1; text-align: center; font-size: 11px; padding: 5px 0; border-radius: 9px; color: var(--tx2); }
+  .seg span.on { background: var(--cd); color: var(--tx); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .cd { background: var(--cd); border: 1px solid var(--ln); border-radius: 16px; padding: 11px 12px; margin-bottom: 9px; }
+  .hd { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--tx2); margin-bottom: 8px; }
+  .big { font-size: 26px; font-weight: 300; line-height: 1.1; }
+  .s { font-size: 10px; color: var(--tx2); }
+  .up { font-size: 10.5px; color: var(--em); }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; border-radius: 99px; padding: 3px 9px; background: var(--emBg); color: var(--em); }
+  .words span { display: inline-block; margin: 0 6px 2px 0; line-height: 1.2; }
+  .story { width: 200px; height: 400px; border-radius: 22px; color: #fff; padding: 18px 14px; box-sizing: border-box; position: relative; overflow: hidden; font-family: Roboto, sans-serif; }
+  .story .bars4 { position: absolute; left: 12px; right: 12px; top: 9px; display: flex; gap: 3px; }
+  .story .bars4 i { flex: 1; height: 2.5px; border-radius: 2px; background: rgba(255,255,255,.35); }
+  .story .bars4 i.on { background: #fff; }
+  .story .k { font-size: 10.5px; opacity: .85; margin-top: 8px; }
+  .story .v { font-size: 38px; font-weight: 300; margin-top: 46px; line-height: 1.1; }
+  table.spec { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12.5px; }
+  table.spec th { text-align: left; font-weight: 500; color: var(--faint); font-size: 11px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  table.spec td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--soft); }
+  table.spec td:first-child { color: var(--ink); white-space: nowrap; }
+  table.spec code { font-size: 11px; color: var(--faint); }
+  .phase { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 12px; }
+  .phase div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; font-size: 12.5px; color: var(--soft); }
+  .phase b { display: block; color: var(--ink); font-weight: 500; margin-bottom: 4px; }
+  .phase ul { margin: 4px 0 0; padding-left: 16px; }
+  .tri { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
+  .tri div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; font-size: 12.5px; color: var(--soft); }
+  .tri b { display: block; color: var(--ink); font-weight: 500; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← round 8</a>
+<h1>Habit Analytics: the plan</h1>
+<p class="lead">Design 2 (Day · Week · Month) is the page. Design 3 adds the highlights: on Sunday evening, and on the 1st for the month, a few cards of your week play once before the page. It's built from your round-5 picks: words you said, week over week, best and weakest hours, check-in answers, subjects over the weeks and sleep times. The Desk page's ring, week and mornings come in too. Everything here is data the app already keeps. Nothing is built yet.</p>
+
+<h2>1 · The idea in one picture</h2>
+<div class="tri">
+  <div><b>One page, three spans</b>A Day · Week · Month switch at the top. Each span answers the same three questions at its own size: <i>how much</i> did I focus, <i>when</i>, and <i>on what</i>.</div>
+  <div><b>Highlights, once a week</b>The first time you open it after 6 pm on Sunday, 5 cards play. Tap through or swipe down to skip, then it settles on Week. A small ▶ chip brings them back until the next week.</div>
+  <div><b>Tap to go deeper</b>Tap a day's bar in Week to open that Day. Tap a day in Month to do the same. Long-press any square or bar for its numbers. Back returns you where you were.</div>
+</div>
+
+<h2>2 · The three tabs (each is the whole screen, scrolled)</h2>
+<div class="phones" id="tabs"></div>
+
+<h2>3 · The highlights (Sunday evening, and the 1st for the month)</h2>
+<div class="phones" id="story"></div>
+
+<h2>4 · Never blank: the empty states</h2>
+<div class="phones" id="empty"></div>
+
+<h2>5 · Every card: what it answers and where its data comes from</h2>
+<table class="spec" id="spec"></table>
+
+<h2>6 · How it is built</h2>
+<div class="tri">
+  <div><b>Numbers in core/</b>A new <code>core/Analytics.kt</code> holds pure functions: <code>day()</code>, <code>week()</code>, <code>month()</code> and <code>highlights()</code>. They take rows and return plain data. Each gets unit tests (empty day, a block over midnight, the week edge on Sunday, time zones).</div>
+  <div><b>One reader</b><code>AnalyticsRepo</code> reads Room (blocks, sessions, plan, coins), the Night-check answers (attendance prefs) and the desk photo list. It runs once per span and caches the result until a block or check-in changes.</div>
+  <div><b>Screens</b><code>ui/analytics/</code>: <code>AnalyticsScreen</code> (switch and pager), <code>DayTab</code>, <code>WeekTab</code>, <code>MonthTab</code>, <code>Highlights</code>, and small chart pieces (<code>Ring</code>, <code>Bars</code>, <code>HourGrid</code>, <code>SleepBands</code>, <code>Words</code>, <code>AnswerBar</code>). Each gets a preview with sample data, in day and night.</div>
+  <div><b>Replaces</b>The current Stats screen (in <code>OtherTabs.kt</code>) and its four cards. The Desk page stays for the photos, and its ring and week move here.</div>
+  <div><b>Day and night</b>Every chart takes its colours from the theme: emerald on paper by day, mint on black by night. Subjects keep their own colours in both.</div>
+  <div><b>Tests on the phone</b>The tour test opens Analytics, switches the three tabs, taps a week bar into its day, and opens and skips the highlights.</div>
+</div>
+
+<h2>7 · The build, in phases</h2>
+<div class="phase">
+  <div><b>Phase 1 · The switch and Day</b><ul><li>core/Analytics.day() + tests</li><li>Day tab: ring, strip, subjects, words, answers, last night</li><li>replaces the Stats screen</li></ul></div>
+  <div><b>Phase 2 · Week</b><ul><li>week() + tests (Sunday edge)</li><li>bars vs last week, hour grid, best/weakest, subjects, sleep, answers, desk</li><li>tap a bar → that day</li></ul></div>
+  <div><b>Phase 3 · Month</b><ul><li>month() + tests</li><li>calendar, subjects over weeks, week-over-week line, sleep, words, mornings</li></ul></div>
+  <div><b>Phase 4 · Highlights</b><ul><li>highlights() picks the 5 cards</li><li>the story player: tap, hold, swipe down</li><li>Sunday 6 pm and the 1st; the ▶ chip</li></ul></div>
+  <div><b>Phase 5 · Desk mornings</b><ul><li>the morning photos in Week and in the story (only on this phone)</li><li>the Desk page keeps the photo grid</li></ul></div>
+</div>
+
+<div class="decide">
+  <h3>Your picks · Habit Analytics</h3>
+  <div class="q">The plan</div>
+  <div class="picks" data-q="plan"><button>Build it like this</button><button>Build it with my changes</button><button>Not yet</button></div>
+  <div class="q">Cards to drop (pick any)</div>
+  <div class="picks" data-q="drop" data-multi id="drop"></div>
+  <div class="q">When the highlights play</div>
+  <div class="picks" data-q="highlights when"><button>Sunday evening</button><button>Monday morning</button><button>Only when I tap ▶</button></div>
+  <div class="q">Build order</div>
+  <div class="picks" data-q="order"><button>Phases 1 → 5</button><button>Highlights first</button><button>Week first</button></div>
+  <div class="note"><label>Comments · Habit Analytics</label><textarea data-c="Habit Analytics" placeholder="A card to add, a question you want answered…"></textarea></div>
+  <p class="muted" style="margin-top:10px">Your picks reach me by themselves <span data-sent class="sent">✓</span></p>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>
+const SUB = { Polity: '#5b8fb9', Maths: '#e0b23d', History: '#c9776b', English: '#2f9e73' };
+const fm = m => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
+// ---------- sample data
+const WEEK = [95, 130, 160, 0, 80, 150, 110], LAST = [80, 110, 120, 60, 70, 100, 90], DAYS = 'MTWTFSS'.split('');
+const HEAT = Array.from({ length: 7 }, (_, d) => Array.from({ length: 17 }, (_, h) => { const hr = h + 6; const base = hr >= 9 && hr < 11 ? .9 : hr >= 14 && hr < 15 ? .15 : hr >= 15 && hr < 17 ? .6 : hr >= 20 && hr < 22 ? .55 : hr < 7 || hr > 22 ? 0 : .25; return d === 3 ? 0 : Math.max(0, Math.min(1, base + Math.sin(d * 3 + h) * .15)); }));
+const NIGHTS = [[23.2, 6.5], [23.5, 6.4], [24.3, 6.6], [23.0, 6.3], [23.8, 6.5], [24.5, 7.2], [23.4, 6.5]];
+const WORDS = [['polity', 20, 'Polity'], ['revision', 14], ['akbar', 13, 'History'], ['probability', 15, 'Maths'], ['mughals', 12, 'History'], ['dates', 10], ['notes', 9], ['integration', 12, 'Maths'], ['articles', 11, 'Polity'], ['essay', 10, 'English']];
+// ---------- chart pieces (svg strings), coloured from the theme
+function ring(p, s, P, w = 9) { const r = s / 2 - w / 2, c = 2 * Math.PI * r; return `<svg width="${s}" height="${s}"><circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="${P.tk}" stroke-width="${w}"/><circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="${P.em}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${c * p} ${c}" transform="rotate(-90 ${s / 2} ${s / 2})"/><text x="50%" y="54%" text-anchor="middle" font-size="${s / 4.6}" fill="${P.tx}" font-family="Roboto" font-weight="300">${Math.round(p * 100)}%</text></svg>`; }
+function bars(v, ghost, P, W = 250, H = 80, hi = -1) { const mx = Math.max(...v, ...(ghost || [0])), bw = W / v.length; return `<svg width="${W}" height="${H + 14}">${v.map((x, i) => `${ghost ? `<rect x="${i * bw + bw * .18}" y="${H - ghost[i] / mx * H}" width="${bw * .64}" height="${ghost[i] / mx * H}" rx="4" fill="none" stroke="${P.tx3}" stroke-dasharray="2 2"/>` : ''}<rect x="${i * bw + bw * .26}" y="${H - Math.max(2, x / mx * H)}" width="${bw * .48}" height="${Math.max(2, x / mx * H)}" rx="4" fill="${i === hi ? P.em : x ? P.em : P.tk}" opacity="${hi >= 0 && i !== hi ? .45 : 1}"/><text x="${i * bw + bw / 2}" y="${H + 12}" font-size="9" text-anchor="middle" fill="${P.tx2}" font-family="Roboto">${DAYS[i]}</text>`).join('')}</svg>`; }
+function heat(P, W = 250) { const cw = (W - 14) / 17, ch = 11; return `<svg width="${W}" height="${7 * (ch + 2) + 12}">${HEAT.map((r, d) => `<text x="0" y="${d * (ch + 2) + 9}" font-size="8" fill="${P.tx3}" font-family="Roboto">${DAYS[d]}</text>` + r.map((v, h) => `<rect x="${14 + h * cw}" y="${d * (ch + 2)}" width="${cw - 1.5}" height="${ch}" rx="2" fill="${v ? P.em : P.tk}" opacity="${v ? .2 + .8 * v : 1}"/>`).join('')).join('')}${[6, 9, 12, 15, 18, 21].map(h => `<text x="${14 + (h - 6) * cw}" y="${7 * (ch + 2) + 10}" font-size="8" fill="${P.tx3}" font-family="Roboto">${h % 12 || 12}</text>`).join('')}<rect x="${14 + 3 * cw - 1}" y="-1" width="${2 * cw + .5}" height="${7 * (ch + 2)}" rx="3" fill="none" stroke="${P.em}" stroke-width="1.4"/><rect x="${14 + 8 * cw - 1}" y="-1" width="${cw + .5}" height="${7 * (ch + 2)}" rx="3" fill="none" stroke="${P.co}" stroke-width="1.2" stroke-dasharray="2 2"/></svg>`; }
+function strip(P, W = 252) { const S = []; for (let h = 6; h < 24; h += .5) S.push(h < 7 ? 'x' : (h >= 9 && h < 10.5) || (h >= 15 && h < 17) || (h >= 20.5 && h < 21.5) ? 'y' : h === 11 || h === 14.5 ? 'g' : h === 12.5 ? 'n' : h > 21.5 ? 'p' : 'x'); const w = W / S.length;
+  return `<svg width="${W}" height="30">${S.map((s, i) => `<rect x="${i * w}" y="4" width="${w - 1.2}" height="14" rx="2" fill="${s === 'y' ? P.em : s === 'n' ? P.tx3 : s === 'g' ? P.co : 'none'}" stroke="${s === 'p' ? P.em : s === 'x' ? P.ln : 'none'}" ${s === 'p' ? 'stroke-dasharray="2 1.5"' : ''}/>`).join('')}${[6, 9, 12, 15, 18, 21].map(h => `<text x="${(h - 6) * 2 * w}" y="29" font-size="8" fill="${P.tx3}" font-family="Roboto">${h % 12 || 12}</text>`).join('')}</svg>`; }
+function sleep(P, n = NIGHTS, W = 250) { const x = h => (h - 21) / 10.6 * (W - 18) + 16; return `<svg width="${W}" height="${n.length * 12 + 14}">${n.map(([a, b], i) => `<text x="0" y="${i * 12 + 8}" font-size="8" fill="${P.tx3}" font-family="Roboto">${DAYS[i]}</text><rect x="${x(a)}" y="${i * 12 + 1}" width="${x(b + 24) - x(a)}" height="8" rx="4" fill="#8a7bd1" opacity=".85"/>`).join('')}${[[22, '10 pm'], [24, '12'], [26, '2'], [28, '4'], [30, '6 am']].map(([h, t]) => `<text x="${x(h) - 6}" y="${n.length * 12 + 11}" font-size="8" fill="${P.tx3}" font-family="Roboto">${t}</text>`).join('')}</svg>`; }
+const answers = (P, a = 41, b = 4, c = 6) => `<div style="display:flex;height:12px;border-radius:6px;overflow:hidden"><div style="flex:${a};background:${P.em}"></div><div style="flex:${b};background:${P.gd}"></div><div style="flex:${c};background:${P.co}"></div></div><div class="row s" style="justify-content:space-between;margin-top:5px"><span>✓ ${a}</span><span>? ${b}</span><span style="color:${P.co}">○ ${c} → ☾✓</span></div>`;
+const words = (P, k = 1) => `<div class="words">${WORDS.map(([w, s, sub]) => `<span style="font-size:${s * k}px;color:${sub ? SUB[sub] : P.tx2}">${w}</span>`).join('')}</div>`;
+const subjects = (P, rows = [['Polity', 60], ['Maths', 40], ['History', 30]]) => { const mx = Math.max(...rows.map(r => r[1])); return rows.map(([n, m]) => `<div class="row" style="padding:3px 0"><span style="width:7px;height:7px;border-radius:50%;background:${SUB[n]}"></span><span style="width:54px;font-size:11px">${n}</span><div style="flex:1;height:7px;border-radius:4px;background:${P.tk}"><div style="width:${m / mx * 100}%;height:100%;border-radius:4px;background:${SUB[n]}"></div></div><span class="s" style="width:38px;text-align:right">${fm(m)}</span></div>`).join(''); };
+function stacked(P, W = 250, H = 76) { const wk = [[300, 180, 120, 60], [280, 220, 90, 80], [200, 260, 140, 60], [320, 200, 150, 90]], mx = Math.max(...wk.map(w => w.reduce((a, b) => a + b))), bw = W / wk.length, ks = Object.keys(SUB);
+  return `<svg width="${W}" height="${H + 14}">${wk.map((w, i) => { let y = H; return w.map((m, j) => { const h = m / mx * H; y -= h; return `<rect x="${i * bw + bw * .2}" y="${y}" width="${bw * .6}" height="${h - 1}" rx="2" fill="${SUB[ks[j]]}"/>`; }).join('') + `<text x="${i * bw + bw / 2}" y="${H + 12}" font-size="9" text-anchor="middle" fill="${P.tx2}" font-family="Roboto">wk ${49 + i}</text>`; }).join('')}</svg>`; }
+function line(P, pts, W = 250, H = 50, col) { const mx = Math.max(...pts), mn = Math.min(...pts); return `<svg width="${W}" height="${H}"><polyline points="${pts.map((v, i) => `${i * (W - 8) / (pts.length - 1) + 4},${H - 6 - (v - mn) / (mx - mn || 1) * (H - 12)}`).join(' ')}" fill="none" stroke="${col || P.em}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${pts.map((v, i) => `<circle cx="${i * (W - 8) / (pts.length - 1) + 4}" cy="${H - 6 - (v - mn) / (mx - mn || 1) * (H - 12)}" r="2.6" fill="${col || P.em}"/>`).join('')}</svg>`; }
+function cal(P, W = 250) { const cw = W / 7, vals = Array.from({ length: 31 }, (_, i) => i > 21 ? -1 : i % 7 === 3 ? 0 : .3 + .7 * Math.abs(Math.sin(i * 1.7))); const off = 1;
+  return `<svg width="${W}" height="${6 * (cw * .8) + 12}">${'MTWTFSS'.split('').map((d, i) => `<text x="${i * cw + cw / 2}" y="9" font-size="8" text-anchor="middle" fill="${P.tx3}" font-family="Roboto">${d}</text>`).join('')}${vals.map((v, i) => { const k = i + off, x = (k % 7) * cw, y = Math.floor(k / 7) * cw * .8 + 13; return `<rect x="${x + 2}" y="${y}" width="${cw - 4}" height="${cw * .8 - 4}" rx="5" fill="${v < 0 ? 'none' : v ? P.em : P.tk}" opacity="${v > 0 ? .25 + .75 * v : 1}" stroke="${v < 0 ? P.ln : i === 21 ? P.tx : 'none'}" stroke-width="${i === 21 ? 1.5 : 1}"/><text x="${x + cw / 2}" y="${y + cw * .45}" font-size="8" text-anchor="middle" fill="${v > .6 ? '#fff' : P.tx2}" font-family="Roboto">${i + 1}</text>`; }).join('')}</svg>`; }
+const photo = (P, i) => `<div style="width:30px;height:38px;border-radius:6px;background:linear-gradient(${P.night ? '#1a2a25,#0c1613' : '#e6eee9,#cfdcd5'});position:relative;overflow:hidden"><div style="position:absolute;left:0;right:0;bottom:0;height:30%;background:${P.night ? '#24332f' : '#b9c9c0'}"></div><div style="position:absolute;left:${8 + i % 3 * 3}px;bottom:7px;width:12px;height:6px;background:${P.night ? '#33463f' : '#f7faf8'}"></div></div>`;
+const glyph = { chart: '▥', ring: '◔', grid: '▦', books: '▤', words: '❝', check: '✓', moon: '☾', cam: '◉', sun: '☀', line: '⌇' };
+const card = (g, t, body) => `<div class="cd"><div class="hd"><span>${g}</span>${t}</div>${body}</div>`;
+const topBar = (on, P, chip) => `<div class="top"><span>≡</span><span style="font-size:15px">▥</span><span style="width:12px"></span></div><div class="seg">${['Day', 'Week', 'Month'].map((t, i) => `<span class="${i === on ? 'on' : ''}">${t}</span>`).join('')}</div>${chip ? `<div style="margin:-2px 0 9px"><span class="chip">▶ this week</span></div>` : ''}`;
+
+function render() {
+  const P = Kit.pal();
+  // ---------- tabs
+  const day = `<div class="ph">${topBar(0, P)}<div class="row s" style="justify-content:center;margin-bottom:8px">‹ &nbsp; Tue, 22 Dec &nbsp; ›</div>
+    ${card(glyph.ring, 'Today', `<div class="row" style="gap:14px">${ring(.86, 78, P)}<div><div class="big">2 h 10</div><div class="s">focused · at the desk 86%</div><div class="s" style="margin-top:4px">4 blocks · 9 check-ins</div></div></div>`)}
+    ${card(glyph.grid, 'The day, half hour by half hour', strip(P) + `<div class="row s" style="gap:10px;margin-top:4px"><span style="color:${P.em}">■ studied</span><span>■ not</span><span style="color:${P.co}">■ no answer</span><span>▢ planned</span></div>`)}
+    ${card(glyph.books, 'Subjects', subjects(P))}
+    ${card(glyph.words, 'You said', words(P, .8))}
+    ${card(glyph.check, 'Check-in answers', answers(P, 7, 1, 2))}
+    ${card(glyph.moon, 'Last night', sleep(P, [[23.2, 6.5]]) + `<div class="s">11:12 pm → 6:30 am · up in 4 min</div>`)}</div>`;
+  const week = `<div class="ph">${topBar(1, P, true)}
+    ${card(glyph.chart, 'This week', `<div class="row" style="justify-content:space-between"><div><div class="big">${fm(WEEK.reduce((a, b) => a + b))}</div><div class="up">▲ ${fm(WEEK.reduce((a, b) => a + b) - LAST.reduce((a, b) => a + b))} on last week</div></div></div><div style="margin-top:8px">${bars(WEEK, LAST, P)}</div><div class="s">┆ last week</div>`)}
+    ${card(glyph.grid, 'Hours of the week', heat(P) + `<div class="row s" style="gap:10px;margin-top:4px"><span style="color:${P.em}">▢ best 9 – 11</span><span style="color:${P.co}">┆ weakest 2 – 3</span></div>`)}
+    ${card(glyph.books, 'Subjects', subjects(P, [['Polity', 300], ['Maths', 220], ['History', 140], ['English', 80]]))}
+    ${card(glyph.moon, 'Sleep', sleep(P) + `<div class="s">to bed ~11:40 pm · up ~6:30 am</div>`)}
+    ${card(glyph.check, 'Check-in answers', answers(P))}
+    ${card(glyph.cam, 'At the desk · mornings', `<div class="row" style="gap:12px">${ring(.82, 56, P, 7)}<div class="row" style="gap:4px;flex-wrap:wrap;flex:1">${[0, 1, 2, 3, 4, 5, 6].map(i => photo(P, i)).join('')}</div></div><div class="s" style="margin-top:6px">▯ only on this phone</div>`)}</div>`;
+  const month = `<div class="ph">${topBar(2, P)}<div class="row s" style="justify-content:center;margin-bottom:8px">‹ &nbsp; December &nbsp; ›</div>
+    ${card(glyph.grid, 'The month', cal(P))}
+    ${card(glyph.line, 'Week over week', line(P, [9.2, 10.5, 11.9, 14.1]) + `<div class="row s" style="justify-content:space-between"><span>wk 49</span><span>50</span><span>51</span><span>52 · 14 h</span></div>`)}
+    ${card(glyph.books, 'Subjects over the weeks', stacked(P) + `<div class="row s" style="gap:8px;flex-wrap:wrap">${Object.entries(SUB).map(([n, c]) => `<span style="color:${c}">● ${n}</span>`).join('')}</div>`)}
+    ${card(glyph.moon, 'Sleep times', line(P, [23.9, 23.6, 23.7, 23.5], 250, 40, '#8a7bd1') + `<div class="s">to bed, week by week: earlier by 25 min</div>`)}
+    ${card(glyph.words, 'Words of the month', words(P, .9))}
+    ${card(glyph.sun, 'Mornings: alarm to the last push-up', line(P, [9, 7, 8, 6, 5, 6, 4, 5, 4, 3, 4], 250, 46, P.gd) + `<div class="s">9 min → 4 min</div>`)}</div>`;
+  document.getElementById('tabs').innerHTML = [[day, '<b>Day.</b> Today first (‹ › for other days): how much, the day half hour by half hour, the subjects, your words, the answers, last night.'], [week, '<b>Week.</b> Against last week, the hours of the week with your best and weakest, subjects, sleep, answers, and the Desk ring with this week\'s morning photos.'], [month, '<b>Month.</b> A calendar to tap into days, week over week, subjects over the weeks, sleep times, the month\'s words, and how quickly you got up.']].map(([h, c]) => `<div>${h}<div class="cap">${c}</div></div>`).join('');
+  // ---------- story
+  const sty = (bg, i, inner) => `<div class="story" style="background:${bg}"><div class="bars4">${[0, 1, 2, 3, 4].map(j => `<i class="${j <= i ? 'on' : ''}"></i>`).join('')}</div>${inner}</div>`;
+  const W8 = WEEK.reduce((a, b) => a + b);
+  const S = [
+    [sty(`linear-gradient(160deg,${P.night ? '#1f5a45,#0b2a20' : '#3fb98a,#25805c'})`, 0, `<div class="k">this week</div><div class="v">${fm(W8)}</div><div style="font-size:11px;opacity:.9">▲ ${fm(W8 - LAST.reduce((a, b) => a + b))}</div><div style="margin-top:26px">${bars(WEEK, LAST, { ...P, em: '#fff', tk: 'rgba(255,255,255,.3)', tx2: 'rgba(255,255,255,.8)', tx3: 'rgba(255,255,255,.6)' }, 172, 80)}</div>`), 'How much, against last week'],
+    [sty(`linear-gradient(160deg,${P.night ? '#1d3550,#0a1626' : '#4f7fb0,#2b4f7e'})`, 1, `<div class="k">your best hours</div><div class="v">9 – 11</div><div style="font-size:11px;opacity:.9">at the desk 92%</div><div style="margin-top:40px;font-size:11px;opacity:.85">weakest: 2 – 3</div>`), 'When you focus best'],
+    [sty(`linear-gradient(160deg,${P.night ? '#4a2a25,#1f100d' : '#a86a5e,#6e3b33'})`, 2, `<div class="k">you said most</div><div style="margin-top:50px">${words({ ...P, tx2: 'rgba(255,255,255,.8)' }, .95).replace(/color:#[0-9a-f]{6}/g, 'color:#fff')}</div>`), 'What you actually studied'],
+    [sty(`linear-gradient(160deg,${P.night ? '#4a3a1a,#1c1508' : '#c49a52,#7a5a24'})`, 3, `<div class="k">your mornings</div><div class="row" style="gap:5px;flex-wrap:wrap;margin-top:44px">${[0, 1, 2, 3, 4, 5, 6].map(i => photo({ night: true }, i).replace('width:30px;height:38px', 'width:48px;height:60px')).join('')}</div><div style="font-size:10px;opacity:.85;margin-top:12px">▯ only on this phone</div>`), 'Your desk, each morning'],
+    [sty(`linear-gradient(160deg,${P.night ? '#123C43,#04171C' : '#5ab4a6,#2f7f73'})`, 4, `<div class="k">for next week</div><div style="font-size:30px;font-weight:300;margin-top:54px">2 – 3 pm</div><div style="font-size:11px;opacity:.9">was your weakest hour</div><div style="margin-top:30px"><span class="chip" style="background:rgba(255,255,255,.2);color:#fff">▦ move Maths to 9?</span></div>`), 'One gentle suggestion, which opens Schedule'],
+  ];
+  document.getElementById('story').innerHTML = S.map(([h, c], i) => `<div>${h}<div class="cap" style="max-width:200px"><b>${i + 1}.</b> ${c}</div></div>`).join('') + `<div class="cap" style="align-self:center;max-width:220px">Tap the right side for the next card and the left to go back. Hold to pause. Swipe down to skip. After card 5 it settles on <b>Week</b>. On the 1st of the month the same five cards cover the month.</div>`;
+  // ---------- empty states
+  const E = [
+    [`<div class="ph sm">${topBar(0, P)}${card(glyph.ring, 'Today', `<div class="row" style="gap:10px">${ring(0, 54, P, 7)}<div class="s">○</div></div>`)}<div class="cd" style="text-align:center;padding:18px 8px"><div style="font-size:28px">🌱</div><div class="s" style="margin-top:6px">▶ your first block fills this</div></div></div>`, 'The very first day: an empty ring and the sprout'],
+    [`<div class="ph sm">${topBar(1, P)}${card(glyph.chart, 'This week', bars([0, 0, 0, 0, 0, 0, 0], LAST, P, 170, 50) + '<div class="s">┆ last week · ○ this week</div>')}</div>`, 'A quiet week: last week\'s outlines stay, so there is always something to beat'],
+    [`<div class="ph sm">${topBar(2, P)}${card(glyph.grid, 'The month', cal(P, 170).replace(/opacity="[0-9.]+"/g, (m, o) => m))}<div class="s" style="text-align:center">3 days so far</div></div>`, 'Early in the month: the calendar fills day by day'],
+  ];
+  document.getElementById('empty').innerHTML = E.map(([h, c]) => `<div>${h}<div class="cap" style="max-width:200px">${c}</div></div>`).join('');
+}
+// ---------- the spec table
+const SPEC = [
+  ['Today ring + minutes', 'Day', 'How much did I focus, and was I really at the desk?', 'schedule_blocks.sessionMs (summed per day) · focus_sessions.cameraVerified share', 'empty ring, the sprout'],
+  ['The day strip', 'Day', 'Which half hours did I study?', 'focus_sessions.completedAtUtc + check-in answers; day_plan for the dashed planned ones; Night-check misses (attendance prefs)', 'all outlines, from the plan'],
+  ['Subjects', 'Day · Week', 'What did I spend the time on?', 'focus_sessions.subjectTag (confirmed first), session length', '○ no subject yet'],
+  ['You said / Words', 'Day · Month', 'What did I actually study?', 'focus_sessions.heardText, split into words, common words removed, coloured by subject', '❝ appears after a check-in'],
+  ['Check-in answers', 'Day · Week', 'How often did I answer, say not sure, or miss?', 'focus_sessions (answered / not sure) + attendance misses; ○ links to Night check', 'a grey bar'],
+  ['Last night / Sleep', 'Day · Week · Month', 'When did I sleep and get up? Is it steady?', 'sleep blocks in schedule_blocks: startedAtUtc, endedAtUtc, wakeDelaySeconds', '☾ after the first night'],
+  ['This week vs last', 'Week', 'Am I getting better?', 'sessionMs summed per day, this week and the week before', 'last week\'s outlines'],
+  ['Hours of the week', 'Week', 'When do I focus best and worst?', 'focus minutes per hour per day; best = highest 2 h, weakest = lowest planned hour', 'the empty grid'],
+  ['At the desk · mornings', 'Week', 'Was I at the desk, and how did mornings look?', 'cameraVerified share · DeskPhotos list (morning photos), only on this phone', '◉ needs the camera on'],
+  ['The month calendar', 'Month', 'Which days were good?', 'minutes per day, today outlined; tap → that Day', 'days fill as they come'],
+  ['Week over week', 'Month', 'Is the trend up?', 'weekly totals for the last 4 – 5 weeks', 'one dot'],
+  ['Subjects over the weeks', 'Month', 'Am I neglecting a subject?', 'subject minutes per week, stacked', 'one column'],
+  ['Mornings', 'Month', 'Am I getting up faster?', 'sleep block wakeDelaySeconds (alarm to the last push-up)', '☀ after the first alarm'],
+  ['Highlights', 'Sunday · 1st', 'The week in five cards', 'highlights() picks from the above: total, best hours, top words, mornings, weakest hour', 'skipped in a week with no blocks'],
+];
+document.getElementById('spec').innerHTML = `<tr><th>Card</th><th>Where</th><th>The question</th><th>Data (already kept)</th><th>When empty</th></tr>` + SPEC.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+document.getElementById('drop').innerHTML = SPEC.map(r => `<button>${r[0]}</button>`).join('');
+render(); window.addEventListener('themechange', render);
+Kit.bind('Habit Analytics');
+</script>
+</body>
+</html>

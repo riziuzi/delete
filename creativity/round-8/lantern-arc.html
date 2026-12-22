@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 8 · Lantern arc, the full wireframe</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>
+  .vrow { display: flex; gap: 22px; align-items: flex-start; margin-top: 14px; flex-wrap: wrap; }
+  .player { flex: none; width: 300px; position: sticky; top: 64px; }
+  .player .phone { width: 300px; height: 625px; border-radius: 34px; }
+  .player .cap { font-size: 13px; color: var(--green); margin-top: 8px; min-height: 36px; text-align: center; }
+  .player .ctl { display: flex; gap: 5px; align-items: center; justify-content: center; margin-top: 4px; flex-wrap: wrap; }
+  .player .ctl button { margin: 0; padding: 0; width: 24px; height: 24px; font-size: 10px; }
+  .player .ctl i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); cursor: pointer; display: inline-block; }
+  .player .ctl i.on { background: var(--green); }
+  .strip { flex: 1; min-width: 300px; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px 12px; }
+  .strip figure { margin: 0; cursor: pointer; }
+  .strip .phone { width: 100%; height: auto; aspect-ratio: 300 / 625; border-radius: 20px; }
+  .strip figcaption { font-size: 12px; color: var(--soft); margin-top: 6px; line-height: 1.4; }
+  .strip figcaption b { display: block; color: var(--ink); font-weight: 500; font-size: 12.5px; }
+  .tags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; }
+  .tags span { font-size: 10.5px; border-radius: 99px; padding: 1px 7px; border: 1px solid var(--line); color: var(--faint); }
+  .tags span.t { color: var(--green); border-color: #3f7d5f; }
+  .tags span.s { color: #9cc8f0; border-color: #2d4a63; }
+  .notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin-top: 12px; }
+  .notes div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; font-size: 13px; color: var(--soft); }
+  .notes b { color: var(--ink); font-weight: 500; display: block; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← round 8</a>
+<h1>Lantern arc: the full wireframe</h1>
+<p class="lead">Before I build it: everything the arc does on one phone, step by step. It has your two picks. <b>Rise 3, Depth you can feel:</b> finished lanterns float at different depths and come forward when tapped. <b>Undo 2, its empty string stays:</b> the empty string <i>is</i> the undo button. The dashed lantern on it carries the undo curl, so a tap on it brings the lantern back, and there is no separate button. Tap any still to play from there.</p>
+
+<div class="vrow">
+  <div class="player"><div class="phone"><canvas id="pc"></canvas></div><div class="cap" id="cap"></div><div class="ctl" id="ctl"><button id="pp">❚❚</button></div></div>
+  <div class="strip" id="strip"></div>
+</div>
+
+<h2>What the arc promises</h2>
+<div class="notes">
+  <div><b>One plan</b>Every move, add, skip, undo and start writes the same day plan the Schedule reads. Schedule changes show on the arc at once. Each gesture gets a test that checks Schedule.</div>
+  <div><b>A soft tick</b>One light haptic tick when a lantern is picked up, at each quarter hour while it slides, when it lands and when it starts. The ring gets the same.</div>
+  <div><b>The empty string</b>A skipped lantern leaves its string and a dashed outline with the undo curl inside, until midnight. Tap it and the lantern drops back. At midnight the empty strings go.</div>
+  <div><b>Depth</b>Finished lanterns float at three depths: the newest near and bright, older ones small and far. Tilting moves them against the arc. Tap one and it comes forward with what it did.</div>
+  <div><b>Moving</b>Hold, then slide. The string leans toward your finger, and past about 18° the lantern follows. It snaps to quarter hours, won't go into the past, and lands before or after another block, never on top.</div>
+  <div><b>Night</b>The same arc under the evening sky: lanterns glow warmer, finished ones are small lights, and the bubble goes dark.</div>
+</div>
+
+<div class="decide">
+  <h3>Your picks · Lantern arc</h3>
+  <div class="q">Build it like this?</div>
+  <div class="picks" data-q="build"><button>Yes, build it</button><button>Yes, with my changes below</button><button>Not yet</button></div>
+  <div class="q">Steps you want changed (pick any)</div>
+  <div class="picks" data-q="change steps" data-multi id="chq"></div>
+  <div class="note"><label>Comments · Lantern arc</label><textarea data-c="Lantern arc" placeholder="A step to change, a gesture, anything…"></textarea></div>
+  <p class="muted" style="margin-top:10px">Your picks reach me by themselves <span data-sent class="sent">✓</span></p>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>
+const { clamp, lerp, ease } = Kit; const TAU = Math.PI * 2;
+const X = h => (h - 6) / 18 * 300, Y = x => 74 + .0017 * (x - 150) ** 2, HX = x => x / 300 * 18 + 6;
+const STR = 24, NOW = 12.4;
+const fmt = h => { const hh = Math.floor(h), m = Math.round((h - hh) * 60); return `${hh % 12 || 12}:${String(m).padStart(2, '0')} ${hh >= 12 ? 'pm' : 'am'}`; };
+const fade = (c, a, b, d = .25) => clamp((c - a) / d) * (1 - clamp((c - b) / d));
+
+// ---------- the steps: [title, what it does, tags]
+const STEPS = [
+  ['The home', 'Lanterns hang on the day\'s arc; finished ones float in the sky at three depths; now is the small light.', []],
+  ['Tap a lantern', 'It swings, and its bubble shows the block and its check-ins.', ['tick']],
+  ['Hold, then slide', 'The string leans toward your finger; past ~18° the lantern follows, snapping to quarter hours.', ['tick each ¼ h', 'Schedule']],
+  ['Let go', 'It lands, swings, and Schedule already shows the new time.', ['tick', 'Schedule']],
+  ['Pull it down', 'Pull a lantern down into the bubble: it starts now.', ['tick', 'Schedule']],
+  ['Tap the empty arc', 'A new lantern appears there; the add sheet opens set to that time.', ['tick', 'Schedule']],
+  ['Drag the now light', 'Look along the day; it springs back to now.', []],
+  ['Tap a red gap', 'A half hour with no answer: ✓ or ✕ right there.', ['tick']],
+  ['Slide the arc down', 'The bubble steps back and the arc comes close, for a crowded day.', []],
+  ['Tilt the phone', 'Lanterns swing; finished ones drift against the arc, each at its depth.', []],
+  ['Swipe a lantern off', 'Skipped today. Its string stays, with a dashed lantern and the undo curl inside.', ['tick', 'Schedule']],
+  ['Tap the empty string', 'The lantern drops back onto it: undone.', ['tick', 'Schedule']],
+  ['A block ends', 'Its lantern lets go and rises to the near depth, the brightest.', []],
+  ['Tap a finished lantern', 'It floats forward, big and close, with what it did; then drifts back to its depth.', ['tick']],
+  ['Midnight', 'Empty strings go; tomorrow\'s lanterns hang; the risen ones fade into the dark.', []],
+];
+const D = 3.6, PT = STEPS.length * D;
+
+// ---------- drawing (from round 7), now in the app's palette for day and night
+function skyFill(ctx, P, h = 330) {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  if (P.night) { g.addColorStop(0, '#0b1d2a'); g.addColorStop(.7, '#173341'); g.addColorStop(1, '#1f4a52'); }
+  else { g.addColorStop(0, '#5ab4a6'); g.addColorStop(1, '#3fa08c'); }
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 300, h);
+  if (P.night) { for (let i = 0; i < 40; i++) { const x = (i * 73.1) % 300, y = (i * 41.7) % 240; ctx.fillStyle = `rgba(255,255,240,${.25 + .4 * ((i * 7) % 5) / 5})`; ctx.fillRect(x, y, 1.2, 1.2); } }
+  const f = ctx.createLinearGradient(0, h - 40, 0, h + 10); f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(1, P.bg); ctx.fillStyle = f; ctx.fillRect(0, h - 40, 300, 50);
+}
+function arcLine(ctx, zx, P) {
+  ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.1; ctx.setLineDash([2.5, 2]); ctx.beginPath();
+  for (let x = -40; x <= 340; x += 4) x === -40 ? ctx.moveTo(x, Y(x)) : ctx.lineTo(x, Y(x)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = '400 8.5px Roboto'; ctx.textAlign = 'center';
+  [[6, '6 am'], [9, '9'], [12, '12'], [15, '3'], [18, '6 pm'], [21, '9'], [24, '12']].forEach(([h, t]) => { const x = zx(X(h)); if (x > -10 && x < 310) ctx.fillText(t, clamp(x, 14, 286), Y(x) - 7); });
+}
+function bulb(ctx, x) { const y = Y(x), g = ctx.createRadialGradient(x, y, 0, x, y, 16); g.addColorStop(0, 'rgba(255,255,235,.55)'); g.addColorStop(1, 'rgba(255,255,235,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 16, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 3.4, 0, TAU); ctx.fill(); }
+function undoCurl(ctx, s, col) { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = s * .16; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.arc(0, s * .1, s * .42, Math.PI * 1.05, Math.PI * 2.15); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-s * .55, -s * .22); ctx.lineTo(-s * .44, s * .12); ctx.lineTo(-s * .1, -s * .02); ctx.stroke(); ctx.restore(); }
+function lantern(ctx, x, y0, b, o = {}) {
+  const len = STR + (o.drop || 0), a = o.swing || 0;
+  ctx.save(); ctx.globalAlpha *= o.alpha ?? 1; ctx.translate(x, y0); ctx.rotate(a);
+  if (!o.free) { ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, len); ctx.stroke(); }
+  ctx.translate(0, len + 12); const s = o.scale || 1; ctx.scale(s, s);
+  if (o.glow) { const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 34); g.addColorStop(0, `rgba(255,236,180,${.6 * o.glow})`); g.addColorStop(1, 'rgba(255,236,180,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 34, 0, TAU); ctx.fill(); }
+  if (o.ghost) { // the empty string's dashed lantern, with the undo curl inside: it IS the undo button
+    ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.beginPath(); ctx.ellipse(0, 0, 10.5, 13.5, 0, 0, TAU); ctx.fill();
+    ctx.setLineDash([2.5, 2.5]); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.1; ctx.stroke(); ctx.setLineDash([]);
+    if (o.ghost === 'undo') undoCurl(ctx, 12, '#fff'); else if (o.ghost === '+') { ctx.fillStyle = '#fff'; ctx.font = '400 12px Roboto'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('+', 0, .5); }
+    ctx.restore(); return;
+  }
+  ctx.fillStyle = '#3a3a3a'; ctx.fillRect(-4, -14, 8, 3); ctx.fillRect(-4, 11, 8, 3);
+  ctx.fillStyle = b.c; ctx.beginPath(); ctx.ellipse(0, 0, 9, 12, 0, 0, TAU); ctx.fill();
+  if (o.lit) { const g = ctx.createRadialGradient(0, 0, 1, 0, 0, 12); g.addColorStop(0, 'rgba(255,220,150,.6)'); g.addColorStop(1, 'rgba(255,220,150,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, 9, 12, 0, 0, TAU); ctx.fill(); }
+  ctx.strokeStyle = 'rgba(0,0,0,.08)'; ctx.lineWidth = .7; [-4, 0, 4].forEach(dx => { ctx.beginPath(); ctx.ellipse(0, 0, Math.abs(dx) + .5, 12, 0, 0, TAU); ctx.stroke(); });
+  ctx.fillStyle = b.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (b.moon) { ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, TAU); ctx.fill(); ctx.fillStyle = b.c; ctx.beginPath(); ctx.arc(2, -1.5, 4, 0, TAU); ctx.fill(); }
+  else { ctx.font = '500 8px Georgia, serif'; ctx.fillText(b.l, 0, .5); }
+  ctx.restore();
+}
+function finger(ctx, x, y, press = 0, alpha = 1) {
+  if (alpha <= 0) return; ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(x, y, 10, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(x, y, 10, 0, TAU); ctx.stroke();
+  if (press > 0 && press < 1) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 16, -Math.PI / 2, -Math.PI / 2 + press * TAU); ctx.stroke(); }
+  ctx.restore();
+}
+function tickMark(ctx, x, y, a) { if (a <= 0) return; ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x + 14, y - 12, 4, -.9, .9); ctx.stroke(); ctx.beginPath(); ctx.arc(x + 14, y - 12, 7.5, -.8, .8); ctx.stroke(); ctx.restore(); }
+function pill(ctx, x, y, w, h, a, P) { if (a <= 0) return; ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = P.night ? 'rgba(15,26,24,.95)' : 'rgba(255,255,255,.96)'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2.4); ctx.fill(); ctx.restore(); }
+const txt = (ctx, s, x, y, o = {}) => { ctx.save(); ctx.globalAlpha = o.a ?? 1; ctx.fillStyle = o.c || '#23302b'; ctx.font = `${o.w || 500} ${o.s || 9}px Roboto`; ctx.textAlign = o.al || 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); ctx.restore(); };
+const dotsRow = (ctx, x, y, list, a = 1) => { ctx.save(); ctx.globalAlpha = a; list.forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + i * 8, y, 2.6, 0, TAU); ctx.fill(); }); ctx.restore(); };
+function plant(ctx, cx, cy, r, sc, P) {
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc);
+  const g = ctx.createRadialGradient(0, -20, 10, 0, 0, r);
+  if (P.night) { g.addColorStop(0, '#13302a'); g.addColorStop(1, '#0a1c18'); } else { g.addColorStop(0, '#f3fbf6'); g.addColorStop(1, '#dff1e7'); }
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+  ctx.strokeStyle = P.night ? 'rgba(95,209,160,.25)' : 'rgba(47,158,115,.25)'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.fillStyle = P.night ? '#4a3a2a' : '#c9a77c'; ctx.beginPath(); ctx.ellipse(0, r * .55, r * .5, r * .12, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = P.night ? '#3f8f5f' : '#3f8f5f'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, r * .55); ctx.lineTo(0, -r * .35); ctx.stroke();
+  ctx.fillStyle = P.night ? '#4f9d6a' : '#5fb07a'; [[-1, -.1], [1, -.25], [-1, -.4], [1, .05]].forEach(([s, y]) => { ctx.beginPath(); ctx.ellipse(s * r * .2, y * r, r * .2, r * .07, s * -.5, 0, TAU); ctx.fill(); });
+  ctx.restore();
+}
+const BLOCKS = [{ h: 9, l: 'P', c: '#f4ecdc', ink: '#8a5a3a' }, { h: 15, l: 'M', c: '#dcefe5', ink: '#3f7d5f' }, { h: 20.5, l: 'H', c: '#f1dcc2', ink: '#8a5a3a' }, { h: 23.5, moon: true, c: '#e6e4f6', ink: '#6a63b8' }];
+const RISEN = { c: '#f6e7c8', ink: '#a0743a', l: 'E' };
+// Finished lanterns at three depths: near (big, bright), middle, far (small, dim). [x, y, depth 0..1 (0 = near)]
+const SKY = [[48, 24, .2, 'Wake · 6:30', '10 push-ups ✓'], [92, 8, .55, 'English · 7 – 8', '2 of 2 ✓'], [250, 18, .9, 'Reading · 8 – 8:30', '1 of 1 ✓']];
+
+function draw(ctx, T, P, still) {
+  const step = Math.min(STEPS.length - 1, Math.floor(T / D)), u = T - step * D;
+  const foc = step === 8 ? (u < .9 ? ease(u / .9) : u < 2.8 ? 1 : 1 - ease((u - 2.8) / .8)) : 0;
+  const zoom = 1 + .55 * foc, zx = x => X(NOW) + (x - X(NOW)) * zoom;
+  const tilt = step === 9 ? Math.sin(u * 3.2) * (u < 2.6 ? 1 : 1 - (u - 2.6)) : 0;
+  ctx.fillStyle = P.bg; ctx.fillRect(0, 0, 300, 625); skyFill(ctx, P);
+  ctx.save(); ctx.translate(0, 30 + 34 * foc);
+  // the finished lanterns at their depths (they drift; tilt moves the near ones more)
+  const midnight = step === 14 ? clamp(u / 2.4) : 0;
+  const sky = SKY.slice(), rose = step >= 12 && step < 14 ? 1 : 0;
+  sky.forEach(([x, y, d], i) => {
+    const near = 1 - d, bob = Math.sin(T * (.5 + .4 * near) + i) * (1.5 + 2 * near), par = tilt * 22 * near;
+    let sc = lerp(.35, .78, near), gx = x + par, gy = y + bob, glow = .25 + .45 * near, a = (.55 + .45 * near) * (1 - midnight * .8);
+    if (step === 13 && i === 0) { const f = u < .5 ? 0 : u < 1.2 ? ease((u - .5) / .7) : u < 2.8 ? 1 : 1 - ease((u - 2.8) / .7); sc = lerp(sc, 1.8, f); gx = lerp(gx, 150, f); gy = lerp(gy, 70, f); glow += f * .4; }
+    lantern(ctx, zx(gx) * (1 - foc * .2) + foc * 20, gy, RISEN, { free: true, glow, scale: sc, alpha: a, lit: P.night });
+  });
+  arcLine(ctx, zx, P);
+  // red gaps: half hours with no answer
+  [10.5, 11.5].forEach((gh, i) => { const x = zx(X(gh)); const done = step === 7 && i === 0 && u > 1.2; ctx.fillStyle = done ? '#7fd18b' : '#ff7468'; ctx.beginPath(); ctx.arc(x, Y(x), 3.2, 0, TAU); ctx.fill(); });
+  const L = BLOCKS.map(b => ({ ...b, o: { lit: P.night } }));
+  let fx = null, fy = null, press = 0, fa = 0, tk = 0;
+  const bubble = (x, y, lines, a, w = 96) => { pill(ctx, x, y, w, 34, a, P); txt(ctx, lines[0], x, y - 6, { a, c: P.tx }); if (lines[1]) txt(ctx, lines[1], x, y + 7, { a, w: 400, c: P.em }); };
+  if (step === 1) { const sw = u > .6 ? Math.sin((u - .6) * 9) * .35 * Math.exp(-(u - .6) * 1.6) : 0; L[0].o.swing = sw; L[0].o.glow = fade(u, .6, 3.2) * .5; const x = zx(X(9)); fx = x; fy = Y(x) + STR + 12; fa = fade(u, .2, .9); press = u > .4 && u < .8 ? 1 : 0; tk = fade(u, .55, .9, .1);
+    const a = fade(u, .8, 3.4); pill(ctx, x + 58, Y(x) + 30, 96, 34, a, P); txt(ctx, 'Polity · 9 – 10:30', x + 58, Y(x) + 24, { a, c: P.tx }); dotsRow(ctx, x + 34, Y(x) + 37, ['#34B082', '#34B082', '#ff7468', P.tk], a); }
+  let moved = false;
+  if (step === 2 || step === 3) {
+    const uu = step === 2 ? u : u + D, hold = clamp((uu - .3) / .6), pull = uu < 1.1 ? 0 : uu < 3.4 ? ease((uu - 1.1) / 2.3) : 1;
+    const fxT = zx(X(15)) + pull * 50, lead = Math.max(0, pull * 50 - 16), anchor = zx(X(15)) + lead;
+    const settled = step === 3;
+    const swing = !settled ? -Math.min(.42, Math.atan2(fxT - anchor, STR + 12)) : -Math.sin(u * 7) * .3 * Math.exp(-u * 2.2);
+    const hh = Math.round(HX(anchor) * 4) / 4, sx = settled ? zx(X(hh)) : anchor;
+    L[1] = { ...L[1], h: HX(sx), o: { swing, glow: hold >= 1 ? .6 : 0, lit: P.night } }; moved = true;
+    if (!settled) { fx = fxT; fy = Y(fxT) + STR + 12; press = hold; fa = 1; tk = fade(u, .9, 1.2, .1) + (pull > 0 && pull < 1 ? .6 : 0); const a = hold >= 1 ? 1 : 0; pill(ctx, sx, Y(sx) - 18, 54, 16, a, P); txt(ctx, fmt(hh), sx, Y(sx) - 18, { a, c: P.tx }); }
+    else { tk = fade(u, 0, .4, .1); const a = fade(u, .5, 3.4); pill(ctx, 150, 290 - 30, 150, 22, a, P); txt(ctx, '▦ Schedule · Maths 3:45 pm ✓', 150, 260, { a, c: P.em, w: 400 }); }
+  }
+  if (step > 3 && !moved) L[1].h = 15.75;
+  if (step === 4) { const p = u < .4 ? 0 : u < 1.9 ? ease((u - .4) / 1.5) : u < 3 ? 1 : 1 - ease((u - 3) / .5); L[2].o = { drop: p * 250, glow: u > 1.9 && u < 3 ? .9 : .2 * p, lit: P.night }; const x = zx(X(20.5)); fx = x; fy = Y(x) + STR + 12 + p * 250; fa = fade(u, .2, 1.9); tk = fade(u, 1.9, 2.3, .1); }
+  if (step === 5) { const x = zx(X(17.5)), a = fade(u, .5, 3.4); if (a) lantern(ctx, x, Y(x), {}, { ghost: '+', alpha: a }); fx = x; fy = Y(x); fa = fade(u, .1, .8); press = u > .3 && u < .6 ? 1 : 0; tk = fade(u, .45, .8, .1); }
+  // skipped: from step 10 on the first lantern is an empty string (until step 11 undoes it)
+  const skipped = step === 10 || (step === 11 && u < 1.2);
+  L.forEach((b, i) => {
+    const x = zx(X(b.h));
+    if (i === 0 && step === 10) { const off = u < .4 ? 0 : u < 1.2 ? ease((u - .4) / .8) : 1; lantern(ctx, x, Y(x), {}, { ghost: off > .9 ? 'undo' : true, alpha: off }); lantern(ctx, x - off * 60, Y(x) - off * 70, b, { swing: -off * .8, alpha: 1 - off, lit: P.night }); return; }
+    if (i === 0 && step === 11) { const back = u < .9 ? 0 : ease(clamp((u - .9) / .6)); if (back < 1) lantern(ctx, x, Y(x), {}, { ghost: 'undo', alpha: 1 - back }); if (back > 0) lantern(ctx, x, Y(x) - (1 - back) * 40, b, { swing: Math.sin(u * 8) * .2 * (1 - clamp((u - 1.5) / 1.5)), alpha: back, lit: P.night }); return; }
+    if (i === 0 && step === 14) { lantern(ctx, x, Y(x), b, { ...b.o, alpha: midnight }); return; }
+    if (i === 2 && step === 14) { lantern(ctx, x, Y(x), b, b.o); return; }
+    if (step === 9) b.o.swing = Math.sin(u * 5 + i) * .3 * tilt;
+    lantern(ctx, x, Y(x), b, b.o);
+  });
+  if (step === 10) { const x = zx(X(9)), p = clamp((u - .4) / .8); fx = x - p * 60; fy = Y(x) + 36 - p * 60; fa = fade(u, .2, 1.3); tk = fade(u, .9, 1.2, .1); }
+  if (step === 11) { const x = zx(X(9)); fx = x; fy = Y(x) + STR + 12; fa = fade(u, .2, 1.1); press = u > .5 && u < .85 ? 1 : 0; tk = fade(u, .7, 1.1, .1); }
+  let nowH = NOW; if (step === 6) { const p = u < .4 ? 0 : u < 1.8 ? ease((u - .4) / 1.4) : u < 2.4 ? 1 : 1 - ease((u - 2.4) / .5); nowH = NOW + p * 6; fx = zx(X(nowH)); fy = Y(fx); fa = fade(u, .2, 2.3); }
+  if (step === 14) nowH = lerp(NOW, 6.2, clamp(u / 1.5));
+  bulb(ctx, zx(X(nowH)));
+  if (step === 6 && nowH > NOW + .3) txt(ctx, fmt(Math.round(nowH * 4) / 4), zx(X(nowH)), Y(zx(X(nowH))) - 16, { c: '#fff', w: 400 });
+  if (step === 7) { const x = zx(X(10.5)); fx = x; fy = Y(x); fa = fade(u, .2, 1); press = u > .4 && u < .7 ? 1 : 0; tk = fade(u, .55, .8, .1); const a = fade(u, .7, 3.2); pill(ctx, x + 40, Y(x) + 28, 70, 26, a, P); ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = P.tx3; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(x + 18, Y(x) + 24); ctx.lineTo(x + 26, Y(x) + 32); ctx.moveTo(x + 26, Y(x) + 24); ctx.lineTo(x + 18, Y(x) + 32); ctx.stroke(); ctx.strokeStyle = P.em; ctx.beginPath(); ctx.moveTo(x + 52, Y(x) + 28); ctx.lineTo(x + 56, Y(x) + 32); ctx.lineTo(x + 63, Y(x) + 23); ctx.stroke(); ctx.restore(); }
+  if (step === 8) { const p = clamp((u - .1) / .8); fx = 150; fy = 150 + p * 60; fa = fade(u, 0, .9); }
+  if (step === 12) { const p = ease(clamp((u - .6) / 2.4)), x = zx(X(12)), y0 = Y(x); lantern(ctx, x + Math.sin(u * 2) * 6 * p, y0 + STR + 12 - p * 120, { c: '#dcefe5', ink: '#3f7d5f', l: 'D' }, { free: p > .02, glow: .5 + .3 * p, scale: 1 - .2 * p, lit: P.night }); if (p < .05) { ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y0 + STR); ctx.stroke(); } }
+  if (step === 13) { const x = 48, y = 24; fx = x; fy = y + 30; fa = fade(u, .1, .7); press = u > .3 && u < .55 ? 1 : 0; tk = fade(u, .4, .7, .1); const a = fade(u, 1.1, 2.8); bubble(150, 128, [SKY[0][3], SKY[0][4]], a); }
+  ctx.restore();
+  // close-up: the empty string is the undo button
+  if (step === 10 || step === 11) {
+    const a = step === 10 ? fade(u, 1.1, 9) : fade(u, -1, 2.9), back = step === 11 ? (u < .9 ? 0 : ease(clamp((u - .9) / .6))) : 0;
+    if (a > 0) {
+      ctx.save(); ctx.globalAlpha = a; const cx = 150, cy = 238, R = 62;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fillStyle = P.night ? 'rgba(4,23,28,.92)' : 'rgba(47,140,122,.92)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.clip();
+      ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.setLineDash([3, 2.5]); ctx.beginPath(); ctx.moveTo(cx - 80, cy - 44); ctx.quadraticCurveTo(cx, cy - 56, cx + 80, cy - 44); ctx.stroke(); ctx.setLineDash([]);
+      ctx.translate(cx, cy - 52); ctx.scale(2.3, 2.3);
+      if (back < 1) lantern(ctx, 0, 0, {}, { ghost: 'undo', alpha: 1 - back });
+      if (back > 0) lantern(ctx, 0, -(1 - back) * 20, BLOCKS[0], { alpha: back, lit: P.night });
+      ctx.restore();
+      const press = step === 11 && u > .5 && u < .85;
+      if (press) finger(ctx, cx + 6, cy + 4, 1, 1);
+      txt(ctx, step === 10 ? 'the empty string = undo' : back > .5 ? 'back on its string' : 'tap it', cx, cy + R + 12, { a, c: '#fff', w: 400, s: 9.5 });
+    }
+  }
+  // the bubble with the plant
+  const by = 470 + 30 * foc, bs = 1 - .08 * foc;
+  plant(ctx, 150, by, 118, bs, P);
+  if (step === 4 && u > 1.9 && u < 3.2) { txt(ctx, '0:00', 150, by + 4, { s: 26, w: 300, c: P.tx }); ctx.strokeStyle = P.em; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(150, by, 124, -Math.PI / 2, -Math.PI / 2 + (u - 1.9) * .5); ctx.stroke(); }
+  if (step === 5) { const a = fade(u, .7, 3.4); ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = P.cd; ctx.beginPath(); ctx.roundRect(0, 470, 300, 160, [22, 22, 0, 0]); ctx.fill(); ctx.restore(); txt(ctx, '5:30 pm – 6:30 pm', 150, 505, { a, s: 13, w: 400, c: P.tx }); ['#5b8fb9', '#e0b23d', '#c9776b', '#2f9e73'].forEach((c, i) => { ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(96 + i * 36, 545, 11, 0, TAU); ctx.fill(); ctx.restore(); }); txt(ctx, '▦  also in Schedule', 150, 585, { a, c: P.tx2, w: 400 }); }
+  if (step === 9) { ctx.save(); ctx.translate(150, 600); ctx.rotate(tilt * .25); ctx.strokeStyle = P.night ? 'rgba(255,255,255,.6)' : 'rgba(30,43,38,.5)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.roundRect(-9, -15, 18, 30, 4); ctx.stroke(); ctx.restore(); }
+  if (step === 14) { ctx.fillStyle = `rgba(0,0,0,${.35 * clamp(u / 2)})`; ctx.fillRect(0, 0, 300, 625); txt(ctx, '12:00 am', 150, 300, { a: fade(u, .3, 3.3), c: '#fff', w: 300, s: 16 }); }
+  if (fx !== null) { const oy = 30 + 34 * foc; finger(ctx, fx, fy + oy, press, fa); tickMark(ctx, fx, fy + oy, clamp(tk)); }
+}
+
+// ---------- the player and the stills
+const strip = document.getElementById('strip'), ctl = document.getElementById('ctl');
+strip.innerHTML = STEPS.map(([t, d, tags], i) => `<figure data-i="${i}"><div class="phone"><canvas></canvas></div><figcaption><b>${i + 1} · ${t}</b>${d}<div class="tags">${tags.map(g => `<span class="${g.startsWith('tick') ? 't' : 's'}">${g.startsWith('tick') ? '·) ' + g : '▦ ' + g}</span>`).join('')}</div></figcaption></figure>`).join('');
+ctl.insertAdjacentHTML('beforeend', STEPS.map((_, i) => `<i data-i="${i}"></i>`).join(''));
+const cap = document.getElementById('cap'), dots = [...ctl.querySelectorAll('i')];
+let off = 0, paused = false, pauseT = 0, last = -1;
+const st = Kit.loop(document.getElementById('pc'), s => {
+  const T = paused ? pauseT : (s.t + off) % PT; s.ctx.scale(s.w / 300, s.w / 300); draw(s.ctx, T, Kit.pal(), false);
+  const i = Math.floor(T / D); if (i !== last) { last = i; cap.textContent = `${i + 1} · ${STEPS[i][0]}: ${STEPS[i][1]}`; dots.forEach((d, j) => d.classList.toggle('on', j === i)); }
+});
+const jump = i => { off = i * D + .02 - st.t; if (paused) pauseT = i * D + .02; };
+dots.forEach(d => d.onclick = () => jump(+d.dataset.i));
+strip.querySelectorAll('figure').forEach(f => f.onclick = () => { jump(+f.dataset.i); document.getElementById('pc').scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+document.getElementById('pp').onclick = e => { paused = !paused; pauseT = (st.t + off) % PT; e.target.textContent = paused ? '▶' : '❚❚'; if (!paused) off = pauseT - st.t; };
+const STILL_U = [1.5, 2.2, 2.4, 1.4, 2.5, 2.0, 1.7, 1.8, 1.8, 1.2, 2.0, 1.4, 2.6, 2.0, 2.6];
+function stills() {
+  strip.querySelectorAll('canvas').forEach((cv, i) => {
+    const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1); if (!r.width) return;
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr * r.width / 300, 0, 0, dpr * r.width / 300, 0, 0);
+    draw(ctx, i * D + STILL_U[i], Kit.pal(), true);
+  });
+}
+document.fonts.ready.then(stills); window.addEventListener('resize', stills); window.addEventListener('themechange', stills);
+document.getElementById('chq').innerHTML = STEPS.map((s, i) => `<button>${i + 1} · ${s[0]}</button>`).join('');
+Kit.bind('Lantern arc');
+</script>
+</body>
+</html>

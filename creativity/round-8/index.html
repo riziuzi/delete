@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 8</title>
+<link rel="stylesheet" href="../round-3/style.css">
+<style>
+  .hub { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 18px; }
+  .hub a { display: block; text-decoration: none; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; color: var(--ink); transition: border-color .2s; }
+  .hub a:hover { border-color: #3f7d5f; }
+  .hub a.top1 { border-color: #3f7d5f; }
+  .hub a b { font-weight: 500; font-size: 16px; }
+  .hub a p { font-size: 13px; margin: 4px 0 8px; }
+  .built li { color: var(--soft); font-size: 14px; margin: 4px 0; }
+  .built b { color: var(--ink); font-weight: 500; }
+  .older a { color: var(--soft); margin-right: 14px; }
+  .sent { opacity: .25; transition: opacity .4s } .sent.on { opacity: 1; color: #7fd18b }
+</style>
+</head>
+<body><main>
+<a class="back" href="../round-7/index.html">← round 7</a>
+<h1>Round 8</h1>
+<p class="lead">Everything from your round-7 picks. Every page has the ☀ Day | ☾ Night switch at the top, and your picks reach me by themselves while a page is open.</p>
+
+<div class="card">
+  <h3>Built in the app this round</h3>
+  <ul class="built">
+    <li><b>Check today</b> is your design 2, "Each block is a chat". The banner stays on top: one ring for the day and every half hour coloured by how it went. Below it, today's blocks are a list of chats, each with a ring and its initial, the last thing you said and a dot per check-in. The next block waits at the bottom with typing dots. Tap a block to open its thread: your words as bubbles, the time inside, and how it went on the corner. Tap that to change it.</li>
+  </ul>
+</div>
+
+<div class="hub">
+  <a class="top1" href="alarm.html"><b>Alarm · the push-ups, the whole flow</b><p>The full-screen camera gate with your styles 3, 4 and 6, zZ, Bring the light and the grove. The whole workflow, and every one of the ten designs step by step.</p><span class="chip ask">most important · 5 + 5</span></a>
+  <a href="lantern-arc.html"><b>Lantern arc · the full wireframe</b><p>Every gesture on one phone, with Depth you can feel. The empty string is the undo button. Nothing built until you say.</p><span class="chip ask">approve to build</span></a>
+  <a href="day-night.html"><b>Every screen, day and night</b><p>All 17 screens in both modes, the colours for each, and a side-by-side switch.</p><span class="chip ask">check each</span></a>
+  <a href="night-check.html"><b>Night check · in the app's colours</b><p>Your favourite, design 1, now emerald on paper by day and mint on black by night.</p><span class="chip ask">approve to build</span></a>
+  <a href="analytics.html"><b>Habit Analytics · the plan</b><p>Day · Week · Month with the week's highlights: every tab, the story, the empty states, the data and the build phases.</p><span class="chip ask">detailed plan</span></a>
+  <a href="home.html"><b>Home · two moving things on one arc</b><p>The sun and the now light: ten ways to keep one clear now. Drag the hour.</p><span class="chip ask">10 + 0</span></a>
+  <a href="sounds.html"><b>Every sound, and softer focus sounds</b><p>All the app's sounds, real or made by code, and why focus felt harsh. Ten soft real loops, and real sounds for the made-by-code ones.</p><span class="chip ask">listen and pick</span></a>
+  <a href="logo.html"><b>App logo · the b is a stalk</b><p>Ten ways to draw your round-7 pick, all named Bamboo.</p><span class="chip ask">5 + 5</span></a>
+</div>
+
+<div class="card older">
+  <h3>Earlier rounds</h3>
+  <p><a href="../round-7/index.html">Round 7</a><a href="../round-6/index.html">Round 6</a><a href="../round-5/index.html">Round 5</a><a href="../round-4/index.html">Round 4</a><a href="../round-3/index.html">Round 3</a></p>
+</div>
+
+<div class="decide">
+  <h3>All your picks</h3>
+  <p class="muted">They reach me by themselves whenever a page is open <span data-sent class="sent">✓</span> The button is only a spare.</p>
+  <p style="margin-top:12px"><button class="copy" data-copy>Copy all my picks and comments</button></p>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>Kit.bind('Round 8');</script>
+</body>
+</html>

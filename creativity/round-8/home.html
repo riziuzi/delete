@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 8 · Home: two moving things on one arc</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>
+  .hrbar { position: sticky; top: 52px; z-index: 20; display: flex; gap: 12px; align-items: center; background: var(--bg); padding: 8px 0; margin-top: 10px; }
+  .hrbar input { flex: 1; max-width: 520px; accent-color: var(--em); }
+  .hrbar b { font-weight: 500; color: var(--ink); min-width: 64px; }
+  .hrbar button { margin: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 30px 18px; margin-top: 16px; }
+  .grid .phone { width: 100%; height: auto; aspect-ratio: 300 / 520; border-radius: 26px; }
+  .grid .nm { font-size: 14.5px; color: var(--ink); margin-top: 10px; }
+  .grid .from { font-size: 11.5px; color: var(--warm); margin-top: 2px; }
+  .grid .idea { font-size: 12.5px; color: var(--soft); margin-top: 6px; line-height: 1.45; }
+  .grid .pro, .grid .con { font-size: 12px; margin-top: 5px; line-height: 1.4; }
+  .grid .pro { color: var(--em); } .grid .con { color: #c9776b; }
+  .prob { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  .prob .phone { width: 230px; height: auto; aspect-ratio: 300 / 520; border-radius: 22px; }
+  .prob p { max-width: 520px; font-size: 13.5px; color: var(--soft); }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← round 8</a>
+<h1>Home: two moving things on one arc</h1>
+<p class="lead">You liked "Sun and moon on the day's arc" but asked how two moving things can share it. Here is the problem, then ten ways to solve it, all UI. Every phone plays a whole day from 5 am to midnight in about 14 seconds. Drag the hour bar to stop at any time.</p>
+
+<h2>The problem</h2>
+<div class="prob">
+  <div class="phone"><canvas id="pc0"></canvas></div>
+  <p>The lanterns' arc is the clock: 6 am at the left end, midnight at the right, with the small now light moving along it. The sun follows the real sky, from sunrise to sunset. Put both on one arc and they sit in different places: at 3 pm the sun is near the right end while the now light is in the middle. You see two "nows". At night the moon makes it worse. <b>Each idea below keeps one clear now.</b></p>
+</div>
+
+<div class="hrbar"><button id="pp">❚❚</button><input id="hr" type="range" min="5" max="24" step=".05" value="5"><b id="hl">5:00 am</b></div>
+<div class="grid" id="grid"></div>
+
+<div class="decide">
+  <h3>Your picks · Home</h3>
+  <div class="q">Which ones do you like? (pick as many as you want)</div>
+  <div class="picks" data-q="liked" data-multi id="pl"></div>
+  <div class="q">If only one</div>
+  <div class="picks" data-q="favourite" id="pf"></div>
+  <div class="note"><label>Comments · Home</label><textarea data-c="Home" placeholder="Mix two, change something, anything…"></textarea></div>
+  <p class="muted" style="margin-top:10px">Your picks reach me by themselves <span data-sent class="sent">✓</span></p>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>
+const { clamp, lerp, ease } = Kit; const TAU = Math.PI * 2;
+const RISE = 6.2, SET = 18.7;
+const fmt = h => { const hh = Math.floor(h) % 24, m = Math.floor((h - Math.floor(h)) * 60); return `${hh % 12 || 12}:${String(m).padStart(2, '0')} ${hh >= 12 ? 'pm' : 'am'}`; };
+const X = h => (h - 6) / 18 * 300, Y = x => 128 + .0017 * (x - 150) ** 2;
+const dayF = h => clamp((h - RISE + .6) / 1.2) * (1 - clamp((h - SET + .4) / 1.2));
+const BLOCKS = [{ h: 9, e: 10.5, l: 'P', c: '#f4ecdc', ink: '#8a5a3a' }, { h: 15, e: 16.5, l: 'M', c: '#dcefe5', ink: '#3f7d5f' }, { h: 20.5, e: 21.5, l: 'H', c: '#f1dcc2', ink: '#8a5a3a' }, { h: 23.25, e: 24, moon: true, c: '#e6e4f6', ink: '#6a63b8' }];
+// ---------- sky colours through the day
+const KEYS = [[4, '#06121a', '#0e2430'], [5.6, '#13283a', '#3a4a6a'], [6.3, '#3b5a7a', '#e9a08a'], [7.6, '#5ab4d6', '#cfeef0'], [12, '#4fb0d8', '#d6f0f2'], [16.8, '#5aa6cc', '#f0d9b0'], [18.6, '#c9735a', '#f2c48a'], [19.5, '#2a3f62', '#6a5a78'], [20.6, '#0f2232', '#1f3a4a'], [24.5, '#06121a', '#0e2430']];
+const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), mix = (a, b, t) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`; };
+function skyAt(h) { for (let i = 0; i < KEYS.length - 1; i++) { const [h0, a0, b0] = KEYS[i], [h1, a1, b1] = KEYS[i + 1]; if (h >= h0 && h <= h1) { const t = (h - h0) / (h1 - h0); return [mix(a0, a1, t), mix(b0, b1, t)]; } } return [KEYS[0][1], KEYS[0][2]]; }
+function sky(ctx, h, H = 330) {
+  const [a, b] = skyAt(h), g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, a); g.addColorStop(1, b); ctx.fillStyle = g; ctx.fillRect(0, 0, 300, H);
+  const n = 1 - dayF(h); if (n > .05) for (let i = 0; i < 34; i++) { ctx.fillStyle = `rgba(255,255,240,${n * (.25 + .4 * ((i * 7) % 5) / 5)})`; ctx.fillRect((i * 73.1) % 300, (i * 41.7) % 220, 1.2, 1.2); }
+}
+const glow = (ctx, x, y, r, c) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
+const sun = (ctx, x, y, r = 9, a = 1) => { ctx.save(); ctx.globalAlpha *= a; glow(ctx, x, y, r * 4, 'rgba(255,230,160,.6)'); ctx.fillStyle = '#fff3d0'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.restore(); };
+const moon = (ctx, x, y, r = 8, a = 1, bg = '#0f2232') => { ctx.save(); ctx.globalAlpha *= a; glow(ctx, x, y, r * 3.2, 'rgba(220,225,255,.35)'); ctx.fillStyle = '#F3EFD8'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(x + r * .45, y - r * .3, r * .85, 0, TAU); ctx.fill(); ctx.restore(); };
+const bulb = (ctx, x, y, c = '#fff', r = 3.4) => { glow(ctx, x, y, 15, 'rgba(255,255,235,.5)'); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
+function arcPath(ctx, x0 = -30, x1 = 330, f = Y) { ctx.beginPath(); for (let x = x0; x <= x1; x += 4) x === x0 ? ctx.moveTo(x, f(x)) : ctx.lineTo(x, f(x)); }
+function arcLine(ctx, col = 'rgba(255,255,255,.7)', f = Y) { ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.setLineDash([2.5, 2]); arcPath(ctx, -30, 330, f); ctx.stroke(); ctx.setLineDash([]); }
+function lantern(ctx, x, y0, b, o = {}) {
+  ctx.save(); ctx.globalAlpha *= o.alpha ?? 1; ctx.translate(x, y0); ctx.rotate(o.rot || 0);
+  const len = o.len ?? 22; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, len); ctx.stroke();
+  ctx.translate(0, len + 11); const s = o.scale || 1; ctx.scale(s, s);
+  if (o.glow) glow(ctx, 0, 0, 30, `rgba(255,226,160,${.6 * o.glow})`);
+  ctx.fillStyle = '#3a3a3a'; ctx.fillRect(-3.6, -12.5, 7.2, 2.6); ctx.fillRect(-3.6, 10, 7.2, 2.6);
+  ctx.fillStyle = b.c; ctx.beginPath(); ctx.ellipse(0, 0, 8, 11, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = b.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (b.moon) { ctx.beginPath(); ctx.arc(0, 0, 4, 0, TAU); ctx.fill(); ctx.fillStyle = b.c; ctx.beginPath(); ctx.arc(1.8, -1.4, 3.6, 0, TAU); ctx.fill(); } else { ctx.font = '500 7.5px Georgia, serif'; ctx.fillText(b.l, 0, .5); }
+  ctx.restore();
+}
+const hangAll = (ctx, h, f = Y, xf = X, o = {}) => BLOCKS.forEach(b => { if (o.skipDone && h > b.e) return; const x = xf(b.h); lantern(ctx, x, f(x), b, { glow: h >= b.h && h < b.e ? .8 : 0, ...(o.each ? o.each(b) : {}) }); });
+function bubble(ctx, P, h) {
+  ctx.fillStyle = P.bg; ctx.fillRect(0, 330, 300, 190);
+  const f = ctx.createLinearGradient(0, 290, 0, 340); f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(1, P.bg); ctx.fillStyle = f; ctx.fillRect(0, 290, 300, 50);
+  const cx = 150, cy = 430, r = 92, g = ctx.createRadialGradient(cx, cy - 20, 10, cx, cy, r);
+  if (P.night) { g.addColorStop(0, '#13302a'); g.addColorStop(1, '#0a1c18'); } else { g.addColorStop(0, '#f3fbf6'); g.addColorStop(1, '#dff1e7'); }
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill(); ctx.strokeStyle = P.night ? 'rgba(95,209,160,.25)' : 'rgba(47,158,115,.25)'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.fillStyle = P.night ? '#4a3a2a' : '#c9a77c'; ctx.beginPath(); ctx.ellipse(cx, cy + r * .55, r * .5, r * .12, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#3f8f5f'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx, cy + r * .55); ctx.lineTo(cx, cy - r * .35); ctx.stroke();
+  ctx.fillStyle = P.night ? '#4f9d6a' : '#5fb07a'; [[-1, -.1], [1, -.25], [-1, -.4], [1, .05]].forEach(([s, y]) => { ctx.beginPath(); ctx.ellipse(cx + s * r * .2, cy + y * r, r * .2, r * .07, s * -.5, 0, TAU); ctx.fill(); });
+}
+const clock = (ctx, h) => { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = '400 10px Roboto'; ctx.textAlign = 'left'; ctx.fillText(fmt(h), 14, 24); };
+// The real sun and moon on their own sky path (sunrise to sunset; moonrise to dawn).
+const sunP = h => (h - RISE) / (SET - RISE), moonP = h => ((h < 12 ? h + 24 : h) - SET) / (24 + RISE - SET);
+const skyPath = (p, lo = 300, hi = 60) => [lerp(-10, 310, p), lo - (lo - hi) * Math.sin(Math.PI * clamp(p))];
+
+// ---------- the ten ideas
+const D = [
+  { name: 'One light: the now is the sun', from: 'Apple Watch Solar face · one marker for "now"',
+    idea: 'Only one thing moves. The now light is the sun by day and becomes the moon after sunset. Two small ticks on the arc mark sunrise and sunset, so you see the light change as it passes them.',
+    pro: 'The simplest: one now, always on the arc.', con: 'The sun is not where the real sun is (it is the clock).',
+    draw(ctx, h, P) { sky(ctx, h); arcLine(ctx); [RISE, SET].forEach(v => { const x = X(v); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillRect(x - .6, Y(x) - 6, 1.2, 12); }); hangAll(ctx, h); const x = X(clamp(h, 6, 24)), y = Y(x), d = dayF(h); if (d > .5) sun(ctx, x, y, 8); else moon(ctx, x, y, 7.5, 1, skyAt(h)[0].startsWith('rgb') ? '#183044' : '#183044'); } },
+  { name: 'Gold by day, silver by night', from: 'Google Fit and Pixel clock · one track, coloured by phase',
+    idea: 'The arc itself shows the sun: gold from sunrise to sunset, silver after. The now light is a small bulb that takes the colour of the part it is on. A tiny ☀ and ☾ sit where the colours meet.',
+    pro: 'You see when sunset comes, and how much day is left.', con: 'There is no sun disc, just its colour.',
+    draw(ctx, h, P) { sky(ctx, h); ctx.lineWidth = 2; [[6, RISE, 'rgba(200,210,255,.7)'], [RISE, SET, 'rgba(255,214,130,.95)'], [SET, 24, 'rgba(200,210,255,.7)']].forEach(([a, b, c]) => { ctx.strokeStyle = c; arcPath(ctx, X(a), X(b)); ctx.stroke(); });
+      ctx.font = '9px Roboto'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('☀', X(RISE), Y(X(RISE)) - 9); ctx.fillText('☾', X(SET), Y(X(SET)) - 9); hangAll(ctx, h);
+      const x = X(clamp(h, 6, 24)); bulb(ctx, x, Y(x), dayF(h) > .5 ? '#ffd682' : '#dfe4ff', 4); } },
+  { name: 'Two arcs, one time', from: 'Apple Watch Solar · the sun path above the time',
+    idea: 'The sun rides a wide, faint arc high in the sky; the lanterns hang on their arc below. Both use the same time scale, so the sun is always straight above the now light, joined by a faint dotted line. They move as a pair.',
+    pro: 'The sun stays, and it never disagrees with the now.', con: 'Two arcs is more to look at.',
+    draw(ctx, h, P) { sky(ctx, h); const Y2 = x => 62 + .0011 * (x - 150) ** 2; arcLine(ctx, 'rgba(255,255,255,.3)', Y2); arcLine(ctx); hangAll(ctx, h); const x = X(clamp(h, 6, 24));
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.setLineDash([1.5, 3]); ctx.beginPath(); ctx.moveTo(x, Y2(x) + 10); ctx.lineTo(x, Y(x) - 6); ctx.stroke(); ctx.setLineDash([]);
+      if (dayF(h) > .5) sun(ctx, x, Y2(x), 8); else moon(ctx, x, Y2(x), 7.5, 1, '#183044'); bulb(ctx, x, Y(x)); } },
+  { name: 'The sun shines on now', from: 'Spotlight UI · Apple Music\'s lit current line',
+    idea: 'The sun moves on its own real path across the sky. A soft beam of its light falls on the arc, and where it lands is the now. At night the moon\'s pale beam does the same.',
+    pro: 'A real sun, and the now is plainly what it lights.', con: 'When the sun is low the beam is long and slanted.',
+    draw(ctx, h, P) { sky(ctx, h); arcLine(ctx); const d = dayF(h) > .5, [sx, sy] = skyPath(d ? sunP(h) : moonP(h), 250, 34), x = X(clamp(h, 6, 24)), y = Y(x);
+      ctx.save(); const g = ctx.createLinearGradient(sx, sy, x, y); g.addColorStop(0, d ? 'rgba(255,236,180,.35)' : 'rgba(220,225,255,.25)'); g.addColorStop(1, d ? 'rgba(255,236,180,.05)' : 'rgba(220,225,255,.04)'); ctx.fillStyle = g;
+      const ang = Math.atan2(y - sy, x - sx) + Math.PI / 2, w0 = 6, w1 = 22; ctx.beginPath(); ctx.moveTo(sx + Math.cos(ang) * w0, sy + Math.sin(ang) * w0); ctx.lineTo(x + Math.cos(ang) * w1, y + Math.sin(ang) * w1); ctx.lineTo(x - Math.cos(ang) * w1, y - Math.sin(ang) * w1); ctx.lineTo(sx - Math.cos(ang) * w0, sy - Math.sin(ang) * w0); ctx.fill(); ctx.restore();
+      hangAll(ctx, h); glow(ctx, x, y, 24, d ? 'rgba(255,230,160,.55)' : 'rgba(220,225,255,.4)'); bulb(ctx, x, y); if (d) sun(ctx, sx, sy, 8); else moon(ctx, sx, sy, 7.5, 1, '#183044'); } },
+  { name: 'Now stays, the day slides', from: 'Google Maps navigation · you stay put, the road moves',
+    idea: 'The now is fixed at the top of the arc with the sun or moon just above it. The day slides along the string instead: lanterns come in from the right and leave on the left, rising away when they are done. One thing stays still, so nothing competes.',
+    pro: 'The eye always looks at the same place.', con: 'You see about 9 hours, not the whole day.',
+    draw(ctx, h, P) { sky(ctx, h); arcLine(ctx); const xf = bh => 150 + (bh - h) * 34; BLOCKS.forEach(b => { const x = xf(b.h); if (x < -30 || x > 330) return; const done = h > b.e, up = done ? clamp((h - b.e) / 1.2) : 0; lantern(ctx, x, Y(x) - up * 70, b, { glow: h >= b.h && h < b.e ? .8 : up * .5, alpha: 1 - up * .6, len: 22 }); });
+      for (let t = Math.ceil(h - 5); t <= h + 5; t++) { const x = xf(t); if (t % 3 === 0 && x > 6 && x < 294) { ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = '8.5px Roboto'; ctx.textAlign = 'center'; ctx.fillText(t % 12 || 12, x, Y(x) - 7); } }
+      bulb(ctx, 150, Y(150)); if (dayF(h) > .5) sun(ctx, 150, 78, 8); else moon(ctx, 150, 78, 7.5, 1, '#183044'); } },
+  { name: 'The full circle', from: 'Apple Watch Solar Graph · day above, night below',
+    idea: 'The arc is the top of a circle around the bubble. Day runs over the top and night under it, behind the bubble. The sun or moon is the now, going round the circle, and the lanterns hang inward at their hours, like a clock face.',
+    pro: 'All 24 hours, and night has a real place.', con: 'The night lanterns hide behind the bubble.',
+    draw(ctx, h, P) { sky(ctx, h); const cx = 150, cy = 330, R = 190, ang = hh => -Math.PI / 2 + (hh - 13) / 24 * TAU, pt = hh => [cx + R * Math.cos(ang(hh)), cy + R * Math.sin(ang(hh))];
+      ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.setLineDash([2.5, 2]); ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      [RISE, SET].forEach(v => { const [x, y] = pt(v); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.arc(x, y, 1.8, 0, TAU); ctx.fill(); });
+      BLOCKS.forEach(b => { const [x, y] = pt(b.h), a = ang(b.h) + Math.PI / 2; lantern(ctx, x, y, b, { rot: a - Math.PI, glow: h >= b.h && h < b.e ? .8 : 0 }); });
+      const [x, y] = pt(h); if (dayF(h) > .5) sun(ctx, x, y, 8); else moon(ctx, x, y, 7.5, 1, '#183044'); } },
+  { name: 'A lit fuse', from: 'Progress bars · Apple Fitness rings filling up',
+    idea: 'The string glows from 6 am up to now, like a fuse burning toward the evening, and the glowing end is the now. The sun is a separate, smaller disc high in the sky on its real path. A line and a disc are different shapes, so you never mix them up.',
+    pro: 'Shows how much of the day is used.', con: 'The sun still crosses the arc in the morning and evening.',
+    draw(ctx, h, P) { sky(ctx, h); const d = dayF(h) > .5, [sx, sy] = skyPath(d ? sunP(h) : moonP(h), 120, 30); if (d) sun(ctx, sx, sy, 6, .9); else moon(ctx, sx, sy, 6, .9, '#183044'); arcLine(ctx, 'rgba(255,255,255,.4)'); const x = X(clamp(h, 6, 24));
+      ctx.save(); ctx.shadowColor = 'rgba(255,220,150,.9)'; ctx.shadowBlur = 8; ctx.strokeStyle = '#ffe2a6'; ctx.lineWidth = 2.2; arcPath(ctx, 0, x); ctx.stroke(); ctx.restore(); hangAll(ctx, h); bulb(ctx, x, Y(x), '#fff2cf', 3.8); } },
+  { name: 'Sun on the hills, now on the string', from: 'Weather apps · the sun low over a horizon',
+    idea: 'Low hills stand behind the bubble and the sun rises and sets over them, on its real path, low in the sky. The lantern arc stays high with its own now light. The two never meet: the sky is for the sun, the string is for your day.',
+    pro: 'A real sunrise and sunset, with no overlap.', con: 'The sun is partly hidden by the bubble at noon.',
+    draw(ctx, h, P) { sky(ctx, h); const d = dayF(h) > .5, [sx, sy] = skyPath(d ? sunP(h) : moonP(h), 330, 220); if (d) sun(ctx, sx, sy, 10); else moon(ctx, sx, sy, 9, 1, '#183044');
+      [[300, .55], [316, .8]].forEach(([y, a], j) => { ctx.fillStyle = mix(skyAt(h)[1].startsWith('rgb') ? '#2f5a4a' : '#2f5a4a', '#0e2420', 1 - dayF(h)); ctx.globalAlpha = a; ctx.beginPath(); ctx.moveTo(0, 340); for (let x = 0; x <= 300; x += 6) ctx.lineTo(x, y + Math.sin(x / 40 + j * 2) * 12); ctx.lineTo(300, 340); ctx.fill(); ctx.globalAlpha = 1; });
+      arcLine(ctx); hangAll(ctx, h); const x = X(clamp(h, 6, 24)); bulb(ctx, x, Y(x)); } },
+  { name: 'The clock hand', from: 'Analog clocks · a hand from the centre to the hour',
+    idea: 'A faint hand points from the plant\'s bubble up through the now light on the arc, and the sun or moon rides at its tip. Like a clock\'s hand, it ties the plant, the now and the sun into one line.',
+    pro: 'One line joins three things, so they read as one.', con: 'A line over the sky is a little technical.',
+    draw(ctx, h, P) { sky(ctx, h); arcLine(ctx); hangAll(ctx, h); const x = X(clamp(h, 6, 24)), y = Y(x), cx = 150, cy = 430, L0 = Math.hypot(x - cx, y - cy), tx = x + (x - cx) / L0 * 70, ty = y + (y - cy) / L0 * 70;
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx + (x - cx) * .45, cy + (y - cy) * .45); ctx.lineTo(tx, ty); ctx.stroke(); bulb(ctx, x, y); if (dayF(h) > .5) sun(ctx, tx, ty, 8); else moon(ctx, tx, ty, 7.5, 1, '#183044'); } },
+  { name: 'Your lantern is the sun', from: 'Live Activities · the thing happening now is the brightest',
+    idea: 'No sun disc at all. While a block runs, its lantern becomes the brightest thing in the sky, haloed like the sun, and the sky\'s glow leans toward it. Between blocks only the small now light moves. At night the moon lantern does the same.',
+    pro: 'The sky celebrates what you are doing.', con: 'Between blocks there is no sun at all.',
+    draw(ctx, h, P) { sky(ctx, h); arcLine(ctx); const on = BLOCKS.find(b => h >= b.h && h < b.e); if (on) { const x = X(on.h); glow(ctx, x, Y(x) + 33, 120, dayF(h) > .5 ? 'rgba(255,240,200,.35)' : 'rgba(255,226,170,.22)'); }
+      BLOCKS.forEach(b => { const x = X(b.h), act = b === on; lantern(ctx, x, Y(x), b, { glow: act ? 1.4 : 0, scale: act ? 1.35 : 1 }); if (act) { ctx.save(); ctx.translate(x, Y(x) + 33); ctx.strokeStyle = 'rgba(255,236,190,.55)'; ctx.lineWidth = 1.2; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + h; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 20, Math.sin(a) * 20); ctx.lineTo(Math.cos(a) * 27, Math.sin(a) * 27); ctx.stroke(); } ctx.restore(); } });
+      const x = X(clamp(h, 6, 24)); if (!on) bulb(ctx, x, Y(x)); } },
+];
+const PROBLEM = { draw(ctx, h, P) { sky(ctx, h); arcLine(ctx); hangAll(ctx, h); const x = X(clamp(h, 6, 24)); bulb(ctx, x, Y(x)); const d = dayF(h) > .5, p = d ? sunP(h) : moonP(h), sx = lerp(-10, 310, clamp(p)); if (d) sun(ctx, sx, Y(sx), 8); else moon(ctx, sx, Y(sx), 7.5, 1, '#183044');
+  ctx.strokeStyle = '#ff7468'; ctx.lineWidth = 1.4; [[x, Y(x)], [sx, Y(sx)]].forEach(([a, b]) => { ctx.beginPath(); ctx.arc(a, b, 15, 0, TAU); ctx.stroke(); }); ctx.fillStyle = '#ff7468'; ctx.font = '500 10px Roboto'; ctx.textAlign = 'center'; ctx.fillText('two "nows"?', 150, 260); } };
+
+// ---------- render
+const grid = document.getElementById('grid');
+grid.innerHTML = D.map((d, i) => `<div><div class="phone"><canvas></canvas></div><div class="nm">${i + 1} · ${d.name}</div><div class="from">${d.from}</div><div class="idea">${d.idea}</div><div class="pro">+ ${d.pro}</div><div class="con">− ${d.con}</div></div>`).join('');
+const hr = document.getElementById('hr'), hl = document.getElementById('hl'), pp = document.getElementById('pp');
+let paused = false, manualH = 5;
+const DAY = 14, hourAt = t => 5 + ((t % (DAY + 2)) / DAY) * 19;
+let lastT = 0;
+const H = s => { lastT = s.t; const h = paused ? manualH : Math.min(24, hourAt(s.t)); return h; };
+function frame(d) { return s => { const h = H(s); s.ctx.scale(s.w / 300, s.w / 300); d.draw(s.ctx, h, Kit.pal()); bubble(s.ctx, Kit.pal(), h); clock(s.ctx, h); if (!paused) { hr.value = h; hl.textContent = fmt(h); } }; }
+Kit.loop(document.getElementById('pc0'), frame(PROBLEM));
+grid.querySelectorAll('canvas').forEach((cv, i) => Kit.loop(cv, frame(D[i])));
+hr.oninput = () => { paused = true; manualH = +hr.value; hl.textContent = fmt(manualH); pp.textContent = '▶'; };
+pp.onclick = () => { paused = !paused; manualH = +hr.value; pp.textContent = paused ? '▶' : '❚❚'; };
+const forced = parseFloat(new URLSearchParams(location.search).get('h')); if (forced) { paused = true; manualH = forced; hr.value = forced; hl.textContent = fmt(forced); pp.textContent = '▶'; }
+const names = D.map((d, i) => `${i + 1} · ${d.name}`);
+document.getElementById('pl').innerHTML = names.map(n => `<button>${n}</button>`).join('');
+document.getElementById('pf').innerHTML = names.map(n => `<button>${n}</button>`).join('');
+Kit.bind('Home');
+</script>
+</body>
+</html>

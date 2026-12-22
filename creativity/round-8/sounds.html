@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 8 · Every sound</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>
+  table.inv { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+  table.inv th { text-align: left; font-weight: 500; color: var(--faint); font-size: 11.5px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  table.inv td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; color: var(--soft); }
+  table.inv td b { color: var(--ink); font-weight: 500; }
+  table.inv code { font-size: 11px; color: var(--faint); }
+  .tag { display: inline-block; font-size: 11px; border-radius: 99px; padding: 1px 8px; white-space: nowrap; }
+  .tag.real { background: var(--emBg); color: var(--em); }
+  .tag.fake { background: rgba(224,103,92,.14); color: #d0574c; }
+  .tag.dev { background: rgba(229,184,75,.18); color: #a8801f; }
+  .tag.none { background: var(--line); color: var(--faint); }
+  .v { font-size: 12px; white-space: nowrap; }
+  .v.keep { color: var(--em); } .v.swap { color: #d0574c; } .v.ask { color: #a8801f; }
+  button.pl { margin: 0; width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: 11px; flex: none; }
+  button.pl.on { background: var(--em); color: #fff; border-color: var(--em); }
+  .fc { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; margin-top: 12px; }
+  .fc > div { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; display: flex; gap: 12px; align-items: flex-start; }
+  .fc .t { font-size: 14px; color: var(--ink); }
+  .fc .d { font-size: 12.5px; color: var(--soft); margin-top: 2px; }
+  .fc .by { font-size: 11px; color: var(--faint); margin-top: 4px; }
+  .fc .now { border-color: rgba(224,103,92,.5); }
+  .bars { margin-top: 14px; display: grid; grid-template-columns: 190px 1fr 1fr; gap: 6px 14px; align-items: center; font-size: 12.5px; color: var(--soft); max-width: 900px; }
+  .bars .h { font-size: 11.5px; color: var(--faint); }
+  .bar { height: 12px; border-radius: 6px; background: var(--line); position: relative; overflow: hidden; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--em); }
+  .bar.bad i { background: #e0675c; }
+  .bar span { position: absolute; right: 6px; top: -2px; font-size: 10.5px; color: var(--faint); }
+  .rep { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
+  .rep > div { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+  .rep .t { font-size: 14px; color: var(--ink); margin-bottom: 8px; }
+  .rep .r { display: flex; gap: 10px; align-items: center; padding: 5px 0; font-size: 12.5px; color: var(--soft); }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← round 8</a>
+<h1>Every sound the app plays</h1>
+<p class="lead">You asked for all of them. Here is every sound in Bamboo today: when it plays, whether it is a real recording or one I made with code, and what I suggest doing with it. Press ▶ to hear the real file from the app. After that come the new softer sounds for focus, and real replacements for the made-by-code ones.</p>
+
+<h2>All of them, today</h2>
+<table class="inv" id="inv"></table>
+
+<h2>While you focus: why it felt harsh</h2>
+<p class="muted">Today's focus sound isn't a recording at all. It is noise shaped by code, which is why it hisses. It is bright and loud. The round-7 wind you picked was better but still bright. The new ones are real recordings with the hiss filtered out, played much quieter. Shorter bars are softer.</p>
+<div class="bars" id="bars"></div>
+
+<h2>While you focus: ten softer ones</h2>
+<p class="muted">Each is a real recording (CC0, free to use), looped without a seam and filtered so there is no hiss. Play two or three for a minute each before you choose.</p>
+<div class="fc" id="fc"></div>
+
+<h2>Real sounds for the made-by-code ones</h2>
+<div class="rep" id="rep"></div>
+
+<div class="decide">
+  <h3>Your picks · Sounds</h3>
+  <div class="q">While you focus (the one)</div>
+  <div class="picks" data-q="focus sound" id="pfocus"></div>
+  <div class="q">Also fine for focus, offer them in Settings (pick any)</div>
+  <div class="picks" data-q="focus also" data-multi id="pfocus2"></div>
+  <div class="q">A block starts</div>
+  <div class="picks" data-q="block start"><button>Keep today's</button><button>Bowl A</button><button>Bowl B</button><button>No sound</button></div>
+  <div class="q">Phone picked up during sleep</div>
+  <div class="picks" data-q="sleep snap"><button>Keep today's</button><button>Bamboo crack A</button><button>Bamboo crack B</button><button>Only the buzz</button></div>
+  <div class="q">Turning the timer dial</div>
+  <div class="picks" data-q="dial tick"><button>Keep today's</button><button>Wood tick</button><button>Only the buzz</button></div>
+  <div class="q">A block is cancelled</div>
+  <div class="picks" data-q="block cancel"><button>Keep today's</button><button>Water (the check-in close)</button><button>No sound</button></div>
+  <div class="q">The Night check and block result notes</div>
+  <div class="picks" data-q="notes sound"><button>Silent</button><button>Water drop</button><button>Phone's default</button></div>
+  <div class="q">Sounds to remove (pick any)</div>
+  <div class="picks" data-q="remove" data-multi id="prem"></div>
+  <div class="note"><label>Comments · Sounds</label><textarea data-c="Sounds" placeholder="Too loud, too quiet, a sound you want instead…"></textarea></div>
+  <p class="muted" style="margin-top:10px">Your picks reach me by themselves <span data-sent class="sent">✓</span></p>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>
+const RAW = n => `/raw/${n}`, NEW = n => `snd/${n}.ogg`;
+// ---------- one player for the page: a new ▶ stops the last one
+let cur = null, curBtn = null;
+function play(btn, src, loop) {
+  if (curBtn === btn) { cur.pause(); btn.classList.remove('on'); btn.textContent = '▶'; cur = curBtn = null; return; }
+  if (cur) { cur.pause(); curBtn.classList.remove('on'); curBtn.textContent = '▶'; }
+  cur = new Audio(src); cur.loop = !!loop; cur.play(); curBtn = btn; btn.classList.add('on'); btn.textContent = '❚❚';
+  cur.onended = () => { if (curBtn === btn) { btn.classList.remove('on'); btn.textContent = '▶'; cur = curBtn = null; } };
+}
+const pb = (src, loop) => `<button class="pl" data-src="${src}" data-loop="${loop ? 1 : ''}">▶</button>`;
+document.addEventListener('click', e => { const b = e.target.closest('button.pl'); if (b) play(b, b.dataset.src, b.dataset.loop); });
+
+// ---------- the inventory: when, what, file, kind, verdict, [play src, loop]
+const T = { real: '<span class="tag real">real recording</span>', fake: '<span class="tag fake">made by code</span>', phone: '<span class="tag dev">the phone\'s sound</span>', none: '<span class="tag none">not played</span>' };
+const INV = [
+  ['Alarm: the birds', '11 bird recordings to choose from in Settings, rising to full over 2 minutes', 'alarm_bird_* (default: wood pigeon)', 'real', ['keep', 'Keep'], RAW('alarm_bird_woodpigeon.ogg'), 1],
+  ['Alarm: the bamboos', '7 kinds: 6 real bamboo chimes and the bamboo knocker. More bamboos join as it goes on', 'alarm_chime_* · bamboo_knock', 'real', ['keep', 'Keep'], RAW('alarm_chime_short_a.ogg')],
+  ['Alarm: the bed under them', '6 nature beds (default: woods, birds, rustling leaves)', 'alarm_bed_*', 'real', ['keep', 'Keep'], RAW('alarm_bed_woods_leaves.ogg'), 1],
+  ['Alarm: the buzz', 'A light vibration from the 4th bamboo. Silent during the quiet minute', '(vibration)', 'none', ['keep', 'Keep'], null],
+  ['Push-up: each rep', 'A soft knock as you come up', 'rep_click.ogg', 'real', ['keep', 'Keep'], RAW('rep_click.ogg')],
+  ['Check-in: the mic opens and closes', '5 real pairs: water (default), bird, wood, flute, bowl, or none', 'snd_water_open / _close …', 'real', ['keep', 'Keep'], RAW('snd_water_open.ogg')],
+  ['While you focus', 'Plays during a block', 'focus_rain.ogg', 'fake', ['swap', 'Replace ↓'], RAW('focus_rain.ogg'), 1],
+  ['A block starts', 'A singing bowl', 'snd_start_bowl.ogg', 'fake', ['swap', 'Replace ↓'], RAW('snd_start_bowl.ogg')],
+  ['A block is cancelled', 'A drop (from Utho)', 'snd_drop_close.ogg', 'fake', ['swap', 'Replace ↓'], RAW('snd_drop_close.ogg')],
+  ['Turning the timer dial', 'A tiny click for each mark', 'tick_soft.wav', 'fake', ['swap', 'Replace ↓'], 'snd/app_tick_soft.wav'],
+  ['Sleep: phone picked up', 'One sharp snap and a 180 ms buzz', 'bamboo_snap.wav', 'fake', ['swap', 'Replace ↓'], 'snd/app_bamboo_snap.wav'],
+  ['Night check note · block results note', 'These two notes use the phone\'s own notification sound', '(Android default)', 'phone', ['ask', 'Choose ↓'], null],
+  ['Nothing', 'A file left in the app that nothing plays', 'bamboo_crackle.wav', 'none', ['swap', 'Delete'], 'snd/app_bamboo_crackle.wav'],
+];
+document.getElementById('inv').innerHTML = `<tr><th></th><th>When</th><th>What you hear</th><th>File</th><th>Kind</th><th>Suggest</th></tr>` +
+  INV.map(([w, d, f, k, [vc, vt], src, loop]) => `<tr><td>${src ? pb(src, loop) : ''}</td><td><b>${w}</b></td><td>${d}</td><td><code>${f}</code></td><td>${T[k]}</td><td class="v ${vc}">${vt}</td></tr>`).join('');
+
+// ---------- brightness and loudness (measured from the files)
+const M = [['Today: focus_rain', 4773, -18.1, 1], ['Round 7: Wind in the trees', 3686, -25.0, 1], ['Wind in the trees, softer', 967, -32.2], ['Soft rain', 1305, -30.2], ['Rain on a yurt roof', 1188, -30.2], ['Rain through an open window', 872, -31.1], ['Rain on a greenhouse', 1078, -32.1], ['Small waves on a lake', 1364, -31.4], ['A small brook', 900, -32.1], ['Water in the distance', 1728, -30.1], ['A quiet forest in summer', 1673, -31.1], ['Crickets at night', 1794, -33.1]];
+document.getElementById('bars').innerHTML = `<span></span><span class="h">how bright (hiss)</span><span class="h">how loud</span>` + M.map(([n, c, db, bad]) =>
+  `<span>${n}</span><div class="bar ${bad ? 'bad' : ''}"><i style="width:${c / 5000 * 100}%"></i><span>${c.toLocaleString()} Hz</span></div><div class="bar ${bad ? 'bad' : ''}"><i style="width:${(db + 40) / 25 * 100}%"></i><span>${db} dB</span></div>`).join('');
+
+// ---------- the ten focus candidates
+const FC = [
+  ['focus8_wind_soft', 'Wind in the trees, softer', 'Your round-7 pick with the hiss taken out, and quieter', 150174, 'a deleted user'],
+  ['focus8_yurt_rain', 'Rain on a yurt roof', 'The steadiest of all: rain humming softly on a cloth roof', 736847, 'bruno.auzet'],
+  ['focus8_window_rain', 'Rain through an open window', 'Rain heard from inside a room. The softest rain here', 392304, 'BonnyOrbit'],
+  ['focus8_soft_rain', 'Soft rain', 'Light rain outside, no thunder, nothing dripping close', 573335, 'visionear'],
+  ['focus8_greenhouse', 'Rain on a greenhouse', 'Rain pattering on glass, muffled', 725603, 'WhiteNoiseSleeper'],
+  ['focus8_lake', 'Small waves on a lake', 'Waves that come and go slowly. Not perfectly steady', 614299, 'TheFlyFishingFilmmaker'],
+  ['focus8_brook', 'A small brook', 'Water over stones, heard from a little way off', 784159, 'thadzo'],
+  ['focus8_far_water', 'Water in the distance', 'A waterfall far away: a soft, even roar', 843821, 'TSP-Talk'],
+  ['focus8_forest', 'A quiet forest in summer', 'A few birds and insects, no wind', 613995, 'Villehardt'],
+  ['focus8_crickets', 'Crickets at night', 'Soft crickets, for evening blocks', 857163, 'Goldenboy76'],
+];
+document.getElementById('fc').innerHTML = FC.map(([k, n, d, id, by]) => `<div>${pb(NEW(k), 1)}<div><div class="t">${n}</div><div class="d">${d}</div><div class="by">Freesound ${id} · ${by} · CC0</div></div></div>`).join('') +
+  `<div class="now">${pb(RAW('focus_rain.ogg'), 1)}<div><div class="t">Today's, to compare</div><div class="d">focus_rain: made by code, bright and loud</div></div></div>`;
+document.getElementById('pfocus').innerHTML = FC.map(f => `<button>${f[1]}</button>`).join('') + '<button>Silence</button>';
+document.getElementById('pfocus2').innerHTML = FC.map(f => `<button>${f[1]}</button>`).join('');
+
+// ---------- replacements
+const REP = [
+  ['A block starts', [['Today\'s (made by code)', RAW('snd_start_bowl.ogg')], ['Bowl A: a singing bowl, single strike · Freesound 411487, s-light', NEW('start8_bowl_a')], ['Bowl B: a small high bowl, quiet · Freesound 170670, eliasheuninck', NEW('start8_bowl_b')]]],
+  ['Phone picked up during sleep', [['Today\'s snap (made by code)', 'snd/app_bamboo_snap.wav'], ['Bamboo crack A · Freesound 861097, Sadiquecat', NEW('snap8_crack_a')], ['Bamboo crack B, the same recording', NEW('snap8_crack_b')]]],
+  ['Turning the timer dial', [['Today\'s tick (made by code)', 'snd/app_tick_soft.wav'], ['Wood tick: the tip of a real bamboo crack', NEW('tick8_wood')]]],
+  ['A block is cancelled', [['Today\'s drop (made by code)', RAW('snd_drop_close.ogg')], ['Water: the real check-in close sound', RAW('snd_water_close.ogg')]]],
+  ['The two notes (Night check, block results)', [['Today: the phone\'s own sound (can\'t play here)', null], ['Water drop: the real check-in open sound', RAW('snd_water_open.ogg')]]],
+];
+document.getElementById('rep').innerHTML = REP.map(([t, rs]) => `<div><div class="t">${t}</div>${rs.map(([n, s]) => `<div class="r">${s ? pb(s) : '<span style="width:30px"></span>'}<span>${n}</span></div>`).join('')}</div>`).join('');
+document.getElementById('prem').innerHTML = INV.map(r => `<button>${r[0]}</button>`).join('');
+Kit.bind('Sounds');
+</script>
+</body>
+</html>

@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 8 · The alarm, the whole morning</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@200;300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>
+  .flowmap { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0; margin-top: 16px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .flowmap > div { padding: 10px 10px 12px; border-right: 1px solid var(--line); background: var(--card); font-size: 12.5px; color: var(--soft); }
+  .flowmap > div:last-child { border-right: 0; }
+  .flowmap b { display: block; color: var(--ink); font-weight: 500; font-size: 13px; margin-bottom: 4px; }
+  .flowmap .n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--green); color: #000; font-size: 11px; font-weight: 600; margin-bottom: 6px; }
+  .lanes { margin-top: 10px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--card); }
+  .lane { display: grid; grid-template-columns: 120px 1fr; align-items: center; border-bottom: 1px solid var(--line); min-height: 34px; }
+  .lane:last-child { border-bottom: 0; }
+  .lane > span { font-size: 12px; color: var(--faint); padding: 0 12px; }
+  .lane svg { width: 100%; height: 34px; display: block; }
+  .rules { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .rules span { font-size: 12.5px; border: 1px solid var(--line); border-radius: 99px; padding: 4px 12px; color: var(--soft); background: var(--card); }
+  .rules span b { color: var(--ink); font-weight: 500; }
+  .var { margin-top: 44px; padding-top: 22px; border-top: 1px solid var(--line); }
+  .var h2 { margin: 0; font-size: 22px; }
+  .var h2 small { font-size: 13px; color: var(--warm); margin-left: 8px; font-weight: 400; }
+  .var .idea { max-width: 900px; }
+  .vrow { display: flex; gap: 22px; align-items: flex-start; margin-top: 14px; flex-wrap: wrap; }
+  .player { flex: none; width: 300px; }
+  .player .phone { width: 300px; height: 625px; border-radius: 34px; }
+  .player .cap { font-size: 13px; color: var(--green); margin-top: 8px; min-height: 36px; text-align: center; }
+  .player .ctl { display: flex; gap: 6px; align-items: center; justify-content: center; margin-top: 4px; flex-wrap: wrap; }
+  .player .ctl button { margin: 0; padding: 0; width: 24px; height: 24px; font-size: 10px; }
+  .player .ctl i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); cursor: pointer; display: inline-block; }
+  .player .ctl i.on { background: var(--green); }
+  .strip { flex: 1; min-width: 300px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 12px; }
+  .strip figure { margin: 0; }
+  .strip .phone { width: 100%; height: auto; aspect-ratio: 300 / 625; border-radius: 20px; }
+  .strip figcaption { font-size: 12px; color: var(--soft); margin-top: 6px; line-height: 1.4; }
+  .strip figcaption b { display: block; color: var(--ink); font-weight: 500; font-size: 12.5px; }
+  .hear { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 5px; }
+  .hear span { font-size: 11px; border-radius: 99px; padding: 1px 7px; border: 1px solid var(--line); color: var(--faint); white-space: nowrap; }
+  .hear span.on { color: var(--green); border-color: #3f7d5f; }
+  .hear span.off { color: var(--red); border-color: #5a2b28; }
+  .soundbtn { margin-top: 10px; }
+  @media (max-width: 900px) { .flowmap { grid-template-columns: repeat(2, 1fr); } .flowmap > div { border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← round 8</a>
+<h1>The alarm: the whole morning</h1>
+<p class="lead">You were right: last round's water bamboos left out the push-ups. Here every design acts out the whole morning, from 6:30 until Bamboo opens. It includes the push-up screen you already chose: the full-screen camera (round 4, B) with your picks 3, 4 and 6 (the edge ring, the start and low lines, the glow behind you), the zZ quiet minute and "Bring the light". Each design plays on its own phone, and the eight steps sit next to it as stills, with what you hear at each step.</p>
+<button class="soundbtn" id="snd">🔊 Hear the knocks and clicks while a phone plays</button>
+
+<h2>The morning, the same in every design</h2>
+<div class="flowmap" id="map"></div>
+<div class="lanes" id="lanes"></div>
+<div class="rules">
+  <span><b>No ✕</b> anywhere, and Back doesn't close it</span>
+  <span><b>The quiet minute</b> is silent, and it comes back bigger every time</span>
+  <span><b>A bamboo joins</b> every 30 s, up to 7; light buzz from the 4th</span>
+  <span><b>Birds</b> soft to full over 2 minutes</span>
+  <span><b>The first push-up</b> stops every sound</span>
+  <span><b>Each push-up:</b> one very soft click, no buzz</span>
+  <span><b>The camera</b> watches from the first second; nothing is saved</span>
+</div>
+
+<div id="vars"></div>
+
+<div class="decide">
+  <h3>Your picks · the alarm</h3>
+  <div class="q">Which ones do you like? (as many as you want)</div>
+  <div class="picks" data-q="liked" data-multi id="pl"></div>
+  <div class="q">If only one</div>
+  <div class="picks" data-q="favourite" id="pf"></div>
+  <div class="note"><label>Comments · the alarm</label><textarea data-c="Alarm" placeholder="Mix two, change a step, anything…"></textarea></div>
+  <p class="muted" style="margin-top:10px">Your picks reach me by themselves <span data-sent class="sent">✓</span></p>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>
+const { lerp, clamp, ease, easeOut } = Kit; const TAU = Math.PI * 2;
+const W = 300, H = 625;
+
+// ================================================================ the morning (sped up: 33 s for about 4 minutes)
+const STEPS = [
+  { k: 'ring', t0: 0, t1: 4, title: '6:30 · it rings', hear: [['birds soft', 'on'], ['1→3 bamboos', 'on']] },
+  { k: 'ask', t0: 4, t1: 5.6, title: 'Ask for the quiet minute', hear: [['birds', 'on'], ['3 bamboos', 'on']] },
+  { k: 'quiet', t0: 5.6, t1: 10, title: 'The quiet minute', hear: [['silent', 'off'], ['60 s', '']] },
+  { k: 'back', t0: 10, t1: 13, title: 'Back, and bigger', hear: [['birds louder', 'on'], ['4→5 bamboos', 'on'], ['light buzz', 'on']] },
+  { k: 'cam', t0: 13, t1: 15.5, title: 'You come in front of the phone', hear: [['still ringing', 'on'], ['5 bamboos', 'on']] },
+  { k: 'dark', t0: 15.5, t1: 17.5, title: 'Too dark: bring the light', hear: [['still ringing', 'on'], ['screen full bright', '']] },
+  { k: 'reps', t0: 17.5, t1: 30.5, title: 'Ten push-ups', hear: [['1st push-up: all quiet', 'off'], ['soft click each', 'on'], ['no buzz', '']] },
+  { k: 'done', t0: 30.5, t1: 33, title: 'Done: Bamboo opens', hear: [['one last soft knock', 'on']] },
+];
+const TL = 33;
+const FRAME_T = [3.3, 4.9, 7.6, 12.2, 14.4, 16.6, 26.0, 31.9];
+const pushK = p => p < .08 ? 0 : p < .42 ? ease((p - .08) / .34) : p < .55 ? 1 : p < .88 ? 1 - ease((p - .55) / .33) : 0;
+function at(T) {
+  T = ((T % TL) + TL) % TL;
+  const i = STEPS.findIndex(s => T < s.t1), st = STEPS[i < 0 ? 7 : i], u = clamp((T - st.t0) / (st.t1 - st.t0));
+  const S = { T, st, k: st.k, i: STEPS.indexOf(st), u, n: 3, ringing: true, quietLeft: null, reps: 0, depth: 0, person: 0, camera: 0, dark: 0 };
+  if (S.k === 'ring') S.n = 1 + Math.min(2, Math.floor(u * 3));
+  if (S.k === 'quiet') { S.ringing = false; S.quietLeft = Math.ceil(60 * (1 - u)); }
+  if (S.k === 'back') S.n = 4 + Math.min(1, Math.floor(u * 2));
+  if (S.k === 'cam') { S.n = 5; S.camera = ease(clamp(u * 1.6)); S.person = clamp(u * 1.4); }
+  if (S.k === 'dark') { S.n = 5; S.camera = 1; S.person = 1; S.dark = Math.min(1, u * 4) * (u < .85 ? 1 : (1 - u) / .15); }
+  if (S.k === 'reps') { const e = T - st.t0, r = Math.floor(e / 1.3), p = (e - r * 1.3) / 1.3; S.camera = 1; S.person = 1; S.depth = pushK(p); S.reps = Math.min(10, r + (p > .86 ? 1 : 0)); S.ringing = e < .5; S.n = 5; }
+  if (S.k === 'done') { S.camera = 1; S.person = 1; S.reps = 10; S.ringing = false; }
+  return S;
+}
+
+// ================================================================ the stand-in camera picture (someone in a room)
+const feedC = document.createElement('canvas'); feedC.width = 600; feedC.height = 1250;
+function joints(k) {
+  const s = 1 + .16 * k, sy = lerp(292, 364, k), sw = 62 * s;
+  return { L: { sh: [150 - sw, sy], el: [58 - 34 * k, lerp(392, 397, k)], wr: [54, 470] }, R: { sh: [150 + sw, sy], el: [242 + 34 * k, lerp(392, 397, k)], wr: [246, 470] },
+    head: [150, sy - 52 * s], hr: 37 * s, hip: [150, sy - 118 + 20 * k], s, k };
+}
+function drawFeed(k, person, night, grey) {
+  const c = feedC.getContext('2d'); c.setTransform(2, 0, 0, 2, 0, 0);
+  let g = c.createLinearGradient(0, 0, 0, H);
+  if (night) { g.addColorStop(0, '#24272c'); g.addColorStop(.55, '#17191c'); g.addColorStop(1, '#0e0d0c'); }
+  else { g.addColorStop(0, '#8f969c'); g.addColorStop(.55, '#6b7076'); g.addColorStop(1, '#4a4540'); }
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  g = c.createRadialGradient(250, 60, 0, 250, 60, 260); g.addColorStop(0, night ? 'rgba(255,190,120,.28)' : 'rgba(255,240,210,.75)'); g.addColorStop(1, 'rgba(255,226,180,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.fillStyle = night ? 'rgba(120,140,170,.10)' : 'rgba(255,250,235,.45)'; c.fillRect(196, 14, 70, 98);
+  g = c.createLinearGradient(0, 420, 0, H); g.addColorStop(0, night ? '#221c18' : '#5a4a3e'); g.addColorStop(1, night ? '#120e0b' : '#3a2e25'); c.fillStyle = g; c.fillRect(0, 430, W, H - 430);
+  if (person > 0) {
+    const J = joints(k); c.save(); c.globalAlpha = person; c.filter = 'blur(1.2px)';
+    const skin = night ? '#7a5848' : '#b88466', skinD = night ? '#634538' : '#9c6c52', shirt = night ? '#26313c' : '#34495c'; c.lineCap = c.lineJoin = 'round';
+    c.fillStyle = night ? '#1d2832' : '#2a3a4a'; c.beginPath(); c.moveTo(J.L.sh[0] + 6, J.L.sh[1] + 10); c.lineTo(J.hip[0] - 40, J.hip[1]); c.lineTo(J.hip[0] + 40, J.hip[1]); c.lineTo(J.R.sh[0] - 6, J.R.sh[1] + 10); c.fill();
+    [J.L, J.R].forEach(A => {
+      c.strokeStyle = night ? '#212c37' : '#2f4254'; c.lineWidth = 30 * J.s; c.beginPath(); c.moveTo(...A.sh); c.lineTo(...A.el); c.stroke();
+      c.strokeStyle = skinD; c.lineWidth = 22; c.beginPath(); c.moveTo(...A.el); c.lineTo(...A.wr); c.stroke();
+      c.fillStyle = skin; c.beginPath(); c.ellipse(A.wr[0], A.wr[1] + 10, 19, 11, 0, 0, TAU); c.fill();
+    });
+    c.fillStyle = shirt; c.beginPath(); c.ellipse(150, J.L.sh[1] + 12, (J.R.sh[0] - J.L.sh[0]) / 2 + 14, 34 * J.s, 0, 0, TAU); c.fill();
+    c.fillStyle = skin; c.beginPath(); c.ellipse(J.head[0], J.head[1], J.hr * .86, J.hr, 0, 0, TAU); c.fill();
+    c.fillStyle = '#1b1512'; c.beginPath(); c.ellipse(J.head[0], J.head[1] - J.hr * .42, J.hr * .9, J.hr * .62, 0, Math.PI, 0); c.fill();
+    c.restore();
+  }
+  return feedC;
+}
+function feed(ctx, S, P, o = {}) {
+  const f = drawFeed(S.depth, S.person, P.night, o.grey);
+  ctx.save(); ctx.globalAlpha = S.camera; if (o.grey) ctx.filter = 'grayscale(1) contrast(.95) brightness(' + (P.night ? .8 : 1.15) + ')';
+  ctx.drawImage(f, 0, 0, W, H); ctx.restore();
+  // dark at the top and the bottom only, as in the app
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `rgba(0,0,0,${.35 * S.camera})`); g.addColorStop(.25, 'rgba(0,0,0,0)'); g.addColorStop(.68, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${.6 * S.camera})`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+
+// ================================================================ the push-up screen you chose (round-5 picks 3, 4, 6)
+const UP = 292, LOW = 364;
+function edgePath(ctx, i = 7, r = 26) { ctx.beginPath(); ctx.moveTo(W / 2, i); ctx.arcTo(W - i, i, W - i, H - i, r); ctx.arcTo(W - i, H - i, i, H - i, r); ctx.arcTo(i, H - i, i, i, r); ctx.arcTo(i, i, W - i, i, r); ctx.closePath(); }
+const EDGE_LEN = 2 * (W - 14 - 52) + 2 * (H - 14 - 52) + TAU * 26;
+function pushUI(ctx, S, P, o = {}) {
+  const J = joints(S.depth), a = S.camera * S.person;
+  if (a > 0 && !o.noGlow) { // 6 · the glow behind you
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    const c = [150, J.L.sh[1] - 20], R = 130 * J.s, col = o.glow || '155,232,168';
+    const g = ctx.createRadialGradient(c[0], c[1], 10, c[0], c[1], R); g.addColorStop(0, `rgba(${col},${(.28 + .22 * S.depth) * a})`); g.addColorStop(1, `rgba(${col},0)`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+  }
+  if (a > 0 && !o.noLines) { // 4 · where to start, how low to go, and a bar on your shoulders
+    const lit = S.depth > .92, ink = o.line || '255,255,255';
+    ctx.save(); ctx.globalAlpha = a; ctx.setLineDash([3, 5]); ctx.lineWidth = 1;
+    ctx.strokeStyle = `rgba(${ink},.38)`; ctx.beginPath(); ctx.moveTo(14, UP); ctx.lineTo(W - 14, UP); ctx.stroke();
+    ctx.setLineDash(lit ? [] : [3, 5]); ctx.strokeStyle = lit ? (o.lit || '#9be8a8') : `rgba(${ink},.38)`; ctx.lineWidth = lit ? 2 : 1;
+    if (lit) { ctx.shadowColor = o.lit || '#9be8a8'; ctx.shadowBlur = 12; }
+    ctx.beginPath(); ctx.moveTo(14, LOW); ctx.lineTo(W - 14, LOW); ctx.stroke(); ctx.restore();
+    if (!o.noBar) { ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = o.bar || '#fff'; ctx.lineWidth = 3; ctx.lineCap = 'round'; const y = lerp(UP, LOW, S.depth); ctx.beginPath(); ctx.moveTo(J.L.sh[0], y); ctx.lineTo(J.R.sh[0], y); ctx.stroke(); ctx.restore(); }
+  }
+  if (S.camera > 0 && !o.noRing) { // 3 · the screen's edge counts
+    ctx.save(); ctx.globalAlpha = S.camera; ctx.lineCap = 'round'; ctx.lineWidth = o.ringW || 2.2;
+    ctx.strokeStyle = o.ringTrack || 'rgba(255,255,255,.16)'; edgePath(ctx); ctx.stroke();
+    const p = S.k === 'done' ? 1 : S.reps / 10;
+    if (p > 0) { ctx.strokeStyle = o.ring || '#fff'; if (o.ringGlow) { ctx.shadowColor = o.ring; ctx.shadowBlur = 8; } ctx.setLineDash([EDGE_LEN * p, EDGE_LEN]); edgePath(ctx); ctx.stroke(); }
+    ctx.restore();
+  }
+  if (S.camera > 0 && !o.noDigit) count(ctx, S, o.digit || '#fff');
+}
+function count(ctx, S, col) {
+  ctx.save(); ctx.globalAlpha = S.camera; ctx.fillStyle = col; ctx.strokeStyle = col; ctx.textAlign = 'center'; ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 8;
+  if (S.k !== 'done') { ctx.font = '300 50px Roboto'; ctx.fillText(String(S.reps), W / 2, 548); }
+  else { const k = easeOut(clamp(S.u * 2)); ctx.globalAlpha = k; ctx.lineWidth = 4; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(W / 2 - 20, 528); ctx.lineTo(W / 2 - 4, 543); ctx.lineTo(W / 2 + 22, 512); ctx.stroke(); }
+  ctx.restore();
+}
+// Too dark to see you: the screen becomes a soft lamp and asks for light.
+function lightAsk(ctx, S) {
+  const k = S.dark; if (k <= .01) return;
+  const glow = 'rgba(255,244,224,', e = 50;
+  [[0, 0, W, e, 'v'], [0, H - e, W, e, 'v2'], [0, 0, e, H, 'h'], [W - e, 0, e, H, 'h2']].forEach(([x, y, w, h, d]) => {
+    const g = d[0] === 'v' ? ctx.createLinearGradient(0, d === 'v' ? 0 : H, 0, d === 'v' ? e : H - e) : ctx.createLinearGradient(d === 'h' ? 0 : W, 0, d === 'h' ? e : W - e, 0);
+    g.addColorStop(0, glow + .95 * k + ')'); g.addColorStop(1, glow + '0)'); ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  });
+  ctx.save(); ctx.globalAlpha = k; ctx.fillStyle = '#ffe3a3'; ctx.strokeStyle = '#ffe3a3'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(150, 280, 12, 0, TAU); ctx.fill();
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(150 + Math.cos(a) * 19, 280 + Math.sin(a) * 19); ctx.lineTo(150 + Math.cos(a) * 26, 280 + Math.sin(a) * 26); ctx.stroke(); }
+  ctx.fillStyle = '#fff'; ctx.font = 'italic 300 20px Roboto'; ctx.textAlign = 'center'; ctx.fillText('Bring the light', 150, 330); ctx.restore();
+}
+// The quiet minute at the top: zZ while it can be asked for, then its seconds.
+function zz(ctx, S, col = '#fff', y = 52) {
+  if (S.k === 'quiet') { ctx.fillStyle = col; ctx.globalAlpha = .85; ctx.font = '300 22px Roboto'; ctx.textAlign = 'center'; ctx.fillText(String(S.quietLeft), 150, y + 8); ctx.globalAlpha = 1; return; }
+  if (!S.ringing || S.reps > 0) return;
+  ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.beginPath(); ctx.arc(150, y, 24, 0, TAU); ctx.fill();
+  ctx.fillStyle = col; ctx.font = '500 13px Roboto'; ctx.textAlign = 'center'; ctx.fillText('z', 144, y + 5); ctx.font = '500 17px Roboto'; ctx.fillText('Z', 155, y + 2);
+}
+
+// ================================================================ the water bamboo (from round 7)
+function cyc(t, Pd) {
+  const u = ((t % Pd) + Pd) % Pd, F = Pd - .72;
+  if (u < F) { const f = u / F; return { th: lerp(.36, .2, f * f), fill: f, pour: 0, knock: 0 }; }
+  const v = u - F;
+  if (v < .16) return { th: lerp(.2, -.48, (v / .16) ** 2), fill: 1, pour: 0, knock: 0 };
+  if (v < .42) return { th: -.48, fill: 1 - (v - .16) / .26, pour: 1, knock: 0 };
+  if (v < .54) return { th: lerp(-.48, .42, ((v - .42) / .12) ** 2), fill: 0, pour: 0, knock: 0 };
+  const w = (v - .54) / .18;
+  return { th: .42 - .06 * Math.sin(Math.min(1, w) * Math.PI / 2), fill: 0, pour: 0, knock: Math.max(0, 1 - w) };
+}
+const rest = f => ({ th: lerp(.36, .2, f * f), fill: f, pour: 0, knock: 0 });
+// The main tube through the morning: knocking while it rings, filling through the quiet minute, a tenth per push-up, one last tip.
+function tube(S, off = 0) {
+  const T = S.T, Pd = S.k === 'back' || S.k === 'cam' || S.k === 'dark' ? 2.6 : 3.2;
+  if (S.k === 'quiet') return rest(off ? 0 : S.u);
+  if (S.k === 'reps') return S.ringing ? cyc(T + off, Pd) : rest(S.reps / 10);
+  if (S.k === 'done') return S.u < .7 ? cyc(S.u * 1.2 + (3 - .72 - .05), 3) : rest(0);
+  return cyc(T + 1.3 + off, Pd);
+}
+function shishi(ctx, x, y, L, s, o = {}) {
+  const d = L * .15, col = o.col || '#8fb25a', node = o.node || '#5f7f35';
+  ctx.save(); ctx.strokeStyle = o.post || '#6b5a44'; ctx.lineWidth = d * .55; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + L * .52); ctx.stroke();
+  if (o.stone !== false) { ctx.fillStyle = o.stone || '#6d7378'; ctx.beginPath(); ctx.ellipse(x + L * .47, y + L * .27, L * .13, L * .08, 0, 0, TAU); ctx.fill(); }
+  ctx.translate(x, y); ctx.rotate(s.th);
+  let fill = col;
+  if (!o.flat) { fill = ctx.createLinearGradient(0, -d / 2, 0, d / 2); fill.addColorStop(0, o.hi || '#c9dd8e'); fill.addColorStop(.45, col); fill.addColorStop(1, o.lo || '#5d7d33'); }
+  ctx.fillStyle = fill;
+  ctx.beginPath(); ctx.moveTo(-L / 2 + d * .9, -d / 2); ctx.lineTo(L / 2 - d * .2, -d / 2); ctx.quadraticCurveTo(L / 2, -d / 2, L / 2, 0); ctx.quadraticCurveTo(L / 2, d / 2, L / 2 - d * .2, d / 2); ctx.lineTo(-L / 2, d / 2); ctx.closePath(); ctx.fill();
+  if (o.ink) { ctx.strokeStyle = o.ink; ctx.lineWidth = o.inkW || 1.2; ctx.stroke(); }
+  ctx.fillStyle = o.inside || '#2c3a1c'; ctx.beginPath(); ctx.ellipse(-L / 2 + d * .45, 0, d * .5, d * .2, Math.PI / 2 - .55, 0, TAU); ctx.fill();
+  if (s.fill > .02) { ctx.fillStyle = o.water || 'rgba(120,190,230,.85)'; ctx.beginPath(); ctx.roundRect(-L / 2 + d * .5, -d * .2, L * .42 * s.fill, d * .42, d * .2); ctx.fill(); }
+  ctx.strokeStyle = node; ctx.lineWidth = Math.max(1, d * .12);
+  [-.05, .28].forEach(p => { ctx.beginPath(); ctx.moveTo(L * p, -d / 2); ctx.lineTo(L * p, d / 2); ctx.stroke(); });
+  ctx.restore();
+  ctx.fillStyle = o.post || '#6b5a44'; ctx.beginPath(); ctx.arc(x, y, d * .28, 0, TAU); ctx.fill();
+}
+function spout(ctx, x, y, L, s, o = {}) {
+  const mx = x - Math.cos(.36) * L / 2 + L * .02, my = y - Math.sin(.36) * L / 2, top = my - L * .3;
+  ctx.save(); ctx.strokeStyle = o.col || '#7d9a4a'; ctx.lineWidth = L * .07; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(mx - L * .45, top - L * .1); ctx.lineTo(mx + 2, top); ctx.stroke();
+  if (o.flow !== false) {
+    const end = s.th > .1 ? my - L * .02 : (o.floor || y + L * .55);
+    ctx.strokeStyle = o.water || 'rgba(170,215,240,.8)'; ctx.lineWidth = Math.max(1, L * .012);
+    ctx.beginPath(); ctx.moveTo(mx + 3, top + 2); ctx.lineTo(mx + 3, end); ctx.stroke();
+    if (s.pour) { const mo = [x - Math.cos(s.th) * L / 2, y - Math.sin(s.th) * L / 2]; ctx.lineWidth = L * .04 * (s.fill + .3); ctx.beginPath(); ctx.moveTo(mo[0], mo[1]); ctx.quadraticCurveTo(mo[0] - 6, mo[1] + 10, mo[0] - 4, o.floor || y + L * .55); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+function ripple(ctx, x, y, w, S, col, flat = .26) {
+  const ph = (S.T * .9) % 1.6; if (!S.ringing && S.k !== 'done') return;
+  for (let j = 0; j < 3; j++) { const b = ph - j * .2; if (b < 0) continue; ctx.strokeStyle = col.replace('A', Math.max(0, .5 * (1 - b / 1.4)).toFixed(2)); ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, y, w * b * .4, w * b * .4 * flat, 0, 0, TAU); ctx.stroke(); }
+}
+// A bamboo stalk with nodes and two leaves (the grove: one stalk per bamboo sounding).
+function stalk(ctx, x, top, bot, wdt, col, node, a = 1, sway = 0) {
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, bot); ctx.rotate(sway);
+  ctx.fillStyle = col; ctx.fillRect(-wdt / 2, top - bot, wdt, bot - top);
+  ctx.fillStyle = node; for (let y = top - bot + 30; y < 0; y += 44) ctx.fillRect(-wdt / 2 - 1, y, wdt + 2, 2);
+  ctx.fillStyle = col; [[1, top - bot + 20], [-1, top - bot + 52]].forEach(([s, y]) => { ctx.beginPath(); ctx.ellipse(s * 14, y, 15, 3.4, s * -.5, 0, TAU); ctx.fill(); });
+  ctx.restore();
+}
+function grove(ctx, S, P, o = {}) {
+  const xs = o.xs || [40, 262, 70, 232, 18, 286, 100], n = S.k === 'quiet' ? S.n : S.n;
+  for (let i = 0; i < 7; i++) {
+    const fresh = i === n - 1 && S.ringing ? clamp((S.T % 4) / .6) : 1;
+    const on = i < n, a = (on ? 1 : .0) * fresh * (o.alpha ?? 1) * (S.k === 'quiet' ? .35 : 1);
+    if (a <= 0) continue;
+    stalk(ctx, xs[i], (o.top || 150) + (i % 3) * 22, o.bot || H, o.w || 7, o.col || (P.night ? '#21402c' : '#8cc373'), o.node || (P.night ? '#2f5a3c' : '#6aa356'), a, Math.sin(S.T * 1.3 + i) * .01 * (S.ringing ? 1 : .2));
+  }
+}
+function clock(ctx, y, size, col, a = 1) { ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = col; ctx.font = `200 ${size}px Roboto`; ctx.textAlign = 'center'; ctx.fillText('6:30', W / 2, y); ctx.restore(); }
+function finger(ctx, x, y, a, r = 13) { if (a <= 0) return; ctx.save(); ctx.fillStyle = `rgba(255,255,255,${.6 * a})`; ctx.strokeStyle = `rgba(20,30,26,${.45 * a})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore(); }
+// gestures: ['tap', T, x, y] · ['hold', T, x, y, dur] · ['drag', T, x1, y1, x2, y2]
+function hands(ctx, T, list, still) {
+  for (const b of list || []) {
+    const [kind, t0] = b, dt = still ? (kind === 'drag' ? .4 : kind === 'hold' ? b[4] * .7 : 0) : T - t0;
+    if (!still && Math.abs(T - t0) > 2) continue;
+    if (still && Math.abs(T - t0) > 1.2) continue;
+    if (kind === 'tap' && dt > -.25 && dt < .4) finger(ctx, b[2], b[3], 1 - Math.abs(dt) / .45, 13 + Math.max(0, -dt) * 20);
+    if (kind === 'hold' && dt > -.2 && dt < b[4] + .2) { finger(ctx, b[2], b[3], 1); const p = clamp(dt / b[4]); ctx.save(); ctx.strokeStyle = '#7fd18b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b[2], b[3], 22, -Math.PI / 2, -Math.PI / 2 + p * TAU); ctx.stroke(); ctx.restore(); }
+    if (kind === 'drag' && dt > -.15 && dt < .75) { const p = ease(clamp(dt / .6)); finger(ctx, lerp(b[2], b[4], p), lerp(b[3], b[5], p), dt < .6 ? 1 : (.75 - dt) / .15); if (still) { ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(b[2], b[3]); ctx.lineTo(b[4], b[5]); ctx.stroke(); ctx.restore(); } }
+  }
+}
+function fillBg(ctx, top, bot) { const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, top); g.addColorStop(1, bot); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+function wash(ctx, S, col = '255,240,200') { if (S.k !== 'done') return; ctx.fillStyle = `rgba(${col},${.18 * clamp(S.u * 3)})`; ctx.fillRect(0, 0, W, H); }
+// The morning sky behind the instrument, in the app's palette: dawn by day, AMOLED dark by night.
+function morning(ctx, S, P) {
+  if (P.night) fillBg(ctx, '#000000', S.k === 'quiet' ? '#03080a' : '#071417');
+  else fillBg(ctx, '#dfeef0', S.k === 'quiet' ? '#eef2ee' : '#f6efe2');
+}
+const water = P => P.night ? 'rgba(120,190,230,.85)' : 'rgba(80,160,210,.85)';
+const tubeStyle = P => P.night ? { col: '#5f8a3c', hi: '#8fb25a', lo: '#3d5c25', node: '#2f4a1c', post: '#4a3d2e', stone: '#2a3034', inside: '#141c0e', water: water(P) } : { water: water(P) };
+
+// ================================================================ the ten designs
+const designs = [
+  { kind: 'ui', name: 'Touch the bamboo', from: 'Google Clock · one big target, nothing small to aim at',
+    idea: 'The water bamboo knocks in the middle of the screen, and the grove behind it grows a stalk for every bamboo that joins. Touch the tube and it rests: the quiet minute is the water filling it, with no numbers. Full, it tips and knocks, and the alarm is back bigger. When you come in front of the phone, the camera picture comes forward and the bamboo moves up into a small band at the top. Each push-up pours a tenth of water into it, the same tenth the screen\'s edge fills. The tenth tips it for the last time.',
+    learn: 'The water is the minute and the count, so no numbers are needed.',
+    caps: ['It knocks; a stalk appears for each bamboo that joins', 'Touch the tube', 'It rests and fills with water: that is the minute', 'Full: it tips, knocks, and the grove is bigger', 'The camera sees you: the bamboo moves up, your picture comes forward', 'Too dark: the screen lights your face', 'Each push-up pours a tenth in; the edge fills a tenth; the low line lights', 'The tenth tips it: one last knock, and Bamboo opens'],
+    hands: [['tap', 4.6, 150, 300]],
+    draw(ctx, S, P) {
+      morning(ctx, S, P);
+      const top = ease(S.camera);
+      grove(ctx, S, P, { alpha: 1 - top });
+      feed(ctx, S, P);
+      // the bamboo: big in the middle, then a small band at the top
+      const x = lerp(160, 150, top), y = lerp(300, 92, top), L = lerp(170, 92, top);
+      if (top > 0) { ctx.fillStyle = `rgba(0,0,0,${.35 * top})`; ctx.fillRect(0, 0, W, lerp(0, 150, top)); }
+      if (S.k === 'quiet') { const g = ctx.createRadialGradient(x, y, 0, x, y, 120); g.addColorStop(0, P.night ? 'rgba(120,190,230,.14)' : 'rgba(80,160,210,.12)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+      const s = tube(S); spout(ctx, x, y, L, s, { water: water(P), floor: y + L * .55 }); shishi(ctx, x, y, L, s, tubeStyle(P));
+      clock(ctx, lerp(110, 0, top), 56, P.night ? (S.k === 'quiet' ? '#4f6070' : '#e3ece7') : (S.k === 'quiet' ? '#9aa6a1' : '#1e2b26'), 1 - top);
+      pushUI(ctx, S, P, { ring: P.night ? '#9be8a8' : '#ffffff' });
+      lightAsk(ctx, S); wash(ctx, S);
+    } },
+
+  { kind: 'ui', name: 'Hold it to quiet it', from: 'iOS and Calm · hold to confirm, so a sleepy brush does nothing',
+    idea: 'The same water bamboo, but the quiet minute needs a one-second hold: a ring fills round your finger, so turning over in bed can\'t silence it. During the minute a thin circle round the tube runs down. On the push-up screen the bamboo leans on the right edge and becomes the depth gauge. It tips as your shoulders go down, the low line lights when it touches the stone, and the screen\'s edge counts.',
+    learn: 'Hold for the one thing you mustn\'t do by accident.',
+    caps: ['It knocks; the grove grows behind', 'Hold the tube for one second: a ring fills round your finger', 'Quiet: a thin circle round the tube runs down the minute', 'The circle ends: it knocks and two more bamboos join', 'You come in front: the bamboo leans on the right edge', 'Too dark: the screen lights your face', 'Down: the bamboo tips onto its stone and the low line lights. Up: a click and a tenth of the edge', 'Ten: it knocks once; ✓'],
+    hands: [['hold', 4.1, 150, 300, 1.2]],
+    draw(ctx, S, P) {
+      morning(ctx, S, P);
+      const top = ease(S.camera);
+      grove(ctx, S, P, { alpha: 1 - top });
+      feed(ctx, S, P);
+      const x = lerp(160, 262, top), y = lerp(300, lerp(UP, LOW, S.depth) - 20, top), L = lerp(170, 70, top);
+      let s = tube(S);
+      if (S.camera > .5 && S.k !== 'done' && !(S.k === 'cam' && S.ringing)) s = { th: lerp(.3, -.25, S.depth), fill: S.reps / 10, pour: 0, knock: 0 };
+      if (S.k === 'quiet') { ctx.save(); ctx.strokeStyle = P.night ? 'rgba(155,232,168,.7)' : '#34B082'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y + 10, 104, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - S.u)); ctx.stroke(); ctx.restore(); }
+      spout(ctx, x, y, L, s, { water: water(P), flow: top < .5, floor: y + L * .55 }); shishi(ctx, x, y, L, s, tubeStyle(P));
+      clock(ctx, lerp(110, 0, top), 56, P.night ? '#e3ece7' : '#1e2b26', (1 - top) * (S.k === 'quiet' ? .4 : 1));
+      pushUI(ctx, S, P, { noBar: true });
+      lightAsk(ctx, S); wash(ctx, S);
+    } },
+
+  { kind: 'ui', name: 'A row of water bamboos', from: 'Duolingo streaks · progress as a row of segments',
+    idea: 'Seven small water bamboos stand in a row at the bottom, one for each bamboo the alarm can grow to. Only the sounding ones knock, so you can see the alarm get bigger. Swipe across the row and they all lie down for the quiet minute, then wake again one by one as the minute passes. On the push-up screen the row becomes ten bamboos in place of the number: each push-up tips one. The glow, the lines and the edge stay as you chose.',
+    learn: 'Show the alarm\'s size and your progress with the same row.',
+    caps: ['The sounding bamboos knock; the rest wait', 'Swipe across the row', 'All lie still; they wake one by one through the minute', 'Back: four, then five knock together', 'You come in front: the row becomes ten', 'Too dark: the screen lights your face', 'Each push-up tips one bamboo of the ten (a soft click)', 'All ten tipped: one last knock; ✓'],
+    hands: [['drag', 4.5, 40, 540, 262, 540]],
+    draw(ctx, S, P) {
+      morning(ctx, S, P);
+      feed(ctx, S, P);
+      clock(ctx, 150, 64, P.night ? '#e3ece7' : '#1e2b26', 1 - S.camera);
+      const cam = S.camera > .5, N = cam ? 10 : 7, gap = cam ? 27 : 38, y0 = cam ? 560 : 520, L = cam ? 26 : 34;
+      for (let i = 0; i < N; i++) {
+        const x = W / 2 + (i - (N - 1) / 2) * gap;
+        let s;
+        if (cam) s = i < S.reps ? { th: -.45, fill: 0, pour: 0, knock: 0 } : (S.ringing ? cyc(S.T + i * .37, 2.6) : rest(i === S.reps ? S.depth : 0));
+        else if (S.k === 'quiet') s = i < Math.floor(S.u * 7) ? rest(.6) : { th: .42, fill: 0, pour: 0, knock: 0 };
+        else s = i < S.n ? cyc(S.T + i * .53, 3) : { th: .42, fill: 0, pour: 0, knock: 0 };
+        ctx.save(); ctx.globalAlpha = cam ? 1 : (i < S.n || S.k === 'quiet' ? 1 : .35);
+        shishi(ctx, x, y0, L, s, { ...tubeStyle(P), flat: true });
+        ctx.restore();
+      }
+      pushUI(ctx, S, P, { noDigit: true });
+      if (S.k === 'done') count(ctx, S, '#fff');
+      lightAsk(ctx, S); wash(ctx, S);
+    } },
+
+  { kind: 'ui', name: 'Push-ups pour the water', from: 'Apple Fitness · the task is the screen, from the first second',
+    idea: 'No instrument screen first: at 6:30 the camera gate is there at once, as in the app now, with an empty bamboo at the top and the grove at the edges. zZ at the top asks for the quiet minute, which dims everything and counts down. Each push-up pours water from the spout into the bamboo. The screen\'s edge is drawn as that same water running round, so the count and the bamboo fill together. The tenth tips it.',
+    learn: 'Make the push-ups the instrument, not a step after it.',
+    caps: ['The camera gate at once: an empty bamboo on top, the grove at the edges', 'zZ at the top', 'Quiet: dimmed, the seconds at the top', 'Back: more bamboo at the edges, louder', 'You come in front: the glow and the lines find you', 'Too dark: the screen lights your face', 'Each push-up pours water in; the water runs a tenth round the edge', 'Full: it tips and knocks; ✓'],
+    hands: [['tap', 4.6, 150, 52]],
+    draw(ctx, S, P) {
+      const pre = { ...S, camera: 1, person: S.k === 'cam' ? S.person : (S.camera ? S.person : 0) };
+      fillBg(ctx, P.night ? '#000' : '#6b7076', P.night ? '#0b0b0b' : '#4a4540');
+      feed(ctx, pre, P);
+      if (S.k === 'quiet') { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, 0, W, H); }
+      grove(ctx, S, P, { xs: [10, 290, 24, 276, 4, 296, 38], top: 170, w: 6, col: P.night ? '#2f5a3c' : '#8cc373', alpha: .8 });
+      const x = 165, y = 128, L = 92;
+      let s = S.k === 'reps' || S.k === 'done' ? tube(S) : (S.k === 'quiet' ? rest(0) : { th: .36, fill: 0, pour: 0, knock: 0 });
+      if (S.ringing && S.k !== 'reps') s = cyc(S.T + 1.3, 2.8);
+      spout(ctx, x, y, L, s, { water: water(P), flow: S.k === 'reps' && !S.ringing && S.depth > .3, floor: y + 40 });
+      shishi(ctx, x, y, L, s, tubeStyle(P));
+      zz(ctx, S, '#fff', 52);
+      pushUI(ctx, pre, P, { ring: 'rgba(140,205,240,.95)', ringW: 3, ringTrack: 'rgba(140,205,240,.18)', ringGlow: true });
+      lightAsk(ctx, S); wash(ctx, S);
+    } },
+
+  { kind: 'ui', name: 'Press the bamboo down', from: 'The old snooze bar · one physical press',
+    idea: 'One long bamboo lies across the screen. Press its end down, like a snooze bar, and it tips onto its stone and stays down for the quiet minute, slowly rising as the minute ends. On the push-up screen that same bamboo is the bar on your shoulders: it rides down with you between the start line and the low line. Each time it touches the low line it knocks softly, and that knock is the push-up\'s click.',
+    learn: 'One object from the first second to the last.',
+    caps: ['A long bamboo knocks across the screen', 'Press its end down', 'It stays down, rising slowly as the minute ends', 'Up: it knocks again, with more bamboos behind', 'You come in front: the bamboo settles on your shoulders', 'Too dark: the screen lights your face', 'It rides down with you; at the low line a soft knock; the edge fills', 'Ten: ✓'],
+    hands: [['drag', 4.4, 236, 290, 236, 340]],
+    draw(ctx, S, P) {
+      morning(ctx, S, P);
+      const top = ease(S.camera);
+      grove(ctx, S, P, { alpha: 1 - top });
+      feed(ctx, S, P);
+      clock(ctx, 110, 56, P.night ? '#e3ece7' : '#1e2b26', (1 - top) * (S.k === 'quiet' ? .4 : 1));
+      const J = joints(S.depth);
+      let th;
+      if (S.k === 'quiet') th = lerp(.38, .05, S.u * S.u);
+      else if (S.k === 'ask') th = S.T > 4.6 ? .38 : Math.sin(S.T * 8) * .05;
+      else if (S.ringing) th = Math.max(0, Math.sin(S.T * 4)) * .12;
+      else th = 0;
+      const y = lerp(310, lerp(UP, LOW, S.depth), top), L = lerp(230, J.R.sh[0] - J.L.sh[0] + 40, top);
+      ctx.save(); ctx.translate(150, y); ctx.rotate(th * (1 - top)); ctx.translate(-150, -y);
+      const d = lerp(22, 12, top), g = ctx.createLinearGradient(0, y - d / 2, 0, y + d / 2);
+      const st = tubeStyle(P); g.addColorStop(0, st.hi || '#c9dd8e'); g.addColorStop(.45, st.col || '#8fb25a'); g.addColorStop(1, st.lo || '#5d7d33');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(150 - L / 2, y - d / 2, L, d, d / 2); ctx.fill();
+      ctx.fillStyle = st.node || '#5f7f35'; [-.25, .1, .38].forEach(p => ctx.fillRect(150 + L * p, y - d / 2, 2, d));
+      ctx.restore();
+      if (top < .5) { ctx.fillStyle = P.night ? '#2a3034' : '#6d7378'; ctx.beginPath(); ctx.ellipse(236, 352, 22, 9, 0, 0, TAU); ctx.fill(); }
+      if (top > .5 && S.depth > .92) { ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.2; for (let j = 0; j < 3; j++) { ctx.beginPath(); ctx.arc(J.R.sh[0] + 22, y, 6 + j * 6, -.6, .6); ctx.stroke(); } ctx.restore(); }
+      pushUI(ctx, S, P, { noBar: true });
+      lightAsk(ctx, S); wash(ctx, S);
+    } },
+
+  // ---------------------------------------------------------------- painting and art
+  { kind: 'art', name: 'Ink and mist', from: 'Hasegawa Tōhaku · Pine Trees screens (1590s), trees half lost in mist',
+    idea: 'Tōhaku painted pines coming out of fog in a few grey strokes. The grove is drawn in ink: each bamboo that joins comes out of the mist a little darker. The quiet minute pulls the mist over everything, and a single brush line crosses the screen as the minute passes. On the push-up screen the camera turns to ink too (grey, soft), the glow is an ink wash and the edge is a brush stroke going round. A small red seal stamps the end.',
+    learn: 'Fewer strokes, so the one thing that changes is easy to see.',
+    caps: ['Stalks come out of the mist, darker as each bamboo joins', 'Touch anywhere', 'Mist covers all; one brush line crosses for the minute', 'The mist parts: more stalks, darker', 'You come in front: your picture in ink', 'Too dark: the paper lights your face', 'An ink wash breathes behind you; the brush goes round a tenth', 'The red seal: done'],
+    hands: [['tap', 4.6, 150, 330]],
+    draw(ctx, S, P) {
+      const paper = P.night ? '#0b0c0b' : '#efeadd', ink = P.night ? '220,224,218' : '30,32,30';
+      ctx.fillStyle = paper; ctx.fillRect(0, 0, W, H);
+      const xs = [60, 228, 104, 186, 30, 268, 146];
+      for (let i = 0; i < 7; i++) { if (i >= S.n) continue; const a = (.18 + .12 * i) * (1 - S.camera) * (S.k === 'quiet' ? .25 : 1); ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = `rgb(${ink})`; ctx.lineWidth = 7 - i * .5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(xs[i], H); ctx.quadraticCurveTo(xs[i] + 6, 400, xs[i] - 4, 120 + i * 14); ctx.stroke(); ctx.lineWidth = 2; for (let y = 160 + i * 14; y < H; y += 50) { ctx.beginPath(); ctx.moveTo(xs[i] - 6, y); ctx.lineTo(xs[i] + 6, y - 2); ctx.stroke(); } ctx.restore(); }
+      // mist bands
+      for (let j = 0; j < 4; j++) { const y = 180 + j * 110 + Math.sin(S.T * .3 + j) * 8; const g = ctx.createLinearGradient(0, y - 40, 0, y + 40); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, P.night ? 'rgba(11,12,11,.85)' : 'rgba(239,234,221,.85)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, y - 40, W, 80); }
+      if (S.k === 'quiet') { ctx.fillStyle = P.night ? 'rgba(11,12,11,.6)' : 'rgba(239,234,221,.7)'; ctx.fillRect(0, 0, W, H); ctx.strokeStyle = `rgba(${ink},.8)`; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(30, 312); ctx.lineTo(30 + 240 * S.u, 312 - Math.sin(S.u * 3) * 4); ctx.stroke(); }
+      ctx.save(); ctx.fillStyle = `rgba(${ink},${(1 - S.camera) * (S.k === 'quiet' ? .35 : .9)})`; ctx.font = '200 54px Roboto'; ctx.textAlign = 'center'; ctx.fillText('6:30', 150, 110); ctx.restore();
+      feed(ctx, S, P, { grey: true });
+      if (S.camera > 0) { ctx.fillStyle = P.night ? 'rgba(0,0,0,.25)' : 'rgba(239,234,221,.22)'; ctx.fillRect(0, 0, W, H); }
+      pushUI(ctx, S, P, { glow: P.night ? '235,235,225' : '255,250,235', ring: P.night ? '#e8e4da' : '#ffffff', ringW: 3.2, lit: '#e8e4da' });
+      if (S.k === 'done') { const k = clamp(S.u * 3); ctx.save(); ctx.globalAlpha = k; ctx.fillStyle = '#b8352c'; ctx.fillRect(196, 470, 30, 30); ctx.fillStyle = '#f5e6d8'; ctx.font = '600 15px serif'; ctx.textAlign = 'center'; ctx.fillText('竹', 211, 491); ctx.restore(); }
+      lightAsk(ctx, S);
+    } },
+
+  { kind: 'art', name: 'Rain at dawn', from: 'Hiroshige · Sudden Shower over Shin-Ōhashi Bridge (1857)',
+    idea: 'Hiroshige drew rain as fine slanting lines. The alarm is rain on the grove: each bamboo that joins makes it heavier, and the water bamboo knocks as the rain fills it. The quiet minute stops the rain and a pale sun shows. The rain comes back as the minute ends. On the push-up screen the rain thins to a few lines over your picture, and the start and low lines are two bands of the bridge. The edge fills like a gutter. When you finish the rain stops for good.',
+    learn: 'The weather can show how loud the alarm is.',
+    caps: ['Rain on the grove, heavier with each bamboo', 'Touch the water bamboo', 'The rain stops; a pale sun', 'The rain is back, heavier', 'You come in front: the rain thins over your picture', 'Too dark: the screen lights your face', 'The bridge bands are your lines; the gutter fills a tenth', 'The rain stops; the dawn comes in'],
+    hands: [['tap', 4.6, 150, 420]],
+    draw(ctx, S, P) {
+      if (P.night) fillBg(ctx, '#05080c', '#0d1822'); else fillBg(ctx, '#c9d6dc', '#e9e4d6');
+      if (S.k === 'quiet') { const g = ctx.createRadialGradient(210, 160, 0, 210, 160, 90); g.addColorStop(0, P.night ? 'rgba(243,239,216,.35)' : 'rgba(255,236,190,.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+      grove(ctx, S, P, { alpha: 1 - S.camera, col: P.night ? '#1d3226' : '#5e8a55', node: P.night ? '#294533' : '#4b7343' });
+      const s = tube(S); spout(ctx, 150, 420, 110, s, { water: water(P), floor: 480 }); if (S.camera < 1) { ctx.save(); ctx.globalAlpha = 1 - S.camera; shishi(ctx, 150, 420, 110, s, tubeStyle(P)); ctx.restore(); }
+      clock(ctx, 110, 56, P.night ? '#dfe7ee' : '#26323a', (1 - S.camera) * (S.k === 'quiet' ? .4 : 1));
+      feed(ctx, S, P);
+      const rain = S.k === 'quiet' || S.k === 'done' ? 0 : (S.camera > .5 ? 14 : 20 + S.n * 14);
+      ctx.save(); ctx.strokeStyle = P.night ? 'rgba(170,200,230,.35)' : 'rgba(60,80,100,.35)'; ctx.lineWidth = 1;
+      for (let i = 0; i < rain; i++) { const x = (i * 53.7 + S.T * 160) % 340 - 20, y = (i * 97.3 + S.T * 420) % 700 - 40; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 7, y + 26); ctx.stroke(); }
+      ctx.restore();
+      if (S.camera > 0) { ctx.save(); ctx.globalAlpha = S.camera * .5; ctx.fillStyle = P.night ? '#3b2d22' : '#5a4636'; ctx.fillRect(0, UP - 4, W, 3); ctx.fillRect(0, LOW + 2, W, 3); ctx.restore(); }
+      pushUI(ctx, S, P, { ring: 'rgba(150,200,235,.95)', ringW: 3 });
+      lightAsk(ctx, S); wash(ctx, S, '255,225,180');
+    } },
+
+  { kind: 'art', name: 'The raked garden', from: 'Ryōan-ji, Kyoto · a dry garden seen from above (15th century)',
+    idea: 'Seen from above, the water bamboo drops into a pool among raked gravel. Each knock sends rings out, and each bamboo that joins sets another stone in the gravel with its own rings. Rake across it (a swipe) and the lines go still for the quiet minute, while one rake line slowly crosses. On the push-up screen the raked rings circle you as the glow, and the border is a raked edge that fills a tenth per push-up.',
+    learn: 'Calm patterns can still count.',
+    caps: ['From above: knocks ripple; a stone for each bamboo', 'Rake across it', 'Still lines; one rake line crosses for the minute', 'More stones, more rings', 'You come in front: rings gather round you', 'Too dark: the screen lights your face', 'Raked rings breathe with you; the border fills a tenth', 'One last ring; ✓'],
+    hands: [['drag', 4.4, 40, 470, 260, 470]],
+    draw(ctx, S, P) {
+      const sand = P.night ? '#0c0d0c' : '#ebe5d6', line = P.night ? 'rgba(220,214,196,.18)' : 'rgba(110,98,78,.28)';
+      ctx.fillStyle = sand; ctx.fillRect(0, 0, W, H);
+      const stones = [[150, 330], [70, 190], [236, 470], [228, 170], [60, 500], [140, 560], [250, 300]];
+      ctx.save(); ctx.globalAlpha = 1 - S.camera; ctx.strokeStyle = line; ctx.lineWidth = 1;
+      for (let y = 20; y < H; y += 9) { ctx.beginPath(); for (let x = 0; x <= W; x += 10) ctx.lineTo(x, y + (S.k === 'quiet' ? 0 : Math.sin(x * .05 + S.T * 1.5 + y) * .6)); ctx.stroke(); }
+      stones.forEach(([x, y], i) => {
+        if (i >= S.n && i > 0) return;
+        for (let r = 1; r < 5; r++) { ctx.fillStyle = sand; ctx.beginPath(); ctx.arc(x, y, 14 + r * 9, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(x, y, 14 + r * 9 + (S.ringing ? ((S.T * 6 + i * 3) % 9) : 0), 0, TAU); ctx.stroke(); }
+        ctx.fillStyle = i === 0 ? (P.night ? '#1d3a4a' : '#7fb0c8') : (P.night ? '#3a3d3c' : '#7b7f7c'); ctx.beginPath(); ctx.ellipse(x, y, i === 0 ? 18 : 12, i === 0 ? 18 : 9, i, 0, TAU); ctx.fill();
+      });
+      if (S.k === 'quiet') { ctx.strokeStyle = P.night ? 'rgba(220,214,196,.6)' : 'rgba(110,98,78,.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 120 + S.u * 420); ctx.lineTo(W, 120 + S.u * 420); ctx.stroke(); }
+      // the water bamboo seen from above: a line over the pool
+      const s = tube(S); ctx.strokeStyle = P.night ? '#5f8a3c' : '#8fb25a'; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(150 - 60, 330 - 6 * Math.sin(s.th * 3)); ctx.lineTo(150 + 10, 330 + 4 * Math.sin(s.th * 3)); ctx.stroke();
+      ctx.restore();
+      clock(ctx, 100, 50, P.night ? '#dcd6c4' : '#3a3428', (1 - S.camera) * (S.k === 'quiet' ? .4 : 1));
+      feed(ctx, S, P);
+      if (S.camera * S.person > 0) { const J = joints(S.depth), c = [150, J.L.sh[1] - 10]; ctx.save(); ctx.globalAlpha = S.camera * S.person; ctx.strokeStyle = `rgba(255,255,255,${.12 + .2 * S.depth})`; for (let r = 0; r < 6; r++) { ctx.beginPath(); ctx.arc(c[0], c[1], 120 + r * 12 + S.depth * 10, 0, TAU); ctx.stroke(); } ctx.restore(); }
+      pushUI(ctx, S, P, { noGlow: true, ringW: 2.4 });
+      lightAsk(ctx, S); wash(ctx, S);
+    } },
+
+  { kind: 'art', name: 'A balancing mobile', from: 'Alexander Calder · hanging mobiles (1930s on)',
+    idea: 'Calder hung pieces that keep turning and balancing. The alarm is a mobile of bamboo pieces: each bamboo that joins hangs another piece, swaying and knocking into the others. Hold it and it stops still for the quiet minute, slowly turning once as the minute passes. On the push-up screen the mobile hangs over your picture. Each push-up adds a piece on the other side until it balances at ten.',
+    learn: 'Balance is a calm picture of "finished".',
+    caps: ['The mobile sways; a piece for every bamboo', 'Hold it still', 'It hangs still and turns once through the minute', 'More pieces, swaying harder', 'You come in front: the mobile rises over your picture', 'Too dark: the screen lights your face', 'Each push-up hangs a piece on the other side', 'Ten: it balances; ✓'],
+    hands: [['hold', 4.1, 150, 250, 1.2]],
+    draw(ctx, S, P) {
+      morning(ctx, S, P);
+      feed(ctx, S, P);
+      const cam = S.camera, top = lerp(190, 70, ease(cam)), sc = lerp(1, .7, ease(cam));
+      const pieces = cam > .5 ? 10 : 7, filled = cam > .5 ? S.reps : S.n;
+      const sway = S.ringing ? Math.sin(S.T * 2.2) * .12 : (S.k === 'quiet' ? 0 : .02);
+      const tilt = cam > .5 ? lerp(.35, 0, S.reps / 10) : sway;
+      const col = P.night ? '#9be8a8' : '#2f7d55', wire = P.night ? 'rgba(220,230,225,.6)' : 'rgba(30,43,38,.55)';
+      ctx.save(); ctx.translate(150, top); ctx.scale(sc, sc);
+      ctx.strokeStyle = wire; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(0, -80); ctx.lineTo(0, 0); ctx.stroke();
+      ctx.rotate(tilt + (S.k === 'quiet' ? S.u * .0 : 0));
+      ctx.beginPath(); ctx.moveTo(-120, 0); ctx.lineTo(120, 0); ctx.stroke();
+      for (let i = 0; i < pieces; i++) {
+        const side = i % 2 ? 1 : -1, x = side * (18 + Math.floor(i / 2) * 22), drop = 40 + (i % 3) * 22;
+        ctx.save(); ctx.translate(x, 0); ctx.rotate(-tilt + Math.sin(S.T * 3 + i) * (S.ringing ? .1 : 0));
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, drop); ctx.stroke();
+        const on = cam > .5 ? (side < 0 || i < filled * 2) : i < filled;
+        ctx.globalAlpha = on ? 1 : .2; ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(-5, drop, 10, 34, 5); ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+      clock(ctx, 420, 56, P.night ? '#e3ece7' : '#1e2b26', (1 - cam) * (S.k === 'quiet' ? .4 : 1));
+      pushUI(ctx, S, P);
+      lightAsk(ctx, S); wash(ctx, S);
+    } },
+
+  { kind: 'art', name: 'Light on the water', from: 'Claude Monet · Water Lilies (1914–26), the light more than the lilies',
+    idea: 'Monet painted morning light moving on still water. The alarm is a pond at sunrise: the water bamboo knocks at the edge, and each bamboo that joins adds a ring of light that spreads across the lilies. Touch the water and it goes perfectly still for the quiet minute, the reflection of the sky slowly brightening. On the push-up screen the glow behind you is that warm morning light. The lines are reflections on the water, and the edge catches the light a tenth at a time.',
+    learn: 'The glow you picked can be the sunrise itself.',
+    caps: ['Rings of light spread on the pond with each knock', 'Touch the water', 'Still water; the sky\'s reflection brightens through the minute', 'More rings, brighter, faster', 'You come in front: warm light behind you', 'Too dark: the screen lights your face', 'Sunlight glows behind you; the edge catches the light a tenth', 'The sun is up; ✓'],
+    hands: [['tap', 4.6, 150, 420]],
+    draw(ctx, S, P) {
+      if (P.night) fillBg(ctx, '#03070a', '#0a1a1e'); else fillBg(ctx, '#d9e7e1', '#f3e6cf');
+      const bright = S.k === 'quiet' ? S.u : 0;
+      const g = ctx.createRadialGradient(150, 330, 0, 150, 330, 260); g.addColorStop(0, P.night ? `rgba(243,200,150,${.12 + .2 * bright})` : `rgba(255,214,150,${.35 + .3 * bright})`); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.save(); ctx.globalAlpha = 1 - S.camera;
+      [[70, 250, 26], [220, 210, 20], [110, 470, 30], [240, 420, 22], [50, 380, 16]].forEach(([x, y, r]) => { ctx.fillStyle = P.night ? '#1d3a2a' : '#7fae7a'; ctx.beginPath(); ctx.ellipse(x, y, r, r * .45, 0, .3, TAU - .1); ctx.fill(); });
+      for (let i = 0; i < S.n; i++) { const ph = (S.T * .5 + i * .37) % 1; if (!S.ringing) continue; ctx.strokeStyle = P.night ? `rgba(243,210,160,${.4 * (1 - ph)})` : `rgba(255,255,255,${.7 * (1 - ph)})`; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(150, 330, 30 + ph * 150, (30 + ph * 150) * .35, 0, 0, TAU); ctx.stroke(); }
+      const s = tube(S); spout(ctx, 240, 300, 80, s, { water: water(P), floor: 330 }); shishi(ctx, 240, 300, 80, s, tubeStyle(P));
+      ctx.restore();
+      clock(ctx, 110, 56, P.night ? '#e9e1d2' : '#2d3a33', (1 - S.camera) * (S.k === 'quiet' ? .5 : 1));
+      feed(ctx, S, P);
+      pushUI(ctx, S, P, { glow: '255,205,140', ring: '#ffe2b0', lit: '#ffd08a', ringGlow: true });
+      lightAsk(ctx, S); wash(ctx, S, '255,220,170');
+    } },
+];
+
+// ================================================================ the shared workflow at the top
+document.getElementById('map').innerHTML = STEPS.map((s, i) => `<div><span class="n">${i + 1}</span><b>${s.title}</b>${[
+  'The screen wakes over the lock screen. Birds start soft and one bamboo knocks. The camera is already watching.',
+  'One gesture asks for the quiet minute (each design has its own). Only before the first push-up.',
+  'Everything is silent for a minute. It is not a snooze: it comes back bigger.',
+  'At least four bamboos, louder birds, a light buzz. Another bamboo every 30 s, up to 7.',
+  'When the camera sees you, your picture comes forward: the glow behind you, the start and low lines, the edge.',
+  'If the room is too dark to see you, the screen turns into a soft lamp at full brightness.',
+  'The first push-up stops every sound. Each one after: a very soft click, a tenth of the edge, the low line lights when you are low enough.',
+  'A ✓ and a warm wash. Bamboo opens on your morning.'][i]}</div>`).join('');
+(function lanes() {
+  const X = t => (t / TL * 100).toFixed(2) + '%';
+  const seg = (a, b, col, label, op = 1) => `<rect x="${X(a)}" y="9" width="${((b - a) / TL * 100).toFixed(2)}%" height="16" rx="8" fill="${col}" opacity="${op}"/><text x="${X(a + .3)}" y="21" font-size="10.5" fill="#000" opacity=".75">${label}</text>`;
+  const rows = [
+    ['Screen', [[0, 13, '#8fa39b', 'the instrument'], [13, 15.5, '#9be8a8', 'camera'], [15.5, 17.5, '#ffe3a3', 'lamp'], [17.5, 30.5, '#9be8a8', 'push-ups'], [30.5, 33, '#e5b84b', '✓']]],
+    ['Birds', [[0, 5.6, '#7fd18b', 'soft → louder', .55], [10, 17.9, '#7fd18b', 'louder → full', .9]]],
+    ['Bamboos', [[0, 5.6, '#c9dd8e', '1 · 2 · 3'], [10, 17.9, '#a7c96a', '4 · 5 · 6 · 7']]],
+    ['Buzz', [[10, 17.9, '#9cc8f0', 'light, from the 4th', .8]]],
+    ['Quiet', [[5.6, 10, '#3a4a44', 'silent minute']]],
+    ['You hear', [[17.9, 30.5, '#e8eee9', 'a soft click per push-up'], [30.5, 33, '#e5b84b', 'last knock']]],
+  ];
+  document.getElementById('lanes').innerHTML = rows.map(([n, segs]) => `<div class="lane"><span>${n}</span><svg>${segs.map(s => seg(...s)).join('')}</svg></div>`).join('') +
+    `<div class="lane"><span>Time</span><svg>${STEPS.map((s, i) => `<text x="${X(s.t0 + .2)}" y="21" font-size="10.5" fill="#7d8b85">${i + 1}</text><line x1="${X(s.t0)}" x2="${X(s.t0)}" y1="4" y2="30" stroke="#7d8b85" stroke-opacity=".3"/>`).join('')}</svg></div>`;
+})();
+
+// ================================================================ sound (optional): the real knock and the push-up click
+let hear = false, ac = null; const bufs = {};
+const snd = name => { if (!ac) ac = new AudioContext(); if (!bufs[name]) bufs[name] = fetch(`/raw/${name}.ogg`).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)); return bufs[name]; };
+async function play(name, gain) { if (!hear) return; const b = await snd(name), s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = gain; s.connect(g).connect(ac.destination); s.start(); }
+document.getElementById('snd').onclick = e => { hear = !hear; e.target.classList.toggle('on', hear); if (hear) { snd('bamboo_knock'); snd('rep_click'); } };
+
+// ================================================================ the sections: a player and eight stills per design
+const vars = document.getElementById('vars');
+const names = designs.map((d, i) => `${i + 1} · ${d.name}`);
+let heading = '';
+designs.forEach((d, i) => {
+  if (d.kind !== heading) { heading = d.kind; vars.insertAdjacentHTML('beforeend', `<h2 style="margin-top:56px">${d.kind === 'ui' ? 'From UI designers' : 'From painting and art'} <span class="muted">${d.kind === 'ui' ? 'how good apps solve it' : 'what a painter would do with it'}</span></h2>`); }
+  vars.insertAdjacentHTML('beforeend', `<section class="var" id="v${i}">
+    <h2>${i + 1} · ${d.name}<small>${d.from}</small></h2>
+    <p class="idea">${d.idea}</p><p class="muted"><i>${d.learn}</i></p>
+    <div class="vrow">
+      <div class="player"><div class="phone"><canvas></canvas></div><div class="cap"></div><div class="ctl"><button class="pp">❚❚</button>${STEPS.map((_, j) => `<i data-j="${j}"></i>`).join('')}</div></div>
+      <div class="strip">${STEPS.map((s, j) => `<figure><div class="phone"><canvas data-j="${j}"></canvas></div><figcaption><b>${j + 1} · ${s.title}</b>${d.caps[j]}<div class="hear">${s.hear.map(([t, c]) => `<span class="${c}">${t}</span>`).join('')}</div></figcaption></figure>`).join('')}</div>
+    </div></section>`);
+});
+function frame(ctx, d, T, still) {
+  const P = Kit.pal(), S = at(T);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+  d.draw(ctx, S, P); hands(ctx, S.T, d.hands, still);
+  ctx.restore();
+  return S;
+}
+document.querySelectorAll('.var').forEach((sec, i) => {
+  const d = designs[i], cv = sec.querySelector('.player canvas'), cap = sec.querySelector('.player .cap'), dots = [...sec.querySelectorAll('.player .ctl i')], pp = sec.querySelector('.pp');
+  let off = 0, paused = false, pauseT = 0, lastStep = -1, lastReps = 0, lastKnock = 0;
+  const st = Kit.loop(cv, s => {
+    const T = paused ? pauseT : (s.t + off) % TL;
+    s.ctx.scale(s.w / W, s.w / W);
+    const S = frame(s.ctx, d, T, false);
+    if (S.i !== lastStep) { lastStep = S.i; cap.textContent = `${S.i + 1} · ${d.caps[S.i]}`; dots.forEach((e, j) => e.classList.toggle('on', j === S.i)); }
+    if (!paused) {
+      if (S.reps > lastReps) play('rep_click', .9); lastReps = S.reps;
+      const k = tube(S).knock; if (k > .9 && lastKnock <= .9) play('bamboo_knock', .5); lastKnock = k;
+    }
+  });
+  pp.onclick = () => { paused = !paused; pauseT = (st.t + off) % TL; pp.textContent = paused ? '▶' : '❚❚'; if (!paused) off = pauseT - st.t; };
+  dots.forEach((e, j) => e.onclick = () => { off = FRAME_T[j] - st.t; if (paused) pauseT = FRAME_T[j]; });
+});
+// Stills: drawn once, and again when the toggle changes.
+function stills() {
+  document.querySelectorAll('.strip canvas').forEach(cv => {
+    const i = +cv.closest('.var').id.slice(1), j = +cv.dataset.j, r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    if (!r.width) return;
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr * r.width / W, 0, 0, dpr * r.width / W, 0, 0);
+    frame(ctx, designs[i], FRAME_T[j], true);
+  });
+}
+document.fonts.ready.then(stills); window.addEventListener('resize', stills); window.addEventListener('themechange', stills);
+document.getElementById('pl').innerHTML = names.map(n => `<button>${n}</button>`).join('');
+document.getElementById('pf').innerHTML = names.map(n => `<button>${n}</button>`).join('');
+Kit.bind('Alarm');
+</script>
+</body>
+</html>

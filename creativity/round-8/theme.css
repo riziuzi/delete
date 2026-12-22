@@ -1,0 +1,26 @@
+/* Round 8: the day | night toggle on top of every page, and the app's palette for both (from ui/Theme.kt). */
+.dn { position: sticky; top: 0; z-index: 100; display: flex; justify-content: center; gap: 0; padding: 10px 0 8px;
+  background: linear-gradient(var(--pageBg) 70%, transparent); }
+.dn button { margin: 0; border-radius: 0; padding: 8px 22px; font-size: 14px; min-width: 110px; }
+.dn button:first-child { border-radius: 99px 0 0 99px; }
+.dn button:last-child { border-radius: 0 99px 99px 0; border-left: 0; }
+html { --pageBg: #000;
+  --bg: #F4F7F2; --cd: #FFFFFF; --tx: #1E2B26; --tx2: #5B6B64; --tx3: #9AA6A1; --ln: #E3E8E5; --tk: #D4DBD7; --em: #34B082; --emBg: #E6F4EC;
+  --gd: #E5B84B; --co: #E0675C; --mo: #F3EFD8; --sk1: #BFE3EF; --sk2: #EAF5EE; --mint: #34B082; }
+html[data-theme="night"] {
+  --bg: #000000; --cd: #0F1A18; --tx: #E3ECE7; --tx2: #8FA39B; --tx3: #5F6F69; --ln: #1B2622; --tk: #24332F; --em: #5FD1A0; --emBg: #0E2A21;
+  --gd: #E5B84B; --co: #FF7468; --mo: #F3EFD8; --sk1: #123C43; --sk2: #04171C; --mint: #9BE8A8; }
+/* the wireframe phones take the app's palette */
+.wf { --wfInk: var(--tx); --wfSoft: var(--tx2); --wfFaint: var(--tx3); --wfPaper: var(--bg); --wfCard: var(--cd); --wfLine: var(--ln);
+  background: var(--bg); color: var(--tx); transition: background .3s, color .3s; }
+/* the page itself in day mode */
+html[data-theme="day"] { --pageBg: #EEF2EE; --ink: #1e2b26; --soft: #4f5f58; --faint: #7d8b85; --line: #dde5e0; --card: #ffffff; --warm: #9a6a12; --green: #1f8a5e; --red: #c0473d; }
+html[data-theme="day"] body { background: #EEF2EE; }
+html[data-theme="day"] button, html[data-theme="day"] .btn { background: #fff; color: var(--ink); border-color: #cfd8d3; }
+html[data-theme="day"] button.on, html[data-theme="day"] .dz .pick.on, html[data-theme="day"] .tabs button.on { background: #e3f4ea; color: #1f7a52; border-color: #6fbf98; }
+html[data-theme="day"] .decide { background: #f7faf8; border-color: #cfdcd5; }
+html[data-theme="day"] .chip.ask { border-color: #d9b75e; color: #8a5f0c; }
+html[data-theme="day"] textarea { background: #fff; color: var(--ink); border-color: #cfd8d3; }
+html[data-theme="day"] .wf { border-color: #cfd8d3; box-shadow: 0 6px 20px rgba(30, 43, 38, .08); }
+html[data-theme="day"] .dz .ctl i { background: #cfd8d3; }
+html[data-theme="day"] .phone { border-color: #cfd8d3; }

@@ -111,6 +111,21 @@ Each page has comment boxes; the copy button gathers picks and comments from eve
 
 Picks go to `POST /picks?round=r7`.
 
+## Round 8: the round-7 picks, every page with a day | night switch
+
+[round-8/index.html](round-8/index.html). The app now has Check today design 2 ("Each block is a chat"): the day's banner, today's blocks as a list of chats, and a thread for each block.
+
+- Alarm: the full push-up workflow (camera gate, picks 3/4/6, zZ, Bring the light, the grove), a shared workflow map and lanes, and each of the 10 designs step by step
+- Lantern arc: the full wireframe on one phone, with rise 3 (depth) and undo 2 (the empty string is the undo button)
+- Day and night: all 17 screens in both modes, the colour tokens, and a side-by-side switch
+- Night check: design 1 in the app's own palette
+- Habit Analytics: the plan for Day · Week · Month with the weekly highlights (tabs, story, empty states, data sources, phases)
+- Home: 10 UI ideas for two moving things (the sun and the now light) on one arc (`?h=` sets the hour)
+- Sounds: every sound in the app (real or made by code), brightness and loudness bars, ten soft real focus loops and real one-shots in `round-8/snd/` (CC0, Freesound)
+- App logo: ten variations of "the b is a stalk"
+
+`kit.js` adds the day | night switch (`?theme=day|night`, kept in localStorage) and `theme.css`. Picks go to `POST /picks?round=r8`.
+
 ## Plant wireframes
 
 [plant-wireframes/index.html](plant-wireframes/index.html): low-fidelity wireframes of the plant screens.

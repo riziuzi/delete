@@ -1,0 +1,50 @@
+{
+ "focus8_soft_rain": {
+  "id": "573335",
+  "kb": 194,
+  "steady": 0.102
+ },
+ "focus8_yurt_rain": {
+  "id": "736847",
+  "kb": 166,
+  "steady": 0.038
+ },
+ "focus8_window_rain": {
+  "id": "392304",
+  "kb": 165,
+  "steady": 0.185
+ },
+ "focus8_greenhouse": {
+  "id": "725603",
+  "kb": 170,
+  "steady": 0.071
+ },
+ "focus8_lake": {
+  "id": "614299",
+  "kb": 177,
+  "steady": 0.47
+ },
+ "focus8_brook": {
+  "id": "784159",
+  "kb": 100,
+  "steady": 0.16
+ },
+ "focus8_far_water": {
+  "id": "843821",
+  "kb": 194,
+  "steady": 0.084
+ },
+ "focus8_forest": {
+  "id": "613995",
+  "kb": 207,
+  "steady": 0.092
+ },
+ "focus8_crickets": {
+  "id": "857163",
+  "kb": 202,
+  "steady": 0.111
+ },
+ "focus8_wind_soft": {
+  "id": "150174"
+ }
+}
