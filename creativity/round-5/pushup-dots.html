@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 5 · Push-up dots</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,200;0,300;0,400;1,300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>
+  .pd { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .built { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 16px; }
+  .built .dz .nm { color: var(--green); }
+</style>
+</head>
+<body><main id="app"></main>
+<script src="kit.js"></script>
+<script src="wf.js"></script>
+<script>
+const { clamp, lerp, ease, easeOut } = Kit; const TAU = Math.PI * 2;
+
+// ---------------------------------------------------------------- the stand-in camera (from round 4)
+const feed = document.createElement('canvas'); feed.width = 300; feed.height = 645;
+const grain = document.createElement('canvas'); grain.width = grain.height = 128;
+(() => { const g = grain.getContext('2d'), d = g.createImageData(128, 128); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 22; } g.putImageData(d, 0, 0); })();
+function joints(k) {
+  const W = 300, s = 1 + 0.16 * k, sy = lerp(300, 372, k), sw = 62 * s;
+  const L = { sh: [W / 2 - sw, sy], el: [W / 2 - 92 - 34 * k, lerp(400, 405, k)], wr: [W / 2 - 96, 478] };
+  const R = { sh: [W / 2 + sw, sy], el: [W / 2 + 92 + 34 * k, lerp(400, 405, k)], wr: [W / 2 + 96, 478] };
+  return { L, R, head: [W / 2, sy - 52 * s], hr: 37 * s, hip: [W / 2, sy - 118 + 20 * k], s, k };
+}
+let feedAt = -1;
+function drawFeed(k, t) {
+  if (feedAt === t) return; feedAt = t;
+  const c = feed.getContext('2d'), W = 300, H = 645;
+  let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#4b4f55'); g.addColorStop(0.55, '#2f3236'); g.addColorStop(1, '#1d1c1b'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  g = c.createRadialGradient(250, 60, 0, 250, 60, 260); g.addColorStop(0, 'rgba(255,226,180,.55)'); g.addColorStop(1, 'rgba(255,226,180,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.fillStyle = 'rgba(255,240,215,.18)'; c.fillRect(196, 18, 70, 98); c.strokeStyle = 'rgba(30,30,30,.35)'; c.lineWidth = 4; c.strokeRect(196, 18, 70, 98); c.beginPath(); c.moveTo(231, 18); c.lineTo(231, 116); c.stroke();
+  g = c.createLinearGradient(0, 430, 0, H); g.addColorStop(0, '#3b3029'); g.addColorStop(1, '#1f1914'); c.fillStyle = g; c.fillRect(0, 440, W, H - 440);
+  const J = joints(k);
+  c.save(); c.filter = 'blur(1.4px)';
+  c.fillStyle = '#2a3a4a'; c.beginPath(); c.moveTo(J.L.sh[0] + 6, J.L.sh[1] + 10); c.lineTo(J.hip[0] - 40, J.hip[1]); c.lineTo(J.hip[0] + 40, J.hip[1]); c.lineTo(J.R.sh[0] - 6, J.R.sh[1] + 10); c.closePath(); c.fill();
+  c.fillStyle = '#26333f'; c.beginPath(); c.ellipse(W / 2, J.hip[1] - 20, 30, 26, 0, 0, TAU); c.fill();
+  const skin = '#b88466', skinD = '#9c6c52'; c.lineCap = c.lineJoin = 'round';
+  [J.L, J.R].forEach(A => {
+    c.strokeStyle = '#2f4254'; c.lineWidth = 30 * J.s; c.beginPath(); c.moveTo(...A.sh); c.lineTo(...A.el); c.stroke();
+    c.strokeStyle = skinD; c.lineWidth = 22; c.beginPath(); c.moveTo(...A.el); c.lineTo(...A.wr); c.stroke();
+    c.fillStyle = skin; c.beginPath(); c.ellipse(A.wr[0], A.wr[1] + 10, 19, 11, 0, 0, TAU); c.fill();
+  });
+  c.fillStyle = '#34495c'; c.beginPath(); c.ellipse(W / 2, J.L.sh[1] + 12, (J.R.sh[0] - J.L.sh[0]) / 2 + 14, 34 * J.s, 0, 0, TAU); c.fill();
+  c.fillStyle = skin; c.beginPath(); c.ellipse(J.head[0], J.head[1], J.hr * 0.86, J.hr, 0, 0, TAU); c.fill();
+  c.fillStyle = '#1b1512'; c.beginPath(); c.ellipse(J.head[0], J.head[1] - J.hr * 0.42, J.hr * 0.9, J.hr * 0.62, 0, Math.PI, 0); c.fill();
+  c.fillStyle = 'rgba(255,230,200,.2)'; c.beginPath(); c.ellipse(J.head[0] + J.hr * 0.3, J.head[1] - J.hr * 0.1, J.hr * 0.35, J.hr * 0.6, 0, 0, TAU); c.fill();
+  c.restore();
+  const gx = (t * 997) % 128, gy = (t * 571) % 128;
+  for (let y = -gy; y < H; y += 128) for (let x = -gx; x < W; x += 128) c.drawImage(grain, x, y);
+}
+
+// ---------------------------------------------------------------- timing: 2 s to get in place, a push-up every 1.3 s, 1.8 s done
+const CYCLE = 16.8;
+const pushK = p => p < 0.15 ? 0 : p < 0.6 ? ease((p - 0.15) / 0.45) : p < 0.72 ? 1 : p < 1.2 ? 1 - ease((p - 0.72) / 0.48) : 0;
+function rep(t) {
+  const c = t % CYCLE; if (c < 2) return { c, n: 0, k: 0, done: false };
+  const i = Math.floor((c - 2) / 1.3); if (i >= 10) return { c, n: 10, k: 0, done: true };
+  const p = (c - 2) - i * 1.3; return { c, n: i + (p > 0.6 ? 1 : 0), k: pushK(p), p, done: false };
+}
+const ARMS = J => [J.L.wr, J.L.el, J.L.sh, J.R.sh, J.R.el, J.R.wr];
+const SIX = J => [J.L.sh, J.R.sh, J.L.el, J.R.el, J.L.wr, J.R.wr];
+
+// the count and ten dots, as in the app
+function count(ctx, w, h, u, n, done, c, opt = {}) {
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 8 * u; ctx.fillStyle = opt.ink || '#fff'; ctx.textAlign = 'center';
+  const y = h * 0.82;
+  if (!done && !opt.noDigit) { ctx.font = `300 ${40 * u}px Roboto, system-ui`; ctx.fillText(String(n), w / 2, y); }
+  if (!opt.noDots) for (let i = 0; i < 10; i++) { const x = w / 2 + (i - 4.5) * 10 * u; ctx.globalAlpha = i < n ? 1 : 0.3; ctx.beginPath(); ctx.arc(x, y + 16 * u, (i < n ? 2.2 : 1.8) * u, 0, TAU); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  if (done) {
+    const k = easeOut(clamp((c - 15.1) / 0.6)); ctx.globalAlpha = k; ctx.strokeStyle = opt.ink || '#fff'; ctx.lineWidth = 3 * u; ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(w / 2 - 14 * u, y - 13 * u); ctx.lineTo(w / 2 - 3 * u, y - 2 * u); ctx.lineTo(w / 2 + 17 * u, y - 25 * u); ctx.stroke();
+  }
+  ctx.restore();
+}
+const seg = (ctx, a, b) => { ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); };
+const dot = (ctx, p, r, fill) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, TAU); ctx.fill(); };
+
+// One canvas per phone. Each style: { feed: 'on' | 'dim' | 'off' | 'pale' | 'grey' | 'dark', draw(ctx, w, h, u, P, J, r, st) }.
+function run(cv, style) {
+  const hist = []; let lastH = 0;
+  const shown = {}; let jit = {}, jitAt = 0;
+  Kit.loop(cv, st => {
+    const { ctx, w, h, t, dt } = st, u = w / 300, r = rep(t), J = joints(r.k);
+    drawFeed(r.k, Math.round(t * 30) / 30);
+    const S = w / 300, oy = (h - 645 * S) / 2, P = p => [p[0] * S, p[1] * S + oy];
+    const f = style.feed || 'on';
+    if (f === 'off') { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h); }
+    else {
+      if (f === 'grey') ctx.filter = 'grayscale(1) contrast(.9) brightness(1.05)';
+      ctx.drawImage(feed, 0, oy, w, 645 * S); ctx.filter = 'none';
+      const veil = { dim: 'rgba(0,0,0,.62)', dark: 'rgba(0,0,0,.86)', pale: 'rgba(244,240,230,.6)' }[f];
+      if (veil) { ctx.fillStyle = veil; ctx.fillRect(0, 0, w, h); }
+      if (f === 'on' || f === 'grey') { const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(0,0,0,.3)'); g.addColorStop(.25, 'rgba(0,0,0,0)'); g.addColorStop(.65, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); }
+    }
+    const fade = r.c < 1.2 ? clamp(r.c - 0.4) : 1;
+    // the shown points: the real ones with tracking noise, smoothed only for drawing
+    if (style.raw || style.smooth) {
+      if (t - jitAt > 0.045) { jitAt = t; const n = () => (Math.random() - 0.5) * 9; ARMS(J).concat([J.head]).forEach((p, i) => jit[i] = [n(), n()]); }
+      const raw = ARMS(J).concat([J.head]).map((p, i) => [p[0] + (jit[i] || [0, 0])[0], p[1] + (jit[i] || [0, 0])[1]]);
+      const pts = raw.map((p, i) => {
+        if (!style.smooth) return p;
+        const s = shown[i] || (shown[i] = p.slice()), d = Math.hypot(p[0] - s[0], p[1] - s[1]), rate = 3.5 + Math.min(d / 18, 14), k = 1 - Math.exp(-dt * rate);
+        s[0] += (p[0] - s[0]) * k; s[1] += (p[1] - s[1]) * k; return s;
+      });
+      ctx.save(); ctx.globalAlpha = fade; ctx.lineCap = 'round';
+      ctx.strokeStyle = style.raw ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.4)'; ctx.lineWidth = 1.5 * u;
+      const Q = pts.map(P); for (let i = 0; i < 5; i++) seg(ctx, Q[i], Q[i + 1]);
+      Q.slice(0, 6).forEach(q => { dot(ctx, q, 3.4 * u, '#9be8a8'); ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.stroke(); });
+      dot(ctx, Q[6], 2.4 * u, 'rgba(255,255,255,.9)');
+      ctx.restore();
+      count(ctx, w, h, u, r.n, r.done, r.c);
+      return;
+    }
+    if (t - lastH > 0.07) { lastH = t; hist.push({ J, n: r.n }); if (hist.length > 16) hist.shift(); }
+    ctx.save(); ctx.globalAlpha = fade; style.draw(ctx, w, h, u, P, J, r, { t, dt, hist }); ctx.restore();
+  });
+}
+
+// ---------------------------------------------------------------- the 15 designs
+const phoneCanvas = i => `<canvas class="pd" data-i="${i}"></canvas>`;
+const STYLES = [];
+// each design keeps its own style index
+const designs = [];
+function add(kind, name, from, idea, learn, style) { const i = STYLES.length; STYLES.push(style); designs.push({ kind, name, from, idea, learn, dark: true, draw: () => phoneCanvas(i) }); }
+
+add('ui', 'Calm bones', 'MediaPipe pose demo · LoopCam',
+  'What you have now, made calm: thin lines, small dots, smoothed so they glide. The picture stays the hero.',
+  'Keep the honest skeleton, just slow down what you see.',
+  { draw(ctx, w, h, u, P, J, r) {
+    ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 1.4 * u;
+    const A = ARMS(J).map(P); for (let i = 0; i < 5; i++) seg(ctx, A[i], A[i + 1]);
+    A.forEach(q => dot(ctx, q, 3 * u, '#9be8a8'));
+    count(ctx, w, h, u, r.n, r.done, r.c);
+  } });
+
+add('ui', 'Joints only', 'Reptivity · overlay "joints"',
+  'No lines at all. Six soft rings sit on shoulders, elbows and wrists, like small lights pinned to you.',
+  'Lines read as a stick man; points read as you.',
+  { draw(ctx, w, h, u, P, J, r) {
+    SIX(J).map(P).forEach(q => { ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.2 * u; ctx.beginPath(); ctx.arc(q[0], q[1], 6 * u, 0, TAU); ctx.stroke(); dot(ctx, q, 1.8 * u, '#fff'); });
+    count(ctx, w, h, u, r.n, r.done, r.c);
+  } });
+
+add('ui', 'Clean picture, edge ring', 'Apple Fitness rings · Reptivity "none"',
+  'Nothing on your body. The screen\'s own edge is the counter: a thin line runs around it, a tenth per push-up.',
+  'The frame can count, so the picture stays clean.',
+  { draw(ctx, w, h, u, P, J, r) {
+    const i = 7 * u, rr = 26 * u, L = 2 * (w - 2 * i - 2 * rr) + 2 * (h - 2 * i - 2 * rr) + TAU * rr;
+    const path = () => { ctx.beginPath(); ctx.moveTo(w / 2, i); ctx.arcTo(w - i, i, w - i, h - i, rr); ctx.arcTo(w - i, h - i, i, h - i, rr); ctx.arcTo(i, h - i, i, i, rr); ctx.arcTo(i, i, w - i, i, rr); ctx.closePath(); };
+    ctx.lineCap = 'round'; ctx.lineWidth = 2.2 * u; ctx.strokeStyle = 'rgba(255,255,255,.16)'; path(); ctx.stroke();
+    const p = r.done ? 1 : r.n / 10;
+    ctx.strokeStyle = '#fff'; ctx.setLineDash([L * p, L]); path(); ctx.stroke(); ctx.setLineDash([]);
+    count(ctx, w, h, u, r.n, r.done, r.c, { noDots: true });
+  } });
+
+add('ui', 'Up and down lines', 'True Pose · target guides',
+  'Two faint lines across the screen: where your shoulders start, and how low to go. One bright bar follows your shoulders; touch the low line and it lights.',
+  'Show the goal, not the body.',
+  { draw(ctx, w, h, u, P, J, r) {
+    const up = P([0, 300])[1], dn = P([0, 372])[1];
+    ctx.setLineDash([3 * u, 5 * u]); ctx.lineWidth = 1 * u;
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; seg(ctx, [14 * u, up], [w - 14 * u, up]);
+    ctx.strokeStyle = r.k > 0.92 ? '#9be8a8' : 'rgba(255,255,255,.35)'; seg(ctx, [14 * u, dn], [w - 14 * u, dn]); ctx.setLineDash([]);
+    if (r.k > 0.92) { ctx.save(); ctx.shadowColor = '#9be8a8'; ctx.shadowBlur = 12 * u; ctx.strokeStyle = '#9be8a8'; ctx.lineWidth = 2 * u; seg(ctx, [14 * u, dn], [w - 14 * u, dn]); ctx.restore(); }
+    ctx.lineCap = 'round'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 * u; seg(ctx, P(J.L.sh), P(J.R.sh));
+    count(ctx, w, h, u, r.n, r.done, r.c);
+  } });
+
+add('ui', 'Depth bar', 'RepSquad · range-of-motion bar',
+  'A slim bar at the side: a dot sinks as you go down and rises back. A small mark shows the depth that counts.',
+  'One number that matters (how low) gets its own place.',
+  { draw(ctx, w, h, u, P, J, r) {
+    const x = w - 20 * u, top = h * 0.3, bot = h * 0.6;
+    ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 6 * u; seg(ctx, [x, top], [x, bot]);
+    ctx.strokeStyle = '#9be8a8'; ctx.lineWidth = 2 * u; seg(ctx, [x - 7 * u, bot - 8 * u], [x + 7 * u, bot - 8 * u]);
+    const y = lerp(top, bot - 8 * u, r.k); ctx.save(); ctx.shadowColor = '#fff'; ctx.shadowBlur = r.k > 0.92 ? 12 * u : 0; dot(ctx, [x, y], 5 * u, r.k > 0.92 ? '#9be8a8' : '#fff'); ctx.restore();
+    count(ctx, w, h, u, r.n, r.done, r.c);
+  } });
+
+add('ui', 'Body glow', 'Peloton Guide · Just Dance silhouette',
+  'No sticks: a soft light sits behind your head and shoulders and breathes with you, brighter at the bottom.',
+  'A glow says "I see you" without drawing on you.',
+  { draw(ctx, w, h, u, P, J, r) {
+    const c = P([150, J.L.sh[1] - 20]), R = 130 * u * J.s;
+    ctx.globalCompositeOperation = 'screen';
+    const g = ctx.createRadialGradient(c[0], c[1], 10 * u, c[0], c[1], R); g.addColorStop(0, `rgba(155,232,168,${0.28 + 0.22 * r.k})`); g.addColorStop(1, 'rgba(155,232,168,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.globalCompositeOperation = 'source-over';
+    count(ctx, w, h, u, r.n, r.done, r.c);
+  } });
+
+add('ui', 'Elbow angle', 'Kemtai · Tempo form feedback',
+  'Only the elbows: a small arc shows how far they bend, amber on the way, green when it is deep enough to count.',
+  'Feedback where the movement happens.',
+  { draw(ctx, w, h, u, P, J, r) {
+    [J.L, J.R].forEach(A => {
+      const e = P(A.el), s = P(A.sh), q = P(A.wr), a1 = Math.atan2(s[1] - e[1], s[0] - e[0]), a2 = Math.atan2(q[1] - e[1], q[0] - e[0]);
+      ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 1 * u; seg(ctx, e, s); seg(ctx, e, q);
+      const col = r.k > 0.92 ? '#9be8a8' : `rgba(242,196,107,${0.5 + 0.5 * r.k})`;
+      ctx.strokeStyle = col; ctx.lineWidth = 3 * u; ctx.lineCap = 'round'; ctx.beginPath();
+      let d = a2 - a1; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; ctx.arc(e[0], e[1], 15 * u, a1, a1 + d, d < 0); ctx.stroke();
+      dot(ctx, e, 2.5 * u, col);
+    });
+    count(ctx, w, h, u, r.n, r.done, r.c);
+  } });
+
+add('ui', 'One dot', 'A chest point, as in Tempo\'s rep tracking',
+  'A single point between your shoulders on a faint track. It goes down, it comes up, it counts. Nothing else.',
+  'The fewest marks that still prove it is watching.',
+  { draw(ctx, w, h, u, P, J, r) {
+    const x = w / 2, up = P([0, 300])[1], dn = P([0, 372])[1], y = P([0, J.L.sh[1]])[1];
+    ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.lineWidth = 1 * u; ctx.lineCap = 'round'; seg(ctx, [x, up - 10 * u], [x, dn + 10 * u]);
+    ctx.save(); ctx.shadowColor = '#fff'; ctx.shadowBlur = 10 * u; dot(ctx, [x, y], 5 * u, '#fff'); ctx.restore();
+    if (r.k > 0.92) { ctx.strokeStyle = 'rgba(155,232,168,.8)'; ctx.lineWidth = 1.5 * u; ctx.beginPath(); ctx.arc(x, y, 11 * u, 0, TAU); ctx.stroke(); }
+    count(ctx, w, h, u, r.n, r.done, r.c);
+  } });
+
+add('ui', 'Dim picture, big number', 'Peloton · Nike Training Club',
+  'The camera stays, dimmed, so you see yourself but it doesn\'t shout. The number is huge in the middle.',
+  'In the morning, the count is what you look for.',
+  { feed: 'dim', draw(ctx, w, h, u, P, J, r) {
+    ctx.save(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (!r.done) { ctx.font = `200 ${150 * u}px Roboto, system-ui`; ctx.globalAlpha = 0.92; ctx.fillText(String(r.n), w / 2, h * 0.48); }
+    ctx.restore();
+    count(ctx, w, h, u, r.n, r.done, r.c, { noDigit: true });
+  } });
+
+add('ui', 'Ghost', 'Tempo · Kemtai "follow the coach" ghost',
+  'A faint dashed outline waits where your shoulders should reach. Meet it and it fills.',
+  'A target shape is friendlier than a judge.',
+  { draw(ctx, w, h, u, P, J, r) {
+    const G = joints(1), hit = r.k > 0.92;
+    ctx.setLineDash(hit ? [] : [3 * u, 4 * u]); ctx.lineWidth = 1.4 * u; ctx.strokeStyle = hit ? '#9be8a8' : 'rgba(255,255,255,.45)';
+    const hd = P(G.head); ctx.beginPath(); ctx.arc(hd[0], hd[1], G.hr * 0.9 * (w / 300), 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(...P(G.L.el)); ctx.lineTo(...P(G.L.sh)); ctx.lineTo(...P(G.R.sh)); ctx.lineTo(...P(G.R.el)); ctx.stroke(); ctx.setLineDash([]);
+    if (hit) { ctx.fillStyle = 'rgba(155,232,168,.18)'; ctx.beginPath(); ctx.arc(hd[0], hd[1], G.hr * 0.9 * (w / 300), 0, TAU); ctx.fill(); }
+    ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2.4 * u; seg(ctx, P(J.L.sh), P(J.R.sh));
+    count(ctx, w, h, u, r.n, r.done, r.c);
+  } });
+
+add('art', 'Echoes', 'Étienne-Jules Marey · chronophotography (1880s)',
+  'Marey dressed people in black with white lines and caught many moments on one plate. Here your arms leave a few fading echoes, so you see the push-up as a shape in time.',
+  'Show the movement, not the moment: it is smooth by nature.',
+  { feed: 'dim', draw(ctx, w, h, u, P, J, r, s) {
+    ctx.lineCap = ctx.lineJoin = 'round';
+    s.hist.forEach((e, i) => { const a = (i + 1) / s.hist.length; ctx.strokeStyle = `rgba(255,255,255,${0.08 + 0.5 * a * a})`; ctx.lineWidth = (0.8 + 0.8 * a) * u; ctx.beginPath(); ARMS(e.J).map(P).forEach((q, j) => j ? ctx.lineTo(...q) : ctx.moveTo(...q)); ctx.stroke(); });
+    count(ctx, w, h, u, r.n, r.done, r.c);
+  } });
+
+add('art', 'Points of light', 'Gunnar Johansson · point-light walkers (1973)',
+  'Johansson showed that seven dots of light in the dark are enough to see a person moving. Hide the picture; seven soft lights are you. Works even in a dark room.',
+  'The body is readable from very little, so draw very little.',
+  { feed: 'off', draw(ctx, w, h, u, P, J, r) {
+    [J.head, ...SIX(J)].map(P).forEach((q, i) => { ctx.save(); ctx.shadowColor = '#fff'; ctx.shadowBlur = 14 * u; dot(ctx, q, (i ? 3.4 : 4.4) * u, '#fff'); ctx.restore(); });
+    count(ctx, w, h, u, r.n, r.done, r.c, { ink: 'rgba(255,255,255,.85)' });
+  } });
+
+add('art', 'Paper cut-outs', 'Henri Matisse · the cut-outs (1940s–50s)',
+  'Matisse cut shapes from painted paper. Your head is a coral circle, shoulders a blue band, arms blue strokes, over a grey picture. Bold, flat, friendly.',
+  'Flat colour shapes feel playful and never jitter-looking.',
+  { feed: 'grey', draw(ctx, w, h, u, P, J, r, s) {
+    const wob = i => Math.sin(s.t * 1.3 + i) * 1.2 * u;
+    ctx.globalAlpha *= 0.92; ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#2a5db0'; ctx.lineWidth = 16 * u * J.s;
+    [J.L, J.R].forEach(A => { ctx.beginPath(); ctx.moveTo(...P(A.sh)); ctx.lineTo(...P(A.el)); ctx.lineTo(...P(A.wr)); ctx.stroke(); });
+    const a = P(J.L.sh), b = P(J.R.sh); ctx.fillStyle = '#2a5db0'; ctx.beginPath(); ctx.moveTo(a[0] - 8 * u, a[1] + wob(1)); ctx.quadraticCurveTo((a[0] + b[0]) / 2, a[1] - 14 * u + wob(2), b[0] + 8 * u, b[1] + wob(3)); ctx.lineTo(b[0], b[1] + 20 * u); ctx.quadraticCurveTo((a[0] + b[0]) / 2, a[1] + 26 * u, a[0], a[1] + 20 * u); ctx.closePath(); ctx.fill();
+    const hd = P(J.head); ctx.fillStyle = '#e8674f'; ctx.beginPath(); ctx.ellipse(hd[0], hd[1], J.hr * 0.72 * (w / 300) + wob(4) * 0.3, J.hr * 0.8 * (w / 300), 0, 0, TAU); ctx.fill();
+    count(ctx, w, h, u, r.n, r.done, r.c);
+  } });
+
+add('art', 'One line', 'Picasso\'s one-line drawings · Calder\'s wire figures',
+  'One continuous white line runs wrist, elbow, shoulder, around the head, shoulder, elbow, wrist. A drawing of you, redrawn as you move.',
+  'A single curve can\'t jitter at its joints; it bends.',
+  { draw(ctx, w, h, u, P, J, r) {
+    const hd = P(J.head), R = J.hr * (w / 300) * 0.95;
+    const pts = [P(J.L.wr), P(J.L.el), P(J.L.sh), [hd[0] - R, hd[1] + R * 0.4], [hd[0] - R * 0.9, hd[1] - R], [hd[0] + R * 0.9, hd[1] - R], [hd[0] + R, hd[1] + R * 0.4], P(J.R.sh), P(J.R.el), P(J.R.wr)];
+    ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = 1.8 * u; ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(...pts[0]);
+    for (let i = 1; i < pts.length - 1; i++) { const m = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2]; ctx.quadraticCurveTo(pts[i][0], pts[i][1], m[0], m[1]); }
+    ctx.lineTo(...pts[pts.length - 1]); ctx.stroke();
+    count(ctx, w, h, u, r.n, r.done, r.c);
+  } });
+
+add('art', 'Pencil lines', 'Agnes Martin · the pale line paintings',
+  'The picture fades to pale paper. Each push-up leaves one faint pencil line where your shoulders reached; ten push-ups, ten quiet lines. The lines are the count.',
+  'Repetition can be beautiful; let the count become a drawing.',
+  { feed: 'pale', draw(ctx, w, h, u, P, J, r) {
+    const dn = P([0, 372])[1];
+    ctx.lineWidth = 0.9 * u;
+    for (let i = 0; i < r.n; i++) { const y = dn - 4 * u + i * 3.2 * u; ctx.strokeStyle = 'rgba(90,78,64,.55)'; seg(ctx, [22 * u, y + Math.sin(i * 2.1) * 0.6 * u], [w - 22 * u, y]); }
+    if (!r.done) { const y = P([0, J.L.sh[1]])[1]; ctx.strokeStyle = 'rgba(90,78,64,.85)'; ctx.lineWidth = 1.3 * u; seg(ctx, [40 * u, y], [w - 40 * u, y]); }
+    count(ctx, w, h, u, r.n, r.done, r.c, { ink: 'rgba(80,70,58,.85)', noDots: true });
+  } });
+
+WF.page({
+  page: 'Push-up dots', title: 'Push-up dots',
+  lead: 'The counter keeps using the real points. Only what you see changes. Ten ways from fitness apps and five from painters, all moving. The camera here is a stand-in.',
+  before: `<h2 style="margin-top:28px">Already built this round</h2>
+    <div class="built">
+      <div class="dz">${WF.phone('<canvas class="pd" id="raw"></canvas>', true)}<div class="nm">Before · the raw points</div><div class="idea">What the camera gives: they shake on every frame.</div></div>
+      <div class="dz">${WF.phone('<canvas class="pd" id="smooth"></canvas>', true)}<div class="nm">Now · smoothed for your eyes</div><div class="idea">Small shakes are slowed down, big moves follow quickly. The count still uses the raw points.</div></div>
+      <div class="dz">${WF.phone('<canvas class="pd" id="dark"></canvas>', true)}<div class="nm">Now · too dark</div><div class="idea">Until it sees you: the screen goes bright and asks for light.</div></div>
+    </div>`,
+  designs,
+  after_render() { document.querySelectorAll('canvas.pd[data-i]').forEach(cv => run(cv, STYLES[+cv.dataset.i])); },
+});
+run(document.getElementById('raw'), { raw: true });
+run(document.getElementById('smooth'), { smooth: true });
+// the "Bring the light" screen, as built
+(() => {
+  Kit.loop(document.getElementById('dark'), st => {
+    const { ctx, w, h, t } = st, u = w / 300;
+    drawFeed(0, Math.round(t * 30) / 30); const S = w / 300, oy = (h - 645 * S) / 2; ctx.drawImage(feed, 0, oy, w, 645 * S);
+    ctx.fillStyle = 'rgba(0,0,0,.9)'; ctx.fillRect(0, 0, w, h);
+    const e = Math.min(w, h) * 0.16, a = 0.75 + 0.25 * Math.sin(t * 2);
+    const sides = [[0, 0, w, e, 0, 0, 0, e], [0, h - e, w, e, 0, h, 0, h - e], [0, 0, e, h, 0, 0, e, 0], [w - e, 0, e, h, w, 0, w - e, 0]];
+    sides.forEach(([x, y, ww, hh, x0, y0, x1, y1]) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, `rgba(255,244,222,${a})`); g.addColorStop(1, 'rgba(255,244,222,0)'); ctx.fillStyle = g; ctx.fillRect(x, y, ww, hh); });
+    ctx.save(); ctx.translate(w / 2, h * 0.44); ctx.strokeStyle = ctx.fillStyle = 'rgba(255,244,222,.95)'; ctx.lineCap = 'round'; ctx.lineWidth = 2 * u;
+    ctx.beginPath(); ctx.arc(0, 0, 13 * u, 0, TAU); ctx.fill();
+    for (let i = 0; i < 8; i++) { const an = i * TAU / 8 + t * 0.2; ctx.beginPath(); ctx.moveTo(Math.cos(an) * 21 * u, Math.sin(an) * 21 * u); ctx.lineTo(Math.cos(an) * 29 * u, Math.sin(an) * 29 * u); ctx.stroke(); }
+    ctx.font = `italic 300 ${20 * u}px Roboto, system-ui`; ctx.textAlign = 'center'; ctx.fillText('Bring the light', 0, 66 * u);
+    ctx.restore();
+  });
+})();
+</script>
+</body>
+</html>

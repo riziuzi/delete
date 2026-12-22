@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 5 · Side panel</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;0,900;1,300&family=Cormorant+Garamond:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+</head>
+<body><main id="app"></main>
+<script src="kit.js"></script>
+<script src="wf.js"></script>
+<script>
+const { icon: I } = WF;
+// What the side panel holds today (test rows are light red)
+const NAV = [
+  { n: 'Focus Grove', short: 'Grove', live: '', g: 'leaf', grp: 'Today' },
+  { n: 'Night check', short: 'Night', live: '2', g: 'moon', grp: 'Today', badge: 2 },
+  { n: 'Check today', short: 'Today', live: '7 heard', g: 'check', grp: 'Today' },
+  { n: 'Schedule', short: 'Plan', live: 'next 3 pm', g: 'cal', grp: 'Plan' },
+  { n: 'Habit Analytics', short: 'Habits', live: '2 h 10 today', g: 'chart', grp: 'Plan' },
+  { n: 'Desk', short: 'Desk', live: '86%', g: 'cam', grp: 'Plan' },
+  { n: 'Terraced Mountain', short: 'Mountain', live: 'Tier 3 · 4 plots', g: 'mount', grp: 'Grow' },
+  { n: 'World', short: 'World', live: '1240', g: 'globe', grp: 'Grow' },
+  { n: 'Settings', short: 'Settings', live: '', g: 'gear', grp: 'You' },
+];
+const TESTS = ['Try the check-in', 'Tree lab', 'Test home', 'Lantern sky', 'Test'];
+const G = {
+  leaf: (s, c) => `<svg width="${s}" height="${s}" viewBox="0 0 20 20"><path d="M10 18.5V9" stroke="${c}" stroke-width="1.8" stroke-linecap="round"/><path d="M10 11C6.5 11 4.5 8.5 4.5 5.5 8 5.5 10 8 10 11ZM10 9c0-3.5 2.2-6.2 5.5-6.2 0 3.5-2.2 6.2-5.5 6.2Z" fill="${c}"/></svg>`, moon: (s, c) => I.moon(s, c), check: (s, c) => I.check(s, c), cam: (s, c) => I.cam(s, c),
+  cal: (s, c) => `<svg width="${s}" height="${s}" viewBox="0 0 20 20"><rect x="3" y="4.5" width="14" height="12.5" rx="2.5" fill="none" stroke="${c}" stroke-width="1.5"/><path d="M3 8.5h14M7 2.5v4M13 2.5v4" stroke="${c}" stroke-width="1.5"/></svg>`,
+  chart: (s, c) => `<svg width="${s}" height="${s}" viewBox="0 0 20 20"><path d="M4 16V10M10 16V4M16 16v-8" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+  mount: (s, c) => `<svg width="${s}" height="${s}" viewBox="0 0 20 20"><path d="M1.5 16.5 7.5 6l3.5 5.5 2-3 5.5 8Z" fill="${c}"/></svg>`,
+  globe: (s, c) => `<svg width="${s}" height="${s}" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5" fill="none" stroke="${c}" stroke-width="1.5"/><path d="M2.5 10h15M10 2.5c3 3.5 3 11.5 0 15M10 2.5c-3 3.5-3 11.5 0 15" stroke="${c}" stroke-width="1.2" fill="none"/></svg>`,
+  gear: (s, c) => `<svg width="${s}" height="${s}" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3" fill="none" stroke="${c}" stroke-width="1.6"/>${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M10 2.5v2.5" stroke="${c}" stroke-width="2.4" stroke-linecap="round" transform="rotate(${a} 10 10)"/>`).join('')}</svg>`,
+};
+// the home behind the panel, dimmed
+const home = (dim = .45) => `<div class="ab" style="inset:0;background:linear-gradient(#45b98d,#2c9a70)"></div><div class="ab" style="left:60px;top:150px;width:120px;height:120px;border-radius:50%;border:1.5px solid rgba(255,255,255,.5)"></div><div class="ab" style="left:0;right:0;top:70px;height:40px;border-top:1px dashed rgba(255,255,255,.6);border-radius:50% 50% 0 0"></div><div class="ab" style="inset:0;background:rgba(0,0,0,${dim})"></div>`;
+const panel = (inner, bg = '#fff', w = 190, extra = '') => `${home()}<div class="ab" style="left:0;top:0;bottom:0;width:${w}px;background:${bg};border-radius:0 18px 18px 0;padding-top:22px;overflow:hidden;${extra}">${inner}</div>`;
+const badge = (n, c = '#ff7468') => n ? `<span class="ctr" style="flex:none;min-width:15px;height:15px;border-radius:8px;background:${c};color:#fff;font-size:8px;padding:0 4px">${n}</span>` : '';
+const testGroup = (open = false) => `<div class="test" style="margin:6px 10px;border-radius:12px;padding:6px 10px"><div class="r"><span class="g1" style="font-size:9.5px">Test</span><span>${open ? '▾' : '▸'}</span></div>${open ? TESTS.map(t => `<div style="font-size:9px;padding:3px 0">${t}</div>`).join('') : ''}</div>`;
+
+const designs = [
+  // ---------------------------------------------------------------- UI designers
+  { kind: 'ui', name: 'Grouped, with live lines', from: 'Material 3 navigation drawer · Gmail',
+    idea: 'Four small groups (Today, Plan, Grow, You), each row with its icon and a live line ("Tier 3 · 4 plots", "next 3 pm"). Night check has its red count. All test things fold into one light red row at the bottom.',
+    learn: 'Groups cut a long list into short ones.',
+    draw: () => panel(`<div class="r" style="padding:0 14px 6px;gap:8px"><span class="ctr" style="width:24px;height:24px;border-radius:50%;background:#dcefe5">${I.leaf(13)}</span><b style="font-size:13px">Bamboo</b></div>` +
+      ['Today', 'Plan', 'Grow', 'You'].map(g => `<div class="s" style="margin:6px 16px 1px;font-size:7.5px;letter-spacing:.6px;text-transform:uppercase">${g}</div>` + NAV.filter(n => n.grp === g).map((n, i) => `<div class="r" style="margin:0 8px;padding:4px 8px;gap:8px;border-radius:99px;${n.n === 'Focus Grove' ? 'background:#dcefe5' : ''}">${G[n.g](12, '#3f5a4e')}<div class="g1"><div style="font-size:9.5px">${n.n}</div>${n.live && !n.badge ? `<div class="s" style="font-size:7.5px">${n.live}</div>` : ''}</div>${badge(n.badge)}</div>`).join('')).join('') + testGroup()) },
+
+  { kind: 'ui', name: 'Bottom bar instead', from: 'Instagram · Google Maps: tabs at the bottom',
+    idea: 'No side panel: four tabs at the bottom for what you open daily (Grove, Today, Plan, World) and a "more" sheet that slides up for the rest. Test things are a light red row in the sheet.',
+    learn: 'What you use daily belongs under your thumb.',
+    draw: () => `${home(.35)}<div class="ab" style="left:0;right:0;bottom:0;height:250px;background:#fff;border-radius:18px 18px 0 0;padding:8px 12px"><div style="width:30px;height:3px;border-radius:2px;background:#d5dcd8;margin:0 auto 8px"></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${NAV.filter(n => !['Focus Grove', 'Check today', 'Schedule', 'World'].includes(n.n)).map(n => `<div class="c ctr" style="height:52px;border-radius:12px;background:#f2f5f3;gap:3px;position:relative">${G[n.g](15, '#3f5a4e')}<span style="font-size:8px">${n.short}</span>${n.badge ? `<span class="ab" style="right:6px;top:6px">${badge(n.badge)}</span>` : ''}</div>`).join('')}<div class="c ctr test" style="height:52px;border-radius:12px;font-size:8px">Test</div></div>
+      <div class="ab r" style="left:0;right:0;bottom:0;height:44px;border-top:1px solid #eef1ef;justify-content:space-around;background:#fff">${[['leaf', 'Grove', 1], ['check', 'Today'], ['cal', 'Plan'], ['globe', 'World'], ['menu', 'More', 0, 1]].map(([g, t, on, more]) => `<div class="c ctr" style="gap:1px;color:${on ? '#2f9e73' : more ? '#1d2a24' : '#7a8a83'}">${g === 'menu' ? I.menu : G[g](14, on ? '#2f9e73' : '#7a8a83')}<span style="font-size:7px">${t}</span></div>`).join('')}</div></div>` },
+
+  { kind: 'ui', name: 'Icon rail', from: 'Discord · Slack: a slim rail',
+    idea: 'A thin rail of round icons on the left, always one swipe away. The red count sits on the moon. Long-press shows the name. It covers little of the home, so the panel feels light.',
+    learn: 'Icons you know are faster than names you read.',
+    draw: () => `${home(.2)}<div class="ab c" style="left:0;top:0;bottom:0;width:52px;background:#0f1a15;padding-top:24px;align-items:center;gap:9px">${NAV.map((n, i) => `<div class="ctr" style="width:34px;height:34px;border-radius:${i === 0 ? 12 : 17}px;background:${i === 0 ? '#2f9e73' : '#1d2b24'};position:relative">${G[n.g](15, i === 0 ? '#fff' : '#9fb8ad')}${n.badge ? `<span class="ab" style="right:-4px;top:-3px">${badge(n.badge)}</span>` : ''}</div>`).join('')}<div style="width:22px;height:1px;background:#2a3a33"></div><div class="ctr test" style="width:34px;height:34px;border-radius:17px;font-size:8px">T</div></div>
+      <div class="ab" style="left:58px;top:24px;background:#0f1a15;color:#e8eee9;border-radius:8px;padding:4px 8px;font-size:9px">Focus Grove</div>` },
+
+  { kind: 'ui', name: 'Live tiles', from: 'Android quick tiles · Apple Watch Smart Stack',
+    idea: 'Two columns of tiles, each showing its own news: Night check "2 waiting", Check today "7 heard", Mountain "Tier 3", Schedule "next 3 pm". You often get your answer without opening anything.',
+    learn: 'A menu can also be a dashboard.',
+    draw: () => panel(`<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:4px 10px">${NAV.map((n, i) => `<div class="c" style="height:${i < 2 ? 70 : 54}px;border-radius:13px;background:${i === 1 ? '#fff0ee' : '#f2f5f3'};padding:7px 8px;justify-content:space-between">${G[n.g](13, i === 1 ? '#e2574c' : '#3f5a4e')}<div><div style="font-size:${n.live ? 11 : 9}px;${n.badge ? 'color:#e2574c' : ''}">${n.badge ? '2 waiting' : n.live || n.short}</div><div class="s" style="font-size:7.5px">${n.n}</div></div></div>`).join('')}<div class="c ctr test" style="height:54px;border-radius:13px;font-size:8.5px">Test</div></div>`, '#fff', 200) },
+
+  { kind: 'ui', name: 'You on top', from: 'Duolingo · Spotify: a profile header',
+    idea: 'The top of the panel is you: your plant, the streak of good days, your coins. Under it a short plain list. The coins live here instead of taking space on every screen.',
+    learn: 'Put identity and progress where you open the app\'s map.',
+    draw: () => panel(`<div style="margin:0 10px 8px;padding:10px;border-radius:14px;background:linear-gradient(150deg,#3fb98a,#25805c);color:#fff"><div class="r" style="gap:8px"><span class="ctr" style="width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.2)">${I.leaf(18, '#fff')}</span><div class="g1"><div style="font-size:11px">Jade bamboo</div><div style="font-size:8px;opacity:.85">12 good days in a row</div></div></div><div class="r" style="margin-top:8px;gap:4px">${I.coin(12)}<span>1240</span></div></div>` +
+      NAV.map(n => `<div class="r" style="padding:5px 16px;gap:9px">${G[n.g](12, '#3f5a4e')}<span class="g1" style="font-size:9.5px">${n.n}</span>${badge(n.badge)}</div>`).join('') + testGroup()) },
+
+  // ---------------------------------------------------------------- painting and art
+  { kind: 'art', name: 'String of lanterns', from: 'Tōrō lanterns · the home\'s own lanterns',
+    idea: 'The panel is dusk, with the pages hung as small lanterns down one string. The page you are on glows; Night check has a little red flame for what is waiting. Test pages are pale pink paper at the bottom.',
+    learn: 'Reuse the symbol you love so the app feels like one place.',
+    dark: true,
+    draw: () => panel(`<div class="ab" style="left:30px;top:0;bottom:0;width:1px;background:rgba(255,255,255,.25)"></div>` + NAV.map((n, i) => `<div class="r" style="padding:4px 0 4px 21px;gap:10px"><div style="width:18px;height:22px;border-radius:7px 7px 6px 6px;background:${i === 0 ? 'radial-gradient(#ffe2a6,#e88b3a)' : '#3a3f4a'};box-shadow:${i === 0 ? '0 0 14px rgba(255,190,110,.6)' : 'none'};position:relative">${n.badge ? '<span class="ab" style="left:6px;top:-6px;width:6px;height:8px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:#ff7468"></span>' : ''}</div><span style="font-size:10px;color:${i === 0 ? '#ffe2b4' : '#c7cfdc'}">${n.n}</span></div>`).join('') + `<div class="r" style="padding:6px 0 0 21px;gap:10px">${[0, 1, 2].map(() => '<div style="width:12px;height:15px;border-radius:5px;background:#ffe4e1"></div>').join('')}<span style="font-size:9px;color:#ffb4ab">Test</span></div>`, 'linear-gradient(#1a2238,#0b1020)') },
+
+  { kind: 'art', name: 'A map in one tall print', from: 'Hiroshige · <i>One Hundred Famous Views of Edo</i> (tall prints)',
+    idea: 'The panel is one tall picture: sky at the top (World), the terraced mountain below, the grove in the middle, the river at night at the bottom (Night check). Each page sits where it belongs; tap the place to go.',
+    learn: 'A map shows how the pages relate, a list cannot.',
+    draw: () => panel(`<div class="ab" style="inset:0;background:linear-gradient(#cfe4ef 0%,#e9f0e6 30%,#c9dfc6 55%,#1f3550 80%,#0f1d30 100%)"></div>
+      <svg class="ab" style="left:0;top:0" width="190" height="500" viewBox="0 0 190 500"><path d="M0 200 L60 120 L95 160 L130 110 L190 190 V230 H0Z" fill="#9db89a"/>${[0, 1, 2].map(i => `<path d="M${30 + i * 10} ${190 - i * 18} h${120 - i * 20}" stroke="#7f9d7c" stroke-width="2"/>`).join('')}${[30, 60, 100, 140, 165].map((x, i) => `<path d="M${x} 300 V${250 + (i % 2) * 10}" stroke="#3f8a5c" stroke-width="3"/><circle cx="${x}" cy="${250 + (i % 2) * 10}" r="9" fill="#5aa56e"/>`).join('')}<path d="M0 410 C60 400 120 420 190 405" stroke="#6b86a8" stroke-width="1" fill="none"/></svg>
+      ${[['World', 40, '#1d2a24', 'globe'], ['Terraced Mountain', 140, '#1d2a24', 'mount'], ['Focus Grove', 268, '#fff', 'leaf'], ['Schedule · Habits · Desk', 330, '#fff', 'cal'], ['Night check', 420, '#e8eee9', 'moon']].map(([t, y, c, g]) => `<div class="ab r" style="left:14px;top:${y}px;gap:6px;color:${c}">${G[g](12, c)}<span style="font-size:10px;text-shadow:0 1px 4px rgba(0,0,0,.2)">${t}</span>${t === 'Night check' ? badge(2) : ''}</div>`).join('')}
+      <div class="ab test" style="left:10px;right:10px;bottom:12px;border-radius:8px;padding:3px 8px;font-size:8.5px">Test</div>`) },
+
+  { kind: 'art', name: 'Paper screen', from: 'Shōji · Japanese sliding paper screens',
+    idea: 'The panel slides in like a shōji: a light wooden grid with paper panes. Each pane holds a page in a small ink mark and its name. The pane you are on is lit from behind.',
+    learn: 'A grid of equal panes is calm and easy to hit.',
+    draw: () => panel(`<div style="margin:0 8px;display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#b08a5e;padding:4px;border-radius:4px">${NAV.map((n, i) => `<div class="c ctr" style="height:68px;background:${i === 0 ? '#fff6dc' : '#f7f2e6'};gap:4px;position:relative;${i === 0 ? 'box-shadow:inset 0 0 18px rgba(255,200,110,.6)' : ''}">${G[n.g](16, '#4a3a2a')}<span style="font-size:8px;color:#4a3a2a;text-align:center">${n.n}</span>${n.badge ? `<span class="ab" style="right:5px;top:5px">${badge(n.badge, '#c0392b')}</span>` : ''}</div>`).join('')}<div class="c ctr test" style="height:68px;font-size:8px">Test</div></div>`, '#efe7d6') },
+
+  { kind: 'art', name: 'Bauhaus shapes', from: 'Herbert Bayer · Bauhaus posters',
+    idea: 'Each group gets a shape and a colour: circle (today) in red, square (plan) in blue, triangle (grow) in yellow, black for you. Bold type, nothing else. Easy to learn by shape.',
+    learn: 'Shape and colour can do the grouping that headings do.',
+    draw: () => panel(NAV.map(n => { const sh = { Today: `<span style="width:13px;height:13px;border-radius:50%;background:#e2402f"></span>`, Plan: `<span style="width:12px;height:12px;background:#2a5db0"></span>`, Grow: `<span style="width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:12px solid #f2b705"></span>`, You: `<span style="width:12px;height:12px;background:#111;border-radius:2px"></span>` }[n.grp]; return `<div class="r" style="padding:6px 16px;gap:10px"><span class="ctr" style="width:16px">${sh}</span><span class="g1" style="font:700 11px Roboto">${n.n.toUpperCase()}</span>${badge(n.badge, '#e2402f')}</div>`; }).join('') + `<div class="r test" style="margin:8px 12px;padding:4px 6px;font:700 10px Roboto">TEST</div>`, '#f4f1ea') },
+
+  { kind: 'art', name: 'Contents page', from: 'Jan Tschichold · Penguin book typography',
+    idea: 'The panel is the contents page of a well-made book: chapter numerals, page names, dotted leaders, and on the right, live numbers instead of page numbers. Quiet and classic.',
+    learn: 'Good typography alone can make a list beautiful.',
+    draw: () => panel(`<div class="serif" style="font-style:normal;text-align:center;font-size:15px;margin:4px 0 2px">Bamboo</div><div class="serif" style="text-align:center;font-size:10px;color:#8a8478;margin-bottom:10px">contents</div>` + NAV.map((n, i) => `<div class="r" style="padding:3px 14px;gap:6px;font-family:'Cormorant Garamond',serif;font-size:12px"><span style="width:16px;color:#8a8478">${['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'][i]}</span><span>${n.n}</span><span class="g1" style="border-bottom:1px dotted #c9c3b5;height:8px"></span><span style="font-size:10px;color:${n.badge ? '#c0392b' : '#8a8478'}">${n.badge || n.live.split(' ')[0] || ''}</span></div>`).join('') + `<div class="test" style="margin:10px 14px;padding:3px 6px;font-family:'Cormorant Garamond',serif;font-size:11px">Appendix · test</div>`, '#fbf9f4') },
+];
+
+WF.page({
+  page: 'Side panel', title: 'Side panel',
+  lead: 'Today it is a long plain list with test pages mixed in. Ten ways to make it calm and useful. In every one, test pages are light red and grouped at the bottom, and Permissions moves into Settings.',
+  designs,
+  extraQs: `<div class="q">Where do the coins go?</div><div class="picks" data-q="coins"><button>In the World itself (next round)</button><button>Top of the side panel</button><button>Keep them on the home</button></div>`,
+});
+</script>
+</body>
+</html>

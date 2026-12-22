@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 5 · Sounds</title>
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>
+  .how { margin-top: 18px; }
+  .how svg { width: 100%; max-width: 900px; height: auto; display: block; }
+  .sgroup { margin-top: 44px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .sgroup > h2 { margin: 0 0 2px; }
+  .sgroup > p { margin: 0 0 6px; }
+  .sub { margin: 22px 0 8px; font-size: 13px; color: var(--warm); text-transform: uppercase; letter-spacing: .7px; }
+  .sgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  .snd { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; transition: border-color .25s; }
+  .snd.in { border-color: #3f7d5f; }
+  .snd.def { border-color: var(--warm); box-shadow: 0 0 0 1px var(--warm) inset; }
+  .vid { position: relative; aspect-ratio: 16 / 9; background: #050706 center/cover no-repeat; cursor: pointer; }
+  .vid::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
+    background: rgba(0,0,0,.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M7 5v10l8-5z' fill='white'/%3E%3C/svg%3E") center/22px no-repeat; }
+  .vid.playing::after { display: none; }
+  .vid iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .snd .meta { padding: 9px 11px 4px; }
+  .snd .t { font-size: 14px; color: var(--ink); line-height: 1.3; }
+  .snd .by { font-size: 11.5px; color: var(--faint); }
+  .snd .by a { color: var(--faint); }
+  .snd .acts { display: flex; gap: 6px; padding: 6px 10px 10px; }
+  .snd .acts button { margin: 0; padding: 5px 11px; font-size: 12.5px; }
+  .snd .acts button.on.inb { border-color: #3f7d5f; color: var(--green); background: #0d1f17; }
+  .snd .acts button.on.defb { border-color: var(--warm); color: var(--warm); background: #1d170a; }
+  .sug { display: inline-block; font-size: 10.5px; color: var(--warm); border: 1px solid #6b5a2a; border-radius: 99px; padding: 0 7px; margin-left: 4px; vertical-align: 2px; }
+  .tally { font-size: 13px; color: var(--soft); margin-top: 10px; }
+  .tally b { color: var(--ink); font-weight: 500; }
+  .none-card { display: grid; place-items: center; min-height: 160px; color: var(--soft); font-size: 14px; text-align: center; padding: 14px; }
+</style>
+</head>
+<body><main id="app">
+<a class="back" href="index.html">← round 5</a>
+<h1>Sounds</h1>
+<p class="lead">Every sound to listen to, in three groups. In each group press <b>＋</b> on as many as you like (they all go in the alarm picker in Settings, so you can change it any morning), and <b>★</b> on the one it starts with.</p>
+<p class="muted">YouTube is only for listening. The app will carry free-licence recordings that sound like what you pick. Tap a picture to play it here.</p>
+
+<div class="how card">
+  <h3>How the alarm goes now (already built)</h3>
+  <svg viewBox="0 0 900 190" role="img" aria-label="The alarm over time">
+    <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#9be8a8" stop-opacity=".25"/><stop offset="1" stop-color="#9be8a8" stop-opacity=".9"/></linearGradient></defs>
+    <text x="0" y="16" fill="#5f6f69" font-size="12">wake time</text>
+    <line x1="0" y1="150" x2="900" y2="150" stroke="#1b2421"/>
+    <!-- birds start soft and get louder -->
+    <path d="M10 140 C120 136 260 120 380 100 L380 150 L10 150Z" fill="url(#g)" opacity=".5"/>
+    <text x="14" y="128" fill="#9be8a8" font-size="12">birds ★</text>
+    <!-- bamboos joining: 1 at 0, one more every 30 s -->
+    <g fill="#f2c46b">
+      <circle cx="40" cy="60" r="5"/>
+      <circle cx="90" cy="60" r="5"/><circle cx="90" cy="46" r="5"/>
+      <circle cx="140" cy="60" r="5"/><circle cx="140" cy="46" r="5"/><circle cx="140" cy="32" r="5"/>
+      <circle cx="190" cy="60" r="5"/><circle cx="190" cy="46" r="5"/><circle cx="190" cy="32" r="5"/><circle cx="190" cy="18" r="5"/>
+      <circle cx="250" cy="60" r="5"/><circle cx="250" cy="46" r="5"/><circle cx="250" cy="32" r="5"/><circle cx="250" cy="18" r="5"/><circle cx="262" cy="39" r="5"/>
+      <circle cx="320" cy="60" r="5"/><circle cx="320" cy="46" r="5"/><circle cx="320" cy="32" r="5"/><circle cx="320" cy="18" r="5"/><circle cx="332" cy="39" r="5"/><circle cx="332" cy="25" r="5"/>
+      <circle cx="372" cy="60" r="5"/><circle cx="372" cy="46" r="5"/><circle cx="372" cy="32" r="5"/><circle cx="372" cy="18" r="5"/><circle cx="384" cy="39" r="5"/><circle cx="384" cy="25" r="5"/><circle cx="384" cy="53" r="5"/>
+    </g>
+    <text x="40" y="88" fill="#f2c46b" font-size="12">one more bamboo every 30 s, up to 7</text>
+    <!-- quiet minute -->
+    <rect x="420" y="10" width="200" height="140" fill="#0a0f0d" stroke="#23302b" stroke-dasharray="4 4"/>
+    <text x="520" y="76" fill="#9fb0a9" font-size="13" text-anchor="middle">quiet minute</text>
+    <text x="520" y="96" fill="#5f6f69" font-size="12" text-anchor="middle">silent, 60 s</text>
+    <!-- back, bigger -->
+    <path d="M640 120 C700 110 800 96 890 90 L890 150 L640 150Z" fill="url(#g)" opacity=".7"/>
+    <g fill="#f2c46b">
+      <circle cx="660" cy="60" r="5"/><circle cx="660" cy="46" r="5"/><circle cx="660" cy="32" r="5"/>
+      <circle cx="760" cy="60" r="5"/><circle cx="760" cy="46" r="5"/><circle cx="760" cy="32" r="5"/><circle cx="760" cy="18" r="5"/><circle cx="772" cy="39" r="5"/>
+      <circle cx="860" cy="60" r="5"/><circle cx="860" cy="46" r="5"/><circle cx="860" cy="32" r="5"/><circle cx="860" cy="18" r="5"/><circle cx="872" cy="39" r="5"/><circle cx="872" cy="25" r="5"/><circle cx="872" cy="53" r="5"/>
+    </g>
+    <text x="640" y="88" fill="#f2c46b" font-size="12">back with 3 bamboos, then more</text>
+    <text x="0" y="176" fill="#5f6f69" font-size="12">it only stops after the push-ups</text>
+    <text x="900" y="176" fill="#5f6f69" font-size="12" text-anchor="end">the same sounds before and after</text>
+  </svg>
+</div>
+
+<div id="groups"></div>
+
+<div class="decide">
+  <h3>Your picks · Sounds</h3>
+  <div class="tally" id="tally"></div>
+  <div class="q">By "the waiting sound", which did you mean?</div>
+  <div class="picks" data-q="waiting sound meant" data-multi>
+    <button>The wind under the alarm</button><button>"Bamboo wind" while I focus</button><button>The old quiet-minute sound (now silent)</button><button>The push-up screen</button><button>The check-in</button>
+  </div>
+  <div class="q">The bamboos that join in: what should "more" sound like?</div>
+  <div class="picks" data-q="grove growth">
+    <button>Each new one is a different bamboo (pitch and side)</button><button>Same bamboo, more of them</button><button>New ones are a different kind (knock, then water, then chimes)</button>
+  </div>
+  <div class="q">Birds at full loudness after</div>
+  <div class="picks" data-q="birds full after">
+    <button>1 minute</button><button>2 minutes</button><button>3 minutes</button>
+  </div>
+  <div class="note"><label>Comments · Sounds</label><textarea data-c="Sounds" placeholder="Which one you loved, which one to never use, anything…"></textarea></div>
+  <p style="margin-top:12px"><button class="copy" data-copy>Copy my picks and comments</button></p>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>
+const PAGE = 'Sounds';
+// [YouTube id, what you hear, channel, suggested?]
+const GROUPS = [
+  { key: 'Alarm birds', title: 'Alarm · birds', lead: 'What you wake up to. It starts soft and grows.',
+    subs: [
+      ['Morning birds', [
+        ['U9KGngzeIIw', 'Magpie and morning birds', 'The Sounds'],
+        ['8Am_fbwwqVM', 'Birds chirping, garden morning', 'Music Expresses'],
+        ['hS-8MAGxArw', 'Calm birds in the morning', 'Mr. Rain and Thunder'],
+        ['vhvqgLm-Qx0', 'Morning birds, calm', 'Soul Words'],
+        ['oya5Q-V6024', 'Early morning birds', 'Free Sound Library'],
+      ]],
+      ['Birds of India', [
+        ['jjWp6iBTRUM', 'Bulbul, koel, crow, nightingale', 'Nature World', 1],
+        ['zf_YPEDVYIo', 'Koel singing', 'Indian Bird Videos'],
+        ['bptlgcfuz_E', 'Red-vented bulbul', 'Amusing Planet'],
+        ['JXuIbbi7PAA', 'Magpie-robin (doyel), Pench', 'Indian Bird Videos'],
+        ['yNbqhWyQ0Ks', 'Magpie-robin, a rhythmic song', 'Soumo\'s Birdbook'],
+        ['wW_3ndB9UaI', 'Magpie-robin in a rainforest', 'Wild Ambience'],
+      ]],
+      ['Dawn chorus (many birds far away)', [
+        ['9ECdrk61jLU', 'The dawn chorus, woodland', 'My Birding Year'],
+        ['z1aBPA7b9Is', 'Forest dawn chorus, Scotland', 'George Vlad'],
+        ['0N-bhfDEkBo', 'Dawn chorus in a canyon, California', 'Mono Lake Committee'],
+        ['sBUeqBiLluk', 'When the forest wakes, spring', 'Tomislav Pavlovic'],
+        ['2uf9CyuUnpc', 'Wood pigeon and birds', 'Balmy Cove'],
+      ]],
+    ] },
+  { key: 'Alarm bamboos', title: 'Alarm · the bamboos that join in', lead: 'Every 30 seconds one more joins, so the end is a whole grove.',
+    subs: [
+      ['Bamboo knocks', [
+        ['q5gig_xkkTo', 'Bamboo knocker', 'Lark in the Morning', 1],
+        ['Ay7qtHL86P8', 'Ban clappers, Chinese percussion', 'MTSU Chinese Music'],
+        ['1SBY7mwjp-w', 'Kuai ban, Beijing bamboo clappers', 'Travel with Sean'],
+        ['hbpCtnG4O9o', 'Wood knock', 'Sound Effects'],
+        ['SiGXRQx4ZhM', 'Tapping on wood', 'Soundolisk'],
+      ]],
+      ['Shishi-odoshi (bamboo water fountain: a hollow clack)', [
+        ['CP_vE1rFF5w', 'Wait for it… plonk!', 'Inaka Adventure'],
+        ['BU8PmFNmh6k', 'Bamboo water fountain', 'Alexa Evans'],
+        ['ipwEjAKBlHo', 'Shishi-odoshi', 'Positive Energy'],
+        ['iU9amg96src', 'Shishi-odoshi, close', 'Positive Energy'],
+        ['JIXzsq7jJ1E', 'In a Japanese garden', 'Positive Energy'],
+        ['B0Qxg06eYa4', 'Zen garden ambience', 'Positive Energy'],
+        ['ai5vnCEBkmc', 'Zen garden, for study', 'Positive Energy'],
+      ]],
+      ['Bamboo wind chimes', [
+        ['Jbp6KUuagxY', 'Real bamboo chimes (short)', 'LULANKO'],
+        ['7WqBtFbWRZs', 'Real bamboo chimes in the breeze', 'LULANKO'],
+        ['CuzAojdqdrE', 'Round bamboo chime', 'SERRVTube'],
+        ['8M58tlxaxec', 'Bamboo and coconut chime', 'Vermont Country Store'],
+        ['01LgR_qMEmk', 'Bamboo chimes, nordic forest', 'Nordic Nature Sounds'],
+        ['6xM-_5xfsoA', 'Bamboo forest chimes', 'Zen Haven Sounds'],
+        ['0agXpImqWr0', 'Bamboo chimes, gentle', 'BlackAtom Productions'],
+        ['9OG4owpry0M', 'Bamboo chimes for sleep', 'Mind Your Body'],
+      ]],
+    ] },
+  { key: 'Under it', title: 'Under it · the waiting sound', lead: 'The bed under the alarm, and the focus sound "Bamboo wind". Today this is a made-up wind; these are real.', none: true,
+    subs: [
+      ['Wind in bamboo', [
+        ['7k5JKF8Xmsk', 'Bamboo in the wind, with birds', 'Cozy Vibes Ambience', 1],
+        ['PZh7KFrzKrE', 'Bamboo in the wind, no music', 'Meditation Music'],
+        ['kSMsZSs2mDM', 'Wind through a bamboo grove', 'Whispering Wild'],
+        ['a20ooDY0L0E', 'Bamboo forest, Great Escapes', 'Great Escapes'],
+        ['n_TEAmt0qgI', 'Bamboo forest, windy day', 'Whisper Planet'],
+        ['8IuBCshvjng', 'Strong wind in bamboo', 'Tranquility Relaxation'],
+      ]],
+      ['Stream and leaves', [
+        ['iveeFIXOEoc', 'Forest stream with birdsong', 'Wildflow Nature'],
+        ['NwT24Ex_DuA', 'Birds near a quiet stream', 'Wildflow Nature'],
+        ['vkklE7QSf7s', 'Forest stream and birds', 'Nature Sounds TV'],
+        ['mv_4K8hgC3g', 'Mountain stream, spring', 'Naturescapes'],
+        ['HAgL4CPAaGo', 'Woodland stream, fallen leaves', 'Zen Sleep Japan'],
+        ['S62Fp43KeYQ', 'Wind in the leaves, birds', 'Nature Sounds TV'],
+        ['q5M4FrWhIXg', 'Woods, birds, rustling leaves', 'Goodful'],
+      ]],
+      ['Rain (the other focus sound)', [
+        ['QcGQo8N8uYs', 'Soft rain, no thunder', 'Velvet Rain Sleep'],
+        ['zVQKBmekDfM', 'Only rain, no thunder, no noise', 'Soothing Nature'],
+      ]],
+    ] },
+];
+
+const root = document.getElementById('groups');
+const card = (g, [id, what, by, sug]) => `<div class="snd" data-g="${g.key}" data-id="${id}" data-name="${what}">
+  <div class="vid" style="background-image:url(https://i.ytimg.com/vi/${id}/hqdefault.jpg)" data-play="${id}"></div>
+  <div class="meta"><div class="t">${what}${sug ? '<span class="sug">my pick</span>' : ''}</div>
+  <div class="by">${by} · <a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">YouTube ↗</a></div></div>
+  <div class="acts"><button class="inb" title="include in the picker">＋ include</button><button class="defb" title="start with this one">★</button></div></div>`;
+root.innerHTML = GROUPS.map(g => `<section class="sgroup"><h2>${g.title}</h2><p>${g.lead}</p>
+  ${g.subs.map(([name, list]) => `<div class="sub">${name}</div><div class="sgrid">${list.map(s => card(g, s)).join('')}${''}</div>`).join('')}
+  ${g.none ? `<div class="sub">Or</div><div class="sgrid"><div class="snd" data-g="${g.key}" data-id="none" data-name="Nothing under it"><div class="none-card">Nothing under it<br><span class="muted">only the alarm, and silence while I focus</span></div><div class="acts"><button class="inb">＋ include</button><button class="defb">★</button></div></div></div>` : ''}
+</section>`).join('');
+
+// play inside the card
+root.addEventListener('click', e => {
+  const v = e.target.closest('[data-play]');
+  if (!v || v.classList.contains('playing')) return;
+  document.querySelectorAll('.vid.playing').forEach(p => { p.classList.remove('playing'); p.innerHTML = ''; });
+  v.classList.add('playing');
+  v.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${v.dataset.play}?autoplay=1&rel=0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+});
+
+// ＋ include (many) and ★ default (one per group); the default is always included
+function sync() {
+  const tally = [];
+  GROUPS.forEach(g => {
+    const inc = Kit.saved(PAGE, g.key + ' · include') || [], def = Kit.saved(PAGE, g.key + ' · default');
+    document.querySelectorAll(`.snd[data-g="${g.key}"]`).forEach(c => {
+      const n = c.dataset.name, i = inc.includes(n), d = def === n;
+      c.classList.toggle('in', i); c.classList.toggle('def', d);
+      c.querySelector('.inb').classList.toggle('on', i); c.querySelector('.defb').classList.toggle('on', d);
+    });
+    tally.push(`${g.title.split(' · ')[1]}: <b>${inc.length}</b> included${def ? `, starts with <b>${def}</b>` : ''}`);
+  });
+  document.getElementById('tally').innerHTML = tally.join('<br>');
+}
+root.addEventListener('click', e => {
+  const b = e.target.closest('.inb, .defb'); if (!b) return;
+  const c = b.closest('.snd'), g = c.dataset.g, n = c.dataset.name;
+  let inc = Kit.saved(PAGE, g + ' · include') || [];
+  if (b.classList.contains('inb')) {
+    inc = inc.includes(n) ? inc.filter(x => x !== n) : [...inc, n];
+    if (!inc.includes(n) && Kit.saved(PAGE, g + ' · default') === n) Kit.pick(PAGE, g + ' · default', '');
+  } else {
+    Kit.pick(PAGE, g + ' · default', n);
+    if (!inc.includes(n)) inc = [...inc, n];
+  }
+  Kit.pick(PAGE, g + ' · include', inc);
+  sync();
+});
+sync();
+Kit.bind(PAGE);
+</script>
+</body>
+</html>

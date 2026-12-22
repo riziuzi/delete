@@ -71,6 +71,18 @@ Each page has comment boxes; the copy button gathers picks and comments from eve
 - Check today: five fonts for the heard words, between the app's Roboto and the check-in's Cormorant
 - the morning push-ups with the camera back: the feed inside the bubble, or full screen, both with the pose dots
 
+## Round 5: listen, look, pick
+
+[round-5/index.html](round-5/index.html) has what round 5 asked for. The fixes are already in the app (Off stops everything until On, the grove alarm, the silent quiet minute, no end button on the push-ups, smooth dots, "Bring the light", Voice inside Settings, test things in light red).
+
+- sounds: 50 YouTube recordings in three groups (alarm birds, the bamboos that join in, the sound under it), each to include (＋) with one default (★); the app will carry free-licence recordings that match
+- push-up dots: 10 overlay styles from fitness apps and 5 from painters, all animated, next to the raw and smoothed points
+- the lantern arc: 10 gestures, each animated
+- 5 + 5 wireframes (UI designers and painters) for Night check, Check today, Schedule, Settings (with the alarm sound picker), Desk photos (with the plan for stats and opt-in photos), the side panel, and the home's bubble and background
+- Habit Analytics: what it shows now (keep, move, drop) and 16 things it could show; designs come next round
+
+`wf.js` draws the small wireframe phones and the page of ten (`WF.page`); `kit.js` gained `pick`/`saved` for pages with their own pick buttons.
+
 ## Plant wireframes
 
 [plant-wireframes/index.html](plant-wireframes/index.html): low-fidelity wireframes of the plant screens.

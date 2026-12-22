@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 5 · Settings</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;0,900;1,300&family=Cormorant+Garamond:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>.plan td, .plan th { font-size: 13px; } .plan td:first-child { color: var(--ink); white-space: nowrap; }</style>
+</head>
+<body><main id="app"></main>
+<script src="kit.js"></script>
+<script src="wf.js"></script>
+<script>
+const { icon: I } = WF;
+const bar = (t = 'Settings', back) => `<div class="tb">${back ? I.back : I.menu}<span class="g1">${t}</span></div>`;
+const tog = (on, c = '#2f9e73') => `<span style="flex:none;width:26px;height:15px;border-radius:9px;background:${on ? c : '#d5dcd8'};position:relative"><span style="position:absolute;top:2px;${on ? 'right' : 'left'}:2px;width:11px;height:11px;border-radius:50%;background:#fff"></span></span>`;
+const chev = '<span class="f">›</span>';
+const play = (c = '#2f9e73') => `<span class="ctr" style="flex:none;width:18px;height:18px;border-radius:50%;border:1px solid ${c};color:${c};font-size:7px">▶</span>`;
+const bird = (s = 14, c = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 20 20"><path d="M3 12c3 0 5-2 6-5 1-2 3-3 5-2l3 1-2 1c0 4-3 8-8 8-2 0-3-1-4-3Z" fill="${c}"/><circle cx="14.5" cy="6.2" r=".9" fill="#fff"/></svg>`;
+const lanternI = (s = 14, c = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 20 20"><path d="M10 1v3" stroke="${c}" stroke-width="1.4"/><ellipse cx="10" cy="11" rx="5.5" ry="6.5" fill="${c}"/><path d="M7 4.5h6M7 17.5h6" stroke="${c}" stroke-width="1.6"/></svg>`;
+const pushI = (s = 14, c = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 20 20"><circle cx="4" cy="8" r="2" fill="${c}"/><path d="M5.5 10 L17 12 M8 11 L7 16 M17 12 l1 4" stroke="${c}" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>`;
+// The settings, in the order of the day
+const ROWS = [
+  { k: 'home', n: 'Home look', v: 'Lantern arc', ic: lanternI, c: '#e0a33d' },
+  { k: 'alarm', n: 'Alarm sound', v: 'Bulbul and koel', ic: bird, c: '#2f9e73' },
+  { k: 'push', n: 'Push-ups to stop it', v: '10', ic: pushI, c: '#5b8fb9' },
+  { k: 'focus', n: 'Focus sound', v: 'Bamboo wind', ic: (s, c) => I.leaf(s, c), c: '#3f9e6f' },
+  { k: 'voice', n: 'Voice', v: 'Hindi + English', ic: (s, c) => I.mic(s, c), c: '#8a7bd1' },
+  { k: 'check', n: 'Check-ins', v: 'every 30 min', ic: (s, c) => I.check(s, c), c: '#c9776b' },
+  { k: 'desk', n: 'Desk camera', v: 'on · keeps nothing', ic: (s, c) => I.cam(s, c), c: '#6a7a73' },
+];
+const SOUNDS = [['Bulbul and koel', 1], ['Magpie-robin', 0], ['Dawn chorus, woodland', 0], ['Bamboo in the wind', 0]];
+const BAMBOOS = [['Bamboo knocker', 1], ['Shishi-odoshi', 0]];
+const testRow = `<div class="cd r test" style="gap:8px"><span class="g1">Test · practice copy</span>${chev}</div>`;
+
+const designs = [
+  // ---------------------------------------------------------------- UI designers
+  { kind: 'ui', name: 'Grouped cards', from: 'iOS Settings · grouped lists',
+    idea: 'Small coloured icon squares, grouped in white cards: the day (alarm, push-ups), the work (focus, check-ins, desk), the voice. Test things sit in their own light red card at the end.',
+    learn: 'Icons in colour let you find a row without reading.',
+    draw: s => s === 'alarm'
+      ? bar('Alarm sound', true) + `<div class="s" style="margin:6px 14px">Birds</div><div class="cd" style="padding:2px 10px">${SOUNDS.map(([n, d]) => `<div class="r" style="height:30px;gap:8px;border-bottom:1px solid #eef1ef">${play()}<span class="g1">${n}</span>${d ? I.check(11, '#2f9e73') : ''}</div>`).join('')}</div><div class="s" style="margin:8px 14px 0">The bamboos that join in</div><div class="cd" style="padding:2px 10px">${BAMBOOS.map(([n, d]) => `<div class="r" style="height:30px;gap:8px">${play()}<span class="g1">${n}</span>${d ? I.check(11, '#2f9e73') : ''}</div>`).join('')}</div><div class="cd r"><span class="g1">Quiet minute</span><span class="s">1 time</span></div>`
+      : bar() + [[0, 3], [3, 6], [6, 7]].map(([a, b]) => `<div class="cd" style="padding:2px 10px">${ROWS.slice(a, b).map(r => `<div class="r" style="height:30px;gap:8px;border-bottom:1px solid #f0f2f1"><span class="ctr" style="width:20px;height:20px;border-radius:6px;background:${r.c};color:#fff">${r.ic(11, '#fff')}</span><span class="g1">${r.n}</span><span class="s">${r.v}</span>${chev}</div>`).join('')}</div>`).join('') + `<div class="cd r"><span class="g1">Permissions</span>${chev}</div>` + testRow },
+
+  { kind: 'ui', name: 'Search first', from: 'Pixel Settings · Material 3',
+    idea: 'A big search field on top ("alarm", "camera"). Below, large rows with an icon and a one-line summary of the current value. Calm, familiar, easy with one thumb.',
+    learn: 'Search is the fastest way into any setting.',
+    draw: s => s === 'alarm'
+      ? bar('Alarm sound', true) + `<div class="cd r" style="border-radius:99px;height:34px;gap:6px"><span class="f">⌕</span><span class="f">alarm</span></div>${SOUNDS.map(([n, d]) => `<div class="r" style="padding:9px 14px;gap:10px">${play()}<div class="g1"><div style="font-size:11px">${n}</div><div class="s">${d ? 'Starts with this' : 'In the picker'}</div></div>${d ? `<span class="dt" style="background:#2f9e73;width:9px;height:9px"></span>` : '<span class="dt" style="border:1.5px solid #c3ccc8;width:9px;height:9px"></span>'}</div>`).join('')}`
+      : bar() + `<div class="cd r" style="border-radius:99px;height:34px;gap:6px;background:#e9eeeb"><span class="f">⌕</span><span class="f">Search settings</span></div>` + ROWS.map(r => `<div class="r" style="padding:7px 14px;gap:12px">${r.ic(16, '#2f9e73')}<div class="g1"><div style="font-size:11px">${r.n}</div><div class="s">${r.v}</div></div></div>`).join('') + `<div style="margin:4px 10px" class="test cd">Test · practice copy</div>` },
+
+  { kind: 'ui', name: 'Cards you can try', from: 'Forest · Things 3: settings with previews',
+    idea: 'Each setting shows what it does: the home look as two small pictures, the alarm with a play button and a wave, the push-ups as a number you turn. You choose by seeing and hearing, not reading.',
+    learn: 'A preview beats a description.',
+    draw: s => s === 'alarm'
+      ? bar('Alarm sound', true) + SOUNDS.slice(0, 3).map(([n, d], i) => `<div class="cd" style="${d ? 'box-shadow:inset 0 0 0 1.5px #2f9e73' : ''}"><div class="r">${play()}<span class="g1" style="margin-left:6px">${n}</span>${d ? '<span class="pill" style="background:#e4f5ec;color:#2f9e73">★</span>' : ''}</div><svg width="200" height="22" viewBox="0 0 200 22">${Array.from({ length: 50 }, (_, j) => { const hgt = 3 + Math.abs(Math.sin(j * 0.7 + i * 2) * Math.sin(j * 0.13 + i)) * 16; return `<rect x="${j * 4}" y="${11 - hgt / 2}" width="2.2" height="${hgt}" rx="1" fill="${d ? '#2f9e73' : '#c5ceca'}"/>`; }).join('')}</svg></div>`).join('')
+      : bar() + `<div class="cd"><div class="s">Home look</div><div class="r" style="gap:6px;margin-top:4px">${['#3fb98a', '#3fb98a'].map((c, i) => `<div style="flex:1;height:50px;border-radius:8px;background:linear-gradient(${c},#2a9e72);position:relative;${i ? '' : 'box-shadow:0 0 0 2px #fff,0 0 0 3.5px #2f9e73'}">${i ? '<div class="ab" style="left:12px;right:12px;top:20px;height:12px;border:1px solid #fff;border-radius:50%"></div>' : '<div class="ab" style="left:4px;right:4px;top:14px;height:20px;border-top:1px solid #fff;border-radius:50% 50% 0 0"></div>'}</div>`).join('')}</div></div>
+        <div class="cd r">${play()}<div class="g1" style="margin-left:6px"><div class="s">Alarm</div><div>Bulbul and koel</div></div>${chev}</div>
+        <div class="cd r"><div class="g1"><div class="s">Push-ups</div></div><span class="ctr" style="width:20px;height:20px;border-radius:50%;background:#eef2f0">−</span><span style="font-size:16px;margin:0 8px">10</span><span class="ctr" style="width:20px;height:20px;border-radius:50%;background:#eef2f0">+</span></div>
+        <div class="cd r">${play()}<div class="g1" style="margin-left:6px"><div class="s">Focus sound</div><div>Bamboo wind</div></div>${tog(true)}</div>
+        <div class="cd r">${I.mic(14, '#8a7bd1')}<span class="g1" style="margin-left:6px">Voice</span>${chev}</div>` + testRow },
+
+  { kind: 'ui', name: 'Morning, day, night', from: 'Rise · Apple Sleep schedule',
+    idea: 'Settings sorted by when they matter: Morning (alarm, push-ups, morning photo), Day (focus sound, check-ins, desk camera, voice), Night (night check, sleep). You look where the moment is.',
+    learn: 'Sort by the user\'s day, not by the app\'s parts.',
+    draw: s => s === 'alarm'
+      ? bar('Morning · alarm', true) + `<div class="ctr" style="height:70px">${I.sun(30, '#e0b23d')}</div>` + SOUNDS.map(([n, d]) => `<div class="r" style="padding:8px 16px;gap:10px;border-bottom:1px solid #eef1ef">${play('#e0a33d')}<span class="g1">${n}</span>${d ? I.check(11, '#e0a33d') : ''}</div>`).join('')
+      : bar() + [['Morning', I.sun(13, '#e0b23d'), ['alarm', 'push']], ['Day', I.leaf(13), ['focus', 'check', 'desk', 'voice']], ['Night', I.moon(13, '#8a7bd1'), ['home']]].map(([t, ic, ks]) => `<div class="r" style="margin:8px 14px 2px;gap:6px">${ic}<span class="b">${t}</span></div><div class="cd" style="padding:2px 10px">${ks.map(k => ROWS.find(r => r.k === k)).map(r => `<div class="r" style="height:26px"><span class="g1">${r.n}</span><span class="s">${r.v}</span></div>`).join('')}</div>`).join('') + testRow },
+
+  { kind: 'ui', name: 'Just ask', from: 'Raycast · Spotlight: a command line',
+    idea: 'One field: type or say "louder alarm", "15 push-ups", "Hindi". It shows the matching setting right there to change. Below, the few things you changed recently.',
+    learn: 'The app already listens; let settings listen too.',
+    draw: s => bar() + `<div class="cd r" style="height:40px;gap:6px">${I.mic(15, '#2f9e73')}<span class="g1" style="color:${s === 'alarm' ? '#1d2a24' : '#9aa6a1'}">${s === 'alarm' ? 'alarm sound' : 'Ask, or type…'}</span></div>` +
+      (s === 'alarm' ? SOUNDS.map(([n, d]) => `<div class="r" style="padding:8px 16px;gap:10px">${play()}<span class="g1">${n}</span>${d ? '<span class="pill" style="background:#e4f5ec;color:#2f9e73">now</span>' : ''}</div>`).join('')
+        : `<div class="r" style="flex-wrap:wrap;gap:6px;margin:6px 12px">${['louder alarm', '15 push-ups', 'Hindi', 'saturn ring', 'no desk photos'].map(t => `<span class="pill" style="border:1px solid #d6dedb">${t}</span>`).join('')}</div><div class="s" style="margin:12px 14px 4px">recently</div>${ROWS.slice(0, 4).map(r => `<div class="r" style="padding:6px 14px"><span class="g1">${r.n}</span><span class="s">${r.v}</span></div>`).join('')}` + `<div style="position:absolute;left:0;right:0;bottom:24px">${testRow}</div>`) },
+
+  // ---------------------------------------------------------------- painting and art
+  { kind: 'art', name: 'Swiss poster', from: 'Josef Müller-Brockmann · Swiss grid posters',
+    idea: 'Numbered sections on a strict grid: 01 Morning, 02 Focus, 03 Voice… Big numbers, small text, thin rules, one red accent for what you are changing. Order without decoration.',
+    learn: 'A strong grid makes a long page easy to scan.',
+    draw: s => bar() + (s === 'alarm'
+      ? `<div style="margin:8px 14px"><div style="font:900 44px/1 Roboto;color:#e33b2e">02</div><div style="font:700 13px Roboto;margin:4px 0 10px">Alarm sound</div>${SOUNDS.map(([n, d]) => `<div class="r" style="border-top:1px solid #1d2a24;padding:7px 0"><span class="g1" style="font-weight:${d ? 700 : 400}">${n}</span>${d ? '<span style="width:10px;height:10px;background:#e33b2e"></span>' : play('#1d2a24')}</div>`).join('')}</div>`
+      : `<div style="margin:6px 14px">${[['01', 'Home', 'Lantern arc'], ['02', 'Alarm', 'Bulbul and koel'], ['03', 'Push-ups', '10'], ['04', 'Focus sound', 'Bamboo wind'], ['05', 'Voice', 'Hindi + English'], ['06', 'Check-ins', '30 min'], ['07', 'Desk camera', 'keeps nothing']].map(([n, t, v], i) => `<div class="r" style="border-top:1px solid #1d2a24;padding:5px 0;align-items:flex-start"><span style="font:900 18px/1 Roboto;width:34px;color:${i === 1 ? '#e33b2e' : '#1d2a24'}">${n}</span><span class="g1" style="font-weight:700">${t}</span><span class="s">${v}</span></div>`).join('')}<div class="test" style="margin-top:6px;padding:5px 6px;font-weight:700">99 Test</div></div>`) },
+
+  { kind: 'art', name: 'Braun panel', from: 'Dieter Rams · Braun radios and the T3',
+    idea: 'Settings as a quiet device: a round dial for alarm loudness, a slider switch for each on/off, a small orange dot for the one control that matters most. "Less, but better."',
+    learn: 'Physical-looking controls are understood at a glance.',
+    draw: s => bar() + `<div class="cd" style="background:#e9e7e2;margin:6px 10px;padding:12px">${s === 'alarm'
+      ? `<div class="r" style="gap:12px"><div class="ctr" style="width:74px;height:74px;border-radius:50%;background:#f6f5f2;box-shadow:inset 0 -2px 4px rgba(0,0,0,.12),0 2px 4px rgba(0,0,0,.12);position:relative"><div class="ab" style="width:3px;height:16px;background:#ef7d22;top:8px;border-radius:2px"></div></div><div class="c" style="gap:4px">${SOUNDS.map(([n, d]) => `<div class="r" style="gap:5px"><span class="dt" style="background:${d ? '#ef7d22' : '#bfbbb2'}"></span><span style="font-size:9px">${n}</span></div>`).join('')}</div></div>`
+      : `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px">${Array.from({ length: 16 }, (_, i) => `<span style="height:4px;border-radius:2px;background:#cfcbc2"></span>`).join('')}</div>
+        <div class="r" style="justify-content:space-around;margin:14px 0">${['Alarm', 'Focus'].map((t, i) => `<div class="c" style="align-items:center;gap:4px"><div class="ctr" style="width:56px;height:56px;border-radius:50%;background:#f6f5f2;box-shadow:inset 0 -2px 4px rgba(0,0,0,.12),0 2px 4px rgba(0,0,0,.12)"><div style="width:3px;height:12px;background:${i ? '#6a6760' : '#ef7d22'};border-radius:2px;transform:rotate(${i ? -40 : 30}deg) translateY(-14px)"></div></div><span style="font-size:8px;letter-spacing:.6px;text-transform:uppercase">${t}</span></div>`).join('')}</div>
+        ${[['Desk camera', 1], ['Morning photo', 0], ['Check-ins', 1]].map(([t, on]) => `<div class="r" style="padding:5px 0"><span class="g1" style="font-size:9px;letter-spacing:.4px;text-transform:uppercase">${t}</span><span style="width:30px;height:12px;border-radius:3px;background:#d6d2ca;position:relative"><span style="position:absolute;top:1px;${on ? 'right' : 'left'}:1px;width:14px;height:10px;border-radius:2px;background:${on ? '#3a3834' : '#f6f5f2'}"></span></span></div>`).join('')}`}</div>
+      <div class="cd r test" style="margin:6px 10px">TEST</div>` },
+
+  { kind: 'art', name: 'Shadow boxes', from: 'Joseph Cornell · his glass-fronted boxes',
+    idea: 'Each setting is a small box with one object in it: a bird (alarm), a lantern (home look), a microphone (voice), a camera (desk), a leaf (focus sound). Open a box to change what is inside.',
+    learn: 'Objects are remembered better than words.',
+    draw: s => bar() + (s === 'alarm'
+      ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 12px">${SOUNDS.map(([n, d]) => `<div class="c ctr" style="height:110px;border-radius:6px;background:#efe9df;box-shadow:inset 0 0 0 4px #8a6a4a,inset 0 8px 14px rgba(0,0,0,.15);gap:6px;${d ? 'outline:2px solid #2f9e73;outline-offset:2px' : ''}">${bird(30, '#7b5d3e')}<span style="font-size:8.5px;text-align:center;padding:0 6px">${n}</span></div>`).join('')}</div>`
+      : `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin:8px 12px">${ROWS.concat([{ n: 'Permissions', ic: (s, c) => I.check(s, c) }]).map(r => `<div class="c ctr" style="height:92px;border-radius:5px;background:#efe9df;box-shadow:inset 0 0 0 3px #8a6a4a,inset 0 6px 10px rgba(0,0,0,.15);gap:5px">${r.ic(22, '#7b5d3e')}<span style="font-size:7.5px;text-align:center">${r.n}</span></div>`).join('')}<div class="c ctr test" style="height:92px;border-radius:5px;font-size:8px">Test</div></div>`) },
+
+  { kind: 'art', name: 'Instructions', from: 'Sol LeWitt · the wall drawings written as instructions',
+    idea: 'LeWitt\'s art was a set of instructions. Here your settings are plain sentences: "Wake me with <u>bulbul and koel</u>. Stop only after <u>10</u> push-ups. Ask me every <u>30 minutes</u>." Tap an underlined word to change it.',
+    learn: 'A sentence shows how settings fit together.',
+    draw: s => bar() + `<div class="serif" style="font-style:normal;font-size:16px;line-height:1.55;margin:10px 18px">${s === 'alarm'
+      ? `Wake me with <span style="border-bottom:2px solid #2f9e73">…</span><div style="margin-top:10px">${SOUNDS.map(([n, d]) => `<div class="r" style="gap:8px;font-size:14px;color:${d ? '#1d2a24' : '#6a7a73'}">${play()}${n}</div>`).join('')}</div>`
+      : ['Draw my day as a <u>lantern arc</u>.', 'Wake me with <u>bulbul and koel</u>.', 'Stop only after <u>10</u> push-ups.', 'While I focus, play <u>bamboo wind</u>.', 'Ask me every <u>30 minutes</u>, in <u>Hindi and English</u>.', 'Look at my desk, and keep <u>nothing</u>.'].map(t => `<p style="margin:0 0 8px;color:#1d2a24">${t.replace(/<u>/g, '<span style="border-bottom:2px solid #2f9e73">').replace(/<\/u>/g, '</span>')}</p>`).join('')}</div>${s === 'alarm' ? '' : `<div class="test" style="margin:6px 14px;padding:4px 8px;border-radius:8px;font-size:9px">Practise a future day.</div>`}` },
+
+  { kind: 'art', name: 'Handscroll', from: 'Emaki · Japanese picture handscrolls',
+    idea: 'An emaki is read by unrolling it, scene by scene. Settings unroll from dawn to night: the alarm sits in the dawn scene, focus and voice in the day, night check and sleep in the dark. Swipe sideways through your day.',
+    learn: 'Time of day as a place you can visit.',
+    draw: s => bar() + `<div style="margin:6px 0;height:400px;overflow:hidden;position:relative"><div class="ab" style="left:-10px;top:0;width:520px;height:100%;background:linear-gradient(90deg,#f6d9c6 0%,#f3ead2 25%,#e4efe9 50%,#c9d3e6 75%,#2e3553 100%)"></div>
+      <div class="ab ctr" style="left:20px;top:40px">${I.sun(28, '#e39a5b')}</div>
+      ${(s === 'alarm' ? SOUNDS.map(([n, d], i) => ({ x: 20, y: 110 + i * 46, n, v: d ? '★' : '' })) : [{ x: 20, y: 110, n: 'Alarm', v: 'Bulbul and koel' }, { x: 20, y: 170, n: 'Push-ups', v: '10' }, { x: 140, y: 120, n: 'Focus sound', v: 'Bamboo wind' }, { x: 140, y: 190, n: 'Check-ins', v: '30 min' }, { x: 140, y: 260, n: 'Voice', v: 'Hindi + English' }]).map(r => `<div class="ab" style="left:${r.x}px;top:${r.y}px;background:rgba(255,255,255,.75);border-radius:10px;padding:6px 9px;width:104px"><div style="font-size:10px">${r.n}</div><div class="s">${r.v}</div></div>`).join('')}
+      <div class="ab" style="right:0;top:0;bottom:0;width:18px;background:linear-gradient(90deg,transparent,rgba(0,0,0,.08))"></div></div>
+      <div class="r" style="justify-content:center;gap:4px">${[1, 0, 0, 0].map(o => `<span class="dt" style="width:5px;height:5px;background:${o ? '#1d2a24' : '#cfd6d3'}"></span>`).join('')}</div>` },
+];
+
+const PLAN_ROWS = [
+  ['Home', 'Lantern arc or Saturn ring', 'there now'],
+  ['Alarm sound', 'your picks from Sounds, the ★ one first; tap to hear; one per morning or shuffle', 'new'],
+  ['The bamboos that join in', 'which bamboo, and how fast they join (every 30 s now)', 'new'],
+  ['Push-ups to stop it', '10 now; 5 to 20', 'new'],
+  ['Quiet minute', 'how many times a morning (one now)', 'new'],
+  ['Focus sound', 'on or off, and which sound', 'there now'],
+  ['Voice', 'language, listening, mic sound, commands', 'moved in (built this round)'],
+  ['Check-ins', 'every 30 min now; how they ask; quiet hours', 'new'],
+  ['Desk camera', 'on or off; what to keep (see Desk photos)', 'new'],
+  ['Morning photo', 'keep one a day for the month\'s collage', 'new'],
+  ['Permissions', 'the permissions page', 'moved from the side panel'],
+  ['Test', 'practice copy, tree lab, test home, lantern sky, try the check-in', 'light red, at the end'],
+];
+WF.page({
+  page: 'Settings', title: 'Settings',
+  lead: 'Voice is inside Settings now (built). Here is the full list that would live here, then ten ways to lay it out. The second tab shows each one\'s alarm sound picker.',
+  before: `<table class="plan"><tr><th>Setting</th><th>What you can change</th><th></th></tr>${PLAN_ROWS.map(([a, b, c]) => `<tr><td>${a}</td><td>${b}</td><td class="muted">${c}</td></tr>`).join('')}</table>`,
+  states: [['main', 'Settings'], ['alarm', 'Alarm sound picker']],
+  designs,
+  extraQs: `<div class="q">Which of these belong in Settings?</div><div class="picks" data-q="rows" data-multi>${PLAN_ROWS.map(r => `<button>${r[0]}</button>`).join('')}</div>
+    <div class="q">Alarm sound each morning</div><div class="picks" data-q="alarm each morning"><button>Always the ★ one</button><button>Shuffle my picks</button></div>`,
+});
+</script>
+</body>
+</html>

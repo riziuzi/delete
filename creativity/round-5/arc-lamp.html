@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 5 · The lantern arc</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&family=Cormorant+Garamond:ital,wght@1,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<style>
+  .ix { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; margin-top: 22px; }
+  .it { background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; transition: border-color .25s; }
+  .it.on { border-color: #3f7d5f; }
+  .it canvas { width: 100%; aspect-ratio: 300 / 200; display: block; }
+  .it .tx { padding: 10px 14px 4px; }
+  .it .n { font-size: 15px; color: var(--ink); }
+  .it .g { font-size: 12px; color: var(--warm); margin-top: 1px; }
+  .it .d { font-size: 13px; color: var(--soft); margin-top: 5px; line-height: 1.4; }
+  .it .acts { padding: 8px 14px 14px; }
+  .it .acts button { margin: 0; }
+  .it .acts button.on { border-color: #3f7d5f; color: var(--green); background: #0d1f17; }
+  .tag { display: inline-block; font-size: 10.5px; border-radius: 99px; padding: 0 7px; margin-left: 6px; vertical-align: 2px; border: 1px solid #23302b; color: var(--faint); }
+</style>
+</head>
+<body><main id="app">
+<a class="back" href="index.html">← round 5</a>
+<h1>The lantern arc</h1>
+<p class="lead">Ten things your fingers could do with the arc and its lanterns on the home. Each card plays its gesture. Press <b>＋</b> on every one you want.</p>
+<div class="ix" id="ix"></div>
+<div class="decide">
+  <h3>Your picks · Lantern arc</h3>
+  <div class="q" id="tally"></div>
+  <div class="q">When a finger touches a lantern</div>
+  <div class="picks" data-q="touch feel" data-multi><button>A soft tick (haptic)</button><button>A wooden tock</button><button>It swings</button><button>Nothing extra</button></div>
+  <div class="q">Same gestures on the Saturn ring?</div>
+  <div class="picks" data-q="ring too"><button>Yes, the same</button><button>Only on the arc</button></div>
+  <div class="note"><label>Comments · Lantern arc</label><textarea data-c="Lantern arc" placeholder="Another gesture, a change, anything…"></textarea></div>
+  <p style="margin-top:12px"><button class="copy" data-copy>Copy my picks and comments</button></p>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>
+const PAGE = 'Lantern arc';
+const { clamp, lerp, ease, easeOut } = Kit; const TAU = Math.PI * 2;
+// The home's arc: 6 am at the left, midnight at the right, in a 300 x 200 strip of sky.
+const X = h => (h - 6) / 18 * 300, Y = x => 74 + 0.0017 * (x - 150) ** 2;
+const STR = 24;  // string length
+const BLOCKS = [
+  { h: 9, l: 'P', c: '#f4ecdc', ink: '#8a5a3a' },
+  { h: 15, l: 'M', c: '#dcefe5', ink: '#3f7d5f' },
+  { h: 20.5, l: 'H', c: '#f1dcc2', ink: '#8a5a3a' },
+  { h: 23.5, moon: true, c: '#e6e4f6', ink: '#6a63b8' },
+];
+const NOW = 12.4;
+function sky(ctx, hour = NOW) {
+  const m = clamp((hour - 6) / 5), e = clamp((hour - 17) / 5);
+  const top = `rgb(${lerp(lerp(120, 64, m), 40, e)},${lerp(lerp(170, 190, m), 70, e)},${lerp(lerp(160, 140, m), 110, e)})`;
+  const g = ctx.createLinearGradient(0, 0, 0, 200); g.addColorStop(0, top); g.addColorStop(1, `rgb(${lerp(lerp(90, 44, m), 30, e)},${lerp(lerp(150, 160, m), 60, e)},${lerp(lerp(130, 116, m), 96, e)})`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 300, 200);
+  // the bubble's top edge peeks in at the bottom
+  ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(150, 300, 125, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke();
+}
+function arc(ctx, zoom = 1, about = NOW, labels = true) {
+  const zx = x => about !== null ? X(about) + (x - X(about)) * zoom : x;
+  ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.1; ctx.setLineDash([2.5, 2]); ctx.beginPath();
+  for (let x = -40; x <= 340; x += 4) { const px = x; x === -40 ? ctx.moveTo(px, Y(px)) : ctx.lineTo(px, Y(px)); } ctx.stroke(); ctx.setLineDash([]);
+  if (labels) { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = '400 8.5px Roboto, system-ui'; ctx.textAlign = 'center';
+    [[6, '6 am'], [9, '9 am'], [12, '12 pm'], [15, '3 pm'], [18, '6 pm'], [21, '9 pm'], [24, '12 am']].forEach(([h, t]) => { const x = zx(X(h)); if (x > -10 && x < 310) ctx.fillText(t, clamp(x, 14, 286), Y(x) - 7); }); }
+  return zx;
+}
+function bulb(ctx, x, glow = 1) {
+  const y = Y(x); const g = ctx.createRadialGradient(x, y, 0, x, y, 16); g.addColorStop(0, `rgba(255,255,235,${0.55 * glow})`); g.addColorStop(1, 'rgba(255,255,235,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 16, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 3.4, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, 6, 0, TAU); ctx.stroke();
+}
+// a paper lantern hanging from (x, y0); swing in radians; drop = extra string
+function lantern(ctx, x, y0, b, o = {}) {
+  const len = STR + (o.drop || 0), a = o.swing || 0, alpha = o.alpha ?? 1;
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y0); ctx.rotate(a);
+  if (!o.free) { ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, len); ctx.stroke(); }
+  ctx.translate(0, len + 12);
+  if (o.glow) { const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 34); g.addColorStop(0, `rgba(255,236,180,${0.6 * o.glow})`); g.addColorStop(1, 'rgba(255,236,180,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 34, 0, TAU); ctx.fill(); }
+  if (o.ghost) { ctx.setLineDash([2.5, 2.5]); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(0, 0, 9, 12, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#fff'; ctx.font = '400 11px Roboto'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.ghost, 0, .5); ctx.restore(); return; }
+  ctx.fillStyle = '#3a3a3a'; ctx.fillRect(-4, -14, 8, 3); ctx.fillRect(-4, 11, 8, 3);
+  ctx.fillStyle = b.c; ctx.beginPath(); ctx.ellipse(0, 0, 9, 12, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.08)'; ctx.lineWidth = .7; [-4, 0, 4].forEach(dx => { ctx.beginPath(); ctx.ellipse(0, 0, Math.abs(dx) + .5, 12, 0, 0, TAU); ctx.stroke(); });
+  ctx.fillStyle = b.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (b.moon) { ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, TAU); ctx.fill(); ctx.fillStyle = b.c; ctx.beginPath(); ctx.arc(2, -1.5, 4, 0, TAU); ctx.fill(); }
+  else { ctx.font = '500 8px Georgia, serif'; ctx.fillText(b.l, 0, 0.5); }
+  ctx.strokeStyle = b.ink; ctx.globalAlpha *= .6; ctx.beginPath(); ctx.moveTo(0, 14); ctx.lineTo(0, 22); ctx.stroke();
+  ctx.restore();
+}
+const lanternAt = (b, zx = x => x) => { const x = zx(X(b.h)); return [x, Y(x)]; };
+// a fingertip: a soft white circle; press 0..1 shows a ring
+function finger(ctx, x, y, press = 0, alpha = 1) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(x, y, 9 + 2 * press, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(x, y, 9 + 2 * press, 0, TAU); ctx.stroke();
+  if (press > 0 && press < 1) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 15, -Math.PI / 2, -Math.PI / 2 + press * TAU); ctx.stroke(); }
+  ctx.restore();
+}
+function bubble(ctx, x, y, w, h, alpha, fill = 'rgba(255,255,255,.95)') {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2.4); ctx.fill(); ctx.restore();
+}
+const dots = (ctx, x, y, list) => list.forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + i * 8, y, 2.6, 0, TAU); ctx.fill(); });
+const fade = (c, a, b, d = 0.25) => clamp((c - a) / d) * (1 - clamp((c - b) / d));
+const tick = (ctx, x, y, s, col) => { ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(x - s, y); ctx.lineTo(x - s * .3, y + s * .7); ctx.lineTo(x + s, y - s * .7); ctx.stroke(); };
+const cross = (ctx, x, y, s, col) => { ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - s, y - s); ctx.lineTo(x + s, y + s); ctx.moveTo(x + s, y - s); ctx.lineTo(x - s, y + s); ctx.stroke(); };
+function scene(ctx, o = {}) {
+  sky(ctx, o.hour); const zx = arc(ctx, o.zoom || 1, o.about ?? NOW);
+  // a done block: risen above the arc
+  if (!o.hideRisen) { const x = zx(X(7)); lantern(ctx, x, Y(x) - 40, { c: '#f6e7c8', ink: '#a0743a', l: 'E' }, { free: true, glow: o.risenGlow || 0.35 }); }
+  BLOCKS.forEach((b, i) => { if (o.skip === i) return; const [x, y] = lanternAt(b, zx); lantern(ctx, x, y, b, (o.lan || {})[i] || {}); });
+  if (!o.noBulb) bulb(ctx, zx(X(o.now ?? NOW)));
+  return zx;
+}
+
+const ITEMS = [
+  { n: 'Tap a lantern', g: 'tap', d: 'It swings, and a small bubble opens: the subject, the time, and the check-ins as dots.',
+    draw(ctx, c) {
+      const sw = c > 0.9 ? Math.sin((c - 0.9) * 9) * 0.35 * Math.exp(-(c - 0.9) * 1.6) : 0;
+      scene(ctx, { lan: { 0: { swing: sw, glow: c > 0.9 && c < 4 ? 0.5 : 0 } } });
+      const [x, y] = lanternAt(BLOCKS[0]); const a = fade(c, 1.1, 3.9);
+      bubble(ctx, x + 52, y + 26, 84, 34, a); ctx.globalAlpha = a; ctx.fillStyle = '#23302b'; ctx.font = '500 9px Roboto'; ctx.textAlign = 'left'; ctx.fillText('Polity · 9 – 11', x + 16, y + 22);
+      dots(ctx, x + 18, y + 33, ['#2f9e73', '#2f9e73', '#2f9e73', '#d9dfdc']); ctx.globalAlpha = 1;
+      finger(ctx, x, y + STR + 12, c > 0.6 && c < 1 ? 1 : 0, fade(c, 0.4, 1.3));
+    } },
+  { n: 'Pull a lantern down to start it now', g: 'pull down', d: 'Pull a later block\'s lantern down to the bubble and it starts now, the same lantern hanging over your plant.',
+    draw(ctx, c) {
+      const p = c < 1 ? 0 : c < 2.4 ? ease((c - 1) / 1.4) : c < 3.6 ? 1 : 1 - ease((c - 3.6) / 0.6);
+      const go = c > 2.4 && c < 3.6;
+      scene(ctx, { lan: { 1: { drop: p * 70, glow: go ? 0.8 : 0.2 * p } } });
+      const [x, y] = lanternAt(BLOCKS[1]);
+      if (c < 2.5) finger(ctx, x, y + STR + 12 + p * 70, c > 0.8 ? 1 : 0, fade(c, 0.5, 2.4));
+      if (go) { ctx.globalAlpha = fade(c, 2.4, 3.4); ctx.fillStyle = '#fff'; ctx.font = '300 11px Roboto'; ctx.textAlign = 'left'; ctx.fillText('starts now', x + 22, 176); ctx.globalAlpha = 1; }
+    } },
+  { n: 'Hold and slide to move it', g: 'hold, then slide', d: 'Hold a lantern until the ring closes, then slide it along the arc. It snaps to quarter hours and the plan moves.',
+    draw(ctx, c) {
+      const hold = clamp((c - 0.6) / 0.6), sl = c < 1.3 ? 0 : c < 3 ? ease((c - 1.3) / 1.7) : c < 3.8 ? 1 : 1 - ease((c - 3.8) / .5);
+      const h = 15 + Math.round(sl * 8) / 4; const b = { ...BLOCKS[1], h };
+      sky(ctx); arc(ctx); { const x = X(7); lantern(ctx, x, Y(x) - 40, { c: '#f6e7c8', ink: '#a0743a', l: 'E' }, { free: true, glow: .35 }); }
+      BLOCKS.forEach((bb, i) => { const [x, y] = lanternAt(i === 1 ? b : bb); lantern(ctx, x, y, i === 1 ? b : bb, i === 1 && hold >= 1 ? { glow: .6 } : {}); });
+      bulb(ctx, X(NOW));
+      const [x, y] = lanternAt(b); const t = `${Math.floor(h) > 12 ? Math.floor(h) - 12 : Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')} pm`;
+      if (hold >= 1) { bubble(ctx, x, y - 20, 50, 16, fade(c, 1.2, 3.9)); ctx.globalAlpha = fade(c, 1.2, 3.9); ctx.fillStyle = '#23302b'; ctx.font = '500 9px Roboto'; ctx.textAlign = 'center'; ctx.fillText(t, x, y - 17); ctx.globalAlpha = 1; }
+      finger(ctx, x, y + STR + 12, hold, fade(c, 0.3, 3.2));
+    } },
+  { n: 'Tap the empty arc to add a block', g: 'tap on the arc', d: 'Tap a free spot on the arc: a dashed lantern appears at that time, and the add sheet opens already set to it.',
+    draw(ctx, c) {
+      scene(ctx); const x = X(17.5), y = Y(x);
+      const a = clamp((c - 1.1) / 0.4) * (1 - clamp((c - 3.8) / .4));
+      if (a > 0) { ctx.globalAlpha = a; lantern(ctx, x, y, {}, { ghost: '+' }); ctx.globalAlpha = 1; bubble(ctx, x, y + 64, 46, 16, a); ctx.globalAlpha = a; ctx.fillStyle = '#23302b'; ctx.font = '500 9px Roboto'; ctx.textAlign = 'center'; ctx.fillText('5:30 pm', x, y + 67); ctx.globalAlpha = 1; }
+      finger(ctx, x, y, c > 0.7 && c < 1.1 ? 1 : 0, fade(c, 0.4, 1.4));
+    } },
+  { n: 'Drag the now light through the day', g: 'drag the bulb', d: 'Drag the bright dot back to the morning or on to the night: the sky turns to that hour and the lanterns show where you were. Let go and it springs back.',
+    draw(ctx, c) {
+      const p = c < .8 ? 0 : c < 2.2 ? ease((c - .8) / 1.4) : c < 2.8 ? 1 : c < 3.4 ? 1 - easeOut((c - 2.8) / .6) : 0;
+      const hour = lerp(NOW, 7.6, p);
+      const zx = scene(ctx, { hour, now: hour, risenGlow: .35 + .5 * p });
+      const x = X(hour); finger(ctx, x, Y(x), c > .6 && c < 2.8 ? 1 : 0, fade(c, .4, 2.9));
+      ctx.globalAlpha = fade(c, 1, 2.9); ctx.fillStyle = '#fff'; ctx.font = '300 11px Roboto'; ctx.textAlign = 'center'; ctx.fillText(`${Math.floor(hour)}:${String(Math.floor((hour % 1) * 60)).padStart(2, '0')} am`, x, Y(x) + 26); ctx.globalAlpha = 1;
+    } },
+  { n: 'Tap a red gap to answer it', g: 'tap the red', d: 'A missed half hour is red on the arc. Tap it, answer ✓ or ✕ right there, and it turns green; no need to open Night check.',
+    draw(ctx, c) {
+      scene(ctx); const x0 = X(10.5), x1 = X(11), done = c > 2.6;
+      ctx.lineCap = 'round'; ctx.lineWidth = 3.4; ctx.strokeStyle = done ? '#9be8a8' : '#ff7468'; ctx.beginPath(); ctx.moveTo(x0, Y(x0)); ctx.lineTo(x1, Y(x1)); ctx.stroke();
+      const xm = (x0 + x1) / 2, ym = Y(xm), a = fade(c, 1.1, 2.9);
+      bubble(ctx, xm, ym - 26, 62, 22, a); ctx.globalAlpha = a; cross(ctx, xm - 14, ym - 26, 3.5, '#8a9792'); tick(ctx, xm + 14, ym - 26, 5, '#2f9e73'); ctx.globalAlpha = 1;
+      if (c < 1.4) finger(ctx, xm, ym, c > .7 ? 1 : 0, fade(c, .4, 1.3)); else finger(ctx, xm + 14, ym - 26, c > 2.2 && c < 2.6 ? 1 : 0, fade(c, 1.8, 2.8));
+      if (done) { ctx.globalAlpha = fade(c, 2.6, 3.9); ctx.font = '500 9px Roboto'; ctx.fillStyle = '#fff3c4'; ctx.textAlign = 'center'; ctx.fillText('+3', xm, ym - 14 - (c - 2.6) * 10); ctx.globalAlpha = 1; }
+    } },
+  { n: 'Tap a risen lantern to see what it did', g: 'tap above the arc', d: 'Lanterns that finished rest above the arc. Tap one: the minutes, the coins and the desk photo from that block.',
+    draw(ctx, c) {
+      scene(ctx, { risenGlow: c > 1 && c < 4 ? .8 : .35 }); const x = X(7), y = Y(x) - 40 + STR + 12, a = fade(c, 1.1, 3.9);
+      bubble(ctx, x + 62, y + 30, 92, 50, a, 'rgba(255,255,255,.96)'); ctx.globalAlpha = a;
+      ctx.fillStyle = '#b7a38c'; ctx.beginPath(); ctx.roundRect(x + 22, y + 12, 28, 36, 6); ctx.fill();
+      ctx.fillStyle = '#23302b'; ctx.font = '500 10px Roboto'; ctx.textAlign = 'left'; ctx.fillText('50 min', x + 56, y + 26);
+      ctx.fillStyle = '#e0b23d'; ctx.beginPath(); ctx.arc(x + 60, y + 38, 4, 0, TAU); ctx.fill(); ctx.fillStyle = '#6a7a73'; ctx.font = '400 9px Roboto'; ctx.fillText('+12', x + 67, y + 41);
+      ctx.globalAlpha = 1; finger(ctx, x, y, c > .6 && c < 1 ? 1 : 0, fade(c, .3, 1.3));
+    } },
+  { n: 'Pinch to zoom into the next hours', g: 'pinch', d: 'Spread two fingers on the arc and the next few hours open up, so close lanterns don\'t overlap and you can read them.',
+    draw(ctx, c) {
+      const p = c < .8 ? 0 : c < 2 ? ease((c - .8) / 1.2) : c < 3.2 ? 1 : 1 - ease((c - 3.2) / .7), z = 1 + 1.6 * p;
+      sky(ctx); const zx = arc(ctx, z, NOW);
+      const X0 = zx(X(7)); lantern(ctx, X0, Y(X0) - 40, { c: '#f6e7c8', ink: '#a0743a', l: 'E' }, { free: true, glow: .35 });
+      BLOCKS.forEach(b => { const [x, y] = lanternAt(b, zx); if (x > -20 && x < 320) lantern(ctx, x, y, b); });
+      bulb(ctx, zx(X(NOW)));
+      const cx = X(NOW), sp = 14 + 46 * p; finger(ctx, cx - sp, 130, 1, fade(c, .5, 2.2)); finger(ctx, cx + sp, 130, 1, fade(c, .5, 2.2));
+    } },
+  { n: 'Tilt the phone, flick the arc', g: 'tilt · flick', d: 'Tilt the phone and the lanterns lean, like real ones on a string. Flick across the arc and a little wind passes through them.',
+    draw(ctx, c) {
+      const tilt = Math.sin(c * 1.4) * 0.22 * (c < 2.4 ? 1 : 0), w = c > 2.6 ? Math.sin((c - 2.6) * 8) * 0.4 * Math.exp(-(c - 2.6) * 1.2) : 0;
+      const lan = {}; BLOCKS.forEach((b, i) => lan[i] = { swing: tilt + (c > 2.6 ? w * Math.cos(i) : 0) });
+      ctx.save(); scene(ctx, { lan }); ctx.restore();
+      // a little phone tilting, top left
+      ctx.save(); ctx.translate(26, 34); ctx.rotate(-tilt * 1.3); ctx.globalAlpha = c < 2.5 ? .9 : .3; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.roundRect(-7, -12, 14, 24, 3); ctx.stroke(); ctx.restore();
+      if (c > 2.4 && c < 3.2) finger(ctx, lerp(40, 260, (c - 2.4) / .8), 128, 1, fade(c, 2.4, 3));
+    } },
+  { n: 'Swipe a lantern off to skip it today', g: 'swipe up', d: 'Swipe a lantern up and away: it floats off, leaving a dashed outline. Skipped for today only; the plan stays for tomorrow.',
+    draw(ctx, c) {
+      const p = c < 1 ? 0 : c < 2.2 ? easeOut((c - 1) / 1.2) : 1, back = c > 3.8;
+      sky(ctx); arc(ctx); { const x = X(7); lantern(ctx, x, Y(x) - 40, { c: '#f6e7c8', ink: '#a0743a', l: 'E' }, { free: true, glow: .35 }); }
+      BLOCKS.forEach((b, i) => { const [x, y] = lanternAt(b); if (i !== 2) lantern(ctx, x, y, b); });
+      bulb(ctx, X(NOW));
+      const [x, y] = lanternAt(BLOCKS[2]);
+      if (!back && p > 0) { lantern(ctx, x, y, {}, { ghost: ' ', alpha: .6 }); lantern(ctx, x + 20 * p, y - 120 * p, BLOCKS[2], { free: true, alpha: 1 - p, swing: .2 * p }); }
+      else lantern(ctx, x, y, BLOCKS[2]);
+      if (c < 1.8) finger(ctx, x, y + STR + 12 - 70 * clamp((c - .9) / .8), 1, fade(c, .5, 1.7));
+      if (!back && p > .5) { ctx.globalAlpha = fade(c, 2, 3.7); ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = '300 10px Roboto'; ctx.textAlign = 'center'; ctx.fillText('skipped today', x, y + 64); ctx.globalAlpha = 1; }
+    } },
+];
+
+const root = document.getElementById('ix');
+root.innerHTML = ITEMS.map((it, i) => `<div class="it" data-n="${i + 1} · ${it.n}"><canvas></canvas><div class="tx"><div class="n">${i + 1} · ${it.n}</div><div class="g">${it.g}</div><div class="d">${it.d}</div></div><div class="acts"><button class="want">＋ want it</button></div></div>`).join('');
+[...root.querySelectorAll('canvas')].forEach((cv, i) => Kit.loop(cv, st => { const { ctx, w, t } = st; ctx.scale(w / 300, w / 300); ITEMS[i].draw(ctx, t % 4.6); }));
+function sync() {
+  const v = Kit.saved(PAGE, 'want') || [];
+  root.querySelectorAll('.it').forEach(c => { const on = v.includes(c.dataset.n); c.classList.toggle('on', on); c.querySelector('.want').classList.toggle('on', on); });
+  document.getElementById('tally').textContent = v.length ? `${v.length} picked` : 'Nothing picked yet';
+}
+root.addEventListener('click', e => {
+  const b = e.target.closest('.want'); if (!b) return; const n = b.closest('.it').dataset.n; let v = Kit.saved(PAGE, 'want') || [];
+  v = v.includes(n) ? v.filter(x => x !== n) : [...v, n]; Kit.pick(PAGE, 'want', v); sync();
+});
+sync(); Kit.bind(PAGE);
+</script>
+</body>
+</html>

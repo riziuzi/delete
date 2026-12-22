@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 5 · Schedule</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,900;1,300&family=Cormorant+Garamond:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+</head>
+<body><main id="app"></main>
+<script src="kit.js"></script>
+<script src="wf.js"></script>
+<script>
+const { icon: I, SUBJ } = WF;
+// The plan repeats every day. Hours as decimals.
+const PLAN = [
+  { a: 9, b: 11, n: 'Polity', k: 'focus' },
+  { a: 13.5, b: 14, n: 'Nap', k: 'nap' },
+  { a: 15, b: 17, n: 'Maths', k: 'focus' },
+  { a: 20.5, b: 22, n: 'History', k: 'focus' },
+  { a: 23.5, b: 30.5, n: 'Sleep', k: 'sleep' },
+];
+const COL = p => p.k === 'sleep' ? '#8a7bd1' : p.k === 'nap' ? '#b9b2e6' : SUBJ[p.n];
+const hm = h => { h = ((h % 24) + 24) % 24; const H = Math.floor(h), M = Math.round((h - H) * 60); return `${H % 12 || 12}${M ? ':' + String(M).padStart(2, '0') : ''}${H < 12 ? 'a' : 'p'}`; };
+const bar = (t = 'Schedule', dark) => `<div class="tb">${I.menu}<span class="g1">${t}</span></div>`;
+const fab = (dark) => `<div class="ab ctr" style="right:14px;bottom:20px;width:40px;height:40px;border-radius:14px;background:${dark ? '#e8eee9' : '#2f9e73'};color:${dark ? '#05070a' : '#fff'};font-size:20px">+</div>`;
+const plan = s => s === 'empty' ? [] : PLAN;
+const glyph = p => p.k === 'sleep' ? I.moon(10) : p.k === 'nap' ? I.moon(9) : I.leaf(10, '#fff');
+
+const designs = [
+  // ---------------------------------------------------------------- UI designers
+  { kind: 'ui', name: 'Calendar day', from: 'Google Calendar · Fantastical day view',
+    idea: 'Hours down the side, blocks as coloured boxes at their real size. Drag a box to move it, drag its edge to make it longer, tap an empty hour to add. Empty: the grid with a dashed box under the next free hour.',
+    learn: 'Real size shows how the day is really shared out.',
+    draw: s => bar() + `<div style="position:relative;height:420px;margin:0 10px">${Array.from({ length: 9 }, (_, i) => `<div class="ab s" style="left:0;top:${i * 46}px">${hm(7 + i * 2)}</div><div class="ab" style="left:30px;right:0;top:${i * 46 + 5}px;height:1px;background:#e3e8e5"></div>`).join('')}
+      ${s === 'empty' ? `<div class="ab ctr" style="left:36px;right:4px;top:${(9 - 7) / 2 * 46 + 5}px;height:46px;border:1.5px dashed #9fc9b3;border-radius:8px;color:#2f9e73;font-size:16px">+</div>`
+        : plan(s).map(p => { const t = (p.a - 7) / 2 * 46 + 5, hgt = Math.min((p.b - p.a) / 2 * 46, 420 - t); return `<div class="ab" style="left:36px;right:4px;top:${t}px;height:${Math.max(hgt, 14)}px;background:${COL(p)};border-radius:7px;color:#fff;padding:3px 7px;font-size:9px"><b>${p.n}</b> · ${hm(p.a)}–${hm(p.b)}</div>`; }).join('')}</div>` + fab() },
+
+  { kind: 'ui', name: 'A line through the day', from: 'Structured · Tiimo: a vertical timeline',
+    idea: 'One line from waking to sleep. Each block is a round icon on the line with its time; the length of line between them is the free time. Empty: just the two ends, wake and sleep, and the line waiting.',
+    learn: 'Free time is visible as space, not as nothing.',
+    draw: s => bar() + `<div style="position:relative;height:420px;margin:4px 16px"><div class="ab" style="left:47px;top:10px;bottom:10px;width:2px;background:#dfe5e2"></div>
+      ${[{ a: 6.5, n: 'Wake', k: 'wake' }, ...plan(s).filter(p => p.k !== 'sleep'), { a: 23.5, n: 'Sleep', k: 'sleep' }].map(p => { const y = (p.a - 6.5) / 17 * 380 + 8, c = p.k === 'wake' ? '#e0b23d' : COL(p); return `<div class="ab s" style="left:0;top:${y + 7}px;width:30px;text-align:right">${hm(p.a)}</div><div class="ab ctr" style="left:35px;top:${y}px;width:26px;height:26px;border-radius:50%;background:${c};color:#fff">${p.k === 'wake' ? I.sun(12, '#fff') : glyph(p)}</div><div class="ab" style="left:70px;top:${y + 2}px"><div class="b">${p.n}</div>${p.b && p.k !== 'sleep' ? `<div class="s">${(p.b - p.a) * 60} min</div>` : ''}</div>`; }).join('')}</div>` + fab() },
+
+  { kind: 'ui', name: 'The day as a dial', from: 'Apple Bedtime · Rise: a 24-hour clock',
+    idea: 'A 24-hour ring with each block as an arc in its colour, sleep along the bottom. The middle says what is next. Drag an arc\'s ends to change it. Empty: the ring with only now on it.',
+    learn: 'A whole day fits in one circle, so nothing scrolls.',
+    draw: s => bar() + `<div class="ctr" style="height:300px"><svg width="210" height="210" viewBox="0 0 210 210"><circle cx="105" cy="105" r="84" fill="none" stroke="#e6eae8" stroke-width="18"/>
+      ${plan(s).map(p => { const a0 = (p.a / 24) * 360 - 90, a1 = (p.b / 24) * 360 - 90, r = 84, P = a => [105 + r * Math.cos(a * Math.PI / 180), 105 + r * Math.sin(a * Math.PI / 180)], [x0, y0] = P(a0), [x1, y1] = P(a1); return `<path d="M${x0} ${y0} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}" stroke="${COL(p)}" stroke-width="18" fill="none" stroke-linecap="round"/>`; }).join('')}
+      ${['12a', '6a', '12p', '6p'].map((t, i) => { const a = i * 90 - 90; return `<text x="${105 + 62 * Math.cos(a * Math.PI / 180)}" y="${108 + 62 * Math.sin(a * Math.PI / 180)}" font-size="8" fill="#9aa6a1" text-anchor="middle">${t}</text>`; }).join('')}
+      <line x1="${105 + 44 * Math.cos((12.4 / 24 * 360 - 90) * Math.PI / 180)}" y1="${105 + 44 * Math.sin((12.4 / 24 * 360 - 90) * Math.PI / 180)}" x2="${105 + 96 * Math.cos((12.4 / 24 * 360 - 90) * Math.PI / 180)}" y2="${105 + 96 * Math.sin((12.4 / 24 * 360 - 90) * Math.PI / 180)}" stroke="#1d2a24" stroke-width="1.5"/>
+      <text x="105" y="100" font-size="9" fill="#6a7a73" text-anchor="middle">${s === 'empty' ? 'nothing yet' : 'next'}</text><text x="105" y="116" font-size="13" fill="#1d2a24" text-anchor="middle">${s === 'empty' ? '+' : 'Nap · 1:30'}</text></svg></div>
+      ${s === 'empty' ? '' : `<div class="r" style="justify-content:center;gap:10px;flex-wrap:wrap;margin:0 14px">${PLAN.map(p => `<span class="r" style="gap:3px"><span class="dt" style="background:${COL(p)}"></span><span class="s">${p.n}</span></span>`).join('')}</div>`}` + fab() },
+
+  { kind: 'ui', name: 'Big tiles', from: 'Tiimo · Routinery: visual blocks',
+    idea: 'Each block is a big rounded tile with its icon, colour and a soft progress bar while it runs. Easy to hit, easy to read from far. Empty: three soft ghost tiles to start from (morning study, nap, sleep).',
+    learn: 'Big targets and icons beat small text rows.',
+    draw: s => bar() + (s === 'empty'
+      ? [['Morning study', '9a · 2 h'], ['Nap', '1:30p · 30 min'], ['Sleep', '11:30p → 6:30a']].map(([n, t]) => `<div class="cd r" style="border:1.5px dashed #cfd8d4;background:transparent;height:62px;gap:10px"><div class="ctr" style="width:34px;height:34px;border-radius:12px;background:#eef2f0;color:#9aa6a1;font-size:16px">+</div><div><div>${n}</div><div class="s">${t}</div></div></div>`).join('')
+      : plan(s).map((p, i) => `<div class="cd r" style="background:${COL(p)};color:#fff;height:${i === 0 ? 72 : 58}px;gap:10px"><div class="ctr" style="width:32px;height:32px;border-radius:11px;background:rgba(255,255,255,.22)">${glyph(p)}</div><div class="g1"><div class="b" style="font-size:12px">${p.n}</div><div style="font-size:9px;opacity:.85">${hm(p.a)} – ${hm(p.b)}</div>${i === 0 ? `<div style="height:4px;border-radius:3px;background:rgba(255,255,255,.3);margin-top:5px"><div style="width:40%;height:100%;border-radius:3px;background:#fff"></div></div>` : ''}</div></div>`).join('')) },
+
+  { kind: 'ui', name: 'Say it or type it', from: 'Fantastical · Todoist: natural language',
+    idea: 'One line at the top: "maths 3pm 2h" or say it. It turns into a block as you type. The list below is the plan. Empty: the line, with three example chips to tap.',
+    learn: 'One line is faster than a form with four fields.',
+    draw: s => bar() + `<div class="cd r" style="height:38px;gap:6px">${I.mic(14, '#2f9e73')}<span class="g1" style="color:${s === 'empty' ? '#9aa6a1' : '#1d2a24'}">${s === 'empty' ? 'maths 3pm 2h…' : 'maths 3pm 2h'}</span>${s === 'empty' ? '' : `<span class="pill" style="background:#e4f5ec;color:#2f9e73">Maths · 3–5p</span>`}</div>` +
+      (s === 'empty' ? `<div class="r" style="flex-wrap:wrap;gap:6px;margin:8px 12px">${['study 9am 2h', 'nap 1:30pm 30m', 'sleep 11:30pm wake 6:30'].map(t => `<span class="pill" style="border:1px solid #d6dedb">${t}</span>`).join('')}</div>`
+        : plan(s).map(p => `<div class="r" style="padding:7px 14px;gap:8px;border-bottom:1px solid #eef1ef"><span class="dt" style="background:${COL(p)}"></span><span class="g1">${p.n}</span><span class="s">${hm(p.a)} – ${hm(p.b)}</span></div>`).join('')) },
+
+  // ---------------------------------------------------------------- painting and art
+  { kind: 'art', name: 'Stations on the road', from: 'Hiroshige · <i>The Fifty-three Stations of the Tōkaidō</i>',
+    idea: 'The day is a winding road down the screen; each block is a station along it, a little roofed stop with its name. You walk it from morning (top) to night (bottom). Empty: the road alone, with an inn (sleep) at the end.',
+    learn: 'A journey makes a plan feel like going somewhere.',
+    draw: s => bar() + `<svg width="240" height="430" viewBox="0 0 240 430"><path d="M60 0 C200 60 200 120 120 160 S20 260 100 300 S220 380 140 430" stroke="#e7dccb" stroke-width="16" fill="none" stroke-linecap="round"/><path d="M60 0 C200 60 200 120 120 160 S20 260 100 300 S220 380 140 430" stroke="#cdbb9f" stroke-width="1" stroke-dasharray="3 4" fill="none"/>
+      ${(s === 'empty' ? [{ n: 'Sleep', a: 23.5, k: 'sleep', x: 150, y: 400 }] : [[160, 60], [150, 130], [60, 230], [150, 330], [150, 400]].map(([x, y], i) => ({ ...PLAN[i], x, y }))).map(p => `<path d="M${p.x - 12} ${p.y} l12 -9 l12 9Z" fill="${COL(p)}"/><rect x="${p.x - 9}" y="${p.y}" width="18" height="11" fill="#fff" stroke="${COL(p)}"/><text x="${p.x + 18}" y="${p.y + 5}" font-size="9" fill="#1d2a24">${p.n}</text><text x="${p.x + 18}" y="${p.y + 15}" font-size="7.5" fill="#9aa6a1">${hm(p.a)}</text>`).join('')}</svg>` },
+
+  { kind: 'art', name: 'Composition of the day', from: 'Piet Mondrian · the grid compositions',
+    idea: 'The day as a Mondrian: black lines split the screen into rectangles sized by time. Blocks are filled with their colour, free time stays white. Tap a rectangle to change it. Empty: one white canvas with a single black line for now.',
+    learn: 'Proportion is the plan: big colour means big time.',
+    draw: s => bar() + (s === 'empty' ? `<div style="margin:8px 12px;height:410px;border:5px solid #111;position:relative;background:#fff"><div class="ab" style="left:0;right:0;top:${(12.4 - 6) / 18 * 100}%;height:5px;background:#111"></div></div>`
+      : `<div style="margin:8px 12px;height:410px;border:5px solid #111;background:#111;display:grid;grid-template-columns:1.3fr 1fr;grid-template-rows:2fr .6fr .5fr 2fr 1.4fr 2.6fr;gap:5px">
+        <div style="background:${SUBJ.Polity}"></div><div style="background:#fff"></div><div style="background:#fff;grid-column:1/3"></div><div style="background:#b9b2e6"></div><div style="background:#fff"></div><div style="background:${SUBJ.Maths};grid-column:1/3"></div><div style="background:#fff"></div><div style="background:${SUBJ.History}"></div><div style="background:#8a7bd1;grid-column:1/3"></div></div>`) },
+
+  { kind: 'art', name: 'Woven day', from: 'Anni Albers · the Bauhaus weavings',
+    idea: 'Each hour is one thread across the screen; a block weaves its colour through the threads it covers, so the day becomes a textile. Free hours are raw linen. Empty: plain linen threads, with now as a single gold one.',
+    learn: 'A rhythm of rows can be warm instead of cold.',
+    draw: s => bar() + `<div style="margin:6px 14px">${Array.from({ length: 24 }, (_, i) => { const h = 6.5 + i * 0.75, p = s === 'empty' ? null : PLAN.find(q => h >= q.a && h < q.b); const now = s === 'empty' && Math.abs(h - 12.4) < 0.38; return `<div style="height:13px;margin-bottom:3px;border-radius:2px;background:${p ? `repeating-linear-gradient(90deg,${COL(p)} 0 9px,${COL(p)}cc 9px 12px)` : now ? '#e0b23d' : 'repeating-linear-gradient(90deg,#ece4d6 0 6px,#e2d8c6 6px 8px)'}"></div>`; }).join('')}</div>` },
+
+  { kind: 'art', name: 'Pillar clock', from: 'Wadokei · the Japanese pillar clocks',
+    idea: 'Old Japanese pillar clocks showed time as a weight sliding down a tall scale of hour plates. Here the day is that tall scale; blocks are plates you slide up and down; a small weight marks now. Empty: the scale and the weight.',
+    learn: 'A vertical phone suits a vertical clock.',
+    draw: s => bar() + `<div style="position:relative;height:420px;margin:4px auto;width:150px"><div class="ab" style="left:60px;top:0;bottom:0;width:30px;background:#3a2a1e;border-radius:3px"></div>
+      ${Array.from({ length: 10 }, (_, i) => `<div class="ab s" style="left:96px;top:${i * 42 + 4}px">${hm(6 + i * 2)}</div><div class="ab" style="left:60px;width:30px;top:${i * 42 + 10}px;height:1px;background:#6b5643"></div>`).join('')}
+      ${plan(s).map(p => { const y = (p.a - 6) / 20 * 420, hgt = Math.max((Math.min(p.b, 26) - p.a) / 20 * 420, 10); return `<div class="ab" style="left:56px;width:38px;top:${y}px;height:${hgt}px;background:${COL(p)};border-radius:2px;box-shadow:0 1px 2px rgba(0,0,0,.3)"></div><div class="ab s" style="right:100px;top:${y + 2}px;text-align:right;white-space:nowrap">${p.n}</div>`; }).join('')}
+      <div class="ab" style="left:48px;top:${(12.4 - 6) / 20 * 420 - 3}px;width:54px;height:7px;background:#c9a44c;border-radius:4px"></div></div>` },
+
+  { kind: 'art', name: 'Ink bamboo', from: 'Zheng Banqiao · ink bamboo paintings',
+    idea: 'The day is one tall ink bamboo stem; its joints are the hours. Each block grows a leaf at its time, long blocks grow long leaves, sleep is the dark top. Empty: the bare stem with its joints, and one bud at now.',
+    learn: 'Your own symbol, bamboo, can be the calendar.',
+    draw: s => bar() + `<svg width="240" height="430" viewBox="0 0 240 430"><path d="M120 425 L118 10" stroke="#2b3a32" stroke-width="9" stroke-linecap="round"/>${Array.from({ length: 9 }, (_, i) => `<path d="M112 ${410 - i * 46} h14" stroke="#f4f5f2" stroke-width="2"/><text x="132" y="${413 - i * 46}" font-size="7" fill="#9aa6a1">${hm(6 + i * 2)}</text>`).join('')}
+      ${s === 'empty' ? `<circle cx="117" cy="${410 - (12.4 - 6) / 2 * 46}" r="4" fill="#2f9e73"/>`
+        : PLAN.map((p, i) => { const y = 410 - (Math.min(p.a, 24) - 6) / 2 * 46, len = 30 + (Math.min(p.b, 30) - p.a) * 14, dir = i % 2 ? 1 : -1; return `<path d="M118 ${y} q${dir * len * .5} ${-len * .25} ${dir * len} ${-len * .1} q${-dir * len * .5} ${len * .2} ${-dir * len} ${len * .1}Z" fill="${COL(p)}" opacity=".9"/><text x="${118 + dir * (len + 6)}" y="${y - len * .08}" font-size="8" fill="#1d2a24" text-anchor="${dir > 0 ? 'start' : 'end'}">${p.n}</text>`; }).join('')}</svg>` },
+];
+
+WF.page({
+  page: 'Schedule', title: 'Schedule',
+  lead: 'The plan that repeats every day: focus blocks, naps and the night\'s sleep. Ten ways to see and change it. Switch states above.',
+  states: [['data', 'A planned day'], ['empty', 'Nothing planned']],
+  designs,
+  extraQs: `<div class="q">Change a block by</div><div class="picks" data-q="change by" data-multi><button>Dragging it</button><button>Tapping it (the sheet)</button><button>Saying it</button></div>`,
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 5 · Habit Analytics</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>
+  .now { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; margin-top: 14px; }
+  .nc { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 12px; }
+  .nc .mini { background: #f4f5f2; color: #1d2a24; border-radius: 12px; padding: 10px 12px; font: 11px/1.35 Roboto, sans-serif; min-height: 118px; }
+  .nc h3 { margin: 10px 0 2px; }
+  .nc p { font-size: 13px; margin: 0 0 8px; }
+  .nc .picks button { font-size: 12px; padding: 5px 11px; }
+  .ideas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 14px; }
+  .id { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 6px; transition: border-color .25s; }
+  .id.on { border-color: #3f7d5f; }
+  .id .gl { height: 54px; display: flex; align-items: center; }
+  .id b { color: var(--ink); font-weight: 500; font-size: 14px; }
+  .id .a { font-size: 12.5px; color: var(--soft); }
+  .id .src { font-size: 11px; color: var(--faint); }
+  .id .src.new { color: var(--warm); }
+  .id button { align-self: flex-start; margin: 4px 0 0; font-size: 12.5px; padding: 5px 11px; }
+  .id button.on { border-color: #3f7d5f; color: var(--green); background: #0d1f17; }
+</style>
+</head>
+<body><main id="app">
+<a class="back" href="index.html">← round 5</a>
+<h1>Habit Analytics</h1>
+<p class="lead">It is too packed. First what is on it now: for each part say keep, move, or drop. Then pick what else it should show. Next round I bring 5 + 5 designs built from your picks.</p>
+
+<h2>On the screen now</h2>
+<div class="now" id="now"></div>
+
+<h2>What else it could show</h2>
+<p class="muted">"Already recorded" means the app keeps that data today, so it costs nothing new to show.</p>
+<div class="ideas" id="ideas"></div>
+
+<div class="decide">
+  <h3>Your picks · Habit Analytics</h3>
+  <div class="q" id="tally"></div>
+  <div class="q">What should the page answer first?</div>
+  <div class="picks" data-q="answer first"><button>Am I getting better?</button><button>Where did today go?</button><button>When do I focus best?</button><button>Am I keeping my plan?</button><button>Am I sleeping and waking well?</button></div>
+  <div class="q">How much on the first screen, before scrolling?</div>
+  <div class="picks" data-q="first screen"><button>One big thing</button><button>Three things</button><button>Five things</button></div>
+  <div class="q">Time</div>
+  <div class="picks" data-q="time" data-multi><button>Today</button><button>This week</button><button>This month</button><button>All time</button></div>
+  <div class="q">Feel</div>
+  <div class="picks" data-q="feel"><button>Numbers and charts</button><button>Pictures (plants, sky, lanterns)</button><button>A mix</button></div>
+  <div class="note"><label>Comments · Habit Analytics</label><textarea data-c="Habit Analytics" placeholder="What you want to know about your days…"></textarea></div>
+  <p style="margin-top:12px"><button class="copy" data-copy>Copy my picks and comments</button></p>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>
+const PAGE = 'Habit Analytics';
+const G = '#2f9e73';
+const bars = (vals, h = 50, c = G) => `<div style="display:flex;align-items:flex-end;gap:5px;height:${h}px">${vals.map(v => `<div style="flex:1;height:${Math.max(3, v * h)}px;border-radius:3px;background:${c}"></div>`).join('')}</div>`;
+const NOW = [
+  { n: 'Today', d: 'Minutes focused (big), then sessions, blocks complete, stopped early.',
+    mini: `<div style="font-size:9px;color:#6a7a73;letter-spacing:.5px">TODAY</div><div style="font-size:26px;font-weight:300">2 h 10</div><div style="color:#6a7a73">focused</div><div style="display:flex;justify-content:space-between;margin-top:8px">${[['5', 'sessions'], ['2', 'blocks complete'], ['1', 'stopped early']].map(([v, l]) => `<div><b style="font-size:14px;font-weight:500">${v}</b><div style="font-size:9px;color:#6a7a73">${l}</div></div>`).join('')}</div>` },
+  { n: 'Last 7 days', d: 'Sessions per day, as bars with the number on top.',
+    mini: `<div style="font-size:9px;color:#6a7a73;letter-spacing:.5px;margin-bottom:8px">LAST 7 DAYS · SESSIONS</div>${bars([.5, .7, .9, 0, .4, .8, .6], 60)}<div style="display:flex;justify-content:space-between;font-size:9px;color:#6a7a73;margin-top:3px">${'MTWTFSS'.split('').map(d => `<span>${d}</span>`).join('')}</div>` },
+  { n: 'Subjects today', d: 'Each subject and how long you spent on it.',
+    mini: `<div style="font-size:9px;color:#6a7a73;letter-spacing:.5px;margin-bottom:6px">SUBJECTS TODAY</div>${[['Polity', '1 h 00', '#5b8fb9'], ['Maths', '0 h 40', '#e0b23d'], ['History', '0 h 30', '#c9776b']].map(([n, t, c]) => `<div style="display:flex;align-items:center;gap:6px;padding:4px 0"><span style="width:7px;height:7px;border-radius:50%;background:${c}"></span><span style="flex:1;font-size:12px">${n}</span><span style="color:#6a7a73">${t}</span></div>`).join('')}` },
+  { n: 'Recent blocks', d: 'Every block this week: day and time, finished or stopped, its subjects, sessions done of target (or wake delay for sleep).',
+    mini: `<div style="font-size:9px;color:#6a7a73;letter-spacing:.5px;margin-bottom:4px">RECENT BLOCKS</div>${[['Tue · 9:00 AM', 'Completed · Polity', '4 / 4'], ['Tue · 6:30 AM', 'Woke up', '+4 min'], ['Mon · 3:00 PM', 'Stopped early · Maths', '2 / 4']].map(([a, b, c]) => `<div style="display:flex;padding:4px 0;border-bottom:1px solid #e3e8e5"><div style="flex:1"><div>${a}</div><div style="font-size:9px;color:#6a7a73">${b}</div></div><span style="color:#6a7a73">${c}</span></div>`).join('')}` },
+];
+document.getElementById('now').innerHTML = NOW.map(x => `<div class="nc"><div class="mini">${x.mini}</div><h3>${x.n}</h3><p>${x.d}</p><div class="picks" data-q="now · ${x.n}"><button>Keep here</button><button>Make it smaller</button><button>Move to Schedule</button><button>Drop it</button></div></div>`).join('');
+
+// glyphs for the ideas
+const line = (pts, c = G) => `<svg width="120" height="44" viewBox="0 0 120 44"><polyline points="${pts.map((v, i) => `${i * (120 / (pts.length - 1))},${40 - v * 34}`).join(' ')}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+const strip = (vals, cols) => `<div style="display:flex;gap:2px;width:150px">${vals.map(v => `<div style="flex:1;height:26px;border-radius:2px;background:${cols(v)}"></div>`).join('')}</div>`;
+const dotsRow = (vals, cols) => `<div style="display:flex;gap:4px">${vals.map(v => `<span style="width:12px;height:12px;border-radius:50%;background:${cols(v)}"></span>`).join('')}</div>`;
+const IDEAS = [
+  { n: 'Focus, week over week', a: 'Am I getting better? This week\'s minutes against last week\'s.', src: 1, g: line([.3, .35, .5, .45, .6, .7, .8]) },
+  { n: 'Best and weakest hours', a: 'When do I really focus? A strip of the day, deeper green where check-ins go well.', src: 1, g: strip([.2, .5, .9, 1, .7, .3, .2, .4, .8, .6, .3, .1], v => `rgba(47,158,115,${v})`) },
+  { n: 'Subjects over the weeks', a: 'Am I neglecting one? Each subject\'s share, week by week.', src: 1, g: `<div style="display:flex;gap:5px;align-items:flex-end;height:44px">${[[.4, .3, .3], [.5, .2, .3], [.3, .4, .3], [.6, .2, .2]].map(w => `<div style="width:20px;display:flex;flex-direction:column">${w.map((p, i) => `<div style="height:${p * 44}px;background:${['#5b8fb9', '#e0b23d', '#c9776b'][i]}"></div>`).join('')}</div>`).join('')}</div>` },
+  { n: 'Plan against done', a: 'Am I keeping my plan? Planned minutes next to focused minutes, per day.', src: 1, g: `<div style="display:flex;gap:6px;align-items:flex-end;height:44px">${[[1, .8], [1, 1], [1, .5], [1, .9]].map(([p, d]) => `<div style="display:flex;gap:2px;align-items:flex-end"><div style="width:8px;height:${p * 40}px;border:1.5px solid #5f6f69;border-radius:2px"></div><div style="width:8px;height:${d * 40}px;background:${G};border-radius:2px"></div></div>`).join('')}</div>` },
+  { n: 'Check-in answers', a: 'How often I answer, miss, or say "not sure", as one bar.', src: 1, g: `<div style="display:flex;width:150px;height:14px;border-radius:7px;overflow:hidden"><div style="flex:7;background:${G}"></div><div style="flex:1;background:#e0b23d"></div><div style="flex:2;background:#5f6f69"></div></div>` },
+  { n: 'How fast I answer', a: 'Seconds from the check-in\'s question to my answer: slow answers can mean drifting.', src: 1, g: line([.7, .5, .55, .4, .35, .3, .32], '#8a7bd1') },
+  { n: 'At the desk', a: 'Share of check-ins where the camera saw me (also on the Desk page).', src: 1, g: `<svg width="44" height="44"><circle cx="22" cy="22" r="17" fill="none" stroke="#1b2421" stroke-width="6"/><circle cx="22" cy="22" r="17" fill="none" stroke="${G}" stroke-width="6" stroke-dasharray="92 200" stroke-linecap="round" transform="rotate(-90 22 22)"/></svg>` },
+  { n: 'Waking up', a: 'Minutes from the alarm to the last push-up, each morning. Is it getting quicker?', src: 1, g: line([.8, .7, .75, .5, .45, .4, .3], '#e0b23d') },
+  { n: 'Sleep times', a: 'When I went to sleep and woke, as bars across the night. Is it steady?', src: 1, g: `<div style="display:flex;flex-direction:column;gap:3px;width:150px">${[[.1, .7], [.15, .75], [.05, .7], [.25, .8]].map(([a, b]) => `<div style="height:6px;margin-left:${a * 100}%;width:${(b - a) * 100}%;border-radius:3px;background:#8a7bd1"></div>`).join('')}</div>` },
+  { n: 'Good days in a row', a: 'A streak: days where every planned block finished.', src: 1, g: dotsRow([1, 1, 1, 0, 1, 1, 1, 1, 1], v => v ? G : '#1b2421') },
+  { n: 'Missed half hours', a: 'How many check-ins went unanswered each day (the Night check count).', src: 1, g: dotsRow([2, 0, 1, 3, 0, 0, 1], v => v === 0 ? G : v === 1 ? '#e0b23d' : '#ff7468') },
+  { n: 'Words I said most', a: 'The words the check-ins heard, the frequent ones bigger: what I actually studied.', src: 1, g: `<div style="line-height:1.1"><span style="font-size:18px;color:#5b8fb9">polity</span> <span style="font-size:12px;color:#9fb0a9">notes</span> <span style="font-size:15px;color:#e0b23d">maths</span> <span style="font-size:10px;color:#9fb0a9">break</span> <span style="font-size:13px;color:#c9776b">mughals</span></div>` },
+  { n: 'Coins', a: 'Coins earned each day and what they bought in the World.', src: 1, g: dotsRow([1, 1, 1, 1, 1], () => '#e0b23d') },
+  { n: 'Mood after a block', a: 'One tap after each block (calm, okay, tired), and how it relates to the hour.', src: 2, g: `<div style="display:flex;gap:8px;font-size:20px">◡ ‿ ︵</div>` },
+  { n: 'Phone at night', a: 'How often I picked up the phone during the night\'s sleep.', src: 0, g: dotsRow([0, 1, 0, 0, 2, 0, 0], v => v ? '#ff7468' : '#1b2421') },
+  { n: 'Light at the desk', a: 'How often the room was too dark, and whether dark hours focus worse.', src: 2, g: strip([1, 1, .3, .2, 1, 1, 1, .2], v => v < .5 ? '#3a3f45' : '#f2c46b') },
+];
+const SRC = ['needs something new', 'already recorded', 'partly recorded'];
+const root = document.getElementById('ideas');
+root.innerHTML = IDEAS.map(x => `<div class="id" data-n="${x.n}"><div class="gl">${x.g}</div><b>${x.n}</b><div class="a">${x.a}</div><div class="src ${x.src === 1 ? '' : 'new'}">${SRC[x.src]}</div><button>＋ add</button></div>`).join('');
+function sync() {
+  const v = Kit.saved(PAGE, 'add') || [];
+  root.querySelectorAll('.id').forEach(c => { const on = v.includes(c.dataset.n); c.classList.toggle('on', on); c.querySelector('button').classList.toggle('on', on); });
+  document.getElementById('tally').textContent = v.length ? `${v.length} new things picked` : 'No new things picked yet';
+}
+root.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const n = b.closest('.id').dataset.n; let v = Kit.saved(PAGE, 'add') || []; v = v.includes(n) ? v.filter(x => x !== n) : [...v, n]; Kit.pick(PAGE, 'add', v); sync(); });
+sync(); Kit.bind(PAGE);
+</script>
+</body>
+</html>

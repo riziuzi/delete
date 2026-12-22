@@ -1,0 +1,52 @@
+/* Round 5 wireframes: small phones (240 x 500, about two thirds of a 360 x 760 dp screen) and their parts. */
+:root { --wfInk: #1d2a24; --wfSoft: #6a7a73; --wfFaint: #9aa6a1; --wfPaper: #f4f5f2; --wfCard: #fff; --wfLine: #e3e8e5;
+  --em: #2f9e73; --mint: #9be8a8; --gold: #e0b23d; --red: #ff7468; --blue: #5b8fb9; --rose: #c9776b; --violet: #8a7bd1; }
+
+.tabs { display: flex; gap: 8px; margin: 18px 0 4px; flex-wrap: wrap; }
+.tabs button.on { border-color: #3f7d5f; color: var(--green); background: #0b1a13; }
+.group { margin-top: 30px; }
+.group > h3 { display: flex; align-items: baseline; gap: 10px; }
+.group > h3 span { font-size: 12px; color: var(--faint); font-weight: 400; }
+.grid5 { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 26px 18px; margin-top: 14px; }
+.dz { display: flex; flex-direction: column; align-items: center; }
+.dz .nm { font-size: 14px; color: var(--ink); margin-top: 10px; text-align: center; }
+.dz .from { font-size: 11.5px; color: var(--warm); margin-top: 2px; text-align: center; }
+.dz .idea { font-size: 12.5px; color: var(--soft); margin-top: 6px; max-width: 250px; text-align: center; line-height: 1.4; }
+.dz .learn { font-size: 12px; color: var(--faint); margin-top: 4px; max-width: 250px; text-align: center; font-style: italic; }
+.dz .pick { margin-top: 8px; }
+.dz .pick.on { border-color: #3f7d5f; color: var(--green); background: #0b1a13; }
+
+/* ---------- the phone */
+.wf { width: 240px; height: 500px; border-radius: 28px; overflow: hidden; position: relative; flex: none;
+  font: 10px/1.35 Roboto, system-ui, sans-serif; color: var(--wfInk); background: var(--wfPaper); border: 1px solid #1d2623; }
+.wf * { box-sizing: border-box; }
+.wf.dk { background: #05070a; color: #e8eee9; }
+.wf .sb { height: 18px; display: flex; justify-content: space-between; padding: 4px 14px 0; font-size: 7.5px; opacity: .75; }
+.wf .tb { display: flex; align-items: center; gap: 8px; padding: 2px 12px; height: 32px; font-size: 13px; }
+.wf .tb .ic { font-size: 14px; opacity: .8; }
+.wf .cd { background: var(--wfCard); border-radius: 13px; padding: 8px 10px; margin: 6px 10px; }
+.wf.dk .cd { background: #11171a; }
+.wf .r { display: flex; align-items: center; gap: 6px; }
+.wf .c { display: flex; flex-direction: column; }
+.wf .g1 { flex: 1; min-width: 0; }
+.wf .s { font-size: 8.5px; color: var(--wfSoft); }
+.wf.dk .s { color: #8b9a94; }
+.wf .f { color: var(--wfFaint); }
+.wf .b { font-weight: 600; }
+.wf .big { font-size: 22px; font-weight: 300; }
+.wf .pill { display: inline-block; border-radius: 99px; padding: 2px 8px; font-size: 8.5px; }
+.wf .dt { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
+.wf .ab { position: absolute; }
+.wf .ctr { display: grid; place-items: center; }
+.wf .btn { border-radius: 99px; padding: 6px 12px; font-size: 9.5px; text-align: center; }
+.wf .sq { border-radius: 8px; }
+.wf .hl { height: 1px; background: var(--wfLine); margin: 4px 10px; }
+.wf.dk .hl { background: #1c2428; }
+.wf .ph { background: linear-gradient(135deg, #3b3f45, #23262a); border-radius: 8px; }
+.wf .ph.lit { background: linear-gradient(135deg, #b7a38c, #6f5f52); }
+.wf .sc { overflow: hidden; }
+.wf .serif { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; }
+.wf .flex { font-family: 'Roboto Flex', Roboto, sans-serif; font-variation-settings: 'slnt' -8, 'wdth' 104; }
+.wf .test { background: #ffe4e1 !important; color: #b3392e !important; }
+.wf svg { display: block; }
+.wf .nav { position: absolute; bottom: 5px; left: 50%; width: 70px; height: 3px; margin-left: -35px; border-radius: 3px; background: currentColor; opacity: .35; }

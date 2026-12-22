@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 5 · Home bubble and background</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,200;0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+</head>
+<body><main id="app"></main>
+<script src="kit.js"></script>
+<script src="wf.js"></script>
+<script>
+const { icon: I } = WF;
+const N = s => s === 'night';
+// the island with its bamboo, centred at (cx, cy), width w
+function island(cx, cy, w = 70, o = {}) {
+  const leaf = o.leaf || '#4f9e5a', stem = o.stem || '#3f7f45', soil = o.soil || '#6b4a35', top = o.top || '#8cc66b';
+  const stems = [-8, -2, 5, 10].map((dx, i) => `<path d="M${cx + dx} ${cy} q${i % 2 ? 2 : -2} -${w * .5} ${i % 2 ? 4 : -3} -${w * (.7 + i * .06)}" stroke="${stem}" stroke-width="2" fill="none"/>`).join('');
+  const leaves = Array.from({ length: 10 }, (_, i) => { const x = cx - 14 + (i * 7) % 30, y = cy - w * .35 - (i * 11) % (w * .45); return `<path d="M${x} ${y} q8 -5 13 -2 q-6 5 -13 2Z" fill="${leaf}" transform="rotate(${(i * 37) % 60 - 30} ${x} ${y})"/>`; }).join('');
+  return `<svg class="ab" style="left:0;top:0;overflow:visible" width="240" height="500" viewBox="0 0 240 500">${o.glow ? `<circle cx="${cx}" cy="${cy - 20}" r="${w * .7}" fill="${o.glow}"/>` : ''}<path d="M${cx - w / 2} ${cy} Q${cx} ${cy + w * .7} ${cx + w / 2} ${cy}Z" fill="${soil}"/><ellipse cx="${cx}" cy="${cy}" rx="${w / 2}" ry="${w * .09}" fill="${top}"/>${stems}${leaves}</svg>`;
+}
+// the arc of the day with a few lanterns
+function arcLine(c = 'rgba(255,255,255,.7)', lan = ['#f4ecdc', '#dcefe5', '#f1dcc2', '#e6e4f6']) {
+  return `<svg class="ab" style="left:0;top:0" width="240" height="160" viewBox="0 0 240 160"><path d="M-10 118 Q120 40 250 118" stroke="${c}" stroke-dasharray="2 2" fill="none"/>${[[40, 92], [110, 79], [168, 85], [215, 104]].map(([x, y], i) => `<path d="M${x} ${y} v12" stroke="${c}"/><ellipse cx="${x}" cy="${y + 20}" rx="6" ry="8" fill="${lan[i]}"/>`).join('')}<circle cx="88" cy="81" r="3" fill="#fff"/></svg>`;
+}
+// the controls under the bubble
+function controls(ink = '#fff', btnBg = '#fff', btnInk = '#2f9e73', o = {}) {
+  return `<div class="ab" style="left:0;right:0;top:350px;text-align:center;color:${ink}"><div style="font:200 40px Roboto;letter-spacing:1px">25:00</div><div class="r" style="justify-content:center;gap:5px;margin:4px 0 10px;opacity:.55">${Array.from({ length: 22 }, (_, i) => `<span style="width:1px;height:${i % 5 ? 5 : 9}px;background:${ink}"></span>`).join('')}</div><div style="margin:0 50px;height:34px;border-radius:17px;background:${btnBg};color:${btnInk};display:grid;place-items:center;font-size:12px">Start focus</div><div class="r" style="justify-content:center;margin-top:10px"><span style="background:${o.chip || 'rgba(255,255,255,.18)'};border-radius:99px;padding:3px 4px;font-size:9px;display:flex;gap:4px"><span style="background:${o.chipOn || 'rgba(255,255,255,.85)'};color:${o.chipOnInk || '#2f9e73'};border-radius:99px;padding:3px 10px">Focus</span><span style="padding:3px 8px;opacity:.8">Sleep</span></span></div></div>`;
+}
+const topBar = (ink = '#fff') => `<div class="ab r" style="left:12px;right:12px;top:22px;color:${ink};gap:8px">${I.menu}<span class="g1" style="font-size:11px">Maths ›</span></div>`;
+const stars = (n = 22, c = '#fff') => Array.from({ length: n }, (_, i) => `<span class="ab" style="left:${(i * 53) % 236}px;top:${(i * 37) % 300}px;width:${i % 4 ? 1.5 : 2.5}px;height:${i % 4 ? 1.5 : 2.5}px;border-radius:50%;background:${c};opacity:${.3 + (i % 5) * .12}"></span>`).join('');
+
+const designs = [
+  // ---------------------------------------------------------------- UI designers
+  { kind: 'ui', name: 'Frosted glass, live sky', from: 'Apple Weather · iOS frosted glass',
+    idea: 'The background is the real sky of the hour with slow clouds (noon blue-green, night deep blue with stars). The bubble becomes frosted glass: a soft white blur with a bright rim, so the sky shows through.',
+    learn: 'Glass feels premium when the background behind it is alive.',
+    dark: N, draw: s => `<div class="ab" style="inset:0;background:${N(s) ? 'linear-gradient(#0e1a33,#1b2b4d 60%,#22385a)' : 'linear-gradient(#5cc4b0,#3aa98a 60%,#2f9a7c)'}"></div>${N(s) ? stars() : `<div class="ab" style="left:-30px;top:120px;width:130px;height:46px;border-radius:30px;background:rgba(255,255,255,.18);filter:blur(4px)"></div><div class="ab" style="left:150px;top:200px;width:120px;height:40px;border-radius:30px;background:rgba(255,255,255,.14);filter:blur(4px)"></div>`}
+      ${arcLine()}${topBar()}<div class="ab" style="left:40px;top:150px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,${N(s) ? .08 : .16});box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 0 30px rgba(255,255,255,.15),0 10px 30px rgba(0,0,0,.12);border:1px solid rgba(255,255,255,.4);backdrop-filter:blur(6px)"></div>${island(120, 250, 74)}${controls()}` },
+
+  { kind: 'ui', name: 'Flat disc, soft ring', from: 'Headspace · Calm: flat soft shapes',
+    idea: 'No glass. One soft colour for the hour, a flat lighter disc behind the island, and a thin ring around it that fills while you focus. Very calm, nothing shiny.',
+    learn: 'Flat colour ages well and stays calm.',
+    dark: N, draw: s => `<div class="ab" style="inset:0;background:${N(s) ? '#1c2440' : '#7fcfa9'}"></div>${arcLine(N(s) ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.8)')}${topBar()}<div class="ab" style="left:40px;top:150px;width:160px;height:160px;border-radius:50%;background:${N(s) ? '#273156' : '#a3dec1'}"></div><svg class="ab" style="left:32px;top:142px" width="176" height="176"><circle cx="88" cy="88" r="84" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2"/><circle cx="88" cy="88" r="84" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="140 600" stroke-linecap="round" transform="rotate(-90 88 88)"/></svg>${island(120, 250, 74)}${controls('#fff', '#fff', N(s) ? '#273156' : '#2f9e73', { chipOnInk: N(s) ? '#273156' : '#2f9e73' })}` },
+
+  { kind: 'ui', name: 'No bubble', from: 'Tide · Endel: full-bleed scenes',
+    idea: 'The bubble goes away; the island floats in a wide landscape that fills the screen (far hills, a low mist). While you focus, a thin circle draws itself around the island, then fades when you stop.',
+    learn: 'Remove the frame and the world feels bigger.',
+    dark: N, draw: s => `<div class="ab" style="inset:0;background:${N(s) ? 'linear-gradient(#0c1426,#18243c 55%,#1d2d40)' : 'linear-gradient(#bfe6dc,#86cdb6 55%,#5cb497)'}"></div>${N(s) ? stars(18) : ''}<svg class="ab" style="left:0;top:220px" width="240" height="280"><path d="M0 90 Q60 50 120 80 T240 70 V280 H0Z" fill="${N(s) ? '#1a2a3a' : '#6fbf9f'}"/><path d="M0 130 Q80 100 150 125 T240 120 V280 H0Z" fill="${N(s) ? '#14202e' : '#4fa886'}"/></svg><div class="ab" style="left:0;right:0;top:240px;height:40px;background:rgba(255,255,255,${N(s) ? .04 : .25});filter:blur(8px)"></div>${arcLine()}${topBar()}${island(120, 250, 80)}${controls()}` },
+
+  { kind: 'ui', name: 'Tonal circle', from: 'Material You · dynamic colour',
+    idea: 'Everything comes from one seed colour (your plant\'s green, or your wallpaper): a soft tonal background, a big tonal circle for the bubble, a filled tonal button. At night the same tones, dark.',
+    learn: 'One colour family makes the whole screen feel designed.',
+    dark: N, draw: s => `<div class="ab" style="inset:0;background:${N(s) ? '#111a16' : '#e6f2ea'}"></div>${arcLine(N(s) ? 'rgba(180,220,200,.5)' : 'rgba(30,90,60,.45)', N(s) ? ['#2c4a3c', '#2c4a3c', '#2c4a3c', '#2c4a3c'] : ['#bfe0cc', '#bfe0cc', '#bfe0cc', '#bfe0cc'])}${topBar(N(s) ? '#cfe8da' : '#1d3a2c')}<div class="ab" style="left:36px;top:146px;width:168px;height:168px;border-radius:50%;background:${N(s) ? '#1d2d26' : '#cbe7d6'}"></div>${island(120, 250, 74)}${controls(N(s) ? '#cfe8da' : '#1d3a2c', N(s) ? '#9be8a8' : '#2f6e50', N(s) ? '#0b1a12' : '#fff', { chip: N(s) ? '#1d2d26' : '#d4eadd', chipOn: N(s) ? '#9be8a8' : '#2f6e50', chipOnInk: N(s) ? '#0b1a12' : '#fff' })}` },
+
+  { kind: 'ui', name: 'Black with a glow', from: 'Oura · AMOLED dark watch faces',
+    idea: 'At night the screen is true black (saves battery, no glare in bed). The bubble is just a glowing ring, the island lit from inside. By day the same layout on a pale grey.',
+    learn: 'At night, light should come only from what matters.',
+    dark: N, draw: s => `<div class="ab" style="inset:0;background:${N(s) ? '#000' : '#eef1ef'}"></div>${arcLine(N(s) ? 'rgba(255,255,255,.35)' : 'rgba(29,42,36,.35)', N(s) ? ['#3a3220', '#1f2a24', '#3a3220', '#23223a'] : ['#f4ecdc', '#dcefe5', '#f1dcc2', '#e6e4f6'])}${topBar(N(s) ? '#cfd6d2' : '#1d2a24')}<div class="ab" style="left:40px;top:150px;width:160px;height:160px;border-radius:50%;box-shadow:0 0 0 1.5px ${N(s) ? 'rgba(155,232,168,.8)' : 'rgba(47,158,115,.6)'},0 0 26px ${N(s) ? 'rgba(155,232,168,.35)' : 'rgba(47,158,115,.15)'}"></div>${island(120, 250, 74, { glow: N(s) ? 'rgba(155,232,168,.12)' : null })}${controls(N(s) ? '#e8eee9' : '#1d2a24', N(s) ? '#9be8a8' : '#1d2a24', N(s) ? '#000' : '#fff', { chip: N(s) ? '#111' : '#dfe5e2', chipOn: N(s) ? '#2a2a2a' : '#fff', chipOnInk: N(s) ? '#9be8a8' : '#1d2a24' })}` },
+
+  // ---------------------------------------------------------------- painting and art
+  { kind: 'art', name: 'Water lilies', from: 'Claude Monet · <i>Water Lilies</i>',
+    idea: 'The background is a pond in soft dabs of blue and green that drift slowly. The island sits on its own reflection; the bubble becomes a ripple ring on the water that widens as you focus.',
+    learn: 'Soft, moving colour is restful to look at for long.',
+    dark: N, draw: s => `<div class="ab" style="inset:0;background:${N(s) ? '#122033' : '#7fb3b8'}"></div>${Array.from({ length: 40 }, (_, i) => `<span class="ab" style="left:${(i * 61) % 240 - 10}px;top:${(i * 43) % 500}px;width:${26 + (i % 4) * 8}px;height:${8 + (i % 3) * 3}px;border-radius:50%;background:${N(s) ? ['#1c3050', '#183a3a', '#2a3a5a'][i % 3] : ['#9bc9b0', '#6ea5b8', '#b9d6c5', '#5e93a6'][i % 4]};opacity:.7;filter:blur(1.5px)"></span>`).join('')}
+      ${[[30, 330], [190, 120], [60, 80]].map(([x, y]) => `<span class="ab" style="left:${x}px;top:${y}px;width:26px;height:10px;border-radius:50%;background:${N(s) ? '#2a4a3a' : '#5f9a5a'}"></span><span class="ab" style="left:${x + 9}px;top:${y - 2}px;width:6px;height:6px;border-radius:50%;background:${N(s) ? '#8a7a9a' : '#f2b9c6'}"></span>`).join('')}
+      ${arcLine()}${topBar()}<div class="ab" style="left:44px;top:200px;width:152px;height:76px;border-radius:50%;border:1.5px solid rgba(255,255,255,.55)"></div><div class="ab" style="left:24px;top:190px;width:192px;height:96px;border-radius:50%;border:1px solid rgba(255,255,255,.25)"></div>${island(120, 250, 74)}<div class="ab" style="left:85px;top:256px;width:70px;height:26px;border-radius:50%;background:rgba(40,70,50,.35);filter:blur(3px)"></div>${controls()}` },
+
+  { kind: 'art', name: 'Ink mist', from: 'Hasegawa Tōhaku · <i>Pine Trees</i> screens',
+    idea: 'Tōhaku painted pines half lost in mist with almost nothing but ink and empty paper. The background is warm white mist with faint ink bamboo at the edges; the bubble is not glass but a circle of clearer air.',
+    learn: 'Empty space is a material, not a gap.',
+    dark: N, draw: s => `<div class="ab" style="inset:0;background:${N(s) ? 'linear-gradient(#15171a,#1c1f23)' : 'linear-gradient(#f4f1ea,#ebe7de)'}"></div>
+      ${[[18, .35], [36, .18], [210, .3], [226, .15]].map(([x, o]) => `<div class="ab" style="left:${x}px;top:60px;width:5px;height:440px;background:${N(s) ? '#9aa3ab' : '#2b2b2b'};opacity:${o};filter:blur(${o < .2 ? 2 : 1}px)"></div>`).join('')}
+      ${arcLine(N(s) ? 'rgba(220,225,230,.4)' : 'rgba(40,40,40,.35)', N(s) ? ['#3a3a40', '#3a3a40', '#3a3a40', '#3a3a40'] : ['#fff', '#fff', '#fff', '#fff'])}${topBar(N(s) ? '#cfd3d8' : '#2b2b2b')}<div class="ab" style="left:30px;top:140px;width:180px;height:180px;border-radius:50%;background:radial-gradient(${N(s) ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.95)'} 55%,transparent 70%)"></div>${island(120, 250, 74, { leaf: N(s) ? '#7f9a86' : '#3d4a40', stem: N(s) ? '#6a7f70' : '#2b332d', top: N(s) ? '#55665a' : '#9aa89c', soil: N(s) ? '#3a3330' : '#5a4a40' })}${controls(N(s) ? '#e0e3e6' : '#2b2b2b', N(s) ? '#2a2d31' : '#2b2b2b', N(s) ? '#e0e3e6' : '#f4f1ea', { chip: N(s) ? '#24272b' : '#e2ddd2', chipOn: N(s) ? '#3a3d42' : '#fff', chipOnInk: N(s) ? '#e0e3e6' : '#2b2b2b' })}` },
+
+  { kind: 'art', name: 'Woodblock sky', from: 'Katsushika Hokusai · bokashi gradients (<i>Red Fuji</i>)',
+    idea: 'Woodblock printers shaded skies in flat bands, deep Prussian blue at the top fading down. The background is that banded sky; the bubble is a clean circle outline, like the sun in a print.',
+    learn: 'Flat bands of colour read as sky and stay graphic.',
+    dark: N, draw: s => `<div class="ab" style="inset:0;display:flex;flex-direction:column">${(N(s) ? ['#0d1633', '#14204a', '#1c2c5c', '#253a6a', '#2e4776', '#38537e'] : ['#1f4e8a', '#3d6ea3', '#6c96bd', '#a7c3d6', '#e7e0cd', '#efd9b4']).map(c => `<div style="flex:1;background:${c}"></div>`).join('')}</div>${N(s) ? stars(14, '#fff7e0') : ''}${arcLine('rgba(255,255,255,.75)')}${topBar()}<div class="ab" style="left:40px;top:150px;width:160px;height:160px;border-radius:50%;border:2px solid ${N(s) ? '#f1e3b5' : '#c4462e'}"></div>${island(120, 250, 74, { leaf: '#2f6a4a', stem: '#24503a' })}${controls(N(s) ? '#fff' : '#1f2a44', N(s) ? '#f1e3b5' : '#1f4e8a', N(s) ? '#0d1633' : '#fff', { chip: 'rgba(255,255,255,.3)', chipOn: N(s) ? '#f1e3b5' : '#1f4e8a', chipOnInk: N(s) ? '#0d1633' : '#fff' })}` },
+
+  { kind: 'art', name: 'Skyspace', from: 'James Turrell · the <i>Skyspaces</i>',
+    idea: 'Turrell cuts a clean hole in a ceiling so you see only sky. The screen is a calm stone wall; the bubble is that opening, showing the real sky of the hour, and your island floats in it. At night the hole turns deep blue with one star.',
+    learn: 'Frame a little sky and it becomes precious.',
+    dark: N, draw: s => `<div class="ab" style="inset:0;background:${N(s) ? '#2a2724' : '#e9e2d6'}"></div>${arcLine(N(s) ? 'rgba(255,240,220,.35)' : 'rgba(80,70,60,.35)', N(s) ? ['#4a4038', '#4a4038', '#4a4038', '#4a4038'] : ['#fff', '#fff', '#fff', '#fff'])}${topBar(N(s) ? '#e9e2d6' : '#4a4038')}<div class="ab" style="left:30px;top:140px;width:180px;height:180px;border-radius:50%;background:${N(s) ? 'radial-gradient(#1d2f6a,#0b1433)' : 'radial-gradient(#bfe3f5,#7fbfe6)'};box-shadow:inset 0 6px 14px rgba(0,0,0,.18)">${N(s) ? '<span class="ab" style="left:120px;top:40px;width:3px;height:3px;border-radius:50%;background:#fff"></span>' : ''}</div>${island(120, 250, 74)}${controls(N(s) ? '#e9e2d6' : '#4a4038', N(s) ? '#e9e2d6' : '#4a4038', N(s) ? '#2a2724' : '#e9e2d6', { chip: N(s) ? '#36322e' : '#ddd5c7', chipOn: N(s) ? '#e9e2d6' : '#fff', chipOnInk: '#4a4038' })}` },
+
+  { kind: 'art', name: 'Empire of light', from: 'René Magritte · <i>The Empire of Light</i>',
+    idea: 'Magritte painted a bright day sky over a dark evening street. The home splits the same way: the sky above follows the hour; below, a calm dark ground. The bubble holds your plant lit like a street lamp.',
+    learn: 'Two times at once: the day above, rest below.',
+    dark: true, draw: s => `<div class="ab" style="left:0;right:0;top:0;height:300px;background:${N(s) ? 'linear-gradient(#1b2a52,#3a5a8a)' : 'linear-gradient(#6fa8dc,#bcd9f0)'}"></div>${N(s) ? '' : `<div class="ab" style="left:20px;top:90px;width:70px;height:22px;border-radius:20px;background:#fff;opacity:.9"></div><div class="ab" style="left:150px;top:60px;width:60px;height:18px;border-radius:20px;background:#fff;opacity:.85"></div>`}<div class="ab" style="left:0;right:0;top:260px;bottom:0;background:linear-gradient(#10161e,#05070a)"></div>${[[14, 200], [200, 210]].map(([x, h]) => `<div class="ab" style="left:${x}px;top:${300 - h * .4}px;width:30px;height:${h}px;background:#0a0e14;border-radius:15px 15px 0 0"></div>`).join('')}
+      ${arcLine()}${topBar()}<div class="ab" style="left:40px;top:150px;width:160px;height:160px;border-radius:50%;background:radial-gradient(rgba(255,226,160,.4),rgba(255,226,160,.06) 65%,transparent 70%);border:1px solid rgba(255,236,190,.35)"></div>${island(120, 250, 74)}${controls('#fff', '#ffe2a0', '#3a2a10', { chip: 'rgba(255,255,255,.12)', chipOn: '#ffe2a0', chipOnInk: '#3a2a10' })}` },
+];
+
+WF.page({
+  page: 'Home', title: 'Home · bubble and background',
+  lead: 'The bubble around your island and the sky behind it. Ten directions; the arc, timer and buttons stay where they are. Switch between noon and night above.',
+  states: [['noon', 'Noon'], ['night', 'Night']],
+  designs,
+  extraQs: `<div class="q">The background follows</div><div class="picks" data-q="background follows" data-multi><button>The hour</button><button>The real weather</button><button>The plant I am growing</button><button>Nothing (one look)</button></div>`,
+});
+</script>
+</body>
+</html>

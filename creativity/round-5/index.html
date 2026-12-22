@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 5</title>
+<link rel="stylesheet" href="../round-3/style.css">
+<style>
+  .hub { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 18px; }
+  .hub a { display: block; text-decoration: none; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; color: var(--ink); transition: border-color .2s; }
+  .hub a:hover { border-color: #3f7d5f; }
+  .hub a b { font-weight: 500; font-size: 16px; }
+  .hub a p { font-size: 13px; margin: 4px 0 8px; }
+  .built li { color: var(--soft); font-size: 14px; margin: 3px 0; }
+  .later { border-style: dashed; opacity: .7; }
+</style>
+</head>
+<body><main>
+<a class="back" href="../round-4/index.html">← round 4</a>
+<h1>Round 5</h1>
+<p class="lead">Listen, look, pick. Every page saves your picks in this browser; the button at the bottom of any page copies all of them at once, to paste in the chat.</p>
+
+<div class="card">
+  <h3>Already built this round (in the app)</h3>
+  <ul class="built">
+    <li>Off on the widget stops everything until you turn it On: focus, the desk camera, a running sleep and its alarm, and every planned block.</li>
+    <li>The alarm grows into a grove: one more bamboo every 30 seconds, up to seven, each a different pitch and side.</li>
+    <li>The quiet minute is silent; after it the alarm comes back, bigger, with the same sounds.</li>
+    <li>No end button on the push-up screen: only push-ups stop the alarm.</li>
+    <li>The dots on your shoulders glide instead of shaking (the count still uses the real points).</li>
+    <li>Too dark for the camera: the screen goes bright and says "Bring the light".</li>
+    <li>Voice moved inside Settings. Test-only things are light red.</li>
+  </ul>
+</div>
+
+<div class="hub">
+  <a href="sounds.html"><b>Sounds</b><p>Birds for the alarm, the bamboos that join in, and the sound under it. Listen, ＋ the ones you like, ★ the one to start with.</p><span class="chip ask">listen and pick</span></a>
+  <a href="pushup-dots.html"><b>Push-up dots</b><p>Ten ways from fitness apps and five from painters to show the tracking calmly, all moving.</p><span class="chip ask">15 options</span></a>
+  <a href="arc-lamp.html"><b>The lantern arc</b><p>Ten things your fingers could do with the arc and its lanterns.</p><span class="chip ask">pick many</span></a>
+  <a href="night-check.html"><b>Night check</b><p>Never a blank page again: ten designs, with and without half hours waiting.</p><span class="chip ask">5 + 5</span></a>
+  <a href="check-today.html"><b>Check today</b><p>Your words from every check-in, made beautiful.</p><span class="chip ask">5 + 5</span></a>
+  <a href="analytics.html"><b>Habit Analytics</b><p>What is on it now (keep, move, drop) and what else it could show. Designs next round.</p><span class="chip ask">inventory</span></a>
+  <a href="schedule.html"><b>Schedule</b><p>The plan that repeats every day, ten ways.</p><span class="chip ask">5 + 5</span></a>
+  <a href="settings.html"><b>Settings</b><p>The full list (Voice inside, the alarm sound picker), and ten layouts.</p><span class="chip ask">5 + 5</span></a>
+  <a href="desk-photos.html"><b>Desk photos</b><p>Numbers instead of a catalogue; photos kept only if you want them, for a month's collage.</p><span class="chip ask">plan + 5 + 5</span></a>
+  <a href="side-panel.html"><b>Side panel</b><p>Calmer, grouped, test pages light red at the bottom.</p><span class="chip ask">5 + 5</span></a>
+  <a href="home.html"><b>Home · bubble and background</b><p>The glass around your island and the sky behind it, at noon and at night.</p><span class="chip ask">5 + 5</span></a>
+  <a class="later"><b>World</b><p>Coins into the world itself, a grown-up look, and people. The biggest piece, after everything above is settled.</p><span class="chip">later</span></a>
+</div>
+
+<div class="decide">
+  <h3>All your picks</h3>
+  <p class="muted">Copies every page's picks and comments together.</p>
+  <p style="margin-top:12px"><button class="copy" data-copy>Copy all my picks and comments</button></p>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>Kit.bind('Round 5');</script>
+</body>
+</html>

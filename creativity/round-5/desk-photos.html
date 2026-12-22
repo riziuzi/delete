@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 5 · Desk photos</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;1,300&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Courier+Prime&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../round-3/style.css">
+<link rel="stylesheet" href="wf.css">
+<style>
+  .flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-top: 14px; }
+  .flow .st { flex: 1; min-width: 150px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+  .flow .st b { display: block; color: var(--ink); font-weight: 500; font-size: 14px; }
+  .flow .st span { font-size: 12.5px; color: var(--soft); }
+  .flow .ar { align-self: center; color: var(--faint); }
+  .flow .st.keep { border-color: #6b5a2a; }
+  .flow .st.gone { border-color: #5a2b28; }
+  .opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 12px; }
+  .opts .o { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+  .opts .o b { color: var(--ink); font-weight: 500; }
+  .opts .o p { font-size: 13px; margin: 4px 0 0; }
+</style>
+</head>
+<body><main id="app"></main>
+<script src="kit.js"></script>
+<script src="wf.js"></script>
+<script>
+const { icon: I } = WF;
+const bar = (t = 'Desk', dark) => `<div class="tb">${I.menu}<span class="g1">${t}</span></div>`;
+// A week of desk checks: share of checks with you at the desk, per day (null = rest day)
+const WEEK = [82, 74, 91, null, 68, 88, 79];
+const D7 = 'MTWTFSS';
+// today, by half hour from 8 am: 1 at desk, 0 away, 2 too dark, -1 no focus
+const TODAY = [1, 1, 1, 0, 1, 1, 1, 1, -1, -1, -1, 1, 1, 2, 1, 1, 0, 1, -1, -1, 1, 1, 1, 1];
+const pct = 86;
+const ring = (p, s = 110, c = '#2f9e73', bg = '#e6eae8', w = 10) => { const r = (s - w) / 2, L = 2 * Math.PI * r; return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}"><circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="${bg}" stroke-width="${w}"/><circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${L * p / 100} ${L}" transform="rotate(-90 ${s / 2} ${s / 2})"/></svg>`; };
+const weekBars = (h = 60, c = '#2f9e73', empty) => `<div class="r" style="align-items:flex-end;height:${h}px;gap:6px">${WEEK.map((v, i) => `<div class="c" style="flex:1;align-items:center;gap:2px"><div style="width:100%;border-radius:4px;height:${empty ? 4 : v === null ? 4 : v / 100 * (h - 14)}px;background:${empty || v === null ? '#e3e8e5' : c}"></div><span class="s" style="font-size:7px">${D7[i]}</span></div>`).join('')}</div>`;
+const photo = (lit, extra = '') => `<div class="ph ${lit ? 'lit' : ''}" style="${extra}"></div>`;
+
+const designs = [
+  // ---------------------------------------------------------------- UI designers
+  { kind: 'ui', name: 'Ring and week', from: 'Apple Fitness · activity rings',
+    idea: 'One ring: how much of today\'s focus you were at the desk. The week as bars under it, then three small numbers. No photos at all. Empty: a grey ring with the camera glyph inside, and an empty week.',
+    learn: 'One number you can feel, the rest small.',
+    draw: s => bar() + `<div class="ctr" style="height:150px;position:relative">${ring(s === 'empty' ? 0 : pct)}<div class="ab ctr c">${s === 'empty' ? I.cam(26, '#c4ccc8') : `<span style="font-size:24px;font-weight:300">${pct}%</span><span class="s">at the desk</span>`}</div></div>
+      <div class="cd">${weekBars(60, '#2f9e73', s === 'empty')}</div>
+      ${s === 'empty' ? '' : `<div class="r" style="margin:4px 10px;gap:6px">${[['2 h 10', 'longest'], ['9 – 10', 'best hour'], ['3', 'too dark']].map(([v, l]) => `<div class="cd c" style="flex:1;margin:0;align-items:center"><b style="font-size:12px">${v}</b><span class="s">${l}</span></div>`).join('')}</div>`}` },
+
+  { kind: 'ui', name: 'Hours of the week', from: 'GitHub contributions · Oura heatmaps',
+    idea: 'A grid: days across, half hours down. Green where you were at the desk, pale where away, grey where it was too dark. Patterns jump out (Thursday off, afternoons weak). Empty: the grey grid with today\'s column outlined.',
+    learn: 'A heatmap shows habits, not just totals.',
+    draw: s => bar() + `<div class="r" style="margin:6px 14px 2px;gap:3px;padding-left:18px">${D7.split('').map(d => `<span class="s" style="flex:1;text-align:center">${d}</span>`).join('')}</div><div class="r" style="margin:0 14px;gap:3px;align-items:flex-start"><div class="c s" style="width:15px;gap:44px;font-size:7px;padding-top:2px"><span>8a</span><span>11a</span><span>2p</span><span>5p</span><span>8p</span></div>${D7.split('').map((d, j) => `<div class="c" style="flex:1;gap:2px;${s === 'empty' && j === 1 ? 'outline:1.5px solid #2f9e73;outline-offset:1px;border-radius:2px' : ''}">${TODAY.map((v, i) => { const x = s === 'empty' || WEEK[j] === null ? -1 : (i * 7 + j * 3) % 11 === 0 ? 0 : v; return `<div style="height:12px;border-radius:2px;background:${x === 1 ? '#2f9e73' : x === 0 ? '#bfe4cf' : x === 2 ? '#c7cbc9' : '#eceeed'}"></div>`; }).join('')}</div>`).join('')}</div>` },
+
+  { kind: 'ui', name: 'Your week, in cards', from: 'Google Photos Memories · Spotify Wrapped',
+    idea: 'On Sunday the week comes as a few cards to swipe: your best hour, your longest stretch, the day you were most there, and (only if you keep them) a collage of the week\'s mornings. Empty: one card, "Sunday", waiting.',
+    learn: 'Make stats an event, not a page you must visit.',
+    draw: s => bar() + `<div style="position:relative;height:380px;margin:10px 20px">${[2, 1].map(i => `<div class="ab" style="left:${i * 6}px;right:${-i * 6}px;top:${i * 6}px;bottom:${-i * 6}px;background:#2f9e73;border-radius:20px;opacity:${.5 - i * .15}"></div>`).join('')}
+      <div class="ab c" style="inset:0;background:linear-gradient(160deg,#3fb98a,#25805c);border-radius:20px;padding:22px 18px;color:#fff;justify-content:space-between">${s === 'empty' ? `<div style="font-size:13px;opacity:.8">your week</div><div style="font-size:30px;font-weight:300">Sunday</div><div style="opacity:.7">${I.cam(22, '#fff')}</div>` : `<div style="font-size:11px;opacity:.85">your best hour</div><div><div style="font-size:44px;font-weight:300;line-height:1">9 – 10</div><div style="opacity:.85;margin-top:4px">at the desk 96% of the time</div></div><div class="r" style="gap:4px">${[1, 0, 0, 0, 0].map(o => `<span style="flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,${o ? .95 : .35})"></span>`).join('')}</div>`}</div></div>` },
+
+  { kind: 'ui', name: 'Privacy first', from: 'Apple App Privacy Report · Signal',
+    idea: 'The top says the important thing: 48 photos looked at, 0 kept. Under it, what they found, and three switches for what you choose to keep. Trust first, numbers second. Empty: "0 looked at · 0 kept" and the same switches.',
+    learn: 'Say plainly what happens to the pictures.',
+    draw: s => bar() + `<div class="cd r" style="padding:14px 12px"><div class="c ctr g1"><span style="font-size:24px;font-weight:300">${s === 'empty' ? 0 : 48}</span><span class="s">looked at</span></div><div style="width:1px;height:40px;background:#e3e8e5"></div><div class="c ctr g1"><span style="font-size:24px;font-weight:300;color:#2f9e73">0</span><span class="s">kept</span></div></div>
+      ${s === 'empty' ? '' : `<div class="cd">${[['at the desk', 41, '#2f9e73'], ['away', 4, '#bfe4cf'], ['too dark', 3, '#c7cbc9']].map(([l, n, c]) => `<div class="r" style="height:20px;gap:6px"><span class="dt" style="background:${c}"></span><span class="g1">${l}</span><b>${n}</b></div>`).join('')}</div>`}
+      <div class="s" style="margin:8px 14px 2px">keep</div><div class="cd">${[['One morning photo a day', 0], ['One desk photo a day', 0], ['Unanswered ones, until night', 1]].map(([l, on]) => `<div class="r" style="height:26px"><span class="g1">${l}</span><span style="width:26px;height:15px;border-radius:9px;background:${on ? '#2f9e73' : '#d5dcd8'};position:relative"><span style="position:absolute;top:2px;${on ? 'right' : 'left'}:2px;width:11px;height:11px;border-radius:50%;background:#fff"></span></span></div>`).join('')}</div>` },
+
+  { kind: 'ui', name: 'Numbers, then your month', from: 'Apple Photos "For You"',
+    idea: 'Stats on top. Below, a tile for the month\'s collage: if you keep morning photos it shows them growing day by day; if not, a soft preview of what it could be, and one tap to start. Never a blank page.',
+    learn: 'The empty state can sell the feature, gently.',
+    draw: s => bar() + `<div class="cd r" style="gap:10px"><div style="position:relative">${ring(s === 'empty' ? 0 : pct, 54, '#2f9e73', '#e6eae8', 6)}<div class="ab ctr" style="inset:0;font-size:11px">${s === 'empty' ? '–' : pct + '%'}</div></div><div class="g1">${weekBars(40, '#2f9e73', s === 'empty')}</div></div>
+      <div class="cd"><div class="r"><b class="g1">December mornings</b><span class="s">${s === 'empty' ? '' : '22 of 31'}</span></div><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin-top:6px">${Array.from({ length: 30 }, (_, i) => `<div class="ph ${i % 3 ? 'lit' : ''}" style="aspect-ratio:1;border-radius:3px;opacity:${s === 'empty' ? .18 : i < 22 ? 1 : .15}"></div>`).join('')}</div>${s === 'empty' ? `<div class="btn" style="background:#2f9e73;color:#fff;margin-top:8px">Keep one morning photo a day</div>` : ''}</div>` },
+
+  // ---------------------------------------------------------------- painting and art
+  { kind: 'art', name: 'Joiner', from: 'David Hockney · the photo joiners (1982)',
+    idea: 'Hockney built one big picture from many overlapping snapshots. Your month of morning photos becomes a joiner: tilted squares overlapping into one image of you and your room. Stats sit as a small caption. Empty: one tilted square and the outline of where the rest will go.',
+    learn: 'Many small moments can make one portrait.',
+    draw: s => bar() + `<div style="position:relative;height:330px;margin:6px 10px">${Array.from({ length: s === 'empty' ? 1 : 22 }, (_, i) => { const x = 20 + (i * 37) % 160, y = 14 + Math.floor(i / 5) * 58 + (i % 2) * 8, r = ((i * 47) % 13) - 6; return `<div class="ab ph ${i % 3 ? 'lit' : ''}" style="left:${x}px;top:${y}px;width:64px;height:64px;border:2px solid #fff;border-radius:1px;transform:rotate(${r}deg);box-shadow:0 1px 3px rgba(0,0,0,.2)"></div>`; }).join('')}${s === 'empty' ? `<div class="ab" style="left:30px;top:20px;right:30px;bottom:20px;border:1.5px dashed #cfd6d3;border-radius:4px"></div>` : ''}</div>
+      <div class="s" style="text-align:center">${s === 'empty' ? 'December, from tomorrow morning' : 'December · 22 mornings · at the desk 84%'}</div>` },
+
+  { kind: 'art', name: 'Portrait in cells', from: 'Chuck Close · portraits built from small cells',
+    idea: 'Close painted faces as grids of little coloured cells. Here every cell is one half hour of your month, bright where you were at the desk; together the cells draw a quiet face of your month. No photo is kept to make it.',
+    learn: 'The stats themselves can become the picture.',
+    draw: s => bar() + `<div style="display:grid;grid-template-columns:repeat(16,1fr);gap:2px;margin:10px 14px">${Array.from({ length: 16 * 26 }, (_, i) => { const x = i % 16, y = Math.floor(i / 16), dx = (x - 7.5) / 7, dy = (y - 11) / 12, face = dx * dx + dy * dy < 1, eye = (y === 8 || y === 9) && (x === 5 || x === 10), mouth = y === 16 && x > 5 && x < 10; const v = s === 'empty' ? 0 : face ? (eye || mouth ? .15 : .55 + .4 * Kit.hash(i)) : .12 + .2 * Kit.hash(i * 3); return `<div style="aspect-ratio:1;border-radius:2px;background:rgba(47,158,115,${v.toFixed(2)});${s === 'empty' ? 'background:#eceeed' : ''}"></div>`; }).join('')}</div><div class="s" style="text-align:center">${s === 'empty' ? 'each half hour will be one cell' : '416 half hours · December'}</div>` },
+
+  { kind: 'art', name: 'Typology', from: 'Bernd and Hilla Becher · grids of water towers',
+    idea: 'The Bechers photographed the same kind of thing again and again, in strict grids. Keep one desk photo a day and the month becomes a typology: the same desk, small changes, in black and white. Empty: the grid of empty frames with day numbers.',
+    learn: 'Sameness makes small changes visible.',
+    draw: s => bar() + `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 14px">${Array.from({ length: 20 }, (_, i) => `<div><div style="aspect-ratio:3/4;background:${s === 'empty' || i > 13 ? '#fff' : `linear-gradient(135deg,hsl(0,0%,${55 + (i * 7) % 18}%),hsl(0,0%,${28 + (i * 5) % 14}%))`};border:1px solid #d9dedb"></div><div style="font-size:7px;color:#9aa6a1;text-align:center;margin-top:1px">${i + 1}</div></div>`).join('')}</div>` },
+
+  { kind: 'art', name: 'I got up', from: 'On Kawara · <i>I Got Up</i> postcards',
+    idea: 'Kawara mailed a postcard every day stamped "I GOT UP AT 6:42 A.M." Each morning, after the push-ups, you get one: the time you got up, stamped, with your morning photo on the front if you keep it. The stats are your wake times.',
+    learn: 'A daily ritual becomes a collection.',
+    draw: s => bar() + `<div style="position:relative;height:380px;margin:8px 14px">${(s === 'empty' ? [0] : [3, 2, 1, 0]).map(i => `<div class="ab" style="left:${8 + i * 6}px;right:${8 - i * 6}px;top:${i * 70}px;height:120px;background:#fbf8f1;border:1px solid #e2dccf;transform:rotate(${(i % 2 ? 1 : -1) * 1.5}deg);padding:10px;font-family:'Courier Prime',monospace;font-size:10px;color:#2a2a2a"><div class="r"><span class="g1">DEC. ${22 - i}, 2026</span><span style="width:26px;height:30px;border:1px dashed #c9a46a"></span></div><div style="margin-top:22px;font-size:12px">${s === 'empty' ? 'I GOT UP AT ...' : `I GOT UP AT ${['6:42', '6:51', '7:05', '6:38'][i]} A.M.`}</div></div>`).join('')}</div>` },
+
+  { kind: 'art', name: 'One long exposure', from: 'Hiroshi Sugimoto · <i>Theaters</i> (a whole film in one exposure)',
+    idea: 'Sugimoto left the shutter open for a whole film; only the glowing screen stayed. All of today\'s desk checks blended into one picture: where you sat most is solid, the times you left are ghosts. One image per day, nothing else kept.',
+    learn: 'Blend many photos into one and privacy comes free.',
+    dark: true,
+    draw: s => bar('Desk', true) + `<div class="ctr" style="height:330px"><div style="width:200px;height:260px;border-radius:6px;position:relative;overflow:hidden;background:#0d0f12">${s === 'empty' ? '' : `<div class="ab" style="left:40px;top:60px;width:120px;height:150px;border-radius:60px 60px 10px 10px;background:radial-gradient(#7d6c5f,#3a332e 70%);filter:blur(4px)"></div><div class="ab" style="left:70px;top:50px;width:60px;height:70px;border-radius:50%;background:#8b7462;filter:blur(3px)"></div><div class="ab" style="left:120px;top:70px;width:70px;height:130px;border-radius:40px;background:#6d5d52;opacity:.25;filter:blur(6px)"></div>`}<div class="ab" style="left:0;right:0;bottom:0;height:50px;background:linear-gradient(transparent,rgba(255,255,255,.06))"></div></div></div><div class="s" style="text-align:center">${s === 'empty' ? 'today, from your first focus' : 'today · 8 h 10 at the desk'}</div>` },
+];
+
+WF.page({
+  page: 'Desk photos', title: 'Desk photos',
+  lead: 'No more catalogue of pictures. The page becomes numbers about being at your desk, and photos are kept only when you ask, for something beautiful. The plan first, then ten ways the page could look.',
+  before: `
+    <h2 style="margin-top:28px">What happens to a desk photo</h2>
+    <div class="flow">
+      <div class="st"><b>1 · Taken</b><span>during focus, at a check-in, on the phone only</span></div><div class="ar">→</div>
+      <div class="st"><b>2 · Looked at</b><span>on the phone: a face, no face, or too dark</span></div><div class="ar">→</div>
+      <div class="st"><b>3 · The answer is kept</b><span>time and result, a few bytes. This is what the numbers come from.</span></div><div class="ar">→</div>
+      <div class="st gone"><b>4 · The photo is deleted</b><span>right away. Unless you chose to keep it (below)</span></div>
+    </div>
+    <h2>The numbers (no photo needed)</h2>
+    <div class="opts">
+      <div class="o"><b>At the desk, today</b><p>share of focus check-ins where your face was there</p></div>
+      <div class="o"><b>The week, by day</b><p>one bar a day; rest days stay empty</p></div>
+      <div class="o"><b>By hour</b><p>your best and weakest hours across the week</p></div>
+      <div class="o"><b>Longest stretch</b><p>the longest time without leaving</p></div>
+      <div class="o"><b>Too dark</b><p>how often the camera couldn't see; a nudge to bring a lamp</p></div>
+      <div class="o"><b>Looked at, kept</b><p>how many photos were looked at today and how many were kept (0 by default)</p></div>
+    </div>
+    <h2>Keeping photos: only if you turn it on</h2>
+    <div class="opts">
+      <div class="o"><b>One morning photo a day</b><p>taken at your last push-up. At the end of the month: a collage, a joiner, or a 10-second film of 30 mornings.</p></div>
+      <div class="o"><b>One desk photo a day</b><p>the best-lit one. The month becomes a grid of the same desk.</p></div>
+      <div class="o"><b>Unanswered ones, until night</b><p>so Night check can show the picture when it asks "were you studying?", then deleted.</p></div>
+      <div class="o"><b>A daily long exposure</b><p>all of today's checks blended into one soft picture; the single photos are not kept.</p></div>
+    </div>
+    <p class="muted" style="margin-top:12px">Kept photos stay inside the app, never uploaded. On the 1st of each month the collage is made and shown once: save it to your gallery, or let it go. Kept photos are deleted after 35 days unless you saved them.</p>`,
+  states: [['data', 'A week of checks'], ['empty', 'Nothing yet']],
+  designs,
+  extraQs: `<div class="q">What should be kept? (nothing is kept unless you pick)</div><div class="picks" data-q="keep" data-multi><button>One morning photo a day</button><button>One desk photo a day</button><button>Unanswered ones, until night</button><button>A daily long exposure</button><button>Nothing</button></div>
+    <div class="q">The month's collage as</div><div class="picks" data-q="collage" data-multi><button>A grid</button><button>A joiner (Hockney)</button><button>A 10-second film</button><button>Postcards (I got up)</button><button>Cells (Chuck Close)</button></div>
+    <div class="q">Kept photos are deleted after</div><div class="picks" data-q="keep for"><button>35 days</button><button>Only when I delete them</button><button>As soon as the collage is made</button></div>
+    <div class="q">The page's name</div><div class="picks" data-q="name"><button>Desk</button><button>Desk photos</button><button>At the desk</button><button>Mornings</button></div>`,
+});
+</script>
+</body>
+</html>
