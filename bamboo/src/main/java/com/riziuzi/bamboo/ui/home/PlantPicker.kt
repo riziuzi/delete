@@ -55,18 +55,19 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.riziuzi.bamboo.ui.Bamboo
+import com.riziuzi.bamboo.ui.dayNight
 import com.riziuzi.bamboo.ui.CalmSheet
 import com.riziuzi.bamboo.ui.plants.GrowingPlant
 import com.riziuzi.bamboo.ui.plants.PlantShop
 import com.riziuzi.bamboo.ui.plants.PlantSpecies
 
 private object PickTone {
-    val Sheet = Color(0xFFF7FAF8)
-    val Cell = Color(0xFFFFFFFF)
-    val Chosen = Color(0xFFE4F3EB)
-    val Locked = Color(0xFFEEF2F0)
-    val Title = Color(0xFF23302A)
-    val Soft = Color(0xFF6E7D76)
+    val Sheet get() = dayNight(Color(0xFFF7FAF8), Color(0xFF0B1311))
+    val Cell get() = dayNight(Color(0xFFFFFFFF), Color(0xFF13201C))
+    val Chosen get() = dayNight(Color(0xFFE4F3EB), Color(0xFF12352A))
+    val Locked get() = dayNight(Color(0xFFEEF2F0), Color(0xFF101A17))
+    val Title get() = dayNight(Color(0xFF23302A), Color(0xFFE3ECE7))
+    val Soft get() = dayNight(Color(0xFF6E7D76), Color(0xFF8FA39B))
 }
 
 /**
@@ -168,7 +169,7 @@ private fun PlantCell(index: Int, chosen: Boolean, locked: PlantShop.Offer?, mar
                 }
             }
             if (locked != null) {
-                Box(Modifier.align(Alignment.TopEnd).size(20.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                Box(Modifier.align(Alignment.TopEnd).size(20.dp).clip(CircleShape).background(PickTone.Cell), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Lock, contentDescription = "Locked", tint = PickTone.Soft, modifier = Modifier.size(12.dp))
                 }
             }
@@ -192,7 +193,7 @@ private fun PlantCell(index: Int, chosen: Boolean, locked: PlantShop.Offer?, mar
 private fun BuyRow(name: String, price: Int, short: Int, onBuy: () -> Unit, onCancel: () -> Unit) {
     val canAfford = short == 0
     Row(
-        Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(18.dp)).background(Color.White)
+        Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(18.dp)).background(PickTone.Cell)
             .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp).testTag("plant-buy-row"),
         verticalAlignment = Alignment.CenterVertically,
     ) {

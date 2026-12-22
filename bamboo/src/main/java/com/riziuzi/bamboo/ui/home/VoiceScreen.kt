@@ -85,6 +85,7 @@ import com.google.mlkit.genai.common.FeatureStatus
 import com.riziuzi.bamboo.text.Hinglish
 import com.riziuzi.bamboo.text.Subjects
 import com.riziuzi.bamboo.ui.Bamboo
+import com.riziuzi.bamboo.ui.dayNight
 import com.riziuzi.bamboo.ui.LocalGoTo
 import com.riziuzi.bamboo.ui.MenuButton
 import com.riziuzi.bamboo.ui.Tab
@@ -101,20 +102,21 @@ import kotlin.math.abs
 import kotlin.math.sin
 
 private object V {
-    val Bg = Color(0xFFF4F5F2)
-    val Line = Color(0xFFF0F2F1)
-    val Ink = Color(0xFF1D2A24)
-    val Soft = Color(0xFF7A8882)
-    val Label = Color(0xFF4D5C56)
-    val Icon = Color(0xFF4B5A54)
-    val Green = Color(0xFF2F9E73)
-    val GreenDeep = Color(0xFF257A57)
-    val GreenPale = Color(0xFFEEF8F3)
-    val Chip = Color(0xFFF2F5F4)
-    val Seg = Color(0xFFEEF1EF)
-    val Red = Color(0xFFD95B50)
-    val RedPale = Color(0xFFFDECEB)
+    val Bg get() = dayNight(Color(0xFFF4F5F2), Color(0xFF000000))
+    val Line get() = dayNight(Color(0xFFF0F2F1), Color(0xFF1A2622))
+    val Ink get() = dayNight(Color(0xFF1D2A24), Color(0xFFE3ECE7))
+    val Soft get() = dayNight(Color(0xFF7A8882), Color(0xFF7F918A))
+    val Label get() = dayNight(Color(0xFF4D5C56), Color(0xFF9FB0A9))
+    val Icon get() = dayNight(Color(0xFF4B5A54), Color(0xFF9FB0A9))
+    val Green get() = dayNight(Color(0xFF2F9E73), Color(0xFF3FBF8F))
+    val GreenDeep get() = dayNight(Color(0xFF257A57), Color(0xFF7FE0B0))
+    val GreenPale get() = dayNight(Color(0xFFEEF8F3), Color(0xFF0F2C21))
+    val Chip get() = dayNight(Color(0xFFF2F5F4), Color(0xFF16221F))
+    val Seg get() = dayNight(Color(0xFFEEF1EF), Color(0xFF111C19))
+    val Red get() = dayNight(Color(0xFFD95B50), Color(0xFFFF8A7E))
+    val RedPale get() = dayNight(Color(0xFFFDECEB), Color(0xFF3A1714))
     val Gold = Color(0xFFE0B23D)
+    val Card get() = dayNight(Color.White, Color(0xFF0F1A18))
 }
 
 /** An offline speech pack: null while unknown, else ML Kit's [FeatureStatus], with download progress. */
@@ -224,7 +226,7 @@ private fun VoiceContent(
             Row(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(CircleShape).background(V.Seg).padding(3.dp)) {
                 listOf(VoiceLang.ENGLISH to "English (India)", VoiceLang.MIX to "Hinglish", VoiceLang.HINDI to "हिंदी").forEach { (l, t) ->
                     val on = s.lang == l
-                    val bg by animateColorAsState(if (on) Color.White else Color.Transparent, tween(200), label = "seg")
+                    val bg by animateColorAsState(if (on) V.Card else Color.Transparent, tween(200), label = "seg")
                     Box(
                         Modifier.weight(1f).height(36.dp).clip(CircleShape).background(bg).clickable { onSet { it.copy(lang = l) } }
                             .testTag("voice-lang-${l.name.lowercase()}"),
@@ -329,7 +331,7 @@ private fun VoiceContent(
             if (tuneWord != null) {
                 Lbl("Tune it · one question at a time")
                 Column(
-                    Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(14.dp),
+                    Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(V.Card).padding(14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(Icons.Rounded.Mic, null, tint = V.Green, modifier = Modifier.size(20.dp))
@@ -373,7 +375,7 @@ private fun Lbl(t: String) = Text(t, fontSize = 12.sp, color = V.Label, modifier
 
 @Composable
 private fun Card(content: @Composable () -> Unit) {
-    Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White)) { content() }
+    Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(V.Card)) { content() }
 }
 
 @Composable
@@ -471,7 +473,7 @@ private fun SoundTile(key: String, on: Boolean, onClick: () -> Unit) {
     val ink = if (on) V.Green else V.Icon
     Box(
         Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(if (on) V.GreenPale else Color.Transparent)
-            .border(1.5.dp, if (on) V.Green else Color(0xFFE3E8E5), RoundedCornerShape(12.dp)).clickable(onClick = onClick).testTag("voice-sound-$key"),
+            .border(1.5.dp, if (on) V.Green else V.Line, RoundedCornerShape(12.dp)).clickable(onClick = onClick).testTag("voice-sound-$key"),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.size(22.dp)) {
@@ -490,7 +492,7 @@ private fun SoundTile(key: String, on: Boolean, onClick: () -> Unit) {
                 // A bamboo flute: the tube and its holes.
                 "flute" -> {
                     drawLine(ink, Offset(3 * u, 17 * u), Offset(19 * u, 5 * u), 3.2f * u, StrokeCap.Round)
-                    listOf(0.35f, 0.5f, 0.65f).forEach { k -> drawCircle(if (on) V.GreenPale else Color.White, 0.8f * u, Offset((3 + 16 * k) * u, (17 - 12 * k) * u)) }
+                    listOf(0.35f, 0.5f, 0.65f).forEach { k -> drawCircle(if (on) V.GreenPale else V.Card, 0.8f * u, Offset((3 + 16 * k) * u, (17 - 12 * k) * u)) }
                 }
                 "bowl" -> drawPath(Path().apply { moveTo(2 * u, 8 * u); lineTo(20 * u, 8 * u); cubicTo(20 * u, 14 * u, 16 * u, 17 * u, 11 * u, 17 * u); cubicTo(6 * u, 17 * u, 2 * u, 14 * u, 2 * u, 8 * u); close() }, ink, style = st)
                 else -> {

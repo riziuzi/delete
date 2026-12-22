@@ -91,16 +91,16 @@ val TagColors = listOf(
 )
 
 private object TagTone {
-    val Sheet = Color(0xFFF7FAF8)
+    val Sheet get() = dayNight(Color(0xFFF7FAF8), Color(0xFF0B1311))
     val Scrim = Color(0xFF0E2921).copy(alpha = 0.36f)
-    val Selected = Color(0xFFE6F4EC)
+    val Selected get() = dayNight(Color(0xFFE6F4EC), Color(0xFF12352A))
     val Check = Color(0xFF34B082)
-    val Title = Color(0xFF23302A)
-    val Pencil = Color(0xFF8A9892)
-    val NewCircle = Color(0xFFE8F4EE)
-    val NewText = Color(0xFF288F68)
-    val Hairline = Color(0xFFE6EDE9)
-    val Warn = Color(0xFFB5553C)
+    val Title get() = dayNight(Color(0xFF23302A), Color(0xFFE3ECE7))
+    val Pencil get() = dayNight(Color(0xFF8A9892), Color(0xFF7F918A))
+    val NewCircle get() = dayNight(Color(0xFFE8F4EE), Color(0xFF0F2C21))
+    val NewText get() = dayNight(Color(0xFF288F68), Color(0xFF5FD1A0))
+    val Hairline get() = dayNight(Color(0xFFE6EDE9), Color(0xFF1C2925))
+    val Warn get() = dayNight(Color(0xFFB5553C), Color(0xFFE0806A))
 }
 
 fun tagColor(index: Int): Color = TagColors[index.mod(TagColors.size)]

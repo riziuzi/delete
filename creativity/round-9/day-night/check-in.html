@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 9 · Check-in and Skies, day and night</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../r9.css">
+<link rel="stylesheet" href="dn.css">
+</head>
+<body><main>
+
+<a class="back" href="index.html">← Every screen, day and night</a>
+<h1>Check-in and Skies</h1><p class="lead">Every half hour the mic opens over a starry sky; Skies keeps each day&#x27;s sky. The pictures are the real screens, drawn by the app's own code in each look. Tap one to see it big.</p>
+<div class="view"><button data-v="pair">Side by side</button><button data-v="single">One at a time (☀ | ☾ on top)</button></div>
+<section class="state"><h2>Check-in</h2>
+<div class="pair"><figure class="d"><img loading="lazy" src="img/check-in-day.webp" data-name="check-in" data-m="day" alt="Check-in by day"><figcaption>☀ Day</figcaption></figure><figure class="n"><img loading="lazy" src="img/check-in-night.webp" data-name="check-in" data-m="night" alt="Check-in at night"><figcaption>☾ Night</figcaption></figure></div>
+<p class="same"><b>Nothing changes:</b> the check-in is already on its night sky (AMOLED dark), by day too.</p>
+</section>
+<section class="state"><h2>Skies</h2>
+<div class="pair"><figure class="d"><img loading="lazy" src="img/skies-day.webp" data-name="skies" data-m="day" alt="Skies by day"><figcaption>☀ Day</figcaption></figure><figure class="n"><img loading="lazy" src="img/skies-night.webp" data-name="skies" data-m="night" alt="Skies at night"><figcaption>☾ Night</figcaption></figure></div>
+<p class="same"><b>Nothing changes:</b> the skies are night skies.</p>
+</section>
+<div class="decide"><h3>Your picks · Check-in and Skies</h3>
+  <div class="q">Check-in and Skies at night</div>
+  <div class="picks" data-q="night look"><button>Good, build it</button><button>Change it (say how below)</button></div>
+  <div class="q">Pictures that look wrong (pick any)</div><div class="picks" data-q="wrong" data-multi><button>Check-in</button><button>Skies</button></div>
+  <div class="note"><label>Comments · Check-in and Skies</label><textarea data-c="Check-in and Skies" placeholder="A colour, a part, anything…"></textarea></div>
+  <p class="muted" style="margin-top:10px">Your picks reach me by themselves <span data-sent class="sent">✓</span></p></div>
+<div class="nav" style="margin-top:26px"><a href="world.html">← World and Mountain</a><a href="alarm.html">Alarm and push-ups →</a></div>
+</main>
+<script src="../kit.js"></script>
+<script src="dn.js"></script>
+<script>Kit.bind("Day and night · Check-in and Skies");</script>
+</body>
+</html>

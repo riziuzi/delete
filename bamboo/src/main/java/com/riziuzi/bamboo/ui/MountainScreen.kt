@@ -219,11 +219,11 @@ fun MountainScreen() {
             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp).graphicsLayer { alpha = topAlpha },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.6f))) { MenuButton(tint = Bamboo.Ink) }
+            Box(Modifier.clip(CircleShape).background(dayNight(Color.White, Color(0xFF0F1A18)).copy(alpha = 0.6f))) { MenuButton(tint = Bamboo.Ink) }
             Spacer(Modifier.weight(1f))
             if (scene != null) {
                 Row(
-                    Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.85f))
+                    Modifier.clip(RoundedCornerShape(50)).background(dayNight(Color.White, Color(0xFF0F1A18)).copy(alpha = 0.85f))
                         .clickable { IslandScenes.current = null }.padding(horizontal = 12.dp, vertical = 6.dp).testTag("scene-chip"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -245,7 +245,7 @@ fun MountainScreen() {
                 if (line != null) shown[0] = line
                 Text(
                     shown[0], style = MaterialTheme.typography.bodyLarge, color = Bamboo.Ink,
-                    modifier = Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.82f))
+                    modifier = Modifier.clip(RoundedCornerShape(24.dp)).background(dayNight(Color.White, Color(0xFF0F1A18)).copy(alpha = 0.82f))
                         .clickable { details = true }.padding(horizontal = 18.dp, vertical = 10.dp).testTag("island-line"),
                 )
             }
@@ -281,7 +281,7 @@ fun MountainScreen() {
 private fun DetailsHandle(onOpen: () -> Unit) {
     val open by rememberUpdatedState(onOpen)
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.7f))
+        Modifier.clip(RoundedCornerShape(50)).background(dayNight(Color.White, Color(0xFF0F1A18)).copy(alpha = 0.7f))
             .clickable { open() }
             .pointerInput(Unit) { detectVerticalDragGestures { _, dy -> if (dy < -6f) open() } }
             .padding(horizontal = 14.dp, vertical = 6.dp)
@@ -592,4 +592,10 @@ private fun PlotCard(w: World, c: Climate, index: Int) {
         Spacer(Modifier.height(4.dp))
         Text("Plot ${index + 1} of ${w.capacity}", style = MaterialTheme.typography.labelMedium, color = Bamboo.InkSoft)
     }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(widthDp = 200, heightDp = 80)
+@Composable
+private fun DetailsHandlePreview() {
+    Box(Modifier.background(Color(0xFF2E5FA8)).padding(16.dp)) { DetailsHandle {} }
 }

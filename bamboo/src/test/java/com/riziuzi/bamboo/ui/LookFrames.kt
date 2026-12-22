@@ -1,0 +1,241 @@
+package com.riziuzi.bamboo.ui
+
+import android.graphics.Bitmap
+import android.view.View
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.currentComposer
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
+import com.riziuzi.bamboo.core.BlockType
+import com.riziuzi.bamboo.ui.home.GiveUpDialog
+import com.riziuzi.bamboo.ui.home.HomeStage
+import com.riziuzi.bamboo.ui.home.PlantPicker
+import com.riziuzi.bamboo.ui.home.ResultView
+import com.riziuzi.bamboo.ui.home.SettingsScreen
+import com.riziuzi.bamboo.ui.lanterns.LanternDay
+import com.riziuzi.bamboo.ui.plants.PlantShop
+import com.riziuzi.bamboo.ui.plants.PlantSpecies
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * Not a check of looks: films every screen twice, in the day look and the night look ([AppLook]), to PNGs for the
+ * round-9 day and night pages. Screens come from the real composables: the home's own pieces, the stateful screens,
+ * and each screen's own preview (called by name, as the preview tool does). Runs only when PLANT_FRAMES names a folder.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+class LookFrames {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private var n by mutableIntStateOf(0)
+    private var screen by mutableIntStateOf(0)
+
+    private fun shot(file: File) {
+        val view = rule.activity.findViewById<View>(android.R.id.content)
+        val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(android.graphics.Canvas(bmp))
+        file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Calls a screen's preview (or any private composable) by name. */
+    @Composable
+    private fun Named(file: String, fn: String, vararg args: Any?) {
+        val m = remember(file, fn) {
+            Class.forName("com.riziuzi.bamboo.ui.$file").declaredMethods.first { it.name == fn }.apply { isAccessible = true }
+        }
+        m.invoke(null, *args, currentComposer, 0)
+    }
+
+    private fun todayAtMs(minute: Float): Long = com.riziuzi.bamboo.ui.lanterns.todayAt(0) + (minute * 60_000).toLong()
+
+    @Composable
+    private fun Home(minute: Float = 680f, ring: Boolean = false, mode: String = BlockType.FOCUS.name, sleep: Float = 0f) {
+        var minutes by remember { mutableIntStateOf(25) }
+        Box(Modifier.fillMaxSize()) {
+            HomeStage(
+                minute, LanternDay.sample, ring, 0f, sleep, PlantSpecies.of(0), 100f, onPlantTap = {},
+                missed = listOf(510f to 540f),
+            )
+            IdleTopBar(
+                "Maths", Color(0xFF5B8FB9), {}, "", {}, 1240, showTag = mode == BlockType.FOCUS.name,
+                menu = { MenuButton(tint = Color.White) }, badge = {}, modifier = Modifier.align(Alignment.TopCenter),
+            )
+            IdleBottom(
+                mode, {}, SleepPlan(false, 390, 30), todayAtMs(minute), minutes, { minutes = it }, {}, {}, {}, {},
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp),
+            )
+        }
+    }
+
+    @Composable
+    private fun Focus(paused: Boolean = false, dialog: Boolean = false) {
+        val polity = LanternDay.sample[1]
+        Box(Modifier.fillMaxSize()) {
+            HomeStage(700f, LanternDay.sample, false, 1f, 0f, PlantSpecies.of(0), 38f, focus = polity, focusLit = 2f, onPlantTap = {})
+            FocusHud(
+                1f, "Polity", Color(0xFF5B8FB9), "Fundamental rights", sessions = 5, sessionsDone = 1, stopwatch = false,
+                time = if (paused) "1:12:40" else "1:47:10", voiceDue = 0.4f, cam = com.riziuzi.bamboo.ui.home.CamMark.SEEN,
+                pausedLeft = if (paused) "09:12" else null, listening = false, onListen = {}, graceLeft = 0, paused = paused, soundOn = false,
+                onCancel = {}, onStop = {}, onPause = {}, onResume = {}, onSound = {}, onSoundChange = {},
+            )
+            GiveUpDialog(dialog, "Give up this session?", "There will be 1 withered plant in your grove.", "No", "Give up", {}, {})
+        }
+    }
+
+    private val slots = listOf(
+        SlotChoice("a", "Maths", "9:00 – 10:30 am", "Jade Bamboo", Color(0xFF5B8FB9)),
+        SlotChoice("b", "Polity", "11:00 am – 1:30 pm", "Fiddlehead Fern", Color(0xFFC9A227)),
+        SlotChoice("c", "History", "4:00 – 5:00 pm", "Jade Bamboo", Color(0xFFB0607A)),
+    )
+
+    /** Every screen, by file name. */
+    private val screens: List<Pair<String, @Composable () -> Unit>> = listOf(
+        "home" to { Home() },
+        "home-ring" to { Home(ring = true) },
+        "home-sleep" to { Home(mode = BlockType.SLEEP_WAKE.name, sleep = 1f) },
+        "plants" to {
+            Box(Modifier.fillMaxSize()) {
+                Home()
+                PlantPicker(true, PlantShop.Shelf(mapOf(0 to 2L, 3 to 1L), emptyMap(), 0, PlantShop.Sort.UNLOCKED), 140, {}, {}, {}, {})
+            }
+        },
+        "plan-sheet" to {
+            Box(Modifier.fillMaxSize()) {
+                Home()
+                TagsSheet(true, "Maths", {}, {}, slots = slots, pickedSlot = "b", onPickSlot = {})
+            }
+        },
+        "focus" to { Focus() },
+        "focus-paused" to { Focus(paused = true) },
+        "give-up" to { Focus(dialog = true) },
+        "result" to {
+            Box(Modifier.fillMaxSize()) {
+                HomeStage(760f, LanternDay.sample, false, 1f, 0f, PlantSpecies.of(0), 100f, onPlantTap = {})
+                ResultView(true, PlantSpecies.of(0).name, "1 h 30 min", 30, "New plant · Fiddlehead Fern", {})
+            }
+        },
+        "check-in" to { Named("CheckInActivityKt", "CheckInScreen", true, null, 0, {}) },
+        "check-today" to { Named("CheckTodayScreenKt", "CheckTodayContentPreview") },
+        "check-today-thread" to { Named("CheckTodayScreenKt", "CheckTodayThreadPreview") },
+        "check-today-empty" to { Named("CheckTodayScreenKt", "CheckTodayEmptyPreview") },
+        "night-check" to { Named("NightCheckScreenKt", "NightCheckContentPreview") },
+        "schedule" to { ScheduleScreen() },
+        "settings" to { SettingsScreen() },
+        "settings-day" to { Named("home.SettingsScreenKt", "SettingsDayOpenPreview") },
+        "settings-search" to { Named("home.SettingsScreenKt", "SettingsSearchPreview") },
+        "alarm-sounds" to { Named("home.AlarmSoundPickerKt", "AlarmSoundsCardPreview") },
+        "voice" to { Named("home.VoiceScreenKt", "VoiceContentPreview") },
+        "side-panel" to { Named("SidePanelKt", "SidePanelPreview") },
+        "desk" to { Named("DeskPhotosScreenKt", "DeskPhotosViewPreview") },
+        "desk-select" to { Named("DeskPhotosScreenKt", "DeskPhotosSelectingPreview") },
+        "analytics" to { StatsScreen() },
+        "mountain" to { MountainScreen() },
+        "world" to { WorldScreen() },
+        "skies" to { Named("checkin.SkiesScreenKt", "SkiesContentPreview") },
+        "alarm" to { Named("PushupGateActivityKt", "GateOverlayDarkPreview") },
+        "pushups" to { Named("PushupGateActivityKt", "GateOverlayPreview") },
+        "pushups-no-camera" to { Named("PushupGateActivityKt", "GateOverlayNoCameraPreview") },
+        "lantern-sky" to { Named("lanterns.LanternSkyKt", "LanternSkyPreview") },
+        "test-home" to { Named("TestHomeKt", "TestHomeScreenPreview") },
+    )
+
+    @Test
+    fun renderLooks() {
+        val root = System.getenv("PLANT_FRAMES")?.let { File(it, "look").apply { mkdirs() } }
+        assumeTrue(root != null)
+        val only = System.getenv("LOOK_ONLY")?.split(',')?.toSet()
+        // Sample days for the screens that read the database: three weeks of history (the app's test mode) and a plan.
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        kotlinx.coroutines.runBlocking {
+            runCatching {
+                com.riziuzi.bamboo.sandbox.Sandbox.startEmpty(ctx)
+                com.riziuzi.bamboo.sandbox.Sandbox.makeHistory(ctx, 21, com.riziuzi.bamboo.sandbox.Sandbox.habits(ctx))
+            }
+            // Move the made days into the real database, so the screens show them without the TEST mark.
+            com.riziuzi.bamboo.sandbox.Sandbox.forceOff(ctx)
+            com.riziuzi.bamboo.data.BambooDb.closeTest()
+            listOf("", "-wal", "-shm").forEach { end ->
+                val from = ctx.getDatabasePath(com.riziuzi.bamboo.data.BambooDb.TEST_FILE + end)
+                if (from.exists()) from.copyTo(ctx.getDatabasePath(com.riziuzi.bamboo.data.BambooDb.REAL_FILE + end), overwrite = true)
+            }
+            val dao = com.riziuzi.bamboo.data.BambooDb.get(ctx).dao()
+            val now = System.currentTimeMillis()
+            listOf("Polity" to 0, "Maths" to 1, "History" to 2, "DSA" to 3).forEachIndexed { i, (name, c) ->
+                runCatching { dao.putTag(com.riziuzi.bamboo.data.TagRow("t$i", name, c, false, i, now)) }
+            }
+            listOf(
+                com.riziuzi.bamboo.data.PlanItem("p1", BlockType.FOCUS.name, 540, 90, false, now, "Polity", 0),
+                com.riziuzi.bamboo.data.PlanItem("p2", BlockType.FOCUS.name, 660, 90, false, now, "Maths", 1),
+                com.riziuzi.bamboo.data.PlanItem("p3", BlockType.SLEEP_WAKE.name, 840, 30, true, now),
+                com.riziuzi.bamboo.data.PlanItem("p4", BlockType.FOCUS.name, 900, 90, false, now, "History", 3),
+                com.riziuzi.bamboo.data.PlanItem("p5", BlockType.FOCUS.name, 1080, 60, false, now, "DSA", 2),
+                com.riziuzi.bamboo.data.PlanItem("p6", BlockType.SLEEP_WAKE.name, 1380, 450, false, now),
+            ).forEach { runCatching { dao.putPlanItem(it) } }
+        }
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            key(n) {
+                BambooTheme {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { screens[screen].second() }
+                }
+            }
+        }
+        val failed = mutableListOf<String>()
+        screens.forEachIndexed { i, (name, _) ->
+            if (only != null && name !in only) return@forEachIndexed
+            // A first look, not kept: screens that build their picture or read the database get time to finish.
+            runCatching {
+                AppLook.night = false
+                screen = i
+                n++
+                Snapshot.sendApplyNotifications()
+                // The island builds its picture off the main thread and takes longest.
+                repeat(if (name == "mountain") 6 else 1) {
+                    rule.mainClock.advanceTimeBy(1500L)
+                    Thread.sleep(900L)
+                    rule.mainClock.advanceTimeBy(1500L)
+                }
+            }
+            for (night in listOf(false, true)) {
+                try {
+                    AppLook.night = night
+                    screen = i
+                    n++
+                    Snapshot.sendApplyNotifications()
+                    rule.mainClock.advanceTimeBy(1200L)
+                    Thread.sleep(350L) // screens that read the database load off the main thread
+                    rule.mainClock.advanceTimeBy(1500L)
+                    shot(File(root, "$name-${if (night) "night" else "day"}.png"))
+                } catch (e: Throwable) {
+                    failed += "$name/${if (night) "night" else "day"}: ${e.javaClass.simpleName} ${e.cause ?: e.message}"
+                }
+            }
+        }
+        AppLook.night = false
+        File(root, "failed.txt").writeText(failed.joinToString("\n"))
+    }
+}

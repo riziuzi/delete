@@ -54,16 +54,16 @@ import java.time.ZoneId
 
 /** The side panel's colours: a light sheet, a soft green pill under the open screen. */
 internal object Drawer {
-    val Surface = Color(0xFFF7FAF8)
-    val ActivePill = Color(0xFFE4F3EB)
-    val ActiveText = Color(0xFF257A57)
-    val Text = Color(0xFF2E3A35)
-    val IconTone = Color(0xFF687871)
-    val Divider = Color(0xFFE4ECE8)
-    val Footer = Color(0xFF8C9B94)
-    val Group = Color(0xFF9AA8A1)
-    val CardTop = Color(0xFF3FB98A)
-    val CardBottom = Color(0xFF25805C)
+    val Surface get() = dayNight(Color(0xFFF7FAF8), Color(0xFF0B1311))
+    val ActivePill get() = dayNight(Color(0xFFE4F3EB), Color(0xFF12352A))
+    val ActiveText get() = dayNight(Color(0xFF257A57), Color(0xFF7FE0B0))
+    val Text get() = dayNight(Color(0xFF2E3A35), Color(0xFFDCE6E1))
+    val IconTone get() = dayNight(Color(0xFF687871), Color(0xFF8FA39B))
+    val Divider get() = dayNight(Color(0xFFE4ECE8), Color(0xFF1C2925))
+    val Footer get() = dayNight(Color(0xFF8C9B94), Color(0xFF6B7B75))
+    val Group get() = dayNight(Color(0xFF9AA8A1), Color(0xFF5F6F69))
+    val CardTop get() = dayNight(Color(0xFF3FB98A), Color(0xFF1F6B50))
+    val CardBottom get() = dayNight(Color(0xFF25805C), Color(0xFF0F3F2E))
 }
 
 /**

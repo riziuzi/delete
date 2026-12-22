@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 9 · How the alarm opens</title>
+<link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="r9.css">
+<style>
+  .flow { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 14px; margin-top: 16px; }
+  @media (min-width: 760px) { .flow { grid-template-columns: repeat(3, 1fr); } }
+  @media (min-width: 1000px) { .flow { grid-template-columns: repeat(6, 1fr); } }
+  .flow .n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accBg); color: var(--acc); font-size: 13px; font-weight: 600; margin-right: 6px; }
+  .flow .phone { border-radius: 22px; }
+  .chart { margin-top: 18px; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .facts { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 16px; }
+  @media (min-width: 760px) { .facts { grid-template-columns: repeat(3, 1fr); } }
+  .facts div { font-size: 15px; color: var(--soft); }
+  .facts b { color: var(--ink); font-weight: 500; display: block; }
+  .dz { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 14px; align-items: start; }
+  @media (min-width: 760px) { .dz { grid-template-columns: 300px 1fr; } }
+  .dz .big { margin: 0 auto; width: 100%; max-width: 300px; }
+  .stills { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 12px; }
+  @media (min-width: 760px) { .stills { grid-template-columns: repeat(4, 1fr); } }
+  .stills .phone { border-radius: 20px; }
+  .from { font-size: 14px; color: var(--gold); margin: 2px 0 6px; }
+  .idea { max-width: 680px; }
+  .kind { margin-top: 48px; font-size: 13px; letter-spacing: .8px; text-transform: uppercase; color: var(--faint); }
+  .tag-now { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--warn); color: var(--warn); margin-left: 6px; vertical-align: 2px; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← round 9</a>
+<h1>How the alarm opens</h1>
+<p class="lead">Only the opening this time: the screen at 6:30, the one tap, and the camera coming in. First the two changes you asked for, then 10 simple first screens. Each one has just the time, one push-up button, and zZ for the quiet minute. There is no ✕.</p>
+
+<section class="sec">
+  <h2>1 · What changes</h2>
+  <p>The camera stays off until you tap. It comes in with an animation, and while it sees your face the alarm goes quiet. If you walk away, the alarm comes back slowly, the same way it does after the quiet minute.</p>
+  <div class="flow" id="flow"></div>
+
+  <div class="card chart">
+    <h3>The sound, minute by minute</h3>
+    <p class="muted">One morning: what you hear, and when the camera is on.</p>
+    <div id="chart"></div>
+  </div>
+
+  <div class="facts">
+    <div class="card"><b>Camera off while it rings</b>Ringing uses no camera, so no battery goes to it. The camera turns on only after you tap the push-up button.</div>
+    <div class="card"><b>Your face quiets it</b>While the camera sees you, the birds and bamboos fade out in 2 seconds. They don't stop for good until the first push-up.</div>
+    <div class="card"><b>Walk away and it comes back</b>When your face is gone for 3 seconds, the sound comes back. It starts soft and reaches full in a minute, like after the quiet minute.</div>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>2 · Ten openings</h2>
+  <p>Each one plays the same 11 seconds: it rings and gets louder, you tap, the camera comes in, and it goes quiet when it sees you. The four stills show those moments.</p>
+  <div id="designs"></div>
+</section>
+
+<div class="decide">
+  <h3>Your picks · the opening</h3>
+  <div class="q">Your favourite opening</div>
+  <div class="picks" data-q="favourite" id="fav"></div>
+  <div class="q">Openings you also like (pick any)</div>
+  <div class="picks" data-q="liked" data-multi id="liked"></div>
+  <div class="q">While the camera sees your face, the alarm is…</div>
+  <div class="picks" data-q="face seen"><button>Silent</button><button>A whisper of birds</button></div>
+  <div class="q">When your face goes away, the sound comes back…</div>
+  <div class="picks" data-q="face gone"><button>Slowly, over a minute (like the quiet minute)</button><button>Over 20 seconds</button><button>At once</button></div>
+  <div class="q">zZ (the quiet minute) on the opening screen</div>
+  <div class="picks" data-q="zZ"><button>Keep it</button><button>Drop it: my face quiets it</button></div>
+  <div class="note"><label>Comments · the opening</label><textarea data-c="Alarm opening" placeholder="A design, a change, anything…"></textarea></div>
+  <p class="muted" style="margin-top:10px">Your picks reach me by themselves <span data-sent class="sent">✓</span></p>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>
+const { clamp, lerp, ease } = Kit; const TAU = Math.PI * 2, W = 300, H = 625;
+const easeIO = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+// ---------------------------------------------------------------- one morning, the same 11 s in every design
+const L = 11, KNOCK = 1.3;
+function state(t) {
+  t = ((t % L) + L) % L;
+  const lv = Math.min(4, 1 + Math.floor(t / KNOCK)); // bamboos sounding
+  return {
+    t, lv,
+    knock: (t % KNOCK) / KNOCK,           // 0 right at a knock
+    finger: clamp((t - 4.9) / .35) * (1 - clamp((t - 5.7) / .3)),
+    press: clamp((t - 5.1) / .25) * (1 - clamp((t - 5.45) / .2)),
+    open: easeIO(clamp((t - 5.4) / 1.4)), // the camera coming in
+    face: clamp((t - 7.3) / .5),          // the face is found
+    quiet: ease(clamp((t - 7.6) / 1.2)),  // the sound fades
+    fade: clamp((t - 10.6) / .4),         // loop
+  };
+}
+const ringing = S => S.open < .02;
+function P() {
+  const n = Kit.theme() === 'night';
+  return n ? { night: true, bg: '#000000', card: '#0F1A18', ink: '#E3ECE7', soft: '#8FA39B', faint: '#3A4743', em: '#3FBF8F', emSoft: '#0E2A21', mint: '#9BE8A8', glyph: '#EAF6F0' }
+    : { night: false, bg: '#F4F7F2', card: '#FFFFFF', ink: '#1E2B26', soft: '#5B6B64', faint: '#D4DBD7', em: '#34B082', emSoft: '#E6F4EC', mint: '#34B082', glyph: '#FFFFFF' };
+}
+
+// ---------------------------------------------------------------- shared pieces
+function pushup(ctx, x, y, s, k, col) { // the app's own push-up figure (SleepGlyphs.pushup), baseline at y
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.globalAlpha *= .45; ctx.strokeStyle = col; ctx.lineWidth = s * .06; ctx.beginPath(); ctx.moveTo(x - s * .8, y); ctx.lineTo(x + s * .8, y); ctx.stroke();
+  ctx.globalAlpha /= .4;
+  const hand = [x - s * .42, y], foot = [x + s * .72, y - s * .02];
+  const sh = [x - s * .42 + k * s * .05, y - lerp(.44, .15, k) * s], head = [sh[0] - s * .17, sh[1] - s * .05];
+  const el = [lerp(hand[0], sh[0], .5) + k * s * .17, lerp(hand[1], sh[1], .5) - k * s * .02];
+  ctx.strokeStyle = col; ctx.lineWidth = s * .13;
+  ctx.beginPath(); ctx.moveTo(...sh); ctx.lineTo(...foot); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(...hand); ctx.lineTo(...el); ctx.lineTo(...sh); ctx.stroke();
+  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(head[0], head[1], s * .13, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+const bob = t => .55 * (Math.sin(t * TAU / 1.6) + 1) / 2; // the figure goes half way down, so it always reads
+function time(ctx, x, y, size, col, a = 1, font = 'Roboto', w = 300) {
+  ctx.save(); ctx.globalAlpha *= a; ctx.fillStyle = col; ctx.font = `${w} ${size}px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText('6:30', x, y); ctx.restore();
+}
+function zz(ctx, x, y, P, a = 1, onDark) {
+  ctx.save(); ctx.globalAlpha *= a;
+  ctx.fillStyle = onDark ? 'rgba(255,255,255,.14)' : (P.night ? 'rgba(255,255,255,.10)' : 'rgba(30,43,38,.07)');
+  ctx.beginPath(); ctx.arc(x, y, 19, 0, TAU); ctx.fill();
+  ctx.fillStyle = onDark ? '#fff' : P.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '500 12px Roboto'; ctx.fillText('z', x - 3, y + 3); ctx.font = '500 8.5px Roboto'; ctx.fillText('z', x + 4.5, y - 3.5);
+  ctx.restore();
+}
+function finger(ctx, x, y, S, a = 1) {
+  const al = S.finger * a; if (al <= 0) return;
+  ctx.save(); ctx.globalAlpha = al;
+  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.strokeStyle = 'rgba(20,30,26,.45)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(x, y, 15 - 3 * S.press, 0, TAU); ctx.fill(); ctx.stroke();
+  if (S.press > 0) { ctx.strokeStyle = `rgba(255,255,255,${.8 * S.press})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 22 + 8 * (1 - S.press), 0, TAU); ctx.stroke(); }
+  ctx.restore();
+}
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+// The camera, the same in every design: your room in the dark, you, the frame that finds your face, and the sound.
+function camera(ctx, P, S, o = {}) {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#3b3431'); g.addColorStop(1, '#141110'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const lamp = ctx.createRadialGradient(70, 120, 0, 70, 120, 320); lamp.addColorStop(0, 'rgba(255,214,160,.22)'); lamp.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = lamp; ctx.fillRect(0, 0, W, H);
+  const there = o.away ? 0 : 1;
+  if (there) { // you, close to the phone
+    ctx.fillStyle = '#5c4a40';
+    ctx.beginPath(); ctx.moveTo(62, H); ctx.bezierCurveTo(70, 430, 110, 395, 150, 395); ctx.bezierCurveTo(190, 395, 230, 430, 238, H); ctx.fill();
+    ctx.fillStyle = '#7a6052'; ctx.beginPath(); ctx.ellipse(150, 318, 44, 54, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#2e2420'; ctx.beginPath(); ctx.ellipse(150, 280, 46, 30, 0, Math.PI, TAU); ctx.fill();
+  }
+  const f = there ? S.face : 0;
+  if (f > 0) { // the face is found: a soft frame closes in on it
+    const m = 1 + .25 * (1 - f);
+    ctx.save(); ctx.globalAlpha = f; ctx.strokeStyle = '#9BE8A8'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+    const x0 = 150 - 62 * m, y0 = 318 - 72 * m, x1 = 150 + 62 * m, y1 = 318 + 72 * m, c = 16;
+    [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]].forEach(([x, y, sx, sy]) => { ctx.beginPath(); ctx.moveTo(x, y + sy * c); ctx.lineTo(x, y); ctx.lineTo(x + sx * c, y); ctx.stroke(); });
+    ctx.restore();
+  }
+  // the edge ring the push-ups will fill (your pick), empty for now
+  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 3; rr(ctx, 6, 6, W - 12, H - 12, 30); ctx.stroke(); ctx.restore();
+  // the sound: a speaker and its waves, fading as it goes quiet
+  const vol = o.vol ?? (1 - S.quiet);
+  sound(ctx, 150, 46, vol, '#fff');
+  if (o.count != null) { ctx.fillStyle = '#fff'; ctx.font = '300 64px Roboto'; ctx.textAlign = 'center'; ctx.fillText(String(o.count), 150, 560); }
+}
+function sound(ctx, x, y, vol, col) {
+  ctx.save(); ctx.fillStyle = col; ctx.strokeStyle = col; ctx.globalAlpha = .9;
+  ctx.beginPath(); ctx.moveTo(x - 12, y - 4); ctx.lineTo(x - 7, y - 4); ctx.lineTo(x - 1, y - 10); ctx.lineTo(x - 1, y + 10); ctx.lineTo(x - 7, y + 4); ctx.lineTo(x - 12, y + 4); ctx.closePath(); ctx.fill();
+  ctx.lineWidth = 2; ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) { const a = clamp(vol * 3 - i); if (a <= 0) continue; ctx.globalAlpha = .9 * a; ctx.beginPath(); ctx.arc(x + 1, y, 6 + i * 5, -.8, .8); ctx.stroke(); }
+  if (vol < .05) { ctx.globalAlpha = .7; ctx.font = '500 11px Roboto'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('z', x + 5, y + 1); }
+  ctx.restore();
+}
+// a still or the end of the loop: fade the whole phone out and in
+function loopFade(ctx, S) { if (S.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${S.fade})`; ctx.fillRect(0, 0, W, H); } }
+
+// ---------------------------------------------------------------- the ten openings
+const DESIGNS = [
+  { kind: 'ui', name: 'One button', from: 'Google Clock · one big target, nothing small to aim at',
+    idea: 'The time, and one big round button with the push-up figure. A ring of light leaves the button at each knock, one more ring for each bamboo that joins. Tap it and the button grows into the camera.',
+    draw(ctx, S, P) {
+      ctx.fillStyle = P.bg; ctx.fillRect(0, 0, W, H);
+      time(ctx, 150, 210, 80, P.ink);
+      const bx = 150, by = 470;
+      for (let i = 0; i < S.lv; i++) { const ph = (S.knock + i / S.lv) % 1; ctx.strokeStyle = P.em; ctx.globalAlpha = .55 * (1 - ph); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(bx, by, 48 + ph * 70, 0, TAU); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = P.em; ctx.beginPath(); ctx.arc(bx, by, 48 * (1 - .06 * S.press), 0, TAU); ctx.fill();
+      pushup(ctx, bx + 4, by + 16, 42, bob(S.t), P.glyph);
+      zz(ctx, 262, 52, P);
+      if (S.open > 0) { ctx.save(); ctx.beginPath(); ctx.arc(bx, by, 48 + S.open * 640, 0, TAU); ctx.clip(); camera(ctx, P, S); ctx.restore(); }
+      finger(ctx, bx + 10, by + 10, S);
+    } },
+  { kind: 'ui', name: 'Slide up', from: 'The phone\'s lock screen · slide up to open',
+    idea: 'The time, and a handle at the bottom with the push-up figure. A small arrow above it rises with each knock. Slide up and the camera comes up with your finger, like a sheet.',
+    draw(ctx, S, P) {
+      ctx.fillStyle = P.bg; ctx.fillRect(0, 0, W, H);
+      time(ctx, 150, 200, 80, P.ink);
+      // the loudness: one short bar per bamboo, under the time
+      for (let i = 0; i < 7; i++) { ctx.fillStyle = i < S.lv ? P.em : P.faint; ctx.globalAlpha = i < S.lv ? .9 : .6; rr(ctx, 150 - 52 + i * 15, 232, 10, 4, 2); ctx.fill(); }
+      ctx.globalAlpha = 1;
+      const lift = S.open * (H - 120);
+      const sheetTop = H - lift;
+      if (S.open > 0) { ctx.save(); rr(ctx, 0, sheetTop, W, H + 40, 28); ctx.clip(); ctx.translate(0, sheetTop * .25); camera(ctx, P, S); ctx.restore(); }
+      const hy = 560 - lift;
+      const a = 1 - clamp(S.open * 3);
+      ctx.save(); ctx.globalAlpha = a;
+      const up = (1 - S.knock) * 8;
+      ctx.strokeStyle = P.em; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(140, hy - 44 - up); ctx.lineTo(150, hy - 54 - up); ctx.lineTo(160, hy - 44 - up); ctx.stroke();
+      ctx.fillStyle = P.em; rr(ctx, 90, hy - 28, 120, 56, 28); ctx.fill();
+      pushup(ctx, 154, hy + 15, 38, bob(S.t), P.glyph);
+      ctx.restore();
+      zz(ctx, 262, 52, P, 1 - S.open);
+      // the finger slides up
+      const fy = 560 - clamp((S.t - 5.2) / 1.4) * (H - 120) * easeIO(clamp((S.t - 5.2) / 1.4));
+      if (S.finger > 0) { ctx.save(); ctx.globalAlpha = S.finger; ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.strokeStyle = 'rgba(20,30,26,.45)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(160, Math.max(140, fy), 14, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore(); }
+    } },
+  { kind: 'ui', name: 'One card', from: 'Apple Sleep · a single wake-up card',
+    idea: 'One card in the middle holds the time, a row of seven bamboos (the lit ones are sounding), and a wide push-up button. Tap it and the card slides down into a thin band at the bottom while the camera fades in behind.',
+    draw(ctx, S, P) {
+      ctx.fillStyle = P.night ? '#000' : '#E9EFEA'; ctx.fillRect(0, 0, W, H);
+      if (S.open > 0) { ctx.save(); ctx.globalAlpha = S.open; camera(ctx, P, S); ctx.restore(); }
+      const k = S.open;
+      const cy = lerp(160, 548, k), ch = lerp(300, 56, k), cx = lerp(28, 60, k), cw = lerp(244, 180, k);
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.12)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 4;
+      ctx.fillStyle = P.night ? P.card : '#fff'; ctx.globalAlpha = lerp(1, .92, k); rr(ctx, cx, cy, cw, ch, lerp(28, 28, k)); ctx.fill(); ctx.restore();
+      const a = 1 - clamp(k * 2.2);
+      ctx.save(); ctx.globalAlpha = a;
+      time(ctx, 150, cy + 100, 64, P.ink);
+      for (let i = 0; i < 7; i++) {
+        const x = 150 - 66 + i * 22, lit = i < S.lv, pulse = lit && i === S.lv - 1 ? (1 - S.knock) * 4 : 0;
+        ctx.fillStyle = lit ? P.em : P.faint; rr(ctx, x - 3, cy + 128 - pulse, 6, 22 + pulse, 3); ctx.fill();
+        ctx.fillStyle = lit ? P.em : P.faint; ctx.fillRect(x - 3, cy + 136 - pulse, 6, 1.5);
+      }
+      ctx.fillStyle = P.em; rr(ctx, 60, cy + 200, 180, 56, 28); ctx.fill();
+      pushup(ctx, 154, cy + 243, 38, bob(S.t), P.glyph);
+      ctx.restore();
+      // in the band: ten small ticks, the push-ups still to do
+      if (k > .5) { ctx.save(); ctx.globalAlpha = clamp((k - .5) * 2); for (let i = 0; i < 10; i++) { ctx.fillStyle = P.night ? '#3A4743' : '#C9D3CE'; rr(ctx, 150 - 72 + i * 15, cy + ch / 2 - 6, 9, 12, 4); ctx.fill(); } ctx.restore(); }
+      zz(ctx, 262, 52, P, 1 - k);
+      finger(ctx, 170, 160 + 228, S);
+    } },
+  { kind: 'ui', name: 'The breathing circle', from: 'Calm and Headspace · one soft shape that breathes',
+    idea: 'A soft circle in the middle breathes with the alarm. It grows a little with each bamboo that joins and swells at each knock. The time sits small above it. Tap the circle and the camera shows inside it, then the circle opens to the whole screen.',
+    draw(ctx, S, P) {
+      ctx.fillStyle = P.bg; ctx.fillRect(0, 0, W, H);
+      time(ctx, 150, 130, 44, P.ink, 1, 'Roboto', 300);
+      const r0 = 66 + S.lv * 9 + (1 - S.knock) * 7 * (1 - S.open);
+      const cx = 150, cy = 350;
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r0 * 1.7);
+      g.addColorStop(0, P.night ? 'rgba(63,191,143,.30)' : 'rgba(52,176,130,.22)'); g.addColorStop(1, 'rgba(52,176,130,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r0 * 1.7, 0, TAU); ctx.fill();
+      ctx.fillStyle = P.night ? '#0F2C21' : '#D8F0E4'; ctx.beginPath(); ctx.arc(cx, cy, r0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = P.em; ctx.globalAlpha = .5; ctx.lineWidth = 1.5; ctx.stroke(); ctx.globalAlpha = 1;
+      pushup(ctx, cx + 4, cy + 22, 56, bob(S.t), P.night ? P.mint : P.em);
+      if (S.open > 0) {
+        const r = r0 + Math.max(0, S.open - .35) / .65 * 620;
+        ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.clip(); ctx.globalAlpha = clamp(S.open * 3); camera(ctx, P, S); ctx.restore();
+      }
+      zz(ctx, 262, 52, P, 1 - S.open);
+      finger(ctx, cx + 14, cy + 14, S);
+    } },
+  { kind: 'ui', name: 'Bamboo curtain', from: 'The alarm in the app now · bamboos that light up',
+    idea: 'The bamboo stalks you already have, made calmer: seven thin stalks across the bottom, and each one lights and sways when it joins. The push-up button sits under them. Tap it and the stalks part like a curtain, with the camera behind.',
+    draw(ctx, S, P) {
+      ctx.fillStyle = P.bg; ctx.fillRect(0, 0, W, H);
+      if (S.open > 0) { ctx.save(); ctx.globalAlpha = clamp(S.open * 1.5); camera(ctx, P, S); ctx.restore(); }
+      time(ctx, 150, 170, 80, P.ink, 1 - S.open);
+      for (let i = 0; i < 7; i++) {
+        const x0 = 42 + i * 36, side = x0 < 150 ? -1 : (x0 > 150 ? 1 : (i % 2 ? 1 : -1));
+        const x = x0 + side * easeIO(S.open) * 190;
+        const lit = i < S.lv;
+        const sway = lit ? Math.sin((S.knock) * TAU) * 3 * (1 - S.knock) : 0;
+        ctx.save(); ctx.translate(x, 520); ctx.rotate(sway * .02);
+        ctx.fillStyle = lit ? P.em : P.faint; ctx.globalAlpha = lit ? 1 : .8;
+        const h = 150 + (i % 3) * 22;
+        rr(ctx, -5, -h, 10, h, 5); ctx.fill();
+        ctx.fillStyle = P.night ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.55)';
+        for (let n = 1; n < 4; n++) ctx.fillRect(-5, -h * n / 4, 10, 2);
+        if (lit) { ctx.fillStyle = P.em; ctx.beginPath(); ctx.ellipse(7, -h + 18, 11, 3.5, -.5, 0, TAU); ctx.fill(); }
+        ctx.restore();
+      }
+      const a = 1 - clamp(S.open * 3);
+      ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = P.em; rr(ctx, 90, 548, 120, 52, 26); ctx.fill(); pushup(ctx, 154, 588, 36, bob(S.t), P.glyph); ctx.restore();
+      zz(ctx, 262, 52, P, 1 - S.open);
+      finger(ctx, 165, 580, S);
+    } },
+  { kind: 'art', name: 'Light on the water', from: 'Claude Monet · Water Lilies (1914–26) · the one you half liked, made simpler',
+    idea: 'Still water at sunrise and nothing else: no tube, no clutter. The push-up button is a lily pad. Each knock sends a ring of light out from it, one ring for each bamboo. Tap the pad and a ripple spreads with the camera inside it.',
+    draw(ctx, S, P) {
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      if (P.night) { g.addColorStop(0, '#02070a'); g.addColorStop(1, '#0b1d22'); } else { g.addColorStop(0, '#d7e8e6'); g.addColorStop(.6, '#e9eee2'); g.addColorStop(1, '#f2e5cc'); }
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      // the sun's light lying on the water
+      for (let i = 0; i < 9; i++) { const y = 300 + i * 30, w = 36 + i * 9 + Math.sin(S.t * 1.3 + i) * 6; ctx.fillStyle = P.night ? `rgba(243,200,140,${.26 - i * .022})` : `rgba(255,236,190,${.55 - i * .045})`; rr(ctx, 150 - w / 2 + Math.sin(S.t + i * 2) * 4, y, w, 3, 2); ctx.fill(); }
+      time(ctx, 150, 190, 76, P.night ? '#E9E1D2' : '#2D3A33');
+      const px = 150, py = 470;
+      for (let i = 0; i < S.lv; i++) { const ph = (S.knock + i / S.lv) % 1; ctx.strokeStyle = P.night ? `rgba(243,200,140,${.7 * (1 - ph)})` : `rgba(255,255,255,${.95 * (1 - ph)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(px, py, 62 + ph * 120, (62 + ph * 120) * .38, 0, 0, TAU); ctx.stroke(); }
+      // the lily pad, with its notch
+      ctx.fillStyle = P.night ? '#2a5a3e' : '#6fa36c'; ctx.beginPath(); ctx.moveTo(px, py); ctx.ellipse(px, py, 62, 27, 0, -1.35, -1.79 + TAU); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = P.night ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.ellipse(px - 10, py - 7, 34, 10, 0, 0, TAU); ctx.fill();
+      pushup(ctx, px + 4, py + 11, 36, bob(S.t), P.night ? '#F3E6CF' : '#fff');
+      if (S.open > 0) { const r = 62 + S.open * 700; ctx.save(); ctx.beginPath(); ctx.ellipse(px, py, r, r * lerp(.44, 1, S.open), 0, 0, TAU); ctx.clip(); camera(ctx, P, S); ctx.restore(); }
+      zz(ctx, 262, 52, P, 1 - S.open);
+      finger(ctx, px + 12, py + 6, S);
+    } },
+  { kind: 'art', name: 'Sun on the horizon', from: 'Hiroshi Sugimoto · Seascapes (1980 on) · only sky, sea and one line',
+    idea: 'The screen is sky over sea, split by one line. The push-up button is the sun sitting on the line, and it rises a little with each bamboo that joins while the sky gets lighter. Tap the sun and it rises and opens into the camera.',
+    draw(ctx, S, P) {
+      const hz = 380, lift = S.lv / 7;
+      const sky = ctx.createLinearGradient(0, 0, 0, hz);
+      if (P.night) { sky.addColorStop(0, '#05080a'); sky.addColorStop(1, `rgb(${40 + 40 * lift},${36 + 30 * lift},${40 + 16 * lift})`); }
+      else { sky.addColorStop(0, '#cfdcdc'); sky.addColorStop(1, `rgb(${236 + 10 * lift},${222 + 8 * lift},${196 + 6 * lift})`); }
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, W, hz);
+      ctx.fillStyle = P.night ? '#06090b' : '#8fa3a6'; ctx.fillRect(0, hz, W, H - hz);
+      for (let i = 0; i < 14; i++) { ctx.fillStyle = P.night ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.18)'; ctx.fillRect(0, hz + 8 + i * 17 + Math.sin(S.t + i) * 2, W, 1); }
+      time(ctx, 150, 180, 76, P.night ? '#E9E1D2' : '#2D3A33');
+      const sy = hz - 8 - S.lv * 7 - S.open * 140, sr = 34;
+      const glow = ctx.createRadialGradient(150, sy, 0, 150, sy, 120); glow.addColorStop(0, P.night ? `rgba(255,190,120,${.22 + .05 * S.lv})` : `rgba(255,220,160,${.4 + .08 * S.lv})`); glow.addColorStop(1, 'rgba(255,200,140,0)');
+      ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, hz); if (S.open > .05) ctx.rect(0, 0, W, H); ctx.clip();
+      ctx.fillStyle = P.night ? '#F2B36A' : '#F6C46E'; ctx.beginPath(); ctx.arc(150, sy, sr * (1 + .05 * (1 - S.knock)), 0, TAU); ctx.fill(); ctx.restore();
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, hz); ctx.clip(); pushup(ctx, 154, sy + 14, 36, bob(S.t), '#fff'); ctx.restore();
+      // the sun's path on the water
+      ctx.fillStyle = P.night ? 'rgba(242,179,106,.18)' : 'rgba(255,236,190,.6)'; for (let i = 0; i < 6; i++) { const w = 40 - i * 4; rr(ctx, 150 - w / 2, hz + 10 + i * 20, w, 3, 2); ctx.fill(); }
+      if (S.open > 0) { ctx.save(); ctx.beginPath(); ctx.arc(150, sy, sr + Math.max(0, S.open - .3) / .7 * 700, 0, TAU); ctx.clip(); camera(ctx, P, S); ctx.restore(); }
+      zz(ctx, 262, 52, P, 1 - S.open);
+      finger(ctx, 162, hz - 18, S);
+    } },
+  { kind: 'art', name: 'The ink circle', from: 'Zen ensō · a circle drawn in one breath of ink',
+    idea: 'An ink circle drawn round the push-up figure. Each bamboo that joins adds more of the stroke, so a louder alarm is a fuller circle. Tap inside it: the circle closes, the camera shows through it, and it spreads out to become the edge ring that will count your push-ups.',
+    draw(ctx, S, P) {
+      ctx.fillStyle = P.night ? '#050505' : '#F3EFE4'; ctx.fillRect(0, 0, W, H);
+      const ink = P.night ? '#E9E1D2' : '#1f1d1a';
+      time(ctx, 150, 150, 56, ink, 1, 'Georgia, serif', 400);
+      const cx = 150, cy = 380, open = S.open;
+      const sweep = lerp(.42 + S.lv * .12, 1, clamp(open * 2.5));
+      const grow = Math.max(0, open - .4) / .6;
+      if (open > 0) {
+        ctx.save(); ctx.beginPath();
+        const rx = lerp(96, W / 2 - 6, grow), ry = lerp(96, H / 2 - 6, grow), cyy = lerp(cy, H / 2, grow);
+        ctx.ellipse(cx, cyy, rx, ry, 0, 0, TAU); ctx.clip(); ctx.globalAlpha = clamp(open * 3); camera(ctx, P, S); ctx.restore();
+      }
+      if (grow < .98) {
+        const rx = lerp(96, W / 2 - 6, grow), ry = lerp(96, H / 2 - 6, grow), cyy = lerp(cy, H / 2, grow);
+        ctx.save(); ctx.strokeStyle = ink; ctx.lineCap = 'round'; ctx.globalAlpha = 1 - grow * .7;
+        const a0 = -1.9;
+        for (let i = 0; i < 46; i++) { const u = i / 46; if (u > sweep) break; const a = a0 + u * TAU * .97; ctx.lineWidth = lerp(13, 3, u) * (1 + .15 * Math.sin(i * 1.7)) * (1 - grow * .6); ctx.beginPath(); ctx.ellipse(cx, cyy, rx, ry, 0, a, a + TAU * .97 / 46 + .02); ctx.stroke(); }
+        ctx.restore();
+      } else { ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 3; rr(ctx, 6, 6, W - 12, H - 12, 30); ctx.stroke(); ctx.restore(); }
+      if (open < .5) { ctx.save(); ctx.globalAlpha = 1 - open * 2; pushup(ctx, cx + 4, cy + 20, 58, bob(S.t), ink); ctx.restore(); }
+      // each knock: one drop of ink at the stroke's end
+      if (open === 0) { const a = -1.9 + sweep * TAU * .97; ctx.fillStyle = ink; ctx.globalAlpha = .7 * (1 - S.knock); ctx.beginPath(); ctx.arc(cx + Math.cos(a) * 96, cy + Math.sin(a) * 96, 4 + 6 * (1 - S.knock), 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+      zz(ctx, 262, 52, P, 1 - open);
+      finger(ctx, cx + 14, cy + 14, S);
+    } },
+  { kind: 'art', name: 'Two fields of colour', from: 'Mark Rothko · No. 61, Rust and Blue (1953) · soft fields that glow',
+    idea: 'Two soft fields of colour: a dark one above and a warm one below that glows brighter with each bamboo. The time rests in the gap between them. The push-up figure sits in the warm field. Tap it and the warm field widens over everything and turns into the camera.',
+    draw(ctx, S, P) {
+      ctx.fillStyle = P.night ? '#050606' : '#e7e2d6'; ctx.fillRect(0, 0, W, H);
+      const soft = (x, y, w, h, col, blur) => { ctx.save(); ctx.filter = `blur(${blur}px)`; ctx.fillStyle = col; rr(ctx, x, y, w, h, 10); ctx.fill(); ctx.restore(); };
+      soft(26, 44, 248, 214, P.night ? '#0f2a24' : '#2f6b57', 5);
+      const warm = S.lv / 4;
+      const k = easeIO(S.open);
+      const lx = lerp(26, 0, k), ly = lerp(318, 0, k), lw = lerp(248, W, k), lh = lerp(262, H, k);
+      soft(lx, ly, lw, lh, P.night ? `rgb(${110 + 90 * warm},${70 + 60 * warm},${36 + 20 * warm})` : `rgb(${220 + 20 * warm},${160 + 40 * warm},${90 + 30 * warm})`, 5 * (1 - k));
+      if (S.open > 0) { ctx.save(); rr(ctx, lx, ly, lw, lh, 10 * (1 - k)); ctx.clip(); ctx.globalAlpha = clamp((S.open - .2) * 1.6); camera(ctx, P, S); ctx.restore(); }
+      time(ctx, 150, 302, 40, P.night ? '#E9E1D2' : '#2D3A33', 1 - S.open);
+      ctx.save(); ctx.globalAlpha = (1 - clamp(S.open * 3)) * (.75 + .25 * (1 - S.knock)); pushup(ctx, 154, 474, 56, bob(S.t), '#fff'); ctx.restore();
+      zz(ctx, 262, 22 + 30, P, 1 - S.open, true);
+      finger(ctx, 166, 462, S);
+    } },
+  { kind: 'art', name: 'The paper screen', from: 'Shōji · morning light through a Japanese paper screen',
+    idea: 'A paper screen fills the phone, with the morning light behind it getting warmer as each bamboo joins. A bamboo\'s shadow sways on the paper at each knock. The push-up figure is on the round handle. Tap it and the two panels slide apart, with the camera behind.',
+    draw(ctx, S, P) {
+      const k = easeIO(S.open);
+      if (S.open > 0) camera(ctx, P, S);
+      const panel = (x0, w, off) => {
+        ctx.save(); ctx.translate(off, 0); ctx.beginPath(); ctx.rect(x0, 0, w, H); ctx.clip();
+        const glow = ctx.createRadialGradient(150 - off, 300, 0, 150 - off, 300, 380);
+        const warm = S.lv / 4;
+        if (P.night) { glow.addColorStop(0, `rgba(${120 + 60 * warm},${90 + 40 * warm},${50 + 20 * warm},1)`); glow.addColorStop(1, '#141210'); }
+        else { glow.addColorStop(0, `rgb(255,${238 + 6 * warm},${205 + 10 * warm})`); glow.addColorStop(1, '#e8dcc4'); }
+        ctx.fillStyle = glow; ctx.fillRect(x0, 0, w, H);
+        // a bamboo's soft shadow on the paper, swaying at each knock
+        ctx.save(); ctx.translate(-off, 0); ctx.filter = 'blur(2.5px)'; ctx.globalAlpha = P.night ? .45 : .18; ctx.fillStyle = '#24321f';
+        const sway = Math.sin(S.knock * TAU) * 5 * (1 - S.knock);
+        ctx.save(); ctx.translate(232, H); ctx.rotate(.02 + sway * .004); ctx.fillRect(-4, -H + 60, 8, H - 60);
+        [[-430, -1], [-360, 1], [-250, -1], [-180, 1]].forEach(([y, side]) => { ctx.save(); ctx.translate(0, y); ctx.rotate(side * (.55 + sway * .01) + Math.PI / 2); ctx.beginPath(); ctx.ellipse(0, side * 30, 5, 30, 0, 0, TAU); ctx.fill(); ctx.restore(); });
+        ctx.restore(); ctx.restore();
+        // the lattice
+        ctx.strokeStyle = P.night ? '#3a2e22' : '#a5835c'; ctx.lineWidth = 3;
+        ctx.strokeRect(x0 + 1.5, 1.5, w - 3, H - 3);
+        ctx.lineWidth = 1.6; for (let y = 80; y < H; y += 78) { ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + w, y); ctx.stroke(); }
+        for (let x = x0 + w / 3; x < x0 + w - 2; x += w / 3) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        ctx.restore();
+      };
+      panel(0, 150, -k * 160); panel(150, 150, k * 160);
+      ctx.save(); ctx.translate(-k * 160, 0); ctx.globalAlpha = 1 - clamp(S.open * 2);
+      ctx.fillStyle = P.night ? 'rgba(10,8,6,.85)' : 'rgba(255,250,240,.88)'; rr(ctx, 40, 120, 220, 92, 18); ctx.fill();
+      time(ctx, 150, 190, 60, P.night ? '#E9E1D2' : '#3a2e22', 1, 'Georgia, serif', 400);
+      ctx.restore();
+      // the round handle, on the right panel's edge
+      ctx.save(); ctx.translate(k * 160, 0); ctx.globalAlpha = 1 - clamp(S.open * 2.5);
+      ctx.fillStyle = P.night ? '#2b2118' : '#7a5a3a'; ctx.beginPath(); ctx.arc(196, 420, 36, 0, TAU); ctx.fill();
+      ctx.fillStyle = P.night ? '#12100c' : '#5a4028'; ctx.beginPath(); ctx.arc(196, 420, 30, 0, TAU); ctx.fill();
+      pushup(ctx, 200, 433, 30, bob(S.t), P.night ? '#E9E1D2' : '#f6ead8');
+      ctx.restore();
+      zz(ctx, 262, 52, P, 1 - S.open);
+      finger(ctx, 206, 428, S);
+    } },
+];
+
+// ---------------------------------------------------------------- drawing into canvases
+const draws = [];
+function fit(canvas) {
+  const r = canvas.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2.5);
+  if (!r.width) return null;
+  canvas.width = Math.round(r.width * d); canvas.height = Math.round(r.height * d);
+  const ctx = canvas.getContext('2d'); ctx.setTransform(d * r.width / W, 0, 0, d * r.width / W, 0, 0); return ctx;
+}
+function still(canvas, paint) {
+  const go = () => { const ctx = fit(canvas); if (!ctx) return; ctx.save(); paint(ctx, P()); ctx.restore(); };
+  draws.push(go); go();
+}
+function live(canvas, paint) {
+  Kit.loop(canvas, st => { const ctx = st.ctx; ctx.scale(st.w / W, st.w / W); paint(ctx, st.t, P()); });
+}
+window.addEventListener('themechange', () => draws.forEach(f => f()));
+window.addEventListener('resize', () => draws.forEach(f => f()));
+document.fonts && document.fonts.ready.then(() => draws.forEach(f => f()));
+
+// ---------------------------------------------------------------- 1 · the fixed flow, on design 1
+const FLOW = [
+  ['It rings', 'The time and the push-up button. Birds and one bamboo, soft.', ['camera off', 'birds soft · 1 bamboo'], { t: 1.2 }],
+  ['Tap the button', 'One tap. zZ (top right) is still there for the quiet minute.', ['camera off', 'louder · 4 bamboos'], { t: 5.25 }],
+  ['The camera comes in', 'It grows out of the button, the only time the camera starts.', ['camera on', 'still ringing'], { t: 6.0 }],
+  ['It sees your face', 'A soft frame finds your face and the sound fades out in 2 s.', ['camera on', 'quiet'], { t: 9.0 }],
+  ['You walk away', 'No face for 3 s: the sound comes back soft and grows over a minute.', ['camera on', 'coming back slowly'], { away: true }],
+  ['The first push-up', 'Every sound stops for good. Then the push-ups you already chose.', ['camera on', 'silent'], { count: 1 }],
+];
+document.getElementById('flow').innerHTML = FLOW.map((f, i) => `<div><div class="phone"><canvas data-flow="${i}"></canvas></div>
+  <div class="cap"><b><span class="n">${i + 1}</span>${f[0]}</b>${f[1]}</div>
+  <div class="chips">${f[2].map(c => `<span class="${c === 'camera off' ? 'off' : c === 'camera on' ? 'cam' : 'snd'}">${c === 'camera off' ? 'camera' : c}</span>`).join('')}</div></div>`).join('');
+document.querySelectorAll('[data-flow]').forEach(cv => {
+  const f = FLOW[+cv.dataset.flow][3];
+  still(cv, (ctx, p) => {
+    if (f.away) { camera(ctx, p, state(9), { away: true, vol: .35 }); return; }
+    if (f.count) { const S = state(9); camera(ctx, p, S, { vol: 0, count: 1 }); return; }
+    DESIGNS[0].draw(ctx, state(f.t), p);
+  });
+});
+
+// the sound chart: minutes after 6:30 on x, loudness on y; the camera band under it
+(function chart() {
+  const Wc = 900, Hc = 260, x = m => 40 + m / 4 * (Wc - 60), y = v => 30 + (1 - v) * 150;
+  const pts = [];
+  for (let m = 0; m <= 4; m += .01) {
+    let v;
+    if (m < 1) v = .18 + .5 * Math.min(1, m / 1) * (.4 + .6 * Math.min(1, m)); // soft to louder, bamboos joining
+    else if (m < 1.05) v = .68 * (1 - (m - 1) / .05);                     // face seen: fades in 2-3 s
+    else if (m < 1.6) v = 0;                                               // quiet while it sees you
+    else if (m < 2.6) v = .12 + .56 * ((m - 1.6) / 1);                     // face gone: back slowly over a minute
+    else if (m < 2.65) v = .68 * (1 - (m - 2.6) / .05);                    // face seen again
+    else v = 0;                                                            // first push-up at 2:50: silent for good
+    pts.push(`${x(m).toFixed(1)},${y(v).toFixed(1)}`);
+  }
+  const ev = [[0, '6:30 rings'], [.8, 'tap'], [1, 'face seen'], [1.6, 'face gone'], [2.6, 'face back'], [2.85, 'first push-up']];
+  document.getElementById('chart').innerHTML = `<svg viewBox="0 0 ${Wc} ${Hc}" role="img" aria-label="Sound over the first four minutes">
+    <style>.ax{stroke:var(--line);stroke-width:1}.lb{fill:var(--faint);font-size:13px}.ev{fill:var(--soft);font-size:13px}.vl{stroke:var(--acc);stroke-width:3;fill:none}.ar{fill:var(--acc);opacity:.12}</style>
+    <line class="ax" x1="40" y1="${y(0)}" x2="${Wc - 20}" y2="${y(0)}"/>
+    <polygon class="ar" points="${x(0)},${y(0)} ${pts.join(' ')} ${x(4)},${y(0)}"/>
+    <polyline class="vl" points="${pts.join(' ')}"/>
+    ${[0, 1, 2, 3, 4].map(m => `<text class="lb" x="${x(m)}" y="${y(0) + 18}" text-anchor="middle">6:3${m}</text>`).join('')}
+    ${ev.map(([m, t], i) => `<line class="ax" x1="${x(m)}" y1="20" x2="${x(m)}" y2="${y(0)}" stroke-dasharray="3 4"/><text class="ev" x="${x(m) + 4}" y="${i % 2 ? 36 : 20}">${t}</text>`).join('')}
+    <text class="lb" x="40" y="${y(0) + 44}">camera</text>
+    <rect x="${x(0)}" y="${y(0) + 52}" width="${x(.8) - x(0)}" height="14" rx="7" fill="var(--line)"/>
+    <text class="lb" x="${x(.1)}" y="${y(0) + 63}">off</text>
+    <rect x="${x(.8)}" y="${y(0) + 52}" width="${x(4) - x(.8)}" height="14" rx="7" fill="var(--acc)" opacity=".55"/>
+    <text class="lb" x="${x(.85)}" y="${y(0) + 63}" style="fill:var(--ink)">on from the tap until the last push-up</text>
+  </svg>`;
+})();
+
+// ---------------------------------------------------------------- 2 · the ten designs
+const CAPS = [['Rings', 'soft, 1 bamboo', 1.2], ['Louder', '4 bamboos', 4.6], ['Tap', 'the camera comes in', 6.0], ['It sees you', 'quiet', 9.0]];
+let html = '', kind = '';
+DESIGNS.forEach((d, i) => {
+  if (d.kind !== kind) { kind = d.kind; html += `<div class="kind">${kind === 'ui' ? 'From UI designers · how good apps do it' : 'From painting and art · what an artist would do'}</div>`; }
+  html += `<section class="sec" id="d${i + 1}"><h2>${i + 1} · ${d.name}${i === 5 ? '<span class="tag-now">from round 8</span>' : ''}</h2><div class="from">${d.from}</div><p class="idea">${d.idea}</p>
+    <div class="dz"><div class="big"><div class="phone"><canvas data-live="${i}"></canvas></div><div class="cap" style="text-align:center">Plays by itself</div></div>
+    <div class="stills">${CAPS.map((c, j) => `<div><div class="phone"><canvas data-still="${i}:${j}"></canvas></div><div class="cap"><b>${c[0]}</b>${c[1]}</div></div>`).join('')}</div></div></section>`;
+});
+document.getElementById('designs').innerHTML = html;
+document.querySelectorAll('[data-live]').forEach(cv => { const d = DESIGNS[+cv.dataset.live]; live(cv, (ctx, t, p) => { const S = state(t); d.draw(ctx, S, p); loopFade(ctx, S); }); });
+document.querySelectorAll('[data-still]').forEach(cv => { const [i, j] = cv.dataset.still.split(':').map(Number); still(cv, (ctx, p) => DESIGNS[i].draw(ctx, state(CAPS[j][2]), p)); });
+
+// ---------------------------------------------------------------- picks
+const names = DESIGNS.map((d, i) => `${i + 1} · ${d.name}`);
+document.getElementById('fav').innerHTML = names.map(n => `<button>${n}</button>`).join('');
+document.getElementById('liked').innerHTML = names.map(n => `<button>${n}</button>`).join('');
+Kit.bind('Alarm opening');
+</script>
+</body>
+</html>

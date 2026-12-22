@@ -76,22 +76,25 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private object C {
-    val Bg = Bamboo.Paper
-    val Card = Color.White
-    val Ink = Bamboo.Ink
-    val Said = Color(0xFF23302B)
-    val Soft = Bamboo.InkSoft
-    val None = Color(0xFF9AA6A1)
-    val Track = Color(0xFFE3E8E5)
-    val Future = Color(0xFFE9EDEA)
+    val Bg get() = Bamboo.Paper
+    val Card get() = Bamboo.Card
+    val Ink get() = Bamboo.Ink
+    val Said get() = dayNight(Color(0xFF23302B), Color(0xFFDCE6E1))
+    val Soft get() = Bamboo.InkSoft
+    val None get() = dayNight(Color(0xFF9AA6A1), Color(0xFF5F6F69))
+    val Track get() = dayNight(Color(0xFFE3E8E5), Color(0xFF1F2B27))
+    val Future get() = dayNight(Color(0xFFE9EDEA), Color(0xFF141F1C))
     val Now = Color(0xFFFF7468)
 }
 
 /** How a check-in is marked on Check today. */
-enum class TodayMark(val icon: String, val bg: Color, val fg: Color, val dot: Color) {
-    OK("✓", Color(0xFFE4F5EC), Color(0xFF2F9E73), Color(0xFF3FB98A)),
-    UNSURE("?", Color(0xFFFFF2CC), Color(0xFFA77A14), Color(0xFFE9B949)),
-    OFF("–", Color(0xFFECEEED), Color(0xFF8A9792), Color(0xFFC4CCC8)),
+enum class TodayMark(val icon: String, private val bgDay: Color, private val bgNight: Color, private val fgDay: Color, private val fgNight: Color, val dot: Color) {
+    OK("✓", Color(0xFFE4F5EC), Color(0xFF0F2C21), Color(0xFF2F9E73), Color(0xFF5FD1A0), Color(0xFF3FB98A)),
+    UNSURE("?", Color(0xFFFFF2CC), Color(0xFF2E2610), Color(0xFFA77A14), Color(0xFFE9B949), Color(0xFFE9B949)),
+    OFF("–", Color(0xFFECEEED), Color(0xFF1A2421), Color(0xFF8A9792), Color(0xFF8A9792), Color(0xFFC4CCC8)),
+    ;
+    val bg: Color get() = dayNight(bgDay, bgNight)
+    val fg: Color get() = dayNight(fgDay, fgNight)
 }
 
 /** One check-in of today: its time, what it heard ("" for no answer), its mark, and its minute of the day. */
@@ -210,7 +213,7 @@ private fun CheckTodayContent(
             Text("Check today", style = MaterialTheme.typography.titleLarge, color = C.Ink, modifier = Modifier.weight(1f))
             // The week of skies.
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onSkies).testTag("today-skies"), contentAlignment = Alignment.Center) {
-                Text("✦", fontSize = 18.sp, color = Color(0xFF2B4F9E))
+                Text("✦", fontSize = 18.sp, color = dayNight(Color(0xFF2B4F9E), Color(0xFF8FA8E8)))
             }
         }
         Text(day, fontSize = 12.sp, color = C.Soft, modifier = Modifier.padding(start = 18.dp, bottom = 6.dp))

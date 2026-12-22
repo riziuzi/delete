@@ -279,8 +279,8 @@ private fun SettingsContent(
     }
 }
 
-private val TestPink = Color(0xFFFFE4E1)
-private val TestRed = Color(0xFFB3392E)
+private val TestPink get() = com.riziuzi.bamboo.ui.TestRed.Light
+private val TestRed get() = com.riziuzi.bamboo.ui.TestRed.Ink
 
 /** A card for one part of the day: its symbol, name and summary; open, its rows below. */
 @Composable

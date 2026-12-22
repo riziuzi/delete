@@ -117,7 +117,7 @@ Picks go to `POST /picks?round=r7`.
 
 - Alarm: the full push-up workflow (camera gate, picks 3/4/6, zZ, Bring the light, the grove), a shared workflow map and lanes, and each of the 10 designs step by step
 - Lantern arc: the full wireframe on one phone, with rise 3 (depth) and undo 2 (the empty string is the undo button)
-- Day and night: all 17 screens in both modes, the colour tokens, and a side-by-side switch
+- Day and night: replaced in round 9 (`day-night.html` now forwards there)
 - Night check: design 1 in the app's own palette
 - Habit Analytics: the plan for Day · Week · Month with the weekly highlights (tabs, story, empty states, data sources, phases)
 - Home: 10 UI ideas for two moving things (the sun and the now light) on one arc (`?h=` sets the hour)
@@ -125,6 +125,16 @@ Picks go to `POST /picks?round=r7`.
 - App logo: ten variations of "the b is a stalk"
 
 `kit.js` adds the day | night switch (`?theme=day|night`, kept in localStorage) and `theme.css`. Picks go to `POST /picks?round=r8`.
+
+## Round 9: the alarm's opening, a clear lantern arc, and the real screens in both looks
+
+[round-9/index.html](round-9/index.html). Phone first: one stylesheet (`r9.css`), nothing pinned while you scroll, every page checked at 390 px wide.
+
+- How the alarm opens (`alarm-open.html`): the camera stays off until the push-up tap, goes quiet while it sees a face, and the sound comes back slowly when the face is gone. Includes a sound-over-time chart and 10 simple first screens (5 UI, 5 art), each with a live phone and four stills
+- Lantern arc (`lantern-arc.html`): the same 15 steps, drawn large in the app's lantern style, one section and one canvas per step, over the real home render
+- Every screen, day and night (`day-night/`): a hub and 14 pages. The pictures are real renders of the app's composables in both looks, made by the `LookFrames` test (`PLANT_FRAMES=<dir> ./gradlew :bamboo:testDebugUnitTest --tests "*LookFrames"`, `LOOK_ONLY=a,b` for a few screens), saved as WebP in `day-night/img/`
+
+The night look lives in the app's code (`AppLook.night` in `ui/Theme.kt`, `dayNight(day, night)` for a screen's own colours); there is no switch for it in the app yet. Picks go to `POST /picks?round=r9`.
 
 ## Plant wireframes
 

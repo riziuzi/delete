@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 9 · Desk photos, day and night</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../r9.css">
+<link rel="stylesheet" href="dn.css">
+</head>
+<body><main>
+
+<a class="back" href="index.html">← Every screen, day and night</a>
+<h1>Desk photos</h1><p class="lead">The camera&#x27;s photos by day; select to delete. The pictures are the real screens, drawn by the app's own code in each look. Tap one to see it big.</p>
+<div class="view"><button data-v="pair">Side by side</button><button data-v="single">One at a time (☀ | ☾ on top)</button></div>
+<section class="state"><h2>Photos</h2>
+<div class="pair"><figure class="d"><img loading="lazy" src="img/desk-day.webp" data-name="desk" data-m="day" alt="Photos by day"><figcaption>☀ Day</figcaption></figure><figure class="n"><img loading="lazy" src="img/desk-night.webp" data-name="desk" data-m="night" alt="Photos at night"><figcaption>☾ Night</figcaption></figure></div>
+<p class="same"><b>Nothing changes:</b> this screen is already on black by day, so the photos are the brightest thing on it.</p>
+</section>
+<section class="state"><h2>Selecting</h2>
+<div class="pair"><figure class="d"><img loading="lazy" src="img/desk-select-day.webp" data-name="desk-select" data-m="day" alt="Selecting by day"><figcaption>☀ Day</figcaption></figure><figure class="n"><img loading="lazy" src="img/desk-select-night.webp" data-name="desk-select" data-m="night" alt="Selecting at night"><figcaption>☾ Night</figcaption></figure></div>
+<p class="same"><b>Nothing changes.</b></p>
+</section>
+<div class="decide"><h3>Your picks · Desk photos</h3>
+  <div class="q">Desk photos at night</div>
+  <div class="picks" data-q="night look"><button>Good, build it</button><button>Change it (say how below)</button></div>
+  <div class="q">Pictures that look wrong (pick any)</div><div class="picks" data-q="wrong" data-multi><button>Photos</button><button>Selecting</button></div>
+  <div class="note"><label>Comments · Desk photos</label><textarea data-c="Desk photos" placeholder="A colour, a part, anything…"></textarea></div>
+  <p class="muted" style="margin-top:10px">Your picks reach me by themselves <span data-sent class="sent">✓</span></p></div>
+<div class="nav" style="margin-top:26px"><a href="side-panel.html">← Side panel</a><a href="analytics.html">Habit Analytics →</a></div>
+</main>
+<script src="../kit.js"></script>
+<script src="dn.js"></script>
+<script>Kit.bind("Day and night · Desk photos");</script>
+</body>
+</html>

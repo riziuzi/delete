@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 9 · Test screens, day and night</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../r9.css">
+<link rel="stylesheet" href="dn.css">
+</head>
+<body><main>
+
+<a class="back" href="index.html">← Every screen, day and night</a>
+<h1>Test screens</h1><p class="lead">Only for testing (light red in the side panel). The pictures are the real screens, drawn by the app's own code in each look. Tap one to see it big.</p>
+<div class="view"><button data-v="pair">Side by side</button><button data-v="single">One at a time (☀ | ☾ on top)</button></div>
+<section class="state"><h2>Lantern sky</h2>
+<div class="pair"><figure class="d"><img loading="lazy" src="img/lantern-sky-day.webp" data-name="lantern-sky" data-m="day" alt="Lantern sky by day"><figcaption>☀ Day</figcaption></figure><figure class="n"><img loading="lazy" src="img/lantern-sky-night.webp" data-name="lantern-sky" data-m="night" alt="Lantern sky at night"><figcaption>☾ Night</figcaption></figure></div>
+<p class="same"><b>Nothing changes:</b> it is a test of the lantern art and has its own sky.</p>
+</section>
+<section class="state"><h2>Test home</h2>
+<div class="pair"><figure class="d"><img loading="lazy" src="img/test-home-day.webp" data-name="test-home" data-m="day" alt="Test home by day"><figcaption>☀ Day</figcaption></figure><figure class="n"><img loading="lazy" src="img/test-home-night.webp" data-name="test-home" data-m="night" alt="Test home at night"><figcaption>☾ Night</figcaption></figure></div>
+<p class="same"><b>Nothing changes.</b></p>
+</section>
+<div class="decide"><h3>Your picks · Test screens</h3>
+  <div class="q">Test screens at night</div>
+  <div class="picks" data-q="night look"><button>Good, build it</button><button>Change it (say how below)</button></div>
+  <div class="q">Pictures that look wrong (pick any)</div><div class="picks" data-q="wrong" data-multi><button>Lantern sky</button><button>Test home</button></div>
+  <div class="note"><label>Comments · Test screens</label><textarea data-c="Test screens" placeholder="A colour, a part, anything…"></textarea></div>
+  <p class="muted" style="margin-top:10px">Your picks reach me by themselves <span data-sent class="sent">✓</span></p></div>
+<div class="nav" style="margin-top:26px"><a href="alarm.html">← Alarm and push-ups</a><span></span></div>
+</main>
+<script src="../kit.js"></script>
+<script src="dn.js"></script>
+<script>Kit.bind("Day and night · Test screens");</script>
+</body>
+</html>

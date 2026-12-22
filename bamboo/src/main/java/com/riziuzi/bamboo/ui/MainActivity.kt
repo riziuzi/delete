@@ -379,8 +379,8 @@ val TEST_TABS = setOf(Tab.TEST, Tab.TREE_LAB, Tab.TEST_HOME, Tab.LANTERN_SKY)
 
 /** Light red: the colour of everything that is only for testing. */
 object TestRed {
-    val Light = Color(0xFFFFE4E1)
-    val Ink = Color(0xFFB3392E)
+    val Light get() = dayNight(Color(0xFFFFE4E1), Color(0xFF3A1714))
+    val Ink get() = dayNight(Color(0xFFB3392E), Color(0xFFFF9A8E))
 }
 
 /** A small light red "test" pill for screens and pop-ups that are only for testing. */

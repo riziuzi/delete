@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 9</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r9.css">
+<style>
+  .hub { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 18px; }
+  @media (min-width: 760px) { .hub { grid-template-columns: repeat(3, 1fr); } }
+  .hub a { display: block; text-decoration: none; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
+  .hub a:hover { border-color: var(--acc); }
+  .hub b { font-weight: 500; font-size: 18px; display: block; }
+  .hub p { font-size: 15px; margin-top: 6px; }
+  .hub .tag { display: inline-block; margin-top: 8px; font-size: 12.5px; padding: 1px 9px; border-radius: 99px; border: 1px solid var(--acc); color: var(--acc); }
+  .fixed { margin-top: 14px; }
+  .fixed li { color: var(--soft); margin: 6px 0; font-size: 15px; }
+</style>
+</head>
+<body><main>
+<a class="back" href="../round-8/index.html">← round 8</a>
+<h1>Round 9</h1>
+<p class="lead">Your three comments on round 8, each on its own page. Every page has ☀ Day | ☾ Night on top, works on the phone, and sends your picks to me by itself.</p>
+<div class="hub">
+  <a href="alarm-open.html"><b>How the alarm opens</b><p>Only the opening, as you asked. The camera stays off until you tap, it goes quiet while it sees your face, and it comes back slowly when you walk away. Then 10 simple first screens, including a calmer Light on the water.</p><span class="tag">pick one</span></a>
+  <a href="lantern-arc.html"><b>Lantern arc, step by step</b><p>Redrawn big, in the app's own lantern style. 15 steps, each in its own section, with nothing sliding over it.</p><span class="tag">build it?</span></a>
+  <a href="day-night/index.html"><b>Every screen, day and night</b><p>The round-8 drawings are gone. These are the real screens, drawn by the app's own code in both looks: 14 pages, one for each screen, with every colour that changes.</p><span class="tag">check each page</span></a>
+</div>
+<section class="sec">
+  <h2>Fixed on the round-8 pages</h2>
+  <ul class="fixed">
+    <li>Lantern arc and Night check: the big phone stayed pinned while you scrolled, so the small pictures slid over it on a phone. It scrolls with the page now.</li>
+    <li>Analytics and Sounds: their tables were wider than the phone. They scroll sideways inside their box now.</li>
+    <li>Every page asked for a missing tab icon (one error in the console). Gone.</li>
+    <li>Night check, Analytics, Home, Sounds and the logo are still waiting for your picks in <a href="../round-8/index.html">round 8</a>.</li>
+  </ul>
+</section>
+</main>
+<script src="kit.js"></script>
+</body>
+</html>

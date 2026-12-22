@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.riziuzi.bamboo.core.Rules
 import com.riziuzi.bamboo.ui.Bamboo
+import com.riziuzi.bamboo.ui.dayNight
 import com.riziuzi.bamboo.ui.TabularDigits
 import com.riziuzi.bamboo.ui.clock
 import com.riziuzi.bamboo.ui.pressScale
@@ -459,11 +460,11 @@ internal fun StartPill(text: String, textColor: Color, modifier: Modifier = Modi
     Box(
         modifier.width(210.dp).height(52.dp).pressScale(src)
             .shadow(6.dp, RoundedCornerShape(50), ambientColor = Color.Black.copy(alpha = 0.14f), spotColor = Color.Black.copy(alpha = 0.14f))
-            .clip(RoundedCornerShape(50)).background(Color.White)
+            .clip(RoundedCornerShape(50)).background(dayNight(Color.White, Color(0xFF13231F)))
             .clickable(interactionSource = src, indication = LocalIndication.current, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = textColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, color = dayNight(textColor, Color(0xFF9BE8A8)), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -648,7 +649,7 @@ internal fun BoxScope.GiveUpDialog(
         Column(
             Modifier.padding(horizontal = 36.dp).fillMaxWidth()
                 .shadow(16.dp, RoundedCornerShape(26.dp), ambientColor = Color.Black.copy(alpha = 0.2f), spotColor = Color.Black.copy(alpha = 0.2f))
-                .clip(RoundedCornerShape(26.dp)).background(Color(0xFFF7FAF8))
+                .clip(RoundedCornerShape(26.dp)).background(dayNight(Color(0xFFF7FAF8), Color(0xFF0F1A18)))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .padding(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 18.dp)
                 .testTag("end-sheet"),

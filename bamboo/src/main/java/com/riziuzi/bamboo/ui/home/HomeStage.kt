@@ -29,6 +29,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.riziuzi.bamboo.ui.AppLook
 import com.riziuzi.bamboo.ui.Bamboo
 import com.riziuzi.bamboo.ui.GroveArt
 import com.riziuzi.bamboo.ui.Motion
@@ -155,11 +156,14 @@ internal fun HomeStage(
         val wPx = constraints.maxWidth.toFloat()
         val hPx = constraints.maxHeight.toFloat()
         val geo = StageGeo(wPx, hPx, dive)
-        val night = maxOf(LanternDay.nightness(minute), nightLook)
+        // The app's night look keeps the home in its night forest all day, under a sky that fades to black.
+        val appNight = AppLook.night
+        val night = if (appNight) 1f else maxOf(LanternDay.nightness(minute), nightLook)
 
         Canvas(Modifier.fillMaxSize().testTag("home-stage")) {
             val t = time.floatValue
-            val (skyTop, skyBottom) = skyAt(minute).let { (a, b) -> lerp(a, Bamboo.NightTop, nightLook) to lerp(b, Bamboo.NightBottom, nightLook) }
+            val (skyTop, skyBottom) = if (appNight) DeepSkyTop to DeepSkyBottom
+                else skyAt(minute).let { (a, b) -> lerp(a, Bamboo.NightTop, nightLook) to lerp(b, Bamboo.NightBottom, nightLook) }
             drawRect(Brush.verticalGradient(listOf(skyTop, skyBottom)))
             with(GroveArt) { beams(0.05f * (1f - night) * (1f - geo.f)) }
             if (night > 0.01f) stars(t, night * (1f - geo.f), geo.u)
@@ -259,3 +263,7 @@ private fun HomeStageFocusPreview() {
         focus = LanternDay.sample[1], focusLit = 2f,
     )
 }
+
+/** The night look's sky: deep teal at the top, black by the forest (AMOLED). */
+private val DeepSkyTop = Color(0xFF0C2629)
+private val DeepSkyBottom = Color(0xFF020A0B)

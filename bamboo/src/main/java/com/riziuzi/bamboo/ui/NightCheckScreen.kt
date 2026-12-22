@@ -74,20 +74,24 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private object N {
-    val Back = Color(0xFF0E1714)
-    val Ink = Color(0xFF1D2A24)
-    val Soft = Color(0xFF8A9792)
-    val Edge = Color(0xFFEDF0EE)
+    val Back get() = dayNight(Color(0xFF0E1714), Color(0xFF000000))
+    val Sheet get() = dayNight(Color.White, Color(0xFF0B1311))
+    val Card get() = dayNight(Color.White, Color(0xFF111C19))
+    val Handle get() = dayNight(Color(0xFFD5DBD8), Color(0xFF2A3833))
+    val Glyph get() = dayNight(Color(0xFF2F3B36), Color(0xFFDCE6E1))
+    val Ink get() = dayNight(Color(0xFF1D2A24), Color(0xFFE3ECE7))
+    val Soft get() = dayNight(Color(0xFF8A9792), Color(0xFF7F918A))
+    val Edge get() = dayNight(Color(0xFFEDF0EE), Color(0xFF1C2925))
     val Red = Color(0xFFFF7468)
-    val RedDeep = Color(0xFFD95B50)
-    val RedPale = Color(0xFFFDECEB)
-    val RedCard = Color(0xFFFFF3F2)
-    val RedEdge = Color(0xFFF6D3CF)
-    val Green = Color(0xFF2F9E73)
-    val GreenPale = Color(0xFFE4F5EC)
-    val GreenCard = Color(0xFFEEF8F3)
-    val GreenEdge = Color(0xFFCFE9DC)
-    val Grey = Color(0xFFC9CFCC)
+    val RedDeep get() = dayNight(Color(0xFFD95B50), Color(0xFFFF8A7E))
+    val RedPale get() = dayNight(Color(0xFFFDECEB), Color(0xFF3A1714))
+    val RedCard get() = dayNight(Color(0xFFFFF3F2), Color(0xFF1E0F0D))
+    val RedEdge get() = dayNight(Color(0xFFF6D3CF), Color(0xFF4A211D))
+    val Green get() = dayNight(Color(0xFF2F9E73), Color(0xFF5FD1A0))
+    val GreenPale get() = dayNight(Color(0xFFE4F5EC), Color(0xFF0F2C21))
+    val GreenCard get() = dayNight(Color(0xFFEEF8F3), Color(0xFF0B1F18))
+    val GreenEdge get() = dayNight(Color(0xFFCFE9DC), Color(0xFF1E4A38))
+    val Grey get() = dayNight(Color(0xFFC9CFCC), Color(0xFF3A4743))
     val Gold = Color(0xFFC9952E)
 }
 
@@ -153,13 +157,13 @@ private fun NightCheckContent(
         Box(Modifier.statusBarsPadding().padding(4.dp)) { menu() }
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(Color.White)
+                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(N.Sheet)
                 .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 18.dp),
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).size(34.dp, 4.dp).clip(CircleShape).background(Color(0xFFD5DBD8)))
+            Box(Modifier.align(Alignment.CenterHorizontally).size(34.dp, 4.dp).clip(CircleShape).background(N.Handle))
             Spacer(Modifier.height(12.dp))
             Row(Modifier.padding(horizontal = 4.dp).padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                MoonCheckGlyph(Color(0xFF2F3B36), fill = true, modifier = Modifier.size(22.dp))
+                MoonCheckGlyph(N.Glyph, fill = true, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     items?.forEach { it ->
@@ -182,7 +186,7 @@ private fun NightCheckContent(
 
 @Composable
 private fun NightCard(item: NightItem, answer: Int?, onAnswer: (String, Boolean) -> Unit) {
-    val bg by animateColorAsState(when { answer == null -> Color.White; answer >= 0 -> N.GreenCard; else -> N.RedCard }, tween(400), label = "bg")
+    val bg by animateColorAsState(when { answer == null -> N.Card; answer >= 0 -> N.GreenCard; else -> N.RedCard }, tween(400), label = "bg")
     val edge by animateColorAsState(when { answer == null -> N.Edge; answer >= 0 -> N.GreenEdge; else -> N.RedEdge }, tween(400), label = "edge")
     Row(
         Modifier.padding(bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(bg).border(1.dp, edge, RoundedCornerShape(18.dp))
