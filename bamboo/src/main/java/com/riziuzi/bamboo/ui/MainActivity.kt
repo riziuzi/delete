@@ -232,7 +232,7 @@ fun BambooRoot() {
                 when (t) {
                     Tab.GROVE -> GroveScreen(onRunningChange = { running = it }, onNightChange = { night = it }, onOverlayChange = { overlay = it })
                     Tab.MOUNTAIN -> MountainScreen()
-                    Tab.STATS -> StatsScreen()
+                    Tab.STATS -> com.riziuzi.bamboo.ui.analytics.AnalyticsScreen()
                     Tab.WORLD -> WorldScreen()
                     Tab.SCHEDULE -> ScheduleScreen()
                     Tab.SETTINGS -> com.riziuzi.bamboo.ui.home.SettingsScreen()
