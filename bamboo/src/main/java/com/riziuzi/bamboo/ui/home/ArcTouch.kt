@@ -32,6 +32,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -90,10 +91,28 @@ internal class ArcTouch {
     /** Pulled straight down (step 5), in px. */
     var pulled by mutableStateOf<String?>(null)
     var pull by mutableFloatStateOf(0f)
-    /** Swiped up (step 11), in px while the finger is down; [flownAt] once it has gone. */
+    /**
+     * Let go far enough to start (step 5): the lantern stays where the finger left it ([launchPull]) and glides down
+     * to the focus screen from there; it only eases back if the block never starts (2.5 s, e.g. a permission asked).
+     */
+    var launched by mutableStateOf<String?>(null)
+    var launchPull by mutableFloatStateOf(0f)
+    var launchAt by mutableFloatStateOf(-100f)
+    /** Let go too early: it eases back up from [pullBackFrom]. */
+    var pullBack by mutableStateOf<String?>(null)
+    var pullBackFrom by mutableFloatStateOf(0f)
+    var pullBackAt by mutableFloatStateOf(-100f)
+    /** Swiped up (step 11), in px while the finger is down; [flownAt] once it has gone, from [flownFrom] px up. */
     var lifted by mutableStateOf<String?>(null)
     var lift by mutableFloatStateOf(0f)
     val flownAt = mutableStateMapOf<String, Float>()
+    val flownFrom = mutableStateMapOf<String, Float>()
+    /**
+     * Slid down on the sky (step 9): 0 = the arc as it is, 1 = the arc close (bigger and lower, the bubble steps
+     * back). Follows the finger while it moves; [zoomGoal] is where it settles after.
+     */
+    var zoom by mutableFloatStateOf(0f)
+    var zoomGoal by mutableStateOf<Float?>(null)
     /** Tapped (step 2): it swings, and its bubble shows for a few seconds. */
     val tappedAt = mutableStateMapOf<String, Float>()
     var info by mutableStateOf<String?>(null)
@@ -255,6 +274,7 @@ private suspend fun PointerInputScope.arcLoop(
                 ghost != null -> {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     touch.flownAt.remove(ghost)
+                    touch.flownFrom.remove(ghost)
                     actions().onUndo(ghost)
                 }
                 sky != null -> {
@@ -280,6 +300,23 @@ private suspend fun PointerInputScope.arcLoop(
                     }
                 }
             }
+            return@awaitEachGesture
+        }
+
+        // Slide on the empty sky (step 9): down brings the arc close, up takes it back.
+        if (hang == null && ghost == null && sky == null && moved != null && abs(moved.y) > abs(moved.x)) {
+            val z0 = touch.zoom
+            val down0 = moved.y > 0f
+            while (true) {
+                val e = awaitPointerEvent()
+                val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                if (!c.pressed) break
+                c.consume()
+                touch.zoom = (z0 + (c.position.y - p.y) / (150f * u)).coerceIn(0f, 1f)
+            }
+            val goal = if (down0) (if (touch.zoom > 0.2f) 1f else 0f) else (if (touch.zoom < 0.8f) 0f else 1f)
+            if (goal != z0) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            touch.zoomGoal = goal
             return@awaitEachGesture
         }
 
@@ -325,34 +362,57 @@ private suspend fun PointerInputScope.arcLoop(
             // Pulled down: the string stretches; let go far enough and it starts now.
             if (block.kind != LanternKind.FOCUS) return@awaitEachGesture
             touch.pulled = id
+            touch.launched = null
+            touch.pullBack = null
+            var ready = false
             while (true) {
                 val e = awaitPointerEvent()
                 val c = e.changes.firstOrNull { it.id == down.id } ?: break
                 if (!c.pressed) break
                 c.consume()
                 touch.pull = (c.position.y - p.y).coerceAtLeast(0f)
+                // A soft tick the moment it is far enough to start.
+                val r = touch.pull > 70f * u
+                if (r && !ready) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                ready = r
             }
             val far = touch.pull > 70f * u
+            val at = touch.pull
             touch.pulled = null
             touch.pull = 0f
             if (far) {
+                // It stays where it was let go, and glides down from there once the block starts.
+                touch.launched = id
+                touch.launchPull = at
+                touch.launchAt = time()
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 actions().onPull(id)
+            } else if (at > 0f) {
+                touch.pullBack = id
+                touch.pullBackFrom = at
+                touch.pullBackAt = time()
             }
         } else if (-d.y > abs(d.x)) {
             // Swiped up and away: skipped for today; its string stays with the undo.
             touch.lifted = id
+            val vt = VelocityTracker()
+            vt.addPosition(down.uptimeMillis, p)
             while (true) {
                 val e = awaitPointerEvent()
                 val c = e.changes.firstOrNull { it.id == down.id } ?: break
                 if (!c.pressed) break
                 c.consume()
+                vt.addPosition(c.uptimeMillis, c.position)
                 touch.lift = (p.y - c.position.y).coerceAtLeast(0f)
             }
-            val gone = touch.lift > 44f * u
+            // Far enough, or a quick flick: it carries on up from where the finger left it (no jump back).
+            val up = -vt.calculateVelocity().y
+            val at = touch.lift
+            val gone = at > 44f * u || (up > 900f && at > 12f * u)
             touch.lifted = null
             touch.lift = 0f
             if (gone) {
+                touch.flownFrom[id] = at
                 touch.flownAt[id] = time()
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 actions().onSkip(id)

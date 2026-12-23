@@ -69,7 +69,7 @@ import kotlin.math.sin
  * The sub-curves follow the measured transition (requirements G1–G3): chrome fades over the first quarter, the zoom
  * runs through the middle, the forest and the light come in over the last half.
  */
-internal class StageGeo(val w: Float, val h: Float, dive: Float) {
+internal class StageGeo(val w: Float, val h: Float, dive: Float, zoom: Float = 0f) {
     val u = w / 400f
     /** G1: top bar, arc and buttons. */
     val chrome = 1f - smooth(0f, 0.25f, dive)
@@ -78,8 +78,9 @@ internal class StageGeo(val w: Float, val h: Float, dive: Float) {
     /** G3: forest, light, clouds, focus controls. */
     val f = smooth(0.55f, 1f, dive)
 
-    val r = min(0.30f * w, 0.165f * h)
-    val idleC = Offset(w / 2f, 0.52f * h)
+    /** Round 10, step 9: while the arc is close the bubble steps back (smaller and a little lower). */
+    val r = min(0.30f * w, 0.165f * h) * (1f - 0.16f * zoom)
+    val idleC = Offset(w / 2f, (0.52f + 0.05f * zoom) * h)
     val islandR = 0.62f * r
     private val idleTurf = Offset(w / 2f, idleC.y + 0.33f * r)
     private val focusTurf = Offset(w / 2f, 0.62f * h)
@@ -140,6 +141,14 @@ internal fun HomeStage(
     val haptic = LocalHapticFeedback.current
     val tilt = rememberTilt()
     val arcLive = actions != null && !ring
+    // The arc slid close (step 9) settles where the finger left it heading; a block starting takes it back.
+    LaunchedEffect(touch.zoomGoal) {
+        val goal = touch.zoomGoal ?: return@LaunchedEffect
+        androidx.compose.animation.core.animate(touch.zoom, goal, animationSpec = androidx.compose.animation.core.tween(380)) { v, _ -> touch.zoom = v }
+        touch.zoomGoal = null
+    }
+    LaunchedEffect(arcLive, dive > 0.001f) { if ((!arcLive || dive > 0.001f) && touch.zoom > 0f) touch.zoomGoal = 0f }
+    val zoom = if (arcLive) touch.zoom else 0f
     LaunchedEffect(blocks) { touch.settle(blocks) }
     val latestBlocks by rememberUpdatedState(blocks)
     val latestMinute by rememberUpdatedState(minute)
@@ -181,7 +190,7 @@ internal fun HomeStage(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val wPx = constraints.maxWidth.toFloat()
         val hPx = constraints.maxHeight.toFloat()
-        val geo = StageGeo(wPx, hPx, dive)
+        val geo = StageGeo(wPx, hPx, dive, zoom)
         // The app's night look keeps the home in its night forest all day, under a sky that fades to black.
         val appNight = AppLook.night
         val night = if (appNight) 1f else maxOf(LanternDay.nightness(minute), nightLook)
@@ -204,11 +213,11 @@ internal fun HomeStage(
                 saturnRing(RingGeo(geo.idleC, geo.r, geo.u, minute), blocks, minute, t, arcAlpha, front = false, ringLabels, night, missed)
             } else {
                 spot = dayArc(
-                    ArcGeo(size.width, size.height), touch.shown(blocks), minute, t, night, arcAlpha, geo.idleC, geo.r,
+                    ArcGeo(size.width, size.height, zoom), touch.shown(blocks), minute, t, night, arcAlpha, geo.idleC, geo.r,
                     arcLabels, marks, releasedAt, litAt, skip = focus?.id?.takeIf { dive > 0.001f },
                     touch = if (arcLive) touch else null, tilt = if (arcLive) tilt.floatValue else 0f, skipped = skipped,
                 )
-                missedOnArc(ArcGeo(size.width, size.height), missed, arcAlpha)
+                missedOnArc(ArcGeo(size.width, size.height, zoom), missed, arcAlpha)
             }
 
             with(GroveArt) { bubble(geo.bubbleC, geo.r * geo.bubbleScale, geo.bubbleAlpha) }
@@ -218,11 +227,11 @@ internal fun HomeStage(
 
             // The scheduled block's lantern leaves the arc (or ring) and glides down to hang over the land.
             if (focus != null && dive > 0.001f) {
-                val from = spot ?: LanternSpot(RingGeo(geo.idleC, geo.r, geo.u, minute).at(focus.start.toFloat()), 0.3f)
+                val from = spot ?: RingGeo(geo.idleC, geo.r, geo.u, minute).at(focus.start.toFloat()).let { LanternSpot(it, 0.3f, it.y - 6f * geo.u) }
                 val k = geo.z
                 val top = Offset(from.top.x + (geo.focusLanternTop.x - from.top.x) * k, from.top.y + (geo.focusLanternTop.y - from.top.y) * k)
                 val sc = from.k + (geo.focusLanternK - from.k) * k
-                val threadFrom = from.top.y - 6f * geo.u + (0f - (from.top.y - 6f * geo.u)) * k
+                val threadFrom = from.thread + (0f - from.thread) * k
                 focusLantern(
                     focus, top, sc, focusLit, 0.35f + 0.65f * geo.f, t, geo.u, night, marks[focus.id], threadFrom,
                     since(focusLitAt.floatValue.takeIf { it > -50f }, t),
@@ -248,7 +257,7 @@ internal fun HomeStage(
         if (arcLive && dive < 0.01f) {
             Box(
                 Modifier.fillMaxWidth().height(((geo.idleC.y - geo.r * 0.92f) / dp).dp).testTag("arc-touch").arcGestures(
-                    touch, geo = { ArcGeo(wPx, hPx) }, blocks = { latestBlocks }, minute = { latestMinute }, missed = { latestMissed },
+                    touch, geo = { ArcGeo(wPx, hPx, touch.zoom) }, blocks = { latestBlocks }, minute = { latestMinute }, missed = { latestMissed },
                     time = { time.floatValue }, actions = { latestActions!! }, haptic = haptic,
                 ),
             )
@@ -256,7 +265,7 @@ internal fun HomeStage(
         if (arcLive && geo.chrome > 0.01f) {
             Canvas(Modifier.fillMaxSize()) {
                 arcOverlay(
-                    touch, ArcGeo(size.width, size.height), measurer, blocks, minute, time.floatValue, appNight || night > 0.5f, geo.chrome,
+                    touch, ArcGeo(size.width, size.height, zoom), measurer, blocks, minute, time.floatValue, appNight || night > 0.5f, geo.chrome,
                     info = { id -> latestActions?.info?.invoke(id) }, bubbleTop = geo.idleC.y - geo.r,
                 )
             }
@@ -265,7 +274,7 @@ internal fun HomeStage(
         // A red piece tapped (round 10, step 8): ✓ or ✕ right there; ✓ counts it after all and the red goes.
         val red = touch.red
         if (red != null && arcLive && dive < 0.01f) {
-            val at = ArcGeo(wPx, hPx).at(red.second)
+            val at = ArcGeo(wPx, hPx, zoom).at(red.second)
             Row(
                 Modifier.offset { IntOffset((at.x - 46f * dp).roundToInt().coerceIn(0, (wPx - 92f * dp).roundToInt()), (at.y + 12f * dp).roundToInt()) }
                     .testTag("arc-red"),

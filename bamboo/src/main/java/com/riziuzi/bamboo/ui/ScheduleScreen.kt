@@ -12,6 +12,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.alpha
@@ -125,7 +126,7 @@ fun ScheduleScreen() {
                     items = items,
                     colors = tags.associate { it.name to tagColor(it.color) },
                     nowMinute = java.time.LocalTime.now().let { it.hour * 60 + it.minute },
-                    next = DayPlan.next(items, now)?.let { n -> n.item to "${clockTime(n.startUtc)} ${DayPlan.dayWord(n.startUtc, now)}".trim() },
+                    next = DayPlan.upcoming(ctx, items, now)?.let { n -> n.item to "${clockTime(n.startUtc)} ${DayPlan.dayWord(n.startUtc, now)}".trim() },
                     onEdit = { editing = it },
                     onAdd = { adding = true },
                 )
@@ -311,9 +312,12 @@ private fun Stop(item: PlanItem, tone: Color, isOpen: Boolean, live: Boolean, on
     val openH = (item.minutes * OPEN_DP_PER_MIN).dp.coerceIn(OPEN_MIN, OPEN_MAX)
     val h by animateDpAsState(if (isOpen) openH else STOP, tween(420), label = "stop")
     val k by animateFloatAsState(if (isOpen) 1f else 0f, tween(420), label = "open")
+    val openNow by androidx.compose.runtime.rememberUpdatedState(isOpen)
+    val tapNow by androidx.compose.runtime.rememberUpdatedState(onTap)
+    val doubleNow by androidx.compose.runtime.rememberUpdatedState(onDoubleTap)
     Row(
         Modifier.fillMaxWidth().height(h)
-            .pointerInput(item.id) { detectTapGestures(onTap = { onTap() }, onDoubleTap = { onDoubleTap() }) }
+            .pointerInput(item.id) { instantTaps({ openNow }, { tapNow() }, { doubleNow() }) }
             .testTag("plan-${item.id}"),
     ) {
         Text(
@@ -372,6 +376,25 @@ private fun Stop(item: PlanItem, tone: Color, isOpen: Boolean, live: Boolean, on
                 }
             }
         }
+    }
+}
+
+/**
+ * A tap answers at once (no wait to see if a second tap follows). A closed stop opens on the first tap, and a quick
+ * second tap still opens the calendar; an open stop goes straight to its editor.
+ */
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.instantTaps(isOpen: () -> Boolean, onTap: () -> Unit, onDoubleTap: () -> Unit) {
+    awaitEachGesture {
+        awaitFirstDown()
+        val wasOpen = isOpen()
+        val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+        up.consume()
+        onTap()
+        if (wasOpen) return@awaitEachGesture
+        val second = withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) { awaitFirstDown() } ?: return@awaitEachGesture
+        val up2 = waitForUpOrCancellation() ?: return@awaitEachGesture
+        second.consume(); up2.consume()
+        onDoubleTap()
     }
 }
 

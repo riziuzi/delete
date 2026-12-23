@@ -201,6 +201,8 @@ fun GroveScreen(
     var title by rememberSaveable { mutableStateOf(prefs.getString("title", "") ?: "") }
     // A planned slot of today picked from the tag sheet for the next session started by hand (E3).
     var slotId by rememberSaveable { mutableStateOf(prefs.getString("slot", null)) }
+    /** The lantern just pulled down off the arc to start (until its block has its slot written). */
+    var pulledSlot by remember { mutableStateOf<String?>(null) }
     var dismissed by remember { mutableStateOf(prefs.getString("dismissedResult", null)) }
     var cancelledAt by remember { mutableLongStateOf(prefs.getLong("cancelledAt", 0L)) }
     var showSheet by rememberSaveable { mutableStateOf(false) }
@@ -336,7 +338,14 @@ fun GroveScreen(
         val t = System.currentTimeMillis()
         cancelledAt = t
         prefs.edit().putLong("cancelledAt", t).apply()
+        // A planned block started early and cancelled at once is given back: it still starts at its own time today.
+        val gaveBack = (runningBlock ?: lastRunning)?.let { b -> prefs.getString("slot:${b.clientEventId}", null) }
         FocusService.cancel(ctx)
+        if (gaveBack != null) {
+            DayPlan.untake(ctx, gaveBack)
+            pulledSlot = null
+            scope.launch { DayPlan.reschedule(ctx) }
+        }
         pill = "Cancelled · nothing was counted"
     }
 
@@ -381,8 +390,11 @@ fun GroveScreen(
     val shownBlock = runningBlock ?: lastRunning
     // The block the land shows: the running one, or the one whose result is up, or (fading out) the last one.
     val landBlock = (if (look == Look.FOCUS) shownBlock else focusResult ?: lastRunning)?.takeIf { it.blockType == BlockType.FOCUS.name }
-    val linkedSlot = remember(landBlock?.clientEventId, landBlock?.queueId) {
-        landBlock?.let { b -> b.queueId?.substringBefore("@") ?: prefs.getString("slot:${b.clientEventId}", null) }
+    // Read every time (not remembered): a block pulled off the arc gets its slot written a moment after it starts,
+    // and the lantern that was pulled is the one that glides down even in that moment.
+    val linkedSlot = landBlock?.let { b ->
+        b.queueId?.substringBefore("@") ?: prefs.getString("slot:${b.clientEventId}", null)
+            ?: pulledSlot?.takeIf { b.startedAtUtc > System.currentTimeMillis() - 60_000L }
     }
     val focusLantern = linkedSlot?.let { id -> lanterns.firstOrNull { it.id == id } }
     val a = active ?: lastActive
@@ -462,6 +474,7 @@ fun GroveScreen(
         val item = planItems.firstOrNull { it.id == id && it.blockType == BlockType.FOCUS.name } ?: return
         if (part != Part.IDLE || mode != BlockType.FOCUS.name) return
         slotId = id
+        pulledSlot = id
         prefs.edit().putString("slot", id).apply()
         requestStart(item.minutes, picked = item)
     }
@@ -481,6 +494,17 @@ fun GroveScreen(
             redVersion++
         }
     }
+    // What the arc shows is what happened: a focus block started early (pulled down, or from the tag sheet) hangs and
+    // lights at the time it really ran, and rises when it really ended, not at its planned time.
+    val shownLanterns = remember(lanterns, todayBlocks, now / 60_000L) {
+        lanterns.map { l ->
+            if (l.kind != com.riziuzi.bamboo.ui.lanterns.LanternKind.FOCUS) return@map l
+            val run = runOf(l.id)?.takeIf { it.status != BlockStatus.MISSED.name } ?: return@map l
+            val s = minuteOf(run.startedAtUtc).toInt()
+            val e = run.endedAtUtc?.let { minuteOf(it).toInt() } ?: (s + (l.end - l.start))
+            if (s < 360) l else l.copy(start = s, end = maxOf(e, s + 1))
+        }
+    }
     val arcActions = com.riziuzi.bamboo.ui.home.ArcActions(
         info = { arcInfo(it) },
         onMove = { id, m -> arcMove(id, m) },
@@ -495,7 +519,7 @@ fun GroveScreen(
     Box(Modifier.fillMaxSize().testTag("grove")) {
         HomeStage(
             minute = minuteOf(now),
-            blocks = lanterns,
+            blocks = shownLanterns,
             ring = settings.dayView == HomeSettings.DayView.RING,
             dive = dive.value,
             nightLook = nightLook,

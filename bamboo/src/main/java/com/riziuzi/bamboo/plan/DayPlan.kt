@@ -98,6 +98,20 @@ object DayPlan {
     fun next(items: List<PlanItem>, now: Long, zone: ZoneId = ZoneId.systemDefault()): Next? =
         items.map { Next(it, nextStart(it, now, zone)) }.minByOrNull { it.startUtc }
 
+    /**
+     * The next block that will really start: today's copy of a block skipped on the arc, or already started by hand,
+     * is passed over (it is back tomorrow). The side panel, Schedule and the plan's alarms all use this one.
+     */
+    fun upcoming(ctx: Context, items: List<PlanItem>, now: Long, zone: ZoneId = ZoneId.systemDefault()): Next? {
+        val p = prefs(ctx)
+        return items.map { item ->
+            var start = nextStart(item, now, zone)
+            val day = Instant.ofEpochMilli(start).atZone(zone).toLocalDate()
+            if (p.getBoolean("skip:${item.id}@$day", false) || p.getBoolean("taken:${item.id}@$day", false)) start = nextStart(item, start, zone)
+            Next(item, start)
+        }.minByOrNull { it.startUtc }
+    }
+
     /** The block in [items] (other than [candidate] itself) that [candidate] would overlap, if any. */
     fun overlap(items: List<PlanItem>, candidate: PlanItem): PlanItem? {
         val day = 24 * 60
@@ -121,6 +135,14 @@ object DayPlan {
     fun skipToday(ctx: Context, item: PlanItem, zone: ZoneId = ZoneId.systemDefault()) {
         val day = java.time.LocalDate.now(zone)
         prefs(ctx).edit().putBoolean("skip:${item.id}@$day", true).putBoolean("taken:${item.id}@$day", true).apply()
+    }
+
+    /** A block started early by hand was cancelled in its first seconds: today's copy is given back (unless skipped). */
+    fun untake(ctx: Context, itemId: String, zone: ZoneId = ZoneId.systemDefault()) {
+        val day = java.time.LocalDate.now(zone)
+        val p = prefs(ctx)
+        if (p.getBoolean("skip:$itemId@$day", false)) return
+        p.edit().remove("taken:$itemId@$day").apply()
     }
 
     fun unskip(ctx: Context, item: PlanItem, zone: ZoneId = ZoneId.systemDefault()) {
@@ -181,7 +203,8 @@ object DayPlan {
         val now = System.currentTimeMillis()
         // Resting (the widget's Off): nothing starts or reminds, sleep included, until On.
         if (com.riziuzi.bamboo.rest.Rest.resting(ctx, now)) return
-        val n = dao.plan().map { item -> Next(item, nextStart(item, now)) }.minByOrNull { it.startUtc } ?: return
+        // Today's skipped or already-started blocks are passed over, so the alarm is for the block that will start.
+        val n = upcoming(ctx, dao.plan(), now) ?: return
         setAt(ctx, n.startUtc, pending(ctx, START_CODE, PlanReceiver.ACTION_START, n.item, n.startUtc))
         dao.putAlarm(AlarmRow(START_CODE, null, null, n.startUtc, "plan-start"))
         val remindAt = n.startUtc - REMIND_MINUTES * 60_000L

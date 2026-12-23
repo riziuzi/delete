@@ -138,7 +138,8 @@ fun LanternSkyScreen(clock: () -> Long = System::currentTimeMillis) {
     val ctx = LocalContext.current
     val dao = remember { BambooDb.get(ctx).dao() }
     val plan = rememberLocal("plan", eager = true) { dao.planFlow() }?.value ?: emptyList()
-    var usePlan by rememberSaveable { mutableStateOf(false) }
+    // Your own plan by default (the sample day only when there is no plan yet).
+    var usePlan by rememberSaveable { mutableStateOf(true) }
     val blocks = remember(plan, usePlan) { if (usePlan && plan.isNotEmpty()) LanternDay.fromPlan(plan) else LanternDay.sample }
     LanternSky(blocks, clock, hasPlan = plan.isNotEmpty(), usePlan = usePlan, onUsePlan = { usePlan = it })
 }

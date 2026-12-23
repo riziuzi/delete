@@ -106,7 +106,7 @@ private suspend fun readLines(ctx: Context): PanelLines {
 
     val halves = dao.daySessionCount(today.toString(), today.toString())
     val heard = dao.sessionsSince(today.toString()).first().count { it.completedAtUtc >= start && !it.heardText.isNullOrBlank() }
-    val next = DayPlan.next(dao.plan(), now, zone)?.let { n ->
+    val next = DayPlan.upcoming(ctx, dao.plan(), now, zone)?.let { n ->
         val tomorrow = java.time.Instant.ofEpochMilli(n.startUtc).atZone(zone).toLocalDate() != today
         "${DayPlan.title(n.item)} · ${DayPlan.label(n.item.startMinute)}" + if (tomorrow) " tomorrow" else ""
     }
