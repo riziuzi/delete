@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 14 · Everything</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r14.css">
+<style>
+  .answer { margin-top: 14px; }
+  .answer ul { margin: 0; padding-left: 20px; }
+  .answer li { margin: 6px 0; color: var(--soft); }
+  .answer b { color: var(--ink); font-weight: 500; }
+  .group { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .group > p { margin-top: 2px; }
+  .item { margin-top: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 14px 16px; }
+  .item.closed, .item.done { border-color: var(--acc); }
+  .item.closed .shots, .item.done .shots { opacity: .55; }
+  .item h3 { font-size: 18px; font-weight: 500; margin: 2px 0 4px; }
+  .pill { display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: 99px; border: 1px solid; margin: 0 6px 6px 0; }
+  .pill.app { color: var(--acc); border-color: var(--acc); background: var(--accBg); }
+  .pill.pick { color: #2f6fa8; border-color: #8db7dc; background: #eaf3fb; }
+  html[data-theme="night"] .pill.pick { color: #9cc8f0; border-color: #2d4a63; background: #0d1a26; }
+  .pill.later { color: var(--faint); border-color: var(--line); }
+  .what { font-size: 15px; margin: 4px 0; }
+  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  @media (min-width: 700px) { .shots { grid-template-columns: repeat(5, 1fr); } }
+  .shots figure { margin: 0; }
+  .shots img { display: block; width: 100%; border-radius: 12px; border: 1px solid var(--line); cursor: zoom-in; background: var(--bg); }
+  .shots figcaption { font-size: 12px; color: var(--faint); margin-top: 4px; line-height: 1.3; }
+  .go { display: inline-block; margin-top: 10px; font-size: 15px; }
+  .state { font-size: 13.5px; margin-top: 8px; color: var(--faint); }
+  .state.ok { color: var(--acc); }
+  .act { margin-top: 12px; display: grid; gap: 8px; }
+  .act button { margin: 0; justify-self: start; font-size: 15px; padding: 9px 18px; }
+  .act textarea { width: 100%; min-height: 54px; resize: vertical; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 9px 12px; font: 15px/1.4 system-ui, sans-serif; }
+  .lbx { position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 300; display: none; place-items: center; padding: 16px; }
+  .lbx.on { display: grid; }
+  .lbx img { max-width: 100%; max-height: 92vh; border-radius: 18px; }
+</style>
+</head>
+<body><main>
+<a class="back" href="../round-13/index.html">← round 13</a>
+<h1>Everything, round 14</h1>
+<p class="lead">Only what's still open.</p>
+
+<div class="card answer">
+  <ul>
+    <li><b>Fixed in APK 66, from your message:</b> the earth now turns under your finger like a real dial, whichever way you turn it, and the plant turns with it. A block that never started stays grey through its own time instead of filling. A lantern you pull down a little can still be flicked up and away.</li>
+    <li><b>Your question:</b> yes. The 9 o'clock block never started because the app wasn't installed yet to start it, but the arc still lit it and filled it as if it were running. Now, two minutes into a block that hasn't started, it goes grey until you pull it down. A block that ended with nothing done stays grey too.</li>
+    <li><b>Empty screens:</b> 5 + 5 for each of Schedule, Check today, Night check (plus 5 for a missing photo), Desk photos and Habit Analytics. Tap ✓ This one on any you like, or write what to change.</li>
+    <li><b>Still waiting for you:</b> option A, the desk photos pick and the logo.</li>
+  </ul>
+</div>
+
+<section class="group">
+  <h2>The home: check on your phone, then close</h2>
+
+  <article class="item" data-item="dial" data-title="Turn the earth like a dial">
+    <span class="pill app">In APK 66</span>
+    <h3>Turn the earth like a dial</h3>
+    <p class="what">Hold the earth and turn it, round or sideways, starting anywhere on it. The island and the plant turn with your finger, and the sun, the sky and the look go with them. One full turn is a whole day, with a faint click every quarter hour. Let go and it rests, then turns back to now.</p>
+    <div class="shots">
+      <figure><img data-t="img/arc-dial-small-%.webp" alt=""><figcaption>Turned to 12:50</figcaption></figure>
+      <figure><img data-t="img/arc-dial-%.webp" alt=""><figcaption>To 4:40 pm</figcaption></figure>
+      <figure><img data-t="img/arc-dial-night-%.webp" alt=""><figcaption>To 9:15 pm, the arc close</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="How it feels to turn…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="grey-now" data-title="Not started: grey, not filling">
+    <span class="pill app">In APK 66</span>
+    <h3>Not started: grey, not filling</h3>
+    <p class="what">Two minutes into a block with nothing running, its lantern goes grey and stays on its string. Pull it down and it lights up and starts. Once its time is over, it stays grey until midnight, and so does one that ended with nothing done.</p>
+    <div class="shots">
+      <figure><img data-t="img/arc-grey-now-%.webp" alt=""><figcaption>10:40, Polity never started</figcaption></figure>
+      <figure><img data-t="../round-13/img/arc-not-done-%.webp" alt=""><figcaption>After its time</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything about it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="flick" data-title="Pull a little, then flick it away">
+    <span class="pill app">In APK 66</span>
+    <h3>Pull a little, then flick it away</h3>
+    <p class="what">Pull a lantern down a little, change your mind and flick it up: it flies off from where your finger left it and is skipped for today, the same as a swipe up. Push it up past where it hangs and it goes too. Let go gently and it swings back on its string.</p>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Still not going? Say how you moved…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="pull" data-title="A longer pull before it lights">
+    <span class="pill app">In APK 64</span>
+    <h3>A longer pull before it lights</h3>
+    <p class="what">You have to stretch the string further before it lights up and is ready to start.</p>
+    <div class="shots"><figure><img data-t="../round-13/img/arc-pull-%.webp" alt=""><figcaption>Far enough: lit</figcaption></figure></div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Further still, or less…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="slide" data-title="The earth sinks to half">
+    <span class="pill app">In APK 64</span>
+    <h3>The earth sinks to half</h3>
+    <p class="what">Slide the arc down and the bubble sinks to half, and the focus button goes down with it.</p>
+    <div class="shots"><figure><img data-t="../round-13/img/home-zoom-%.webp" alt=""><figcaption>The earth at half</figcaption></figure></div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything about it…"></textarea></div>
+  </article>
+</section>
+
+<section class="group">
+  <h2>Empty screens: 5 + 5 each</h2>
+  <p>Nothing is built yet. Pick on each page and I'll draw the chosen ones in full, then build once you close them.</p>
+
+  <article class="item" data-page="empty-schedule.html" data-prefix="schedule-,tile-">
+    <span class="pill pick">10 designs</span>
+    <h3>Schedule, with nothing planned</h3>
+    <p class="what">Three empty circles now. A ghost day, one lantern to add, day shapes, Agnes Martin, Tōhaku's mist, Sugimoto's horizon, an ensō, Rinpa gold…</p>
+    <div class="shots"><figure><img data-t="img/schedule-empty-%.webp" alt=""><figcaption>Now</figcaption></figure></div>
+    <a class="go" href="empty-schedule.html">All 10 →</a>
+    <div class="state"></div>
+  </article>
+
+  <article class="item" data-page="empty-check.html" data-prefix="check-,tile-">
+    <span class="pill pick">10 designs</span>
+    <h3>Check today, before the first check-in</h3>
+    <p class="what">A zero and three dots now. The next one coming, a chat that's ready, beads, Morandi, Hopper's light, Miró's stars, a shoji, Rothko…</p>
+    <div class="shots"><figure><img data-t="img/check-today-empty-%.webp" alt=""><figcaption>Now</figcaption></figure></div>
+    <a class="go" href="empty-check.html">All 10 →</a>
+    <div class="state"></div>
+  </article>
+
+  <article class="item" data-page="empty-night.html" data-prefix="night-,tile-">
+    <span class="pill pick">10 designs</span>
+    <h3>Night check, with nothing to answer</h3>
+    <p class="what">A ✓ for a day with nothing in it, and a drawn desk where a photo is missing. A resting moon, a rest day, Whistler, Friedrich, Hasui, Celmins, a Noguchi lamp… plus five for the missing photo.</p>
+    <div class="shots"><figure><img data-t="img/night-check-empty-%.webp" alt=""><figcaption>Now</figcaption></figure><figure><img data-t="img/night-check-open-%.webp" alt=""><figcaption>Now</figcaption></figure></div>
+    <a class="go" href="empty-night.html">All 10 →</a>
+    <div class="state"></div>
+  </article>
+
+  <article class="item" data-page="empty-desk.html" data-prefix="desk-,tile-">
+    <span class="pill pick">10 designs</span>
+    <h3>Desk photos, before the first one</h3>
+    <p class="what">A grey camera on black now. A viewfinder, a contact sheet, a developing Polaroid, Hammershøi, Whiteread, Sugimoto's theatres, Albers, a tokonoma…</p>
+    <div class="shots"><figure><img data-t="img/desk-empty-%.webp" alt=""><figcaption>Now</figcaption></figure></div>
+    <a class="go" href="empty-desk.html">All 10 →</a>
+    <div class="state"></div>
+  </article>
+
+  <article class="item" data-page="empty-analytics.html" data-prefix="analytics-,tile-">
+    <span class="pill pick">10 designs</span>
+    <h3>Habit Analytics, on the first day</h3>
+    <p class="what">Cards full of zeros now. A ghosted sample, three days to know you, a week of seeds, Red Fuji, Ellsworth Kelly, LeWitt, Goldsworthy, Wu Zhen's bamboo…</p>
+    <div class="shots"><figure><img data-t="img/analytics-empty-%.webp" alt=""><figcaption>Now</figcaption></figure></div>
+    <a class="go" href="empty-analytics.html">All 10 →</a>
+    <div class="state"></div>
+  </article>
+</section>
+
+<section class="group">
+  <h2>Waiting for your pick</h2>
+  <article class="item" data-page="../round-13/plan-a.html" data-keys="one-plan">
+    <span class="pill pick">Explained · close to build</span>
+    <h3>Option A: the home is today, Schedule is every day</h3>
+    <p class="what">Skip a lantern and it asks "Skip Maths today?". Add one on the arc and it's for today only. Also on that page: how it's stored, the size of the change, Habit Analytics and the Mountain.</p>
+    <div class="shots"><figure><img data-t="../round-13/img/home-arc-%.webp" alt=""><figcaption>Four moments of one day</figcaption></figure></div>
+    <a class="go" href="../round-13/plan-a.html">Open →</a>
+    <div class="state"></div>
+  </article>
+  <article class="item">
+    <span class="pill pick">5 + 5 designs</span>
+    <h3>Desk photos inside Habit Analytics</h3>
+    <p class="what">From round 11: where the photos live. The empty album above is how it looks before the first photo, wherever you put it.</p>
+    <div class="shots">
+      <figure><img data-t="../round-11/img/desk-d1-%.webp" alt=""><figcaption>1 · A row under Today</figcaption></figure>
+      <figure><img data-t="../round-11/img/desk-d6-%.webp" alt=""><figcaption>6 · Polaroids on a string</figcaption></figure>
+      <figure><img data-t="../round-11/img/desk-d9-%.webp" alt=""><figcaption>9 · Sundial</figcaption></figure>
+    </div>
+    <a class="go" href="../round-11/desk.html">All 10 →</a>
+  </article>
+  <article class="item">
+    <span class="pill pick">Redrawing</span>
+    <h3>App logo</h3>
+    <p class="what">You liked 3 (lit from inside) and 5 (bold and simple). I'll redraw them by hand once the home is settled.</p>
+    <div class="shots"><figure><img src="../round-11/img/logo-home-light.webp" alt=""><figcaption>Round 11's ten</figcaption></figure></div>
+  </article>
+</section>
+
+<section class="group">
+  <h2>Built, not closed yet</h2>
+  <article class="item" data-item="clock-look" data-title="The look follows the clock">
+    <span class="pill app">In APK 63</span>
+    <h3>The look follows the clock</h3>
+    <p class="what">Not your phone's dark mode. Night from 7:45 pm to 5:45 am. Settings › Look: clock · day · night.</p>
+    <div class="shots"><figure><img data-t="../round-13/img/settings-%.webp" alt=""><figcaption>Settings › Look</figcaption></figure></div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Other times, anything…"></textarea></div>
+  </article>
+  <article class="item" data-item="sun-drag" data-title="Drag the sun: the sky and the look follow">
+    <span class="pill app">In APK 63</span>
+    <h3>Drag the sun: the sky and the look follow</h3>
+    <div class="shots">
+      <figure><img data-t="../round-13/img/arc-dusk-%.webp" alt=""><figcaption>To 7:45 pm: dusk</figcaption></figure>
+      <figure><img data-t="../round-13/img/arc-dragged-night-%.webp" alt=""><figcaption>To 9:30 pm: night</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything about it…"></textarea></div>
+  </article>
+  <article class="item" data-item="alarm-all" data-title="The alarm, all in one place">
+    <span class="pill app">In the app</span>
+    <h3>The alarm, all in one place</h3>
+    <div class="shots">
+      <figure><img data-t="../round-11/img/alarm-sun-hop-%.webp" alt=""><figcaption>The sun knocks</figcaption></figure>
+      <figure><img data-t="../round-11/img/alarm-face-%.webp" alt=""><figcaption>It sees you</figcaption></figure>
+      <figure><img data-t="../round-11/img/alarm-risen-%.webp" alt=""><figcaption>Done</figcaption></figure>
+    </div>
+    <a class="go" href="../round-11/alarm.html">Every step →</a>
+    <div class="act"><button data-close>✓ Close · the alarm is right</button><textarea data-comment placeholder="Anything about the alarm…"></textarea></div>
+  </article>
+  <article class="item" data-item="night-check" data-title="Night check">
+    <span class="pill app">In the app</span>
+    <h3>Night check</h3>
+    <p class="what">Its empty night and its missing photos are on the Night check page above.</p>
+    <div class="shots">
+      <figure><img data-t="../round-11/img/night-check-%.webp" alt=""><figcaption>The day as a line</figcaption></figure>
+      <figure><img data-t="../round-11/img/night-check-open-%.webp" alt=""><figcaption>A gap opens</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+  <article class="item" data-item="sounds" data-title="Ten soft focus sounds">
+    <span class="pill app">In the app</span>
+    <h3>Ten soft focus sounds</h3>
+    <div class="shots"><figure><img data-t="../round-11/img/settings-day-%.webp" alt=""><figcaption>Settings › Day</figcaption></figure></div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="A sound you don't like…"></textarea></div>
+  </article>
+  <article class="item" data-item="analytics" data-title="Habit Analytics">
+    <span class="pill app">In the app</span>
+    <h3>Habit Analytics</h3>
+    <div class="shots">
+      <figure><img data-t="../round-11/img/analytics-day-%.webp" alt=""><figcaption>Day</figcaption></figure>
+      <figure><img data-t="../round-11/img/analytics-week-%.webp" alt=""><figcaption>Week</figcaption></figure>
+      <figure><img data-t="../round-11/img/analytics-story-%.webp" alt=""><figcaption>Sunday story</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+</section>
+
+<section class="group">
+  <h2>Later</h2>
+  <article class="item" data-item="home-arc" data-title="Home: the sun and the now light on one arc">
+    <span class="pill later">On hold · to discuss</span>
+    <h3>Home: the sun and the now light on one arc</h3>
+    <p class="what">You said we'd talk about it later. Untouched.</p>
+    <div class="act"><button data-close>✓ Close · drop it</button><textarea data-comment placeholder="When you're ready…"></textarea></div>
+  </article>
+  <article class="item" data-item="world" data-title="World: coins inside it, redrawn with people">
+    <span class="pill later">After the rest</span>
+    <h3>World: coins inside the world, redrawn with people</h3>
+    <div class="act"><button data-close>✓ Close · start it now</button><textarea data-comment placeholder="Anything for the World…"></textarea></div>
+  </article>
+</section>
+</main>
+<div class="lbx" id="lbx"><img alt=""></div>
+<script src="kit.js"></script>
+<script>
+function themed() { const t = Kit.theme(); document.querySelectorAll('img[data-t]').forEach(i => { const s = i.dataset.t.replace('%', t); if (i.getAttribute('src') !== s) i.src = s; }); }
+themed(); window.addEventListener('themechange', themed);
+const lbx = document.getElementById('lbx');
+document.querySelectorAll('.shots img').forEach(i => i.addEventListener('click', () => { lbx.querySelector('img').src = i.currentSrc || i.src; lbx.classList.add('on'); }));
+lbx.addEventListener('click', () => lbx.classList.remove('on'));
+// What you closed or wrote on each page, shown here (the close itself lives on that page).
+async function notesOf(href) {
+  const page = new URL(href, location.href).pathname.replace(/^\//, '');
+  const r = await fetch('/notes?page=' + encodeURIComponent(page), { cache: 'no-store' }); return (await r.json()).items || {};
+}
+document.querySelectorAll('.item[data-page][data-keys]').forEach(async it => {
+  try {
+    const items = await notesOf(it.dataset.page), keys = it.dataset.keys.split(',');
+    const closed = keys.filter(k => items[k] && items[k].closed).length, notes = keys.filter(k => items[k] && items[k].comment && !items[k].closed).length;
+    const s = it.querySelector('.state');
+    s.textContent = closed === keys.length ? '✓ All closed' : `${closed} of ${keys.length} closed` + (notes ? ` · ${notes} with your note` : '');
+    s.classList.toggle('ok', closed === keys.length); it.classList.toggle('done', closed === keys.length);
+  } catch (e) {}
+});
+document.querySelectorAll('.item[data-page][data-prefix]').forEach(async it => {
+  try {
+    const items = await notesOf(it.dataset.page), pre = it.dataset.prefix.split(',');
+    const mine = Object.entries(items).filter(([k]) => pre.some(p => k.startsWith(p)));
+    const picked = mine.filter(([, v]) => v.closed).length, notes = mine.filter(([, v]) => v.comment).length;
+    const s = it.querySelector('.state');
+    s.textContent = picked || notes ? `✓ ${picked} picked` + (notes ? ` · ${notes} with your note` : '') : 'Nothing picked yet';
+    s.classList.toggle('ok', picked > 0);
+  } catch (e) {}
+});
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>
