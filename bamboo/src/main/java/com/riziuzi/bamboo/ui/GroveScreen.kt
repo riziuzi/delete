@@ -91,6 +91,7 @@ import com.riziuzi.bamboo.data.BambooDb
 import com.riziuzi.bamboo.data.BlockRow
 import com.riziuzi.bamboo.data.SessionRow
 import com.riziuzi.bamboo.desk.DeskCheck
+import com.riziuzi.bamboo.desk.DeskPhotos
 import com.riziuzi.bamboo.focus.Attendance
 import com.riziuzi.bamboo.focus.CheckIns
 import com.riziuzi.bamboo.focus.FocusEngine
@@ -227,7 +228,7 @@ fun GroveScreen(
     val tags = tagsL?.value
     var chosenTag by remember { mutableStateOf(Subjects.chosen(ctx)) }
     var showTags by rememberSaveable { mutableStateOf(false) }
-    // The desk photos, opened from the camera bubble while a block runs.
+    // Today's desk photos, opened from the camera bubble while a block runs (round 15: the Desk section went).
     var showPhotos by rememberSaveable { mutableStateOf(false) }
     var deskWanted by remember { mutableStateOf(DeskCheck.wanted(ctx)) }
     val chosenRow = tags?.firstOrNull { it.name == chosenTag }
@@ -711,9 +712,13 @@ fun GroveScreen(
         }
         if (sleepResult != null) BackHandler { dismissResult(sleepResult) }
 
-        AnimatedVisibility(showPhotos, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
-            DeskPhotosScreen(onClose = { showPhotos = false })
+        val todayPhotos by produceState(emptyList<DeskPhotos.Photo>(), showPhotos) {
+            if (!showPhotos) return@produceState
+            val zone = java.time.ZoneId.systemDefault()
+            val start = java.time.LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DeskPhotos.all(ctx).filter { it.timeMs >= start } }
         }
+        DayPhotosSheet(if (showPhotos) java.time.LocalDate.now() else null, todayPhotos, onDismiss = { showPhotos = false })
 
         CalmPill(pill, onGone = { pill = null }, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp))
         // The one-minute test (side panel › Test): a small test mark while it runs and while its result is up.

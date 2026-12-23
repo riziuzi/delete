@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Round 15 logo (1 · cut from coloured paper): the b, a bamboo stalk with a lantern for its bowl. This flat copy is the
+     themed (monochrome) icon; the coloured icon is ic_launcher_bg + ic_launcher_fg, drawn from the same shapes. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:pivotX="51" android:pivotY="47.8" android:scaleX="0.7" android:scaleY="0.7" android:translateX="3" android:translateY="6.2">
+        <path android:fillColor="#FFFFFF" android:pathData="M29.6 27.6C30.8 23 34.5 24.9 36.8 23.7C39.2 22.6 42.5 16 43.7 20.6C44.8 25.3 43.8 42.3 43.9 51.8C44 61.3 44.3 72.6 44 77.6C43.7 82.7 43.3 81.2 42.2 82.3C41.1 83.4 39 84.2 37.2 84.3C35.4 84.4 32.6 84.2 31.4 83.1C30.3 81.9 30.6 82.7 30.3 77.5C30 72.3 29.6 59.9 29.5 51.6C29.4 43.3 28.4 32.3 29.6 27.6Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M43.5 26.3C42.6 24.8 44.2 18.6 45.9 16.2C47.5 13.8 50.4 12.8 53.4 11.8C56.3 10.9 62.7 8.9 63.5 10.2C64.2 11.5 60.1 17.2 58.1 19.8C56.1 22.3 53.7 24.2 51.3 25.3C48.8 26.4 44.4 27.8 43.5 26.3Z" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.3" android:strokeLineCap="round" android:pathData="M45 45.5 Q51 43 57 45.6 V49" />
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M59.6 47.4C60.4 47.6 62.3 48.2 63.7 48.8C65.1 49.4 66.7 49.7 68 50.8C69.2 52 70.6 54.1 71.2 55.6C71.8 57 71.2 56.9 71.4 59.7C71.5 62.4 72.2 69.4 72 72.3C71.7 75.1 70.6 75.2 69.9 76.6C69.2 78 68.6 79.7 67.6 80.8C66.5 81.9 64.9 82.7 63.5 83.2C62.2 83.6 60.4 83.2 59.5 83.5C58.5 83.7 58.6 84.9 57.8 84.7C57 84.5 56 83.1 54.7 82.5C53.4 81.9 51.2 82.2 49.9 81.2C48.6 80.2 47.5 78 46.9 76.5C46.4 75 46.7 75.1 46.6 72.3C46.5 69.4 45.9 62.3 46.1 59.5C46.4 56.6 47.6 56.6 48.2 55.3C48.8 54 48.7 52.8 49.6 51.6C50.5 50.4 52.1 49 53.6 48.4C55.2 47.7 57.9 47.9 58.9 47.8C59.9 47.6 58.8 47.2 59.6 47.4Z M59 55.4C59.3 55.5 60.3 55.2 60.7 55.6C61.1 55.9 61.3 54.2 61.5 57.4C61.6 60.6 61.8 71.4 61.6 74.6C61.5 77.8 61 76.3 60.6 76.7C60.3 77 59.7 76.7 59.4 76.8C59.1 76.8 59.1 76.9 58.8 76.7C58.5 76.6 57.9 76.3 57.5 76C57.1 75.7 56.5 78 56.4 74.9C56.2 71.8 56.3 60.7 56.4 57.4C56.6 54.2 56.8 56.1 57.2 55.6C57.7 55.2 58.9 55 59.2 55C59.4 54.9 58.8 55.3 59 55.4Z" />
+    </group>
+</vector>

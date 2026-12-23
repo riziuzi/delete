@@ -1,6 +1,31 @@
 package com.riziuzi.bamboo.ui.analytics
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
+import com.riziuzi.bamboo.desk.DeskPhotos
+import com.riziuzi.bamboo.ui.DayPhotosSheet
+import com.riziuzi.bamboo.ui.DeskPhotoImage
+import com.riziuzi.bamboo.ui.LocalSamplePhotos
+import com.riziuzi.bamboo.ui.PhotoViewer
+import com.riziuzi.bamboo.ui.SampleDeskPhoto
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -102,7 +127,8 @@ import java.util.Locale
 /**
  * Habit Analytics (round 8 plan, closed in round 10): Day · Week · Month, each answering how much, when and on what;
  * on Sunday evening (and on the 1st, for the month) a few highlight cards play once before the page. Replaces the
- * old Stats page. The Desk card joins once the round-11 desk designs are picked.
+ * old Stats page. Round 15: the desk photos live here now (the Desk section went): the camera on The month flips
+ * the days over to their photos, and a half hour on the Day strip opens its photos.
  */
 @Composable
 fun AnalyticsScreen() {
@@ -112,10 +138,13 @@ fun AnalyticsScreen() {
     // months of sample days so you can see how progress looks. Nothing is saved; your own days stay as they are.
     if (AnalyticsSample.on) {
         val sample = remember { sampleAnalytics(java.time.LocalDateTime.now(), days = 95, zone = ZoneId.systemDefault(), grow = true) }
-        AnalyticsContent(
-            sample, sampleColors, menu = { MenuButton(tint = Bamboo.Ink) }, onGo = goTo,
-            sample = true, onSample = { AnalyticsSample.on = it },
-        )
+        val photos = remember(sample) { samplePhotos(sample) }
+        CompositionLocalProvider(LocalSamplePhotos provides true) {
+            AnalyticsContent(
+                sample, sampleColors, menu = { MenuButton(tint = Bamboo.Ink) }, onGo = goTo,
+                sample = true, onSample = { AnalyticsSample.on = it }, photos = photos,
+            )
+        }
         return
     }
     val dao = remember { BambooDb.get(ctx).dao() }
@@ -135,8 +164,12 @@ fun AnalyticsScreen() {
     }
     val colors = remember(tags?.value) { tags?.value?.associate { it.name to tagColor(it.color) } ?: emptyMap() }
     val prefs = remember { ctx.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE) }
+    // Every desk photo, by day (read once each time the page opens; nothing here ever deletes one).
+    val photos by produceState(emptyMap<LocalDate, List<DeskPhotos.Photo>>()) {
+        value = withContext(Dispatchers.IO) { DeskPhotos.all(ctx).groupBy { Instant.ofEpochMilli(it.timeMs).atZone(zone).toLocalDate() } }
+    }
     AnalyticsContent(
-        input, colors,
+        input, colors, photos = photos,
         menu = { MenuButton(tint = Bamboo.Ink) },
         onGo = goTo,
         storySeen = { key -> prefs.getString("storySeen", null) == key },
@@ -178,7 +211,7 @@ private fun storyFor(i: Analytics.Input): Pair<String, Analytics.Highlights>? {
 }
 
 @Composable
-private fun AnalyticsContent(
+internal fun AnalyticsContent(
     input: Analytics.Input?,
     colors: Map<String, Color>,
     menu: @Composable () -> Unit,
@@ -191,8 +224,19 @@ private fun AnalyticsContent(
     startScroll: Int = 0,
     sample: Boolean? = null,
     onSample: (Boolean) -> Unit = {},
+    photos: Map<LocalDate, List<DeskPhotos.Photo>> = emptyMap(),
+    startPhotos: Boolean = false,
+    startSheet: LocalDate? = null,
+    emptyStill: Int = -1,
 ) {
     val today = input?.let { Instant.ofEpochMilli(it.now).atZone(it.zone).toLocalDate() } ?: LocalDate.now()
+    val zone = input?.zone ?: ZoneId.systemDefault()
+    // The photo calendar: the camera on The month, the day's photos in a sheet, a half hour's photos big.
+    var photosOn by remember { mutableStateOf(startPhotos) }
+    var sheetDay by remember { mutableStateOf(startSheet) }
+    var lastSheetDay by remember { mutableStateOf(startSheet) }
+    if (sheetDay != null) lastSheetDay = sheetDay
+    var viewer by remember { mutableStateOf<List<DeskPhotos.Photo>?>(null) }
     var tab by remember { mutableIntStateOf(startTab) }
     var day by remember { mutableStateOf(today) }
     var month by remember { mutableStateOf(YearMonth.from(today)) }
@@ -221,7 +265,12 @@ private fun AnalyticsContent(
                 when (tab) {
                     0 -> {
                         Stepper(dayLabel(day, today), canNext = day.isBefore(today), onPrev = { day = day.minusDays(1) }, onNext = { day = day.plusDays(1) })
-                        DayTab(remember(input, day) { Analytics.day(input, day) }, day == today, subjectColor) { onGo(Tab.NIGHT_CHECK) }
+                        DayTab(remember(input, day) { Analytics.day(input, day) }, day == today, subjectColor, onSlot = { k ->
+                            // A half hour on the strip: its desk photos, big.
+                            val from = day.atStartOfDay(zone).plusMinutes((Analytics.STRIP_FROM + 30 * k).toLong()).toInstant().toEpochMilli()
+                            val ps = photos[day].orEmpty().filter { it.timeMs >= from && it.timeMs < from + 1_800_000L }.sortedBy { it.timeMs }
+                            if (ps.isNotEmpty()) viewer = ps
+                        }) { onGo(Tab.NIGHT_CHECK) }
                     }
                     1 -> {
                         if (story != null) PlayChip(story.second.month) { playing = true }
@@ -232,11 +281,19 @@ private fun AnalyticsContent(
                             month.month.getDisplayName(JTextStyle.FULL, Locale.ENGLISH) + if (month.year != today.year) " ${month.year}" else "",
                             canNext = month.isBefore(YearMonth.from(today)), onPrev = { month = month.minusMonths(1) }, onNext = { month = month.plusMonths(1) },
                         )
-                        MonthTab(remember(input, month) { Analytics.month(input, month) }, today, subjectColor) { day = it; tab = 0 }
+                        MonthTab(
+                            remember(input, month) { Analytics.month(input, month) }, today, subjectColor, photos, photosOn, emptyStill,
+                            onPhotos = { photosOn = it }, onPhotoDay = { sheetDay = it },
+                        ) { day = it; tab = 0 }
                     }
                 }
             }
         }
+        DayPhotosSheet(sheetDay, lastSheetDay?.let { photos[it] }.orEmpty(), onDismiss = { sheetDay = null }, zone = zone)
+        AnimatedVisibility(viewer != null, enter = fadeIn(tween(220)), exit = fadeOut(tween(180))) {
+            viewer?.let { PhotoViewer(it, 0, zone) { viewer = null } }
+        }
+        if (viewer != null) BackHandler { viewer = null }
         AnimatedVisibility(playing && story != null, enter = fadeIn(tween(250)), exit = fadeOut(tween(250))) {
             story?.let { (key, h) ->
                 Story(h, subjectColor, still = storyStill, onSchedule = { playing = false; onStorySeen(key); onGo(Tab.SCHEDULE) }) {
@@ -257,6 +314,8 @@ private object A {
     val Sleep = Color(0xFF8A7BD1)
     val Faint get() = dayNight(Color(0xFFE3E8E5), Color(0xFF1B2622))
     val Soft get() = dayNight(Color(0xFF9AA8A2), Color(0xFF5C6E67))
+    /** The camera button's ground when the photos are hidden. */
+    val Tab get() = dayNight(Color(0xFFE7ECE8), Color(0xFF1B2925))
 }
 
 private val SUBJECT_FALLBACK = listOf(Color(0xFF5B8FB9), Color(0xFFE0B23D), Color(0xFFC9776B), Color(0xFF2F9E73), Color(0xFF8A7BD1), Color(0xFFD9895B))
@@ -323,15 +382,19 @@ private fun PlayChip(month: Boolean, onClick: () -> Unit) {
 
 /** A card: its symbol and name in grey, then what it shows. */
 @Composable
-private fun ACard(glyph: String, title: String, tag: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Bamboo.Card).padding(16.dp).testTag(tag)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(glyph, fontSize = 13.sp, color = Bamboo.InkSoft)
-            Spacer(Modifier.width(8.dp))
-            Text(title, fontSize = 14.sp, color = Bamboo.InkSoft)
+private fun ACard(glyph: String, title: String, tag: String, action: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Bamboo.Card).testTag(tag)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(glyph, fontSize = 13.sp, color = Bamboo.InkSoft)
+                Spacer(Modifier.width(8.dp))
+                Text(title, fontSize = 14.sp, color = Bamboo.InkSoft)
+            }
+            Spacer(Modifier.height(12.dp))
+            content()
         }
-        Spacer(Modifier.height(12.dp))
-        content()
+        // A button in the card's top corner (The month's camera).
+        if (action != null) Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 10.dp)) { action() }
     }
 }
 
@@ -342,7 +405,7 @@ private fun Small(text: String, color: Color = Bamboo.InkSoft, modifier: Modifie
 // ------------------------------------------------------------------ Day
 
 @Composable
-private fun DayTab(d: Analytics.Day, isToday: Boolean, color: (String?) -> Color, onNightCheck: () -> Unit) {
+private fun DayTab(d: Analytics.Day, isToday: Boolean, color: (String?) -> Color, onSlot: (Int) -> Unit = {}, onNightCheck: () -> Unit) {
     ACard("◔", if (isToday) "Today" else d.date.dayOfWeek.getDisplayName(JTextStyle.FULL, Locale.ENGLISH), "stats-today") {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Ring(d.deskShare, 88.dp, sprout = d.empty)
@@ -356,7 +419,7 @@ private fun DayTab(d: Analytics.Day, isToday: Boolean, color: (String?) -> Color
         }
     }
     ACard("▦", "The day, half hour by half hour", "stats-strip") {
-        Strip(d.strip)
+        Strip(d.strip, onSlot)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Key(Bamboo.Emerald, "studied"); Key(Bamboo.Track, "not"); Key(A.Red, "no answer"); Key(null, "planned")
@@ -394,13 +457,18 @@ private fun Ring(share: Float?, size: androidx.compose.ui.unit.Dp, sprout: Boole
 }
 
 @Composable
-private fun Strip(cells: List<Analytics.Cell>) {
+private fun Strip(cells: List<Analytics.Cell>, onSlot: (Int) -> Unit = {}) {
     val em = Bamboo.Emerald
     val track = Bamboo.Track
     val red = A.Red
     val faint = A.Faint
     val soft = A.Soft
-    Canvas(Modifier.fillMaxWidth().height(18.dp)) {
+    Canvas(
+        Modifier.fillMaxWidth().height(18.dp).testTag("stats-strip-cells").pointerInput(cells.size) {
+            // Tap a half hour: its desk photos open (if it has any).
+            detectTapGestures { p -> onSlot((p.x / size.width * cells.size).toInt().coerceIn(0, cells.size - 1)) }
+        },
+    ) {
         val gap = 2.dp.toPx()
         val w = (size.width - gap * (cells.size - 1)) / cells.size
         val cr = CornerRadius(2.dp.toPx())
@@ -651,11 +719,31 @@ private fun HourGrid(hours: List<List<Int>>, best: Int?, weakest: Int?) {
 // ------------------------------------------------------------------ Month
 
 @Composable
-private fun MonthTab(m: Analytics.Month, today: LocalDate, color: (String?) -> Color, onDay: (LocalDate) -> Unit) {
-    ACard("▦", "The month", "stats-month") {
-        Calendar(m, today, onDay)
+private fun MonthTab(
+    m: Analytics.Month,
+    today: LocalDate,
+    color: (String?) -> Color,
+    photos: Map<LocalDate, List<DeskPhotos.Photo>> = emptyMap(),
+    photosOn: Boolean = false,
+    emptyStill: Int = -1,
+    onPhotos: (Boolean) -> Unit = {},
+    onPhotoDay: (LocalDate) -> Unit = {},
+    onDay: (LocalDate) -> Unit,
+) {
+    val monthPhotos = remember(photos, m.month) { photos.filterKeys { YearMonth.from(it) == m.month } }
+    val count = monthPhotos.values.sumOf { it.size }
+    ACard("▦", "The month", "stats-month", action = { CameraToggle(photosOn) { onPhotos(!photosOn) } }) {
+        Calendar(m, today, monthPhotos, photosOn, emptyStill) { date -> if (photosOn) onPhotoDay(date) else onDay(date) }
         Spacer(Modifier.height(6.dp))
-        Small(if (m.empty) "${m.days.count { it >= 0 }} days so far" else "${hm(m.total)} this month")
+        when {
+            photosOn && count == 0 -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = Bamboo.InkSoft, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(6.dp))
+                Small("a photo every 12 – 20 minutes while you focus")
+            }
+            photosOn -> Small("$count photo${if (count == 1) "" else "s"} this month")
+            else -> Small(if (m.empty) "${m.days.count { it >= 0 }} days so far" else "${hm(m.total)} this month")
+        }
     }
     ACard("⌇", "Week over week", "stats-weeks") {
         Line(m.weeks.map { it.second }, Bamboo.Emerald)
@@ -689,39 +777,227 @@ private fun MonthTab(m: Analytics.Month, today: LocalDate, color: (String?) -> C
     }
 }
 
+/** The camera on The month: green while the days show their photos. */
 @Composable
-private fun Calendar(m: Analytics.Month, today: LocalDate, onDay: (LocalDate) -> Unit) {
+private fun CameraToggle(on: Boolean, onClick: () -> Unit) {
+    val ground by animateColorAsState(if (on) Bamboo.Emerald else A.Tab, tween(300), label = "camera")
+    val tint by animateColorAsState(if (on) Color.White else Bamboo.InkSoft, tween(300), label = "camera-tint")
+    Box(Modifier.requiredSize(34.dp).clip(CircleShape).background(ground).clickable(onClick = onClick).testTag("month-photos"), contentAlignment = Alignment.Center) {
+        Icon(Icons.Rounded.PhotoCamera, contentDescription = if (on) "Show the month" else "Show the photos", tint = tint, modifier = Modifier.size(18.dp))
+    }
+}
+
+private val SoftOut = CubicBezierEasing(0.3f, 0.7f, 0.2f, 1f)
+
+/** The empty month's little film: how many days have a photo yet, which one is flying in, and the camera's flash. */
+private class EmptyFill {
+    var filled by mutableIntStateOf(0)
+    var flying by mutableIntStateOf(-1)
+    val t = Animatable(0f)
+    val flash = Animatable(0f)
+    suspend fun reset() { filled = 0; flying = -1; t.snapTo(0f); flash.snapTo(0f) }
+}
+
+/** Where the calendar and each day sit, for the photo that flies into its day. */
+private class CellSpots {
+    var box: LayoutCoordinates? = null
+    val cells = HashMap<Int, LayoutCoordinates>()
+}
+
+private const val EMPTY_DAYS = 8
+
+/** The drawn photos the empty month fills its first days with (1 to 4 a day). */
+private fun emptyPhotos(k: Int) = (0 until 1 + ((k + 1) * 5) % 4).map { j -> DeskPhotos.Photo((k + 1) * 13L + j * 5, "yes", null, null, null) }
+
+/**
+ * The month as squares (round 11's photo calendar, closed in round 15). Photos off: shaded by the minutes studied, as
+ * before. Photos on: the rows grow and each day that has photos flips over, corner to corner, to show them (two share
+ * the square, four make a grid, a number says how many). A month with no photos yet plays what it will keep: a flash,
+ * and a photo flies into each of its first days.
+ */
+@Composable
+private fun Calendar(
+    m: Analytics.Month,
+    today: LocalDate,
+    photos: Map<LocalDate, List<DeskPhotos.Photo>>,
+    photosOn: Boolean,
+    emptyStill: Int,
+    onDay: (LocalDate) -> Unit,
+) {
     val first = m.month.atDay(1).dayOfWeek.value - 1
     val max = m.days.maxOrNull()?.coerceAtLeast(60) ?: 60
     val rows = (first + m.days.size + 6) / 7
-    Row(Modifier.fillMaxWidth()) { DAY_LETTERS.forEach { Small(it, A.Soft, Modifier.weight(1f).padding(start = 4.dp)) } }
-    Spacer(Modifier.height(4.dp))
-    for (r in 0 until rows) {
-        Row(Modifier.fillMaxWidth()) {
-            for (c in 0 until 7) {
-                val k = r * 7 + c - first
-                Box(Modifier.weight(1f).height(34.dp).padding(2.dp)) {
-                    if (k in m.days.indices) {
-                        val v = m.days[k]
-                        val date = m.month.atDay(k + 1)
-                        val fill = when {
-                            v < 0 -> Color.Transparent
-                            v == 0 -> A.Faint
-                            else -> Bamboo.Emerald.copy(alpha = 0.25f + 0.75f * v / max)
-                        }
-                        Box(
-                            Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp)).background(fill)
-                                .let { if (date == today) it.border(1.5.dp, Bamboo.Ink, RoundedCornerShape(6.dp)) else it }
-                                .let { if (v >= 0) it.clickable { onDay(date) } else it }.testTag("cal-${k + 1}"),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("${k + 1}", fontSize = 11.sp, color = if (v > max * 0.6f) Color.White else if (v < 0) A.Soft else Bamboo.InkSoft)
+    val cellH by animateDpAsState(if (photosOn) 58.dp else 34.dp, tween(450, easing = SoftOut), label = "cal-h")
+    val empty = photosOn && photos.isEmpty()
+    val fill = remember { EmptyFill() }
+    LaunchedEffect(empty, emptyStill) {
+        fill.reset()
+        if (!empty) return@LaunchedEffect
+        if (emptyStill >= 0) { fill.filled = emptyStill; fill.flying = emptyStill; fill.t.snapTo(0.62f); return@LaunchedEffect }
+        delay(600)
+        while (true) {
+            for (k in 0 until EMPTY_DAYS) {
+                fill.flying = k
+                fill.t.snapTo(0f)
+                launch { fill.flash.snapTo(0.6f); fill.flash.animateTo(0f, tween(380)) }
+                fill.t.animateTo(1f, tween(900, easing = SoftOut))
+                fill.flying = -1
+                fill.filled = k + 1
+                delay(600)
+            }
+            delay(1400)
+            fill.filled = 0
+        }
+    }
+    val spots = remember { CellSpots() }
+    Box(Modifier.fillMaxWidth().onPlaced { spots.box = it }) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth()) { DAY_LETTERS.forEach { Small(it, A.Soft, Modifier.weight(1f).padding(start = 4.dp)) } }
+            Spacer(Modifier.height(4.dp))
+            for (r in 0 until rows) {
+                Row(Modifier.fillMaxWidth()) {
+                    for (c in 0 until 7) {
+                        val k = r * 7 + c - first
+                        Box(Modifier.weight(1f).height(cellH).padding(2.dp)) {
+                            if (k in m.days.indices) {
+                                val v = m.days[k]
+                                val date = m.month.atDay(k + 1)
+                                val dayPhotos = photos[date].orEmpty()
+                                DayCell(
+                                    day = k + 1, v = v, max = max, isToday = date == today,
+                                    flipped = if (empty) k < fill.filled else photosOn && dayPhotos.isNotEmpty(),
+                                    delayMs = if (empty) 0 else (r + c) * 45,
+                                    outlined = empty,
+                                    back = if (empty) remember(k) { emptyPhotos(k) } else dayPhotos,
+                                    drawn = empty,
+                                    onClick = if (v >= 0) ({ onDay(date) }) else null,
+                                    modifier = Modifier.onPlaced { spots.cells[k] = it },
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+        if (empty) {
+            // The camera's flash, then the photo flying from the middle into its day.
+            Box(Modifier.matchParentSize().graphicsLayer { alpha = fill.flash.value }.background(Color.White))
+            val k = fill.flying
+            if (k >= 0) FlyingPhoto(spots, k) { fill.t.value }
+        }
     }
+}
+
+/** One day: the shaded square, or (flipped over) its photos. */
+@Composable
+private fun DayCell(
+    day: Int, v: Int, max: Int, isToday: Boolean, flipped: Boolean, delayMs: Int, outlined: Boolean,
+    back: List<DeskPhotos.Photo>, drawn: Boolean, onClick: (() -> Unit)?, modifier: Modifier,
+) {
+    val angle by animateFloatAsState(if (flipped) 180f else 0f, tween(550, delayMillis = delayMs, easing = SoftOut), label = "flip")
+    val density = LocalDensity.current.density
+    val shape = RoundedCornerShape(6.dp)
+    Box(
+        modifier.fillMaxSize().graphicsLayer { rotationY = angle; cameraDistance = 14f * density }
+            .let { if (onClick != null) it.clickable(onClick = onClick) else it }.testTag("cal-$day"),
+    ) {
+        if (angle <= 90f) {
+            val fill = when {
+                outlined || v < 0 -> Color.Transparent
+                v == 0 -> A.Faint
+                else -> Bamboo.Emerald.copy(alpha = 0.25f + 0.75f * v / max)
+            }
+            Box(
+                Modifier.fillMaxSize().clip(shape).background(fill)
+                    .let { if (outlined) it.border(1.dp, A.Faint, shape) else if (isToday) it.border(1.5.dp, Bamboo.Ink, shape) else it },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("$day", fontSize = 11.sp, color = if (outlined || v < 0) A.Soft else if (v > max * 0.6f) Color.White else Bamboo.InkSoft)
+            }
+        } else {
+            Box(Modifier.fillMaxSize().graphicsLayer { rotationY = 180f }) { PhotoFace(day, back, drawn) }
+        }
+    }
+}
+
+/** A day's photos in its square: one fills it, two or three share it, four or more make a grid; a number says how many. */
+@Composable
+private fun PhotoFace(day: Int, photos: List<DeskPhotos.Photo>, drawn: Boolean) {
+    val n = photos.size
+    val pick = remember(photos) {
+        val s = photos.sortedBy { it.timeMs }
+        when {
+            s.size <= 1 -> s
+            s.size <= 3 -> listOf(s.first(), s.last())
+            else -> (0 until 4).map { s[it * (s.size - 1) / 3] }
+        }
+    }
+    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp)).background(Color(0xFF222222))) {
+        when (pick.size) {
+            0 -> {}
+            1 -> DeskPhotoImage(pick[0], Modifier.fillMaxSize(), sample = 4, drawn = drawn)
+            2 -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                pick.forEach { DeskPhotoImage(it, Modifier.fillMaxWidth().weight(1f), sample = 4, drawn = drawn) }
+            }
+            else -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                pick.chunked(2).forEach { row ->
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                        row.forEach { DeskPhotoImage(it, Modifier.fillMaxHeight().weight(1f), sample = 4, drawn = drawn) }
+                    }
+                }
+            }
+        }
+        Text(
+            "$day", fontSize = 9.5.sp, color = Color.White,
+            style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 1f), 3f)),
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 3.dp, top = 1.dp),
+        )
+        if (n > 1) Text(
+            "$n", fontSize = 9.sp, color = Color.White,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(2.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 4.dp),
+        )
+    }
+}
+
+private fun mixF(a: Float, b: Float, t: Float) = a + (b - a) * t
+
+/** The empty month's photo: it rises in the middle of the calendar, then flies down into day [k] and becomes it. */
+@Composable
+private fun FlyingPhoto(spots: CellSpots, k: Int, t: () -> Float) {
+    val density = LocalDensity.current
+    val wPx = with(density) { 60.dp.toPx() }
+    val hPx = with(density) { 80.dp.toPx() }
+    Box(
+        Modifier.size(60.dp, 80.dp).graphicsLayer {
+            val box = spots.box
+            val c = spots.cells[k]
+            if (box == null || c == null || !box.isAttached || !c.isAttached) { alpha = 0f; return@graphicsLayer }
+            val p = box.localPositionOf(c, Offset.Zero)
+            val tx = p.x + c.size.width / 2f
+            val ty = p.y + c.size.height / 2f
+            val sx = box.size.width / 2f
+            val sy = box.size.height * 0.62f
+            val v = t()
+            transformOrigin = TransformOrigin.Center
+            shadowElevation = 6.dp.toPx()
+            shape = RoundedCornerShape(6.dp)
+            clip = true
+            if (v < 0.25f) {
+                val u = v / 0.25f
+                alpha = u
+                translationX = sx - wPx / 2f
+                translationY = sy + (1f - u) * hPx * 0.25f - hPx / 2f
+                scaleX = 1.2f; scaleY = 1.2f
+            } else {
+                val u = (v - 0.25f) / 0.75f
+                alpha = 1f
+                translationX = mixF(sx, tx, u) - wPx / 2f
+                translationY = mixF(sy, ty, u) - hPx / 2f
+                scaleX = mixF(1.2f, c.size.width / wPx, u)
+                scaleY = mixF(1.2f, c.size.height / hPx, u)
+            }
+        },
+    ) { SampleDeskPhoto((k + 1) * 13L) }
 }
 
 /** A small line with dots; NaN leaves a gap. [invert] puts smaller numbers higher (earlier to bed is better). */
@@ -973,6 +1249,22 @@ internal fun sampleAnalytics(
     return Analytics.Input(blocks, sessions, misses, plan, zone, nowAt.atZone(zone).toInstant().toEpochMilli())
 }
 
+/** Photos for the sample days: one every 12 to 20 minutes through each focus block that was studied. */
+internal fun samplePhotos(i: Analytics.Input): Map<LocalDate, List<DeskPhotos.Photo>> {
+    val out = ArrayList<DeskPhotos.Photo>()
+    i.blocks.filter { it.blockType == BlockType.FOCUS.name && it.completedSessions > 0 }.forEach { b ->
+        var t = b.startedAtUtc + 60_000L
+        val end = b.startedAtUtc + b.completedSessions * 1_800_000L
+        var k = 0
+        while (t < end && t <= i.now) {
+            out += DeskPhotos.Photo(t, if ((b.clientEventId.hashCode() + k).mod(9) == 4) "no" else "yes", b.clientEventId, null, null)
+            t += (12 + (k * 5 + (b.startedAtUtc / 60_000L).toInt()).mod(9)) * 60_000L
+            k++
+        }
+    }
+    return out.groupBy { Instant.ofEpochMilli(it.timeMs).atZone(i.zone).toLocalDate() }
+}
+
 internal val sampleColors = mapOf("Polity" to Color(0xFF5B8FB9), "Maths" to Color(0xFFE0B23D), "History" to Color(0xFFC9776B))
 
 @Preview(widthDp = 220, heightDp = 60)
@@ -995,6 +1287,32 @@ private fun AnalyticsWeekPreview() = AnalyticsContent(sampleAnalytics(), sampleC
 @Preview(widthDp = 400, heightDp = 1300)
 @Composable
 private fun AnalyticsMonthPreview() = AnalyticsContent(sampleAnalytics(), sampleColors, menu = {}, startTab = 2)
+
+/** Round 15: the photo calendar, its photos showing. */
+@Preview(widthDp = 400, heightDp = 860)
+@Composable
+private fun AnalyticsMonthPhotosPreview() {
+    val i = sampleAnalytics()
+    CompositionLocalProvider(LocalSamplePhotos provides true) {
+        AnalyticsContent(i, sampleColors, menu = {}, startTab = 2, photos = samplePhotos(i), startPhotos = true)
+    }
+}
+
+/** A day of the photo calendar opened: its photos on the half hours. */
+@Preview(widthDp = 400, heightDp = 860)
+@Composable
+private fun AnalyticsMonthSheetPreview() {
+    val i = sampleAnalytics()
+    CompositionLocalProvider(LocalSamplePhotos provides true) {
+        AnalyticsContent(i, sampleColors, menu = {}, startTab = 2, photos = samplePhotos(i), startPhotos = true, startSheet = LocalDate.of(2026, 12, 21))
+    }
+}
+
+/** No photos yet: the month plays what it will keep (held still on its sixth day). */
+@Preview(widthDp = 400, heightDp = 860)
+@Composable
+private fun AnalyticsMonthPhotosEmptyPreview() =
+    AnalyticsContent(sampleAnalytics(), sampleColors, menu = {}, startTab = 2, startPhotos = true, emptyStill = 5)
 
 /** The lower half of each tab (frames show one screen at a time). */
 @Preview(widthDp = 400, heightDp = 860)

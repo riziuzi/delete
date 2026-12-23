@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.riziuzi.bamboo.core.Rules
 import com.riziuzi.bamboo.data.BambooDb
-import com.riziuzi.bamboo.desk.DeskPhotos
 import com.riziuzi.bamboo.focus.Attendance
 import com.riziuzi.bamboo.plan.DayPlan
 import com.riziuzi.bamboo.ui.home.CoinChip
@@ -77,7 +76,6 @@ data class PanelLines(
     val heardToday: Int = 0,
     val next: String? = null,
     val focusToday: String? = null,
-    val deskToday: String? = null,
 )
 
 /** Reads the panel's lines whenever [key] changes (the panel opening, or another screen). */
@@ -110,8 +108,6 @@ private suspend fun readLines(ctx: Context): PanelLines {
         val tomorrow = java.time.Instant.ofEpochMilli(n.startUtc).atZone(zone).toLocalDate() != today
         "${DayPlan.title(n.item)} · ${DayPlan.label(n.item.startMinute)}" + if (tomorrow) " tomorrow" else ""
     }
-    val photos = DeskPhotos.all(ctx).filter { it.timeMs >= start }
-    val desk = if (photos.isEmpty()) null else "${photos.count { it.face != null } * 100 / photos.size}% at the desk"
     return PanelLines(
         plant = plantName(ctx),
         goodDays = run,
@@ -119,7 +115,6 @@ private suspend fun readLines(ctx: Context): PanelLines {
         heardToday = heard,
         next = next,
         focusToday = focusLine(halves * Rules.SESSION_MINUTES),
-        deskToday = desk,
     )
 }
 

@@ -459,7 +459,7 @@ private fun DeskPhoto(f: File) {
 
 /** No photo for that half hour: the desk drawn quietly, a book and a mug, in the app's colours. */
 @Composable
-private fun DeskDrawing() {
+internal fun DeskDrawing() {
     val night = AppLook.night
     Canvas(Modifier.fillMaxSize()) {
         val w = size.width

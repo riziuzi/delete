@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 15 · Schedule, ten new ones</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r15.css">
+<style>
+  .shot { display: block; width: 100%; max-width: 330px; margin: 0 auto; aspect-ratio: 400 / 860; border-radius: 30px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); position: relative; }
+  .shot img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .6s; }
+  .shot img.on { opacity: 1; }
+  .opt.closed .shot { outline: 3px solid var(--acc); outline-offset: 3px; }
+  .times { display: flex; justify-content: center; gap: 6px; margin: 10px 0 12px; flex-wrap: wrap; }
+  .times button { margin: 0; font-size: 13px; padding: 6px 11px; }
+  .times button.on { background: var(--acc); color: #fff; border-color: var(--acc); }
+  .allbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0 6px; }
+  .allbar button { margin: 0; font-size: 13px; padding: 6px 11px; }
+  .allbar button.on { background: var(--acc); color: #fff; border-color: var(--acc); }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>Schedule, nothing planned yet: ten new ones</h1>
+<p class="lead">The ghost day you liked, on ten new backdrops in the home's own sky: real screens drawn by the app's code, each shown at dawn, noon, dusk and night, with grain or paper in it. 5 is your a5 (the home behind frosted paper), drawn for real. Every one is a different idea, not just a different tint.</p>
+<div class="allbar"><button data-all="0">dawn</button><button data-all="1">noon</button><button data-all="2">dusk</button><button data-all="3">night</button><button id="play">▶</button></div>
+<section class="sec">
+  <h2>From app designers (1 – 5)</h2>
+  <div class="opts" id="apps"></div>
+</section>
+<section class="sec">
+  <h2>From artists (6 – 10)</h2>
+  <div class="opts" id="art"></div>
+</section>
+<nav class="next"><a href="today.html">← Today</a><a href="index.html">Everything →</a></nav>
+</main>
+<script src="kit.js"></script>
+<script src="r15.js"></script>
+<script>
+(() => {
+  const TIMES = [380, 750, 1075, 1320], LABEL = ['dawn', 'noon', 'dusk', 'night'];
+  const L = [
+    { key: 'sched-1-windows', name: 'Windows into the day', from: 'Frosted rice paper with clear windows cut in it (the iOS frosted sheet, turned into a cut-out)',
+      take: 'The page is frosted paper. Each ghost row is a clear window cut through it, and each window shows the home\'s sky at that row\'s own hour: the morning with the sun low, the afternoon with it high, the night with stars. You see the light of each part of the day before you plan it.' },
+    { key: 'sched-2-branch', name: 'The branch laid down the page', from: 'The home\'s lantern branch, turned upright to become the day line',
+      take: 'The branch the lanterns hang from on the home runs down the page as a bamboo stalk with its joints. Empty paper lanterns hang from it at the three ghost times, waiting for a block. A small sun climbs the stalk to the hour, and the moon at night. Behind it is the home\'s sky, soft, with grain.' },
+    { key: 'sched-3-shoji', name: 'Light through a shoji', from: 'A paper screen lit from behind (Japanese shoji, rice paper with its fibres)',
+      take: 'The page is a shoji: rice paper with its fibres, lit from behind by the home\'s sky of the hour, with the lattice\'s shadow falling across it. Morning light comes in from the side, and at night the paper glows teal.' },
+    { key: 'sched-4-horizon', name: 'The horizon of now', from: 'A page that is the whole day, 6 am at the top to midnight at the foot',
+      take: 'Above now, the page is the sky as it is now, with grain. Below now, it is the plain paper of the hours still to come, where the ghost rows wait. The sun sits half set on the line, and the moon at night. As the day goes, the sky comes down the page.' },
+    { key: 'sched-5-frosted', name: 'The home behind frosted paper (your a5)', from: 'iOS frosted glass: the screen you came from, softly behind the page',
+      take: 'Your a5, drawn for real. The home itself sits softly behind a sheet of frosted paper with fibres in it: its sky, the branch, the lanterns\' glow and the bubble. The schedule is the home seen through rice paper, and it follows the home\'s sky through the day.' },
+    { key: 'sched-6-turrell', name: 'A skyspace', from: 'James Turrell\'s skyspaces (Twilight Epiphany; Roden Crater): a room with one opening to the sky',
+      take: 'A quiet matte room with a single opening cut in its ceiling. Through it there is nothing but the sky of the hour, flat and pure, with an edge as sharp as a knife, and its light spills a little onto the walls. The day waits below.' },
+    { key: 'sched-7-albers', name: 'Woven', from: 'Anni Albers\'s weavings (Six Prayers, 1966; her Black Mountain work)',
+      take: 'The page is woven. The weft is dyed in the home\'s sky hour by hour, from 6 am at the top to night at the foot, and the undyed warp crosses over it. The hour you are in is woven brighter. The ghost rows are patches left undyed, waiting for their colour.' },
+    { key: 'sched-8-adnan', name: 'A sun and a mountain', from: 'Etel Adnan\'s small paintings of Mount Tamalpais: flat colour, a sure round sun',
+      take: 'A flat block of the hour\'s sky and the mountain in one colour, laid on with a palette knife. The sun is a round, sure disc where it stands now: low at dawn, high at noon, and the moon at night. The day\'s rows sit on the paper below.' },
+    { key: 'sched-9-senju', name: 'A waterfall', from: 'Hiroshi Senju\'s waterfalls (his night falls glow on deep blue)',
+      take: 'One fall of pale water runs down the right of the page. The ground is the home\'s sky deepened, with mist where the water lands. The water carries the light of the hour, and the day\'s rows wait on the left.' },
+    { key: 'sched-10-okeeffe', name: 'Sky above clouds', from: 'Georgia O\'Keeffe, Sky Above Clouds IV (1965)',
+      take: 'Seen from above, a floor of soft flat clouds runs off to a thin band of the hour\'s sky at the top. Each cloud has a blush along its foot, and the clouds grow larger as they come closer. The ghost rows ride on their own clouds.' },
+  ];
+  const card = (l, i) => `<article class="opt" data-item="sched15-${i + 1}" data-title="Schedule · ${i + 1} · ${R15.esc(l.name)}">
+      <div class="shot">${TIMES.map((t, k) => `<img src="img/${l.key}-${t}.webp" data-k="${k}" alt="${LABEL[k]}" loading="lazy">`).join('')}</div>
+      <div class="times">${LABEL.map((x, k) => `<button data-k="${k}">${x}</button>`).join('')}</div>
+      <h3>${i + 1} · ${R15.esc(l.name)}</h3>
+      <p class="from">${R15.esc(l.from)}</p>
+      <p class="take">${R15.esc(l.take)}</p>
+      <div class="act"><button data-close>✓ This one</button><textarea data-comment placeholder="Change something…"></textarea></div>
+    </article>`;
+  document.getElementById('apps').innerHTML = L.slice(0, 5).map(card).join('');
+  document.getElementById('art').innerHTML = L.slice(5).map((l, i) => card(l, i + 5)).join('');
+  const show = (opt, k) => {
+    opt.querySelectorAll('.shot img').forEach(im => im.classList.toggle('on', +im.dataset.k === k));
+    opt.querySelectorAll('.times button').forEach(b => b.classList.toggle('on', +b.dataset.k === k));
+  };
+  const all = k => { document.querySelectorAll('.opt').forEach(o => show(o, k)); document.querySelectorAll('[data-all]').forEach(b => b.classList.toggle('on', +b.dataset.all === k)); };
+  document.querySelectorAll('.opt').forEach(o => o.querySelectorAll('.times button').forEach(b => b.addEventListener('click', () => show(o, +b.dataset.k))));
+  document.querySelectorAll('[data-all]').forEach(b => b.addEventListener('click', () => { stop(); all(+b.dataset.all); }));
+  // Start on the look the page is in: noon by day, night at night.
+  const start = () => all(Kit.theme() === 'night' ? 3 : 1);
+  start(); window.addEventListener('themechange', start);
+  let timer = null;
+  const stop = () => { clearInterval(timer); timer = null; document.getElementById('play').textContent = '▶'; };
+  document.getElementById('play').addEventListener('click', () => {
+    if (timer) return stop();
+    let k = 0; all(k);
+    document.getElementById('play').textContent = '■';
+    timer = setInterval(() => { k = (k + 1) % 4; all(k); }, 1400);
+  });
+})();
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

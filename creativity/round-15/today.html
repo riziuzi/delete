@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 15 · Today, drawn for real</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r15.css">
+<style>
+  .shot { display: block; width: 100%; max-width: 330px; margin: 0 auto 12px; aspect-ratio: 400 / 860; border-radius: 30px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); cursor: zoom-in; }
+  .shot img { display: block; width: 100%; height: 100%; }
+  .opt.closed .shot { outline: 3px solid var(--acc); outline-offset: 3px; }
+  .mix { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 6px; }
+  .mix span { font-size: 12px; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--line); color: var(--soft); }
+  .lbx { position: fixed; inset: 0; background: rgba(0,0,0,.88); z-index: 300; display: none; place-items: center; padding: 14px; }
+  .lbx.on { display: grid; }
+  .lbx img { max-width: 100%; max-height: 94vh; border-radius: 22px; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>Today: five final drawings</h1>
+<p class="lead">You liked 1 (the line through the day), 6 (the calendar day) and 7 (the receipt), and asked for new designs made from them with 10 (the strip and its sheet). Each one below is a real screen, drawn by the app's own code with its own letters, colours and desk photos. The day is the same in all five: Wed 23 Dec at 8:10 pm, with two half hours still to settle. Switch day | night at the top.</p>
+
+<section class="sec">
+  <div class="opts" id="looks"></div>
+</section>
+<nav class="next"><a href="index.html">← Everything</a><a href="schedule2.html">Schedule, ten new ones →</a></nav>
+</main>
+<div class="lbx" id="lbx"><img alt=""></div>
+<script src="kit.js"></script>
+<script src="r15.js"></script>
+<script>
+(() => {
+  const L = [
+    { key: 'today-1-line', name: 'The line, with the day on top', mix: ['1 · line', '10 · strip', '7 · coins'],
+      take: 'The day\'s strip sits on top, so the whole day shows at a glance, with red rings where a check-in went unanswered. Under it, one line runs through the day with your words beside each ✓ and the coins on the right. A missed half hour opens right on the line with its desk photo and ✕ ✓. Tap a square on the strip and the line scrolls there.' },
+    { key: 'today-2-calendar', name: 'The calendar day, settled in a sheet', mix: ['6 · calendar', '10 · sheet'],
+      take: 'The day as a calendar: each block is a soft column in its colour, with its half hours inside it (a ✓ and your words). A missed one is striped red with its photo. The sheet at the bottom holds the first one to settle: the photo big, the time, and two plain answers. Settle it and the next one slides in.' },
+    { key: 'today-3-receipt', name: 'A receipt, and the day\'s barcode', mix: ['7 · receipt', '10 · strip', '1 · line'],
+      take: 'The day printed as a receipt: a line for each half hour with your words and the coins, and dots leading across. A missed one prints its photo with ✕ ✓ right there. At the foot are the total and the day\'s barcode, one bar for each half hour: dark for studied, amber for unsure, red and broken for missed.' },
+    { key: 'today-4-cards', name: 'A card per block, each a small receipt', mix: ['6 · blocks', '7 · receipt', '10 · strip', '1 · words'],
+      take: 'The day\'s total sits big on top, with the strip under it. Each block gets a card in its colour, with its own small strip in the corner. Its half hours are receipt lines: your words, the coins, and dots leading across. A missed one turns its line pale red, with the photo and ✕ ✓. The next block waits at the end, dashed.' },
+    { key: 'today-5-folded', name: 'The calendar day, folded, with the line through it', mix: ['6 · calendar', '1 · line'],
+      take: 'A calendar where only the studied hours take room. Each block sits on a tint of its colour, and the free hours fold into a thin wavy break that says how long they were. One line runs down through it all, thick in the block\'s colour, with a node at every check-in. A missed one opens into a card across its row. Now is a red line in the folded evening.' },
+  ];
+  const card = (l, i) => `<article class="opt" data-item="today15-${i + 1}" data-title="Today · ${i + 1} · ${R15.esc(l.name)}">
+      <a class="shot"><img data-t="img/${l.key}-%.webp" alt="${R15.esc(l.name)}"></a>
+      <h3>${i + 1} · ${R15.esc(l.name)}</h3>
+      <div class="mix">${l.mix.map(m => `<span>${m}</span>`).join('')}</div>
+      <p class="take">${R15.esc(l.take)}</p>
+      <div class="act"><button data-close>✓ This one</button><textarea data-comment placeholder="Change something…"></textarea></div>
+    </article>`;
+  document.getElementById('looks').innerHTML = L.map(card).join('');
+  const themed = () => { const t = Kit.theme(); document.querySelectorAll('img[data-t]').forEach(i => { const s = i.dataset.t.replace('%', t); if (i.getAttribute('src') !== s) i.src = s; }); };
+  themed(); window.addEventListener('themechange', themed);
+  const lbx = document.getElementById('lbx');
+  document.querySelectorAll('.shot img').forEach(i => i.addEventListener('click', () => { lbx.querySelector('img').src = i.currentSrc || i.src; lbx.classList.add('on'); }));
+  lbx.addEventListener('click', () => lbx.classList.remove('on'));
+})();
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>
