@@ -22,7 +22,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
-class EarthDialTest {
+class EarthDialTouchTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val touch = ArcTouch()

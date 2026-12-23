@@ -516,6 +516,13 @@ private fun NightCheckContentPreview() {
     NightCheckContent(data = sampleNight, answers = emptyMap(), onAnswer = { _, _ -> }, menu = {})
 }
 
+/** Round 14: a day with nothing studied and nothing to answer (what an empty Night check looks like now). */
+@Preview(widthDp = 380, heightDp = 780)
+@Composable
+private fun NightCheckEmptyPreview() {
+    NightCheckContent(data = NightData(NightDay(7 * 60, 21 * 60 + 30, emptyList()), emptyList()), answers = emptyMap(), onAnswer = { _, _ -> }, menu = {})
+}
+
 @Preview(widthDp = 380, heightDp = 780)
 @Composable
 private fun NightCheckOpenPreview() {

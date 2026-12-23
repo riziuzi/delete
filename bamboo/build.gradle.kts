@@ -67,7 +67,11 @@ android {
         unitTests.isIncludeAndroidResources = true
         // The *Frames tests only render PNGs for design review (PLANT_FRAMES=<dir>). Without it they'd still boot
         // Robolectric, whose runtime download from Maven is what makes CI flaky, so leave them out.
-        unitTests.all { if (System.getenv("PLANT_FRAMES").isNullOrBlank()) it.exclude("**/*Frames*") }
+        unitTests.all {
+            if (System.getenv("PLANT_FRAMES").isNullOrBlank()) it.exclude("**/*Frames*")
+            // The *TouchTest gesture tests boot Robolectric too: they run on this PC, not on CI, for the same reason.
+            if (System.getenv("CI") == "true") it.exclude("**/*TouchTest*")
+        }
     }
     lint {
         checkReleaseBuilds = false
