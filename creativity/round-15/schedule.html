@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 15 · Schedule: the ghost day in the home's light</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r15.css">
+<style>
+  .clockbar { position: sticky; top: 57px; z-index: 50; background: var(--bg); padding: 10px 0 12px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .clockbar input[type=range] { flex: 1; min-width: 180px; accent-color: var(--acc); }
+  .clockbar b { font-weight: 500; min-width: 74px; font-variant-numeric: tabular-nums; }
+  .clockbar button { margin: 0; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>Schedule, nothing planned yet: the ghost day in the home's light</h1>
+<p class="lead">Your pick was the ghost day (round 14, 1), but in the home's colour: changing through the day, a little rough like the home, still minimal. The ghost rows stay the same in all ten; only the light behind them changes. Move the clock to see each one go from dawn to night.</p>
+
+<div class="clockbar"><b id="clk">—</b><input id="t" type="range" min="0" max="1439" step="1"><button id="play">▶ the whole day</button><button id="now">now</button></div>
+
+<section class="sec">
+  <h2>From apps (1 – 5)</h2>
+  <p>How other apps bring a living colour into a quiet screen.</p>
+  <div class="opts" id="apps"></div>
+</section>
+
+<section class="sec">
+  <h2>From art (6 – 10)</h2>
+  <p>Painters who made light and time of day the subject, brought into the empty day.</p>
+  <div class="opts" id="art"></div>
+</section>
+
+<nav class="next"><a href="index.html">← Everything</a><a href="check.html">Check today and Night check →</a></nav>
+</main>
+<script src="kit.js"></script>
+<script src="r15.js"></script>
+<script>
+(() => {
+  const { f, mix, lum, sky, clock, ctx, T, L, C, Rr, P, G, O, E2, stroke, burger, plus, crescent, sprout, lantern, svg, rnd } = R15;
+  const yOf = m => 100 + (m - 360) / 1020 * 440; // 6 am .. 11 pm, as round 14's ghost day
+
+  // The ghost day (round 14 option 1), drawn in [ink] on whatever light is behind it.
+  function ghost(c, m, ink, o = {}) {
+    const x = 86, dark = ink.dark;
+    const line = dark ? 'rgba(255,255,255,.28)' : 'rgba(30,43,38,.16)';
+    const dash = dark ? 'rgba(255,255,255,.42)' : 'rgba(30,43,38,.24)';
+    const bar = dark ? 'rgba(255,255,255,.20)' : 'rgba(30,43,38,.10)';
+    const lab = dark ? 'rgba(255,255,255,.62)' : 'rgba(30,43,38,.45)';
+    const fillRow = o.rowFill || (() => 'none');
+    let s = burger(18, 26, dark ? '#fff' : c.p.tx) + T(46, 36, 'Schedule', 18, dark ? '#fff' : c.p.tx, 'font-weight="500"');
+    s += o.rail ? o.rail : L(x, 82, x, 556, line, 2);
+    [[7 * 60, '7:00 AM', 92, 'sprout'], [14 * 60, '2:00 PM', 52, 'nap'], [22 * 60 + 30, '10:30 PM', 52, 'moon']].forEach(([rm, labT, h, ic], i) => {
+      const y = 120 + i * 140;
+      s += T(16, y + 4, labT, 10, lab) + C(x, y, 9, o.dotFill || 'rgba(0,0,0,0)') + O(x, y, 9, dash, 1.5, 'stroke-dasharray="3 3"');
+      s += Rr(106, y - 22, 180, h, 14, fillRow(rm), stroke(dash, 1.3, 'stroke-dasharray="5 5"'));
+      s += ic === 'sprout' ? sprout(126, y + 6, 0.7, lab) : crescent(126, y - 1, 6, lab);
+      s += Rr(142, y - 6, 70, 7, 3.5, bar) + Rr(142, y + 8, 44, 6, 3, bar);
+      if (i === 0) s += Rr(142, y + 30, 110, 6, 3, bar) + Rr(142, y + 44, 80, 6, 3, bar);
+    });
+    if (m >= 360 && m <= 1380) {
+      const yn = yOf(m), co = dark ? '#FF9A8E' : c.p.co;
+      s += L(x - 12, yn, 290, yn, co, 1.2, 'opacity=".85"') + C(x, yn, 4, co);
+    }
+    s += C(262, 574, 24, dark ? '#fff' : c.p.em) + plus(262, 574, 1.1, dark ? (o.fabInk || '#1f6e55') : '#fff', 2);
+    return s;
+  }
+  const grainRect = (c, a, fq = .9, seed = 3, clip = '') => Rr(0, 0, 300, 625, 0, '#888', `filter="${c.grain(a, fq, seed)}" ${clip}`);
+
+  const OPTS = {
+    apps: [
+      { id: 'a1', name: 'A wash of the sky', from: 'Calm and Headspace: the whole screen tinted by the hour, under fine grain',
+        take: 'The paper takes on the home\'s sky at this time, faintly (a fifth of its strength), top colour to foot colour, with a film grain over it. Morning is a pale peach, noon a pale green, evening rose, night deep teal.',
+        draw(c, m) {
+          const [t, b] = sky(m), paper = c.p.bg, k = c.night ? .36 : .32;
+          const top = mix(paper, t, k), bot = mix(paper, b, k), ink = { dark: lum(mix(top, bot, .5)) < .45 };
+          return [top, Rr(0, 0, 300, 625, 0, c.lin([[0, top], [1, bot]])) + grainRect(c, c.night ? .10 : .07) + ghost(c, m, ink)];
+        } },
+      { id: 'a2', name: 'The sky stays at the top', from: 'Apple Weather: the sky of the hour fills the top and fades into the page',
+        take: 'The top third is the home\'s sky as it is now, with the branch line the lanterns hang from. It fades into plain paper by the first row, so the ghost rows sit on calm paper. Grain only in the sky.',
+        draw(c, m) {
+          const [t, b] = sky(m), paper = c.p.bg;
+          const top = mix(paper, t, c.night ? .85 : .78), mid = mix(paper, b, c.night ? .5 : .35);
+          let s = Rr(0, 0, 300, 250, 0, c.lin([[0, top], [.6, mid, .7], [1, paper, 0]]));
+          const clip = c.id(); c.defs.push(`<clipPath id="${clip}"><rect width="300" height="200"/></clipPath>`);
+          s += G(`clip-path="url(#${clip})"`, grainRect(c, .09));
+          s += P('M-10 88Q150 34 310 88', 'none', stroke('rgba(255,255,255,.55)', 1.4));
+          [70, 150, 230].forEach((x, i) => { const y = 88 - Math.sin((x + 10) / 320 * Math.PI) * 27; s += lantern(c, x, y + 8, .55, 'rgba(255,255,255,.0)', { ghost: true, str: 8, strCol: 'rgba(255,255,255,.4)' }); });
+          const ink = { dark: c.night };
+          return [paper, s + ghost(c, m, ink)];
+        } },
+      { id: 'a3', name: 'The day line carries the sky', from: 'Structured: the timeline itself is coloured by the time of day',
+        take: 'The page stays paper with a whisper of grain. The day line down the left is the home\'s sky from 6 am to 11 pm: peach, green, gold, rose, teal. Each ghost row is tinted by the sky at its own time, and now glows on the line.',
+        draw(c, m) {
+          const paper = c.p.bg, stops = [];
+          for (let k = 0; k <= 10; k++) { const mm = 360 + k * 102; stops.push([k / 10, sky(mm)[0]]); }
+          const rail = L(86, 82, 86, 556, c.lin(stops, 'gradientUnits="userSpaceOnUse" x1="0" y1="82" x2="0" y2="556"'), 4);
+          let s = grainRect(c, c.night ? .08 : .05);
+          if (m >= 360 && m <= 1380) s += C(86, yOf(m), 16, c.rad([[0, sky(m)[0], .6], [1, sky(m)[0], 0]]));
+          return [paper, s + ghost(c, m, { dark: c.night }, { rail, rowFill: rm => mix(paper, sky(rm)[0], c.night ? .22 : .14) })];
+        } },
+      { id: 'a4', name: 'Each hour in its own light', from: 'Google Calendar\'s day view, with each hour shaded by its sky',
+        take: 'Every hour of the page is a band in that hour\'s sky, very pale: the morning rows sit in peach, the afternoon in green, the night row in teal. The page reads as one day from top to bottom. The band you are in now is a shade stronger.',
+        draw(c, m) {
+          const paper = c.p.bg; let s = '';
+          for (let h = 5; h <= 23; h++) {
+            const y0 = yOf(h * 60), y1 = yOf((h + 1) * 60), now = m >= h * 60 && m < (h + 1) * 60;
+            s += Rr(0, y0, 300, y1 - y0 + .6, 0, mix(paper, sky(h * 60 + 30)[0], (c.night ? .26 : .17) + (now ? .1 : 0)));
+          }
+          s += Rr(0, 0, 300, yOf(300), 0, mix(paper, sky(300)[0], c.night ? .26 : .17)) + Rr(0, yOf(1440), 300, 625, 0, mix(paper, sky(0)[0], c.night ? .26 : .17));
+          return [paper, s + grainRect(c, c.night ? .09 : .06) + ghost(c, m, { dark: c.night })];
+        } },
+      { id: 'a5', name: 'The home behind frosted paper', from: 'iOS frosted glass: the screen you came from, blurred behind the page',
+        take: 'The home itself (its sky, the branch, the lanterns and the bubble) sits blurred behind a sheet of frosted paper, so the schedule feels like the home seen through rice paper. It follows the home\'s sky through the day.',
+        draw(c, m) {
+          const [t, b] = sky(m), paper = c.p.bg;
+          let scene = Rr(0, 0, 300, 625, 0, c.lin([[0, t], [1, b]]));
+          scene += P('M-10 170Q150 90 310 170', 'none', stroke('rgba(255,255,255,.7)', 3));
+          [[60, '#F3E7C9'], [130, '#FFE3A8'], [205, '#D9ECF2'], [262, '#E8D8F0']].forEach(([x, col]) => { const y = 170 - Math.sin((x + 10) / 320 * Math.PI) * 40; scene += E2(x, y + 30, 16, 20, col); });
+          scene += C(150, 420, 110, 'rgba(255,255,255,.18)') + E2(150, 470, 60, 24, '#7a5a3a');
+          let s = G(`filter="${c.blur(14)}"`, scene) + Rr(0, 0, 300, 625, 0, paper, `opacity="${c.night ? .58 : .7}"`) + grainRect(c, .08, .75);
+          const ink = { dark: lum(mix(paper, t, c.night ? .42 : .3)) < .45 };
+          return [paper, s + ghost(c, m, ink)];
+        } },
+    ],
+    art: [
+      { id: 'r6', name: 'Two soft fields of colour', from: 'Mark Rothko, No. 61 (Rust and Blue), 1953: soft-edged fields that seem to breathe',
+        take: 'Behind the rows, two stacked fields of the sky\'s own colours, their edges feathered like Rothko\'s, on a canvas weave. At noon two greens, at dusk rose over violet, at night two teals. Quiet, big, felt more than seen.',
+        draw(c, m) {
+          const [t, b] = sky(m), paper = c.p.bg, k = c.night ? .6 : .5;
+          let s = Rr(18, 70, 264, 250, 18, mix(paper, t, k), `filter="${c.blur(10)}"`) + Rr(18, 340, 264, 230, 18, mix(paper, b, k * 1.05), `filter="${c.blur(10)}"`);
+          const weave = c.id(); c.defs.push(`<pattern id="${weave}" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 .5h3M.5 0v3" stroke="#000" stroke-width=".35" opacity=".05"/></pattern>`);
+          s += Rr(0, 0, 300, 625, 0, `url(#${weave})`) + grainRect(c, .07, .6);
+          return [paper, s + ghost(c, m, { dark: lum(mix(paper, t, k)) < .45 })];
+        } },
+      { id: 'r7', name: 'Watercolour light', from: 'J. M. W. Turner\'s watercolour skies (The Blue Rigi, 1842): colour that dissolves into the paper',
+        take: 'The sky\'s colours laid on in loose watercolour washes, with soft blooms and a darker edge where the paint dried, on rough paper. Each hour is a different wash. The rows sit in the light like notes on a painting.',
+        draw(c, m) {
+          const [t, b] = sky(m), paper = c.p.bg, k = c.night ? .62 : .36, rough = c.rough(18, .02, 4);
+          const warm = mix(t, '#F2C27A', .35);
+          let s = G(`filter="${rough}"`, G(`filter="${c.blur(5)}"`,
+            E2(120, 150, 190, 120, mix(paper, t, k), 'opacity=".9"') + E2(220, 330, 170, 120, mix(paper, warm, k * .8), 'opacity=".7"') + E2(90, 520, 200, 120, mix(paper, b, k), 'opacity=".85"')));
+          s += G(`filter="${rough}"`, E2(120, 150, 190, 120, 'none', stroke(mix(paper, t, k * 1.5), 1.2, 'opacity=".35"')));
+          s += grainRect(c, .1, .45, 7);
+          return [paper, s + ghost(c, m, { dark: lum(mix(paper, t, k)) < .45 })];
+        } },
+      { id: 'r8', name: 'A print\'s graded sky', from: 'Hiroshige, One Hundred Famous Views of Edo (1856–59): the bokashi band of sky printed from one block',
+        take: 'A band of the sky\'s colour printed across the top, fading down the way Hiroshige wiped ink off the woodblock, and a thin band at the foot. The wood grain shows faintly. Flat, printed, a little uneven: never a glossy gradient.',
+        draw(c, m) {
+          const [t, b] = sky(m), paper = c.p.bg;
+          const top = mix(paper, t, c.night ? .95 : .9), foot = mix(paper, b, c.night ? .7 : .5);
+          let s = Rr(0, 0, 300, 170, 0, c.lin([[0, top], [.55, top, .7], [1, top, 0]]), `filter="${c.rough(4, .08, 9)}"`);
+          s += Rr(0, 585, 300, 40, 0, c.lin([[0, foot, 0], [1, foot]]));
+          const r = rnd(5); let grain = '';
+          for (let i = 0; i < 26; i++) { const y = 6 + i * 6.4; let d = `M-5 ${f(y)}`; for (let x = 0; x <= 310; x += 31) d += ` Q${f(x + 15)} ${f(y + (r() - .5) * 3)} ${f(x + 31)} ${f(y + (r() - .5) * 1.5)}`; grain += P(d, 'none', stroke('#000', .5, 'opacity=".05"')); }
+          s += grain + grainRect(c, .06, .8);
+          return [paper, s + ghost(c, m, { dark: c.night })];
+        } },
+      { id: 'r9', name: 'Pale bands and a pencil', from: 'Agnes Martin, Friendship and the late grids (1960s–2000s): pale bands with hand-ruled pencil lines',
+        take: 'The page is pale bands of the sky\'s two colours, so faint you feel them more than see them, divided by hand-ruled pencil lines that wobble a little. It changes colour through the day and stays almost white.',
+        draw(c, m) {
+          const [t, b] = sky(m), paper = c.p.bg, k = c.night ? .2 : .17; let s = '';
+          const r = rnd(11);
+          for (let i = 0; i < 13; i++) {
+            const y0 = 64 + i * 44; s += Rr(0, y0, 300, 44, 0, mix(paper, i % 2 ? b : t, k + (i % 2 ? .04 : 0)));
+            let d = `M8 ${f(y0)}`; for (let x = 8; x < 292; x += 18) d += ` L${f(x + 18)} ${f(y0 + (r() - .5) * .9)}`;
+            s += P(d, 'none', stroke(c.night ? '#9fb0aa' : '#5a5f5b', .5, 'opacity=".35"'));
+          }
+          s += grainRect(c, .06, .9);
+          return [paper, s + ghost(c, m, { dark: c.night })];
+        } },
+      { id: 'r10', name: 'Broken colour', from: 'Claude Monet, Rouen Cathedral series (1892–94): the same front, painted again in every hour\'s light',
+        take: 'Like Monet painting the same cathedral at every hour, the empty day stays the same and only its light changes: small dabs of the sky\'s colours, very faint, scattered over the page. Morning dabs are peach and green, evening ones rose and violet.',
+        draw(c, m) {
+          const [t, b] = sky(m), paper = c.p.bg, warm = mix(t, '#F7C873', .4), cool = mix(b, '#8BA9D6', .35);
+          const pal = [t, b, warm, cool], r = rnd(Math.round(m / 30) + 3); let s = Rr(0, 0, 300, 625, 0, mix(paper, t, c.night ? .14 : .08));
+          for (let i = 0; i < 240; i++) {
+            const x = r() * 300, y = 60 + r() * 565, col = mix(paper, pal[Math.floor(r() * 4)], c.night ? .55 : .45);
+            s += E2(x, y, 3 + r() * 4, 1.2 + r() * 1.6, col, `opacity="${f(.18 + r() * .22)}" transform="rotate(${f(-30 + r() * 60)} ${f(x)} ${f(y)})"`);
+          }
+          s += grainRect(c, .05, .9);
+          return [paper, s + ghost(c, m, { dark: c.night })];
+        } },
+    ],
+  };
+
+  const card = (o, n) => `<article class="opt" data-item="sched-${o.id}" data-title="Schedule · ghost day · ${n} · ${R15.esc(o.name)}">
+      <div class="phone ph" data-o="${o.id}"></div>
+      <h3>${n} · ${R15.esc(o.name)}</h3>
+      <p class="from">${R15.esc(o.from)}</p>
+      <p class="take">${R15.esc(o.take)}</p>
+      <div class="act"><button data-close>✓ This one</button><textarea data-comment placeholder="Change something…"></textarea></div>
+    </article>`;
+  document.getElementById('apps').innerHTML = OPTS.apps.map((o, i) => card(o, i + 1)).join('');
+  document.getElementById('art').innerHTML = OPTS.art.map((o, i) => card(o, i + 6)).join('');
+  const all = [...OPTS.apps, ...OPTS.art];
+  const range = document.getElementById('t'), clk = document.getElementById('clk');
+  const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+  const forced = parseFloat(new URLSearchParams(location.search).get('m'));
+  range.value = isNaN(forced) ? nowMin() : forced;
+  let raf = 0;
+  function paint() {
+    const m = +range.value; clk.textContent = clock(m);
+    document.querySelectorAll('.ph').forEach(el => {
+      const o = all.find(x => x.id === el.dataset.o), c = ctx(Kit.pal());
+      const [bg, body] = o.draw(c, m);
+      el.innerHTML = svg(c, bg, body);
+    });
+  }
+  range.addEventListener('input', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); });
+  let playing = 0;
+  document.getElementById('play').addEventListener('click', e => {
+    if (playing) { cancelAnimationFrame(playing); playing = 0; e.target.textContent = '▶ the whole day'; return; }
+    e.target.textContent = '❚❚ stop'; let last = performance.now();
+    const step = now => { const dt = now - last; if (dt > 90) { last = now; range.value = (+range.value + 12) % 1440; paint(); } playing = requestAnimationFrame(step); };
+    playing = requestAnimationFrame(step);
+  });
+  document.getElementById('now').addEventListener('click', () => { range.value = nowMin(); paint(); });
+  paint();
+  window.addEventListener('themechange', paint);
+})();
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

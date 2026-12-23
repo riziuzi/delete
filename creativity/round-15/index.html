@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 15 · Everything</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r15.css">
+<style>
+  .answer { margin-top: 14px; }
+  .answer ul { margin: 0; padding-left: 20px; }
+  .answer li { margin: 6px 0; color: var(--soft); }
+  .answer b { color: var(--ink); font-weight: 500; }
+  .group { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .group > p { margin-top: 2px; }
+  .item { margin-top: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 14px 16px; }
+  .item.closed, .item.done { border-color: var(--acc); }
+  .item.closed .shots, .item.done .shots { opacity: .55; }
+  .item h3 { font-size: 18px; font-weight: 500; margin: 2px 0 4px; }
+  .pill { display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: 99px; border: 1px solid; margin: 0 6px 6px 0; }
+  .pill.app { color: var(--acc); border-color: var(--acc); background: var(--accBg); }
+  .pill.pick { color: #2f6fa8; border-color: #8db7dc; background: #eaf3fb; }
+  html[data-theme="night"] .pill.pick { color: #9cc8f0; border-color: #2d4a63; background: #0d1a26; }
+  .pill.later { color: var(--faint); border-color: var(--line); }
+  .what { font-size: 15px; margin: 4px 0; }
+  .what + ul { margin: 4px 0; padding-left: 20px; font-size: 15px; color: var(--soft); }
+  .what + ul li { margin: 3px 0; }
+  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  @media (min-width: 700px) { .shots { grid-template-columns: repeat(5, 1fr); } }
+  .shots figure { margin: 0; }
+  .shots img { display: block; width: 100%; border-radius: 12px; border: 1px solid var(--line); cursor: zoom-in; background: var(--bg); }
+  .shots figcaption { font-size: 12px; color: var(--faint); margin-top: 4px; line-height: 1.3; }
+  .go { display: inline-block; margin-top: 10px; font-size: 15px; }
+  .state { font-size: 13.5px; margin-top: 8px; color: var(--faint); }
+  .state.ok { color: var(--acc); }
+  .act { margin-top: 12px; display: grid; gap: 8px; }
+  .act button { margin: 0; justify-self: start; font-size: 15px; padding: 9px 18px; }
+  .act textarea { width: 100%; min-height: 54px; resize: vertical; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 9px 12px; font: 15px/1.4 system-ui, sans-serif; }
+  .lbx { position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 300; display: none; place-items: center; padding: 16px; }
+  .lbx.on { display: grid; }
+  .lbx img { max-width: 100%; max-height: 92vh; border-radius: 18px; }
+  .er { font: 13px/1.5 ui-monospace, Consolas, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 8px; overflow-x: auto; white-space: pre; color: var(--soft); }
+</style>
+</head>
+<body><main>
+<a class="back" href="../round-14/index.html">← round 14</a>
+<h1>Everything, round 15</h1>
+<p class="lead">Only what's still open.</p>
+
+<div class="card answer">
+  <ul>
+    <li><b>In APK 67, from your notes:</b>
+      <ul>
+        <li>Only the arc turns now; the bubble and the plant stay still.</li>
+        <li>Grey lanterns can still be pulled down and done.</li>
+        <li>The string curves and the held-time chip is softer.</li>
+        <li>Every fling carries on and slows down.</li>
+        <li>Push-ups can be changed in Settings, and "A bamboo joins" is gone.</li>
+        <li>The evening darkens slowly, and the test alarm keeps going after you clear the app.</li>
+        <li>Test › Habit Analytics shows three months of sample days.</li>
+      </ul>
+    </li>
+    <li><b>New looks to pick:</b>
+      <ul>
+        <li>Schedule in the home's colours, 5 + 5.</li>
+        <li>Check today and Night check as one screen, 10 designs.</li>
+        <li>The photo calendar.</li>
+        <li>The logo, drawn by hand, 5 + 5.</li>
+      </ul>
+    </li>
+    <li><b>Your questions are answered</b> in the cards below: the dial's conflicts, where a grey lantern done late is stored, the alarm loophole, why there are two check screens, and when the highlights show.</li>
+  </ul>
+</div>
+
+<section class="group">
+  <h2>In APK 67: check on your phone, then close</h2>
+
+  <article class="item" data-item="dial" data-title="Only the arc turns">
+    <span class="pill app">In APK 67</span>
+    <h3>Only the arc turns</h3>
+    <p class="what">Hold the lantern line (or the sky just above it) and slide it sideways. The day slides under a sun that stays put. The bubble, the plant and the earth never move, and there's no clock on the bubble. Let go and it slides back to now. Where it bumps into other gestures:</p>
+    <ul>
+      <li>If your drag starts on a lantern, it pulls that lantern. To turn, start between lanterns or on the line.</li>
+      <li>Dragging the sun itself still works too: it moves the sun and the sky instead of the line.</li>
+      <li>Turned far enough, the start or end of the day goes off the edge of the screen.</li>
+      <li>Up or down is still the slide that opens and closes the earth.</li>
+    </ul>
+    <div class="shots">
+      <figure><img data-t="img/arc-turn-%.webp" alt=""><figcaption>Turned to 4:40 pm</figcaption></figure>
+      <figure><img data-t="img/arc-turn-night-%.webp" alt=""><figcaption>Turned to 9:15 pm, the earth at half</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="How it feels to turn…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="grey-later" data-title="Grey lanterns can still be done">
+    <span class="pill app">In APK 67</span>
+    <h3>Grey lanterns can still be done</h3>
+    <p class="what">Pull a grey lantern down, even after its time, and it lights up and starts. When it's done it counts as done, at the time you actually did it. It shows that way in Check today, Night check and Habit Analytics, like any other block. It wasn't in the ER before. Now it is:</p>
+    <div class="er">schedule_blocks.planRef   "maths@2026-12-23": which planned block a run belongs to
+plan_day_changes          planRef · kind (skip / taken / keep), one row per change</div>
+    <div class="shots">
+      <figure><img data-t="img/arc-grey-now-%.webp" alt=""><figcaption>Grey: never started</figcaption></figure>
+      <figure><img data-t="img/arc-grey-pull-%.webp" alt=""><figcaption>Pulling it</figcaption></figure>
+      <figure><img data-t="img/arc-grey-ready-%.webp" alt=""><figcaption>Lit: let go to start</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything about it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="pull" data-title="A curved string, a softer time chip">
+    <span class="pill app">In APK 67</span>
+    <h3>A curved string, a softer time chip</h3>
+    <p class="what">The string bows as it stretches instead of going straight. The time you're holding sits in a soft chip, a little further out from the arc.</p>
+    <div class="shots">
+      <figure><img data-t="img/arc-held-%.webp" alt=""><figcaption>Held: the chip above</figcaption></figure>
+      <figure><img data-t="img/arc-pull-side-%.webp" alt=""><figcaption>Pulled sideways</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Rounder, further…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="slide" data-title="Every fling carries on">
+    <span class="pill app">In APK 67</span>
+    <h3>Every fling carries on</h3>
+    <p class="what">Let go mid-swipe and it keeps going, slowing down as it goes. This works for the earth, every sheet, the plant picker and the side panel. You can also slide a sheet down from any empty part of it, not just the handle.</p>
+    <div class="shots"><figure><img data-t="img/plants-%.webp" alt=""><figcaption>The plant picker: fling it down from anywhere</figcaption></figure></div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Too fast, too slow…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="settings" data-title="Settings: push-ups, Home row, the sound preview">
+    <span class="pill app">In APK 67</span>
+    <h3>Settings: push-ups, Home row, the sound preview</h3>
+    <p class="what">Morning › Push-ups: − 10 +, from 1 to 50. The alarm, its notification and the gate all use that number. "A bamboo joins" is gone, the Home row lines up with the rest, and the focus-sound preview stops when Day closes.</p>
+    <div class="shots">
+      <figure><img data-t="img/settings-%.webp" alt=""><figcaption>Settings</figcaption></figure>
+      <figure><img data-t="img/settings-morning-%.webp" alt=""><figcaption>Morning: push-ups</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything about it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="sky" data-title="A softer sky, a slower evening">
+    <span class="pill app">In APK 67</span>
+    <h3>A softer sky, a slower evening</h3>
+    <p class="what">The sky moves through more shades, blended so you can't see where one ends and the next begins. The evening now takes three hours to get dark (6:30 to 9:30 pm), and the morning takes 2½ hours to get light.</p>
+    <div class="shots">
+      <figure><img data-t="img/sky-strip-%.webp" alt=""><figcaption>The whole day, top to bottom</figcaption></figure>
+      <figure><img data-t="img/arc-dusk-%.webp" alt=""><figcaption>7:45 pm: still dusk</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Darker sooner, later…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="alarm" data-title="The alarm keeps going if you clear the app">
+    <span class="pill app">In APK 67</span>
+    <h3>The alarm keeps going if you clear the app</h3>
+    <p class="what"><b>The loophole:</b> the test alarm played its sound from the screen itself, so clearing the app stopped it. The real alarm already runs on its own, outside the screen.</p>
+    <p class="what"><b>The fix:</b> the test now runs on its own the same way. Clear the app or leave the gate and the sound keeps going. A silent note pops up ("Do 3 push-ups to stop it"), and tapping it opens the gate again. The real alarm does the same when you leave the gate. Only the push-ups stop it.</p>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Try it: Test › Alarm, then clear the app…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="analytics" data-title="Habit Analytics with sample days">
+    <span class="pill app">In APK 67</span>
+    <h3>Habit Analytics with sample days</h3>
+    <p class="what">Test › Habit Analytics › Sample days opens Habit Analytics with three months of days that get better month by month. A light red "sample ×" chip on top takes you back to your own days.</p>
+    <div class="shots">
+      <figure><img data-t="img/test-screen-%.webp" alt=""><figcaption>Test › Habit Analytics</figcaption></figure>
+      <figure><img data-t="img/analytics-sample-%.webp" alt=""><figcaption>The sample days</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="How the progress looks…"></textarea></div>
+  </article>
+</section>
+
+<section class="group">
+  <h2>New looks: pick one</h2>
+
+  <article class="item" data-page="schedule.html" data-prefix="sched-">
+    <span class="pill pick">5 + 5</span>
+    <h3>Empty Schedule in the home's colours</h3>
+    <p class="what">The ghost day you liked, with the home's sky behind it, changing through the day, plus grain and rough paper. Slide the time or press ▶ to watch a whole day go by.</p>
+    <a class="go" href="schedule.html">All 10 →</a>
+    <div class="state"></div>
+  </article>
+
+  <article class="item" data-page="check.html" data-prefix="check-">
+    <span class="pill pick">10 designs</span>
+    <h3>Check today and Night check: why two, and one screen</h3>
+    <p class="what"><b>Check today</b> is every half hour of the day: what you said at each check-in. <b>Night check</b> shows only the ones you missed, each with its desk photo, and asks ✓ or ✕. It's really Check today showing only the gaps. They're two screens because both round-8 designs were picked. My suggestion is one screen, "Today", with the gaps settled in the same list. There are ten ways to draw it.</p>
+    <a class="go" href="check.html">Why two, and all 10 →</a>
+    <div class="state"></div>
+  </article>
+
+  <article class="item" data-page="desk.html" data-keys="build">
+    <span class="pill pick">Final look · close to build</span>
+    <h3>The photo calendar (no more Desk section)</h3>
+    <p class="what">Month, as it is now. Tap the camera and the days flip over to their photos. Tap a day for its photos on the half hours, and tap a photo to see it big, then swipe sideways. Photos are never deleted. The page also lists where each Desk thing moves, and shows the empty month filling in.</p>
+    <a class="go" href="desk.html">Try it →</a>
+    <div class="state"></div>
+  </article>
+
+  <article class="item" data-page="logo.html" data-prefix="logo15-">
+    <span class="pill pick">5 + 5</span>
+    <h3>The logo, drawn by hand</h3>
+    <p class="what">3 and 5 redrawn the way a person would make them: cut paper, a 24-square grid, a brush pen, lino, a seal, ink, a risograph, Matisse's cut-outs, a woodblock, sashiko thread.</p>
+    <a class="go" href="logo.html">All 10 →</a>
+    <div class="state"></div>
+  </article>
+</section>
+
+<section class="group">
+  <h2>Your questions</h2>
+  <article class="item">
+    <h3>Highlights: where and when</h3>
+    <p class="what">They play as full-screen cards the first time you open Habit Analytics after 6 pm on Sunday (your week), and on the 1st (the month just gone). After that, a ▶ chip stays on the Week tab for the rest of the week so you can watch them again. Your empty Analytics stays as it is.</p>
+  </article>
+</section>
+
+<section class="group">
+  <h2>Closed</h2>
+  <article class="item closed">
+    <span class="pill app">Built · APK 67</span>
+    <h3>Option A: one plan</h3>
+    <p class="what">Closed by you in round 13 and built, along with its ER.</p>
+  </article>
+  <article class="item closed">
+    <span class="pill later">Closed for now</span>
+    <h3>Focus sounds</h3>
+    <p class="what">Back once World editing is closed.</p>
+  </article>
+</section>
+
+<section class="group">
+  <h2>Later</h2>
+  <article class="item" data-item="home-arc" data-title="Home: the sun and the now light on one arc">
+    <span class="pill later">On hold · to discuss</span>
+    <h3>Home: the sun and the now light on one arc</h3>
+    <div class="act"><button data-close>✓ Close · drop it</button><textarea data-comment placeholder="When you're ready…"></textarea></div>
+  </article>
+  <article class="item" data-item="world" data-title="World: coins inside it, redrawn with people">
+    <span class="pill later">After the rest</span>
+    <h3>World: coins inside the world, redrawn with people</h3>
+    <div class="act"><button data-close>✓ Close · start it now</button><textarea data-comment placeholder="Anything for the World…"></textarea></div>
+  </article>
+</section>
+</main>
+<div class="lbx" id="lbx"><img alt=""></div>
+<script src="kit.js"></script>
+<script>
+function themed() { const t = Kit.theme(); document.querySelectorAll('img[data-t]').forEach(i => { const s = i.dataset.t.replace('%', t); if (i.getAttribute('src') !== s) i.src = s; }); }
+themed(); window.addEventListener('themechange', themed);
+const lbx = document.getElementById('lbx');
+document.querySelectorAll('.shots img').forEach(i => i.addEventListener('click', () => { lbx.querySelector('img').src = i.currentSrc || i.src; lbx.classList.add('on'); }));
+lbx.addEventListener('click', () => lbx.classList.remove('on'));
+// What you closed or wrote on each page, shown here (the close itself lives on that page).
+async function notesOf(href) {
+  const page = new URL(href, location.href).pathname.replace(/^\//, '');
+  const r = await fetch('/notes?page=' + encodeURIComponent(page), { cache: 'no-store' }); return (await r.json()).items || {};
+}
+async function picksOf() {
+  try { const r = await fetch('/picks/r15.json', { cache: 'no-store' }); return r.ok ? await r.json() : {}; } catch (e) { return {}; }
+}
+document.querySelectorAll('.item[data-page][data-keys]').forEach(async it => {
+  try {
+    const [items, picks] = await Promise.all([notesOf(it.dataset.page), picksOf()]), keys = it.dataset.keys.split(',');
+    const s = it.querySelector('.state'), txt = JSON.stringify(picks);
+    const said = keys.filter(k => (items[k] && (items[k].closed || items[k].comment)) || txt.includes(`"${k}"`)).length;
+    s.textContent = said ? '✓ You answered' : 'Waiting for you';
+    s.classList.toggle('ok', said > 0);
+  } catch (e) {}
+});
+document.querySelectorAll('.item[data-page][data-prefix]').forEach(async it => {
+  try {
+    const items = await notesOf(it.dataset.page), pre = it.dataset.prefix.split(',');
+    const mine = Object.entries(items).filter(([k]) => pre.some(p => k.startsWith(p)));
+    const picked = mine.filter(([, v]) => v.closed).length, notes = mine.filter(([, v]) => v.comment).length;
+    const s = it.querySelector('.state');
+    s.textContent = picked || notes ? `✓ ${picked} picked` + (notes ? ` · ${notes} with your note` : '') : 'Nothing picked yet';
+    s.classList.toggle('ok', picked > 0);
+  } catch (e) {}
+});
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 15 · App logo, drawn by hand</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r15.css">
+<style>
+  .logos { display: grid; grid-template-columns: 1fr; gap: 30px; margin-top: 16px; }
+  @media (min-width: 700px) { .logos { grid-template-columns: repeat(2, 1fr); } }
+  @media (min-width: 1020px) { .logos { grid-template-columns: repeat(3, 1fr); } }
+  .lg { min-width: 0; }
+  .lg .big { display: flex; gap: 14px; align-items: flex-end; }
+  .lg .big svg { flex: none; }
+  .lg .sizes { display: flex; gap: 10px; align-items: flex-end; }
+  .lg .sizes span { font-size: 11px; color: var(--faint); display: block; text-align: center; }
+  .home { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px; padding: 12px 10px; border-radius: 18px; background: linear-gradient(160deg, #6d8f9e, #3a5763); max-width: 330px; }
+  html[data-theme="night"] .home { background: linear-gradient(160deg, #1a262c, #0b1114); }
+  .home div { text-align: center; font-size: 10px; color: #fff; }
+  .home svg { display: block; margin: 0 auto 3px; }
+  .lg.closed .big svg:first-child { outline: 3px solid var(--acc); outline-offset: 3px; border-radius: 30px; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>App logo, drawn by hand</h1>
+<p class="lead">You liked 3 (lit from inside) and 5 (bold and simple), but they felt made by AI: glossy gradients, perfect curves, glow on everything. Here they are redrawn the way a person would make them: cut, carved, printed, brushed or stitched, with the small wobbles and flat colours that come with it. Each is still the b: a bamboo stalk with a lantern for its bowl.</p>
+
+<section class="sec">
+  <h2>From icon designers (1 – 5)</h2>
+  <p>How designers who draw by hand would redo 3 and 5.</p>
+  <div class="logos" id="ui"></div>
+</section>
+<section class="sec">
+  <h2>From art and craft (6 – 10)</h2>
+  <p>Printmaking, ink, paper and thread: crafts where the hand always shows.</p>
+  <div class="logos" id="art"></div>
+</section>
+<nav class="next"><a href="desk.html">← The photo calendar</a><a href="index.html">Everything →</a></nav>
+</main>
+<script src="kit.js"></script>
+<script src="r15.js"></script>
+<script>
+(() => {
+  const { f, rnd } = R15;
+  let uid = 0;
+  const EM = '#2FA174', EMD = '#1E7A56', GOLD = '#F2B84B', CREAM = '#F6EEDC', INK = '#1E2B26';
+  const MASK = 'M54 0C18 0 0 18 0 54s18 54 54 54 54-18 54-54S90 0 54 0Z';
+
+  // A closed shape through [pts], each point nudged by up to [amp] (a steady hand, not a machine), smoothed.
+  function wob(pts, amp, seed) {
+    const r = rnd(seed), q = pts.map(([x, y]) => [x + (r() - .5) * 2 * amp, y + (r() - .5) * 2 * amp]), n = q.length;
+    let d = `M${f(q[0][0])} ${f(q[0][1])}`;
+    for (let i = 0; i < n; i++) {
+      const p0 = q[(i - 1 + n) % n], p1 = q[i], p2 = q[(i + 1) % n], p3 = q[(i + 2) % n];
+      d += `C${f(p1[0] + (p2[0] - p0[0]) / 6)} ${f(p1[1] + (p2[1] - p0[1]) / 6)} ${f(p2[0] - (p3[0] - p1[0]) / 6)} ${f(p2[1] - (p3[1] - p1[1]) / 6)} ${f(p2[0])} ${f(p2[1])}`;
+    }
+    return d + 'Z';
+  }
+  // Outlines as points: a capsule (rounded rectangle) and an oval.
+  function capsule(x, y, w, h, r, k = 6) {
+    const pts = [], arc = (cx, cy, a0) => { for (let i = 0; i <= k; i++) { const a = (a0 + i * 90 / k) * Math.PI / 180; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } };
+    arc(x + w - r, y + r, -90); arc(x + w - r, y + h - r, 0); arc(x + r, y + h - r, 90); arc(x + r, y + r, 180); return pts;
+  }
+  const oval = (cx, cy, rx, ry, n = 20) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
+  // The stalk: a slanted cut at the top, rounded foot (the b's stem).
+  const stalkPts = (x = 32, w = 13, top = 20, bot = 84) => [[x, top + 7], [x + w * .5, top + 3.5], [x + w, top], [x + w, (top + bot) / 2], [x + w, bot - w / 2], [x + w * .85, bot - 1.5], [x + w / 2, bot], [x + w * .15, bot - 1.5], [x, bot - w / 2], [x, (top + bot) / 2]];
+  const leafPts = (x, y, a, L, w) => { const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180), P = (u, v) => [x + u * c - v * s, y + u * s + v * c];
+    return [P(0, 0), P(L * .3, -L * w * .9), P(L * .65, -L * w * .7), P(L, 0), P(L * .6, L * w * .5), P(L * .25, L * w * .45)]; };
+
+  function grainF(defs, id, a = .18, fq = .95, seed = 2) {
+    defs.push(`<filter id="${id}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${fq}" numOctaves="2" seed="${seed}" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 ${a}"/></feComponentTransfer></filter>`);
+    return `<rect width="108" height="108" fill="#777" filter="url(#${id})"/>`;
+  }
+  function roughF(defs, id, scale = 1.6, fq = .9, seed = 3) {
+    defs.push(`<filter id="${id}" filterUnits="userSpaceOnUse" x="-4" y="-4" width="116" height="116"><feTurbulence type="fractalNoise" baseFrequency="${fq}" numOctaves="2" seed="${seed}"/><feDisplacementMap in="SourceGraphic" scale="${scale}" xChannelSelector="R" yChannelSelector="G"/></filter>`);
+    return `url(#${id})`;
+  }
+  // Ink that didn't take everywhere (prints and stamps): small holes where the noise rises past [thr]; [slope] sets how sharp their edges are.
+  function speckF(defs, id, thr = .6, fq = 1.4, seed = 5, slope = 7) {
+    defs.push(`<filter id="${id}" filterUnits="userSpaceOnUse" x="0" y="0" width="108" height="108"><feTurbulence type="fractalNoise" baseFrequency="${fq}" numOctaves="2" seed="${seed}" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${-slope} ${f(1 + slope * thr)}" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter>`);
+    return `url(#${id})`;
+  }
+
+  const L = [
+    { name: 'Cut from coloured paper', from: 'Paul Rand\'s cut-paper marks (IBM, Westinghouse sketches): scissors, not a pen tool',
+      take: 'Number 5\'s shapes cut from three sheets of paper with scissors: a white stalk, a gold capsule lantern, and a dark slit cut out of it. The edges wander a little and each piece throws a thin shadow, so you can tell it was glued down.',
+      draw(d) { const sh = (p, c, s = 1.1) => `<path d="${p}" fill="#0c3b2a" opacity=".22" transform="translate(${s} ${s * 1.2})"/><path d="${p}" fill="${c}"/>`;
+        return `<rect width="108" height="108" fill="${EM}"/>` + sh(wob(stalkPts(30, 14), .7, 3), '#FBF8F1') + sh(wob(leafPts(44, 26, -38, 25, .3), .6, 4), '#CFEFDC') +
+          `<path d="M45 45.5 Q51 43 57 45.6 V49" fill="none" stroke="#FBF8F1" stroke-width="2.3" stroke-linecap="round"/>` + sh(wob(capsule(46.5, 48, 25, 36, 12, 4), .8, 7), GOLD) + `<path d="${wob(capsule(56.8, 55, 4.6, 22, 2.3, 2), .45, 8)}" fill="#C4801F"/>` + grainF(d, 'g' + uid, .12); } },
+    { name: 'Drawn on 24 squares', from: 'Susan Kare\'s first Macintosh icons (1983): every square placed by hand on a grid',
+      take: 'Made for the smallest size first, square by square on a 24-square grid, like Kare\'s icons: a white stalk, a white lantern with one gold column of light. Nothing smooth, so nothing feels generated; it stays sharp even at 24 px.',
+      draw(d) { const k = 4.5, cell = {}, put = (x, y, c) => { cell[x + ',' + y] = c; };
+        for (let y = 6; y <= 20; y++) for (let x = 7; x <= 9; x++) put(x, y, 'w');
+        [[9, 3], [8, 4], [9, 4], [7, 5], [8, 5], [9, 5], [8, 21]].forEach(([x, y]) => put(x, y, 'w'));
+        [[10, 8], [11, 7], [11, 8], [12, 6], [12, 7], [13, 6], [13, 5], [14, 5], [15, 4]].forEach(([x, y]) => put(x, y, 'l'));
+        [[13, 11], [14, 11], [15, 11], [14, 12]].forEach(([x, y]) => put(x, y, 'h'));
+        const rows = { 13: [12, 16], 14: [11, 17], 15: [10, 18], 16: [10, 18], 17: [10, 18], 18: [10, 18], 19: [11, 17], 20: [12, 16] };
+        for (const y in rows) for (let x = rows[y][0]; x <= rows[y][1]; x++) put(x, +y, 'w');
+        for (let y = 14; y <= 19; y++) put(14, y, 'g');
+        for (let y = 15; y <= 18; y++) { put(13, y, 'g'); put(15, y, 'g'); }
+        const col = { w: '#FFFFFF', l: '#BFEBD3', h: '#BFEBD3', g: GOLD }, path = {};
+        for (const key in cell) { const [x, y] = key.split(',').map(Number), c = cell[key]; path[c] = (path[c] || '') + `M${f(x * k)} ${f(y * k)}h${k}v${k}h-${k}Z`; }
+        return `<rect width="108" height="108" fill="${EM}"/>` + Object.keys(path).map(c => `<path d="${path[c]}" fill="${col[c]}" shape-rendering="crispEdges"/>`).join(''); } },
+    { name: 'One line of a brush pen', from: 'Monoline marks drawn with one pen stroke (the Coca-Cola script, Alan Fletcher\'s sketches)',
+      take: 'The whole b in one stroke of a brush pen: down the stalk, round the lantern and back, thick where the pen pressed and thin where it lifted. Inside the lantern, one dab of gold for the light, number 3\'s warm centre without the glow.',
+      draw(d) { const rough = roughF(d, 'r' + uid, 1.2, .7, 6);
+        const stroke = 'M37 22 C36 40 36.5 62 37.5 82 C38 87 42 86 44 80 C47 70 52 62 60 61.5 C70 61 75 68 74 75 C73 83 66 88 58 87.5 C50 87 45 82 44.5 78';
+        return `<rect width="108" height="108" fill="${EM}"/><path d="M33 24 Q37 20 42 21" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" filter="${rough}"/>` +
+          `<path d="${stroke}" fill="none" stroke="#fff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" filter="${rough}"/>` +
+          `<path d="M54 52 Q57 47 61 50" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" filter="${rough}"/><path d="${wob(oval(59, 74.5, 6.5, 7.5, 9), 1.2, 9)}" fill="${GOLD}"/>` + grainF(d, 'g' + uid, .1); } },
+    { name: 'Carved in lino', from: 'Linocut printmaking (Picasso\'s reduction linocuts, 1959–62): a gouge in soft lino, ink rolled on',
+      take: 'Cut into a block of lino and printed: the white stalk and lantern are where the gouge took the lino away, with little gouge marks left in the green. The gold is a second block, printed a hair off. It looks like it came off a press.',
+      draw(d) { const sp = speckF(d, 's' + uid, .64, 1.1, 4, 9);
+        let cuts = ''; const r = rnd(12); for (let i = 0; i < 16; i++) { const x = 8 + r() * 92, y = 8 + r() * 92; if (x > 26 && x < 80 && y > 16 && y < 90) continue; cuts += `<path d="M${f(x)} ${f(y)}q${f(2 + r() * 3)} ${f(-1 - r())} ${f(5 + r() * 4)} ${f(r() - .5)}" fill="none" stroke="#E7F3EC" stroke-width="${f(.8 + r() * .7)}" stroke-linecap="round" opacity=".55"/>`; }
+        return `<rect width="108" height="108" fill="#F4EFE4"/><g filter="${sp}"><rect width="108" height="108" fill="${EMD}"/></g>${cuts}` +
+          `<path d="${wob(stalkPts(31, 13), .9, 21)}" fill="#F4EFE4"/><path d="${wob(leafPts(44, 26, -40, 24, .3), .8, 22)}" fill="#F4EFE4"/><path d="M44.5 45.5 Q51 43 57 45.6 V49" fill="none" stroke="#F4EFE4" stroke-width="2.4" stroke-linecap="round"/>` +
+          `<path d="${wob(capsule(46.5, 48, 25, 36, 12, 4), 1, 23)}" fill="#F4EFE4"/><g filter="${speckF(d, 't' + uid, .62, 1.6, 9, 8)}"><path d="${wob(capsule(50, 52, 18, 28, 9, 3), 1, 24)}" fill="${GOLD}" transform="translate(1.2 -.8)"/></g>` +
+          `<path d="M52 58 q7 -1 14 0 M52 66 q7 1 14 0 M52 74 q7 -1 14 0" fill="none" stroke="#B5781E" stroke-width=".9" opacity=".6" transform="translate(1.2 -.8)"/>`; } },
+    { name: 'A seal stamped on paper', from: 'Chinese and Japanese seals (hanko, yìn): carved stone, red paste, pressed by hand',
+      take: 'The b carved in a square seal and pressed once on cream paper: the green paste is uneven, thick in places, missing in others, and the edge of the seal is a little broken. The lantern is left uncut so it shows as paper, with a gold dab pressed in.',
+      draw(d) { const sp = speckF(d, 's' + uid, .6, 1.2, 7, 7);
+        return `<rect width="108" height="108" fill="${CREAM}"/><g filter="${sp}"><path d="${wob(capsule(14, 14, 80, 80, 8, 3), 1.3, 31)}" fill="${EMD}"/></g>` +
+          `<path d="${wob(stalkPts(33, 12, 22, 82), .8, 32)}" fill="${CREAM}"/><path d="${wob(leafPts(45, 27, -40, 20, .3), .7, 33)}" fill="${CREAM}"/><path d="${wob(oval(60, 66, 13, 15, 14), .9, 34)}" fill="${CREAM}"/>` +
+          `<path d="${wob(oval(60, 66, 5.5, 8, 9), .8, 35)}" fill="${GOLD}" filter="${speckF(d, 't' + uid, .6, 1.8, 4, 7)}"/><path d="M46 49.5 h12 v3" fill="none" stroke="${CREAM}" stroke-width="2" stroke-linecap="round"/>`; } },
+    // ---------------------------------------------------------------- art and craft
+    { name: 'Ink and a wash of light', from: 'Sengai Gibon\'s Zen ink paintings (1750–1837): a few quick strokes on rice paper',
+      take: 'Three dry strokes of black ink for the stalk, broken at the joints, and a warm ochre wash for the lantern that bled into the paper, number 3\'s light from inside, painted rather than glowing. Cream rice paper with its fibres.',
+      draw(d) { const bleed = roughF(d, 'b' + uid, 5, .08, 3), dry = roughF(d, 'r' + uid, 2.2, 1.1, 8);
+        d.push(`<radialGradient id="w${uid}" cx=".45" cy=".42" r=".6"><stop offset="0" stop-color="#F3B54A" stop-opacity=".95"/><stop offset=".75" stop-color="#E8A23C" stop-opacity=".75"/><stop offset="1" stop-color="#D98F2E" stop-opacity=".9"/></radialGradient>`);
+        const seg = (y0, y1, s) => `<path d="M36 ${y0} Q38.5 ${(y0 + y1) / 2} 37 ${y1}" fill="none" stroke="${INK}" stroke-width="${s}" stroke-linecap="round" filter="${dry}"/>`;
+        return `<rect width="108" height="108" fill="#F3ECDD"/>` + grainF(d, 'g' + uid, .16, .55, 4) +
+          `<path d="${wob(oval(60, 66, 15, 16.5, 14), 1.4, 41)}" fill="url(#w${uid})" filter="${bleed}"/>` + seg(22, 39, 7) + seg(42, 58, 7.5) + seg(61, 84, 8) +
+          `<path d="M40 30 q9 -9 19 -7" fill="none" stroke="${INK}" stroke-width="3.2" stroke-linecap="round" filter="${dry}"/><path d="M44 46.5 h13 v3" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" filter="${dry}"/>` +
+          `<rect x="74" y="80" width="10" height="10" rx="1" fill="#C8443A" opacity=".85" filter="${speckF(d, 's' + uid, .58, 1.5, 2, 6)}"/>`; } },
+    { name: 'Two-colour risograph', from: 'Risograph zines and posters: soy ink in fluorescent colours, grain, layers slightly off',
+      take: 'Printed on a risograph in two inks, green and fluorescent yellow-gold, on off-white paper. Where they overlap they mix, the grain is everywhere and the two layers sit a little out of line. Flat and bright, the way a print shop makes it.',
+      draw(d) { const sp = speckF(d, 's' + uid, .58, 2.2, 3, 5), sp2 = speckF(d, 't' + uid, .58, 2.4, 8, 5);
+        return `<rect width="108" height="108" fill="#F7F3EA"/><g filter="${sp}"><rect width="108" height="108" fill="${EM}"/></g>` +
+          `<path d="${wob(stalkPts(31, 13), .5, 51)}" fill="#F7F3EA"/><path d="${wob(leafPts(44, 26, -40, 24, .3), .5, 52)}" fill="#F7F3EA"/><path d="${wob(capsule(47, 48, 24, 35, 12, 4), .5, 53)}" fill="#F7F3EA"/>` +
+          `<g filter="${sp2}" style="mix-blend-mode:multiply" transform="translate(1.6 1.1)"><path d="${wob(capsule(47, 48, 24, 35, 12, 4), .5, 53)}" fill="#FFD23F"/><path d="${wob(leafPts(44, 26, -40, 24, .3), .5, 52)}" fill="#FFD23F" opacity=".55"/></g>` +
+          `<path d="${wob(capsule(56.5, 54, 5, 23, 2.5, 2), .4, 54)}" fill="${EMD}" transform="translate(1.6 1.1)"/>`; } },
+    { name: 'Painted paper, cut with scissors', from: 'Henri Matisse\'s cut-outs (Jazz, 1947; The Snail, 1953): gouache-painted paper cut freely',
+      take: 'Like Matisse\'s late cut-outs: paper painted with gouache, then cut freely without drawing first. The stalk and a big leaf are white paper, the lantern a fat gold shape that isn\'t quite an oval. You can see the brush in the green.',
+      draw(d) { const brush = roughF(d, 'b' + uid, 2, .05, 7); let strokes = ''; const r = rnd(61);
+        for (let i = 0; i < 9; i++) strokes += `<path d="M-4 ${f(i * 13 + r() * 4)} Q54 ${f(i * 13 + (r() - .5) * 8)} 112 ${f(i * 13 + r() * 5)}" stroke="#2A9A6C" stroke-width="${f(7 + r() * 5)}" opacity=".35" fill="none" filter="${brush}"/>`;
+        return `<rect width="108" height="108" fill="#33A877"/>${strokes}` +
+          `<path d="${wob([[30, 27], [38, 21], [44, 20], [45, 50], [45.5, 80], [40, 85], [32, 81], [31, 52]], 1.1, 62)}" fill="#FFFDF6"/>` +
+          `<path d="${wob([[44, 30], [50, 18], [61, 12], [70, 13], [63, 22], [55, 28], [47, 33]], 1.3, 63)}" fill="#FFFDF6"/>` +
+          `<path d="${wob([[59, 47], [68, 50], [74, 58], [75, 70], [71, 80], [61, 86], [51, 83], [46, 74], [46, 61], [50, 52]], 1.4, 64)}" fill="#F7B733"/>` +
+          `<path d="M45 46 Q52 42 58 46" fill="none" stroke="#FFFDF6" stroke-width="2.6" stroke-linecap="round"/>` + grainF(d, 'g' + uid, .1, .6); } },
+    { name: 'A woodblock print', from: 'Hiroshige and the ukiyo-e printers (1830s–50s): black keyblock lines, flat colour, a graded sky',
+      take: 'Printed from woodblocks: a black keyline drawn with a brush and carved, flat colours from separate blocks, and the green graded at the top the way Hiroshige wiped his skies (bokashi). The lantern is flat gold with carved paper ribs.',
+      draw(d) { d.push(`<linearGradient id="k${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#155C43"/><stop offset=".45" stop-color="${EM}"/><stop offset="1" stop-color="${EM}"/></linearGradient>`);
+        const rough = roughF(d, 'r' + uid, 1.1, .9, 5); let grain = ''; const r = rnd(71);
+        for (let i = 0; i < 18; i++) { const y = 4 + i * 6; grain += `<path d="M0 ${f(y)} Q30 ${f(y + (r() - .5) * 3)} 60 ${f(y)} T108 ${f(y + (r() - .5) * 2)}" stroke="#0d3f2d" stroke-width=".45" opacity=".18" fill="none"/>`; }
+        return `<rect width="108" height="108" fill="url(#k${uid})"/>${grain}<g filter="${rough}">` +
+          `<path d="${wob(stalkPts(31, 13), .4, 72)}" fill="#F6F1E4" stroke="${INK}" stroke-width="1.6"/><path d="M31 34 h13 M31 47 h13" stroke="${INK}" stroke-width="1.4"/><path d="${wob(leafPts(44, 27, -40, 24, .3), .4, 73)}" fill="#BFE5CF" stroke="${INK}" stroke-width="1.4"/>` +
+          `<path d="M44.5 45.5 h14 v2.5" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/><rect x="53" y="47" width="12" height="4" rx="1" fill="${INK}"/><rect x="53" y="80" width="12" height="4" rx="1" fill="${INK}"/>` +
+          `<path d="${wob(oval(59, 65.5, 14, 15.5, 16), .3, 74)}" fill="${GOLD}" stroke="${INK}" stroke-width="1.6"/><path d="M59 50 C51 56 51 75 59 81 M59 50 C67 56 67 75 59 81" fill="none" stroke="${INK}" stroke-width="1"/></g>` + grainF(d, 'g' + uid, .12, .8); } },
+    { name: 'Stitched in thread', from: 'Sashiko, Japanese running-stitch mending (Edo period on): white thread on indigo cloth',
+      take: 'The b stitched into cloth with a running stitch, white cotton thread on a deep green weave, the way sashiko mends a jacket. The lantern is filled with tight gold stitches, so the light is thread too. Soft, warm, plainly made by hand.',
+      draw(d) { d.push(`<pattern id="cl${uid}" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#1E6E52"/><path d="M0 .7h3M.7 0v3" stroke="#185C44" stroke-width=".7"/></pattern>`);
+        const st = (p, w = 2.2, dash = '3.2 2.4', col = '#F7F3E8') => `<path d="${p}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${dash}"/>`;
+        let fill = ''; for (let y = 52; y <= 80; y += 3.4) { const hw = 12.5 * Math.sqrt(Math.max(0, 1 - Math.pow((y - 66) / 15.5, 2))); if (hw > 1) fill += st(`M${f(59 - hw)} ${f(y)}H${f(59 + hw)}`, 1.9, '2.4 1.4', GOLD); }
+        return `<rect width="108" height="108" fill="url(#cl${uid})"/>` + grainF(d, 'g' + uid, .14, .5) +
+          st('M33 27 L44 21 L44.5 80 Q39 87 33.5 80 Z') + st('M33.5 36 H44 M33.5 50 H44', 1.6, '2 1.6') + st('M44 27 Q53 17 64 18 Q56 27 45 30', 1.8) +
+          st('M45 45.5 H59 V48', 1.8, '2.4 1.8') + st(wob(oval(59, 66, 14, 16, 18), .3, 81), 2.2) + fill; } },
+  ];
+
+  function icon(l, size) {
+    const defs = []; uid++;
+    const body = l.draw(defs);
+    const id = 'm' + uid;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="${id}"><path d="${MASK}"/></clipPath>${defs.join('')}</defs><g clip-path="url(#${id})">${body}</g></svg>`;
+  }
+  const other = (n, b, fg) => `<div><svg width="46" height="46" viewBox="0 0 108 108"><path d="${MASK}" fill="${b}"/><circle cx="54" cy="54" r="20" fill="none" stroke="${fg}" stroke-width="7"/></svg>${n}</div>`;
+  const card = (l, i) => `<article class="lg" data-item="logo15-${i + 1}" data-title="App logo · ${i + 1} · ${R15.esc(l.name)}">
+    <div class="big">${icon(l, 150)}<div class="sizes"><div>${icon(l, 52)}<span>52</span></div><div>${icon(l, 24)}<span>24</span></div></div></div>
+    <div class="home">${other('Clock', '#e9ecef', '#3a3f44')}${other('Photos', '#fbe3d3', '#e0754a')}<div>${icon(l, 46)}Bamboo</div>${other('Maps', '#dff1e2', '#3a8f56')}${other('Camera', '#e5e7ea', '#555')}</div>
+    <h3>${i + 1} · ${R15.esc(l.name)}</h3><p class="from">${R15.esc(l.from)}</p><p class="take">${R15.esc(l.take)}</p>
+    <div class="act"><button data-close>✓ This one</button><textarea data-comment placeholder="Change something…"></textarea></div></article>`;
+  document.getElementById('ui').innerHTML = L.slice(0, 5).map(card).join('');
+  document.getElementById('art').innerHTML = L.slice(5).map((l, i) => card(l, i + 5)).join('');
+})();
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

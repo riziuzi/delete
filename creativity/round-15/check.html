@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 15 · Check today and Night check</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r15.css">
+<style>
+  .two { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 14px; }
+  @media (min-width: 700px) { .two { grid-template-columns: 1fr 1fr; } }
+  .two .card h3 { margin-bottom: 6px; }
+  .two .card ul { margin: 6px 0 0; padding-left: 18px; color: var(--soft); }
+  .two .card li { margin: 4px 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; font-size: 14px; color: var(--soft); }
+  .flow span { border: 1px solid var(--line); border-radius: 99px; padding: 3px 10px; background: var(--card); }
+  .flow i { font-style: normal; color: var(--faint); }
+  .verdict { margin-top: 16px; border-left: 3px solid var(--acc); padding: 6px 0 6px 14px; }
+  .verdict p { color: var(--ink); }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>Check today and Night check: what they are for, and one screen instead of two</h1>
+
+<section class="sec">
+  <h2>What each one is for</h2>
+  <div class="two">
+    <div class="card">
+      <h3>Check today: the diary of the day</h3>
+      <p>Every 30 minutes of focus, Bamboo asks "what are you studying?" and you answer by voice. Check today lists all of today's answers, block by block, as the day goes.</p>
+      <ul>
+        <li>Read what you said ("polity articles").</li>
+        <li>Fix a mark: ✓ counted, ? unsure, – didn't count.</li>
+        <li>Open it any time in the day.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Night check: settle the gaps</h3>
+      <p>Sometimes a check-in goes unanswered (you were deep in a book, or away). Those half hours are gaps: no coins, no proof. At night Bamboo asks you about only those.</p>
+      <ul>
+        <li>Each gap shows the desk photo from that half hour.</li>
+        <li>✓ "I was studying": it counts after all, for half its coins.</li>
+        <li>✕ "I wasn't": it turns grey, honestly.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="flow"><span>9:30 ✓ "polity articles"</span><i>→</i><span>10:00 ✓ "fundamental rights"</span><i>→</i><span style="border-color:#e0675c;color:#e0675c">10:30 no answer</span><i>→</i><span>11:00 ✓ "revision"</span></div>
+  <p class="muted">Check today shows all four. Night check shows only the 10:30 one, with its photo, and asks ✓ or ✕.</p>
+  <div class="verdict">
+    <p><b>Why there are two:</b> in round 8 they were two separate designs (Night check was design 1, Check today was design 2) and both were picked. But Night check is really Check today showing only the gaps, plus two buttons.</p>
+    <p><b>My suggestion: one screen, "Today".</b> The gaps sit in the same list as red rings, with their desk photo and ✓ ✕ right there, so you can settle one at 11:05 if you like. At night the notification opens this same screen at the first gap. Below are ten ways to draw that one screen, each shown in the evening with two gaps left (10:30 and 3:00).</p>
+  </div>
+  <div class="decide">
+    <div class="q">Merge them into one?</div>
+    <div class="picks" data-q="merge"><button>Yes, one screen</button><button>No, keep two</button></div>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>One screen, ten ways (1 – 10)</h2>
+  <p>Ten app designers' answers to the same job: read the day, fix a mark, settle the gaps.</p>
+  <div class="opts" id="apps"></div>
+</section>
+
+<nav class="next"><a href="schedule.html">← Schedule</a><a href="desk.html">Desk photos → the photo calendar →</a></nav>
+</main>
+<script src="kit.js"></script>
+<script src="r15.js"></script>
+<script>
+(() => {
+  const { f, mix, ctx, T, L, C, Rr, P, G, O, E2, stroke, tick, cross, cam, mic, coin, photo, svg, crescent } = R15;
+  const POL = '#5B8FB9', MAT = '#E2A33B';
+  // Today: Polity 9 – 11 (four check-ins, one gap), Maths 2 – 3 (two, one gap).
+  const DAY = [
+    { t: '9:30', said: 'polity articles', k: 'ok', s: POL, b: 'Polity', ph: 3 },
+    { t: '10:00', said: 'fundamental rights', k: 'ok', s: POL, b: 'Polity', ph: 5 },
+    { t: '10:30', said: '', k: 'gap', s: POL, b: 'Polity', ph: 8 },
+    { t: '11:00', said: 'revision', k: 'ok', s: POL, b: 'Polity', ph: 11 },
+    { t: '2:30', said: 'probability', k: 'unsure', s: MAT, b: 'Maths', ph: 14 },
+    { t: '3:00', said: '', k: 'gap', s: MAT, b: 'Maths', ph: 17 },
+  ];
+  const card = c => c.night ? '#0F1A18' : '#FFFFFF';
+  const red = c => c.night ? '#FF7468' : '#E0675C';
+  const yel = c => c.night ? '#E9B949' : '#C79A2A';
+  const markCol = (c, k) => k === 'ok' ? c.p.em : k === 'unsure' ? yel(c) : k === 'gap' ? red(c) : c.p.tx3;
+  const mark = (c, x, y, k, r = 9) => k === 'ok' ? C(x, y, r, c.night ? '#0F2C21' : '#E4F5EC') + tick(x, y, r / 9 * .8, c.p.em, 1.8)
+    : k === 'unsure' ? C(x, y, r, c.night ? '#2E2610' : '#FFF2CC') + T(x, y + 4, '?', 11 * r / 9, yel(c), 'text-anchor="middle" font-weight="600"')
+    : k === 'gap' ? O(x, y, r - 1, red(c), 2) : C(x, y, r, c.p.tk);
+  const img = (x, y, w, h, seed, k = 'yes', rx = 8) => { const id = 'cl' + Math.random().toString(36).slice(2, 8);
+    return `<defs><clipPath id="${id}"><rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="${rx}"/></clipPath></defs><g clip-path="url(#${id})"><g transform="translate(${f(x)} ${f(y)})">${photo(seed, k, w, h)}</g></g>`; };
+  const yesNo = (c, x, y, s = 1) => C(x, y, 15 * s, c.night ? '#0F2C21' : '#E4F5EC') + tick(x, y, .9 * s, c.p.em, 2) + C(x + 38 * s, y, 15 * s, c.night ? '#2A1210' : '#FBE6E3') + cross(x + 38 * s, y, .9 * s, red(c), 2);
+  const head = (c, extra = '') => T(16, 38, 'Today', 18, c.p.tx, 'font-weight="500"') + T(16, 58, 'Wed 23 Dec', 10.5, c.p.tx2) + crescent(281, 32, 8, c.p.tx2) + extra;
+  const said = (x, y, s, col, size = 11.5) => T(x, y, '“' + s + '”', size, col, 'font-style="italic"');
+  const gapsLeft = (c, x, y) => O(x, y, 7, red(c), 2) + T(x + 13, y + 4, '2', 12, red(c), 'font-weight="600"');
+
+  const OPTS = [
+    { id: 'c1', name: 'One line through the day', from: 'Apple Health and Day One: the day as a single timeline',
+      take: 'A line runs down the day. Each half hour sits on it with what you said. A gap is a red ring on the same line, with its desk photo beside it and ✓ ✕ right there. Settle it now or tonight; the night note opens here.',
+      draw(c) {
+        let s = head(c, gapsLeft(c, 250, 33)); const x = 44;
+        s += L(x, 82, x, 600, c.p.tk, 2);
+        let y = 96;
+        DAY.forEach((d, i) => {
+          if (i === 4) { s += T(16, y + 6, '2 pm', 9.5, c.p.tx3); y += 16; }
+          s += T(x - 30, y + 4, d.t, 9.5, c.p.tx3, 'text-anchor="start"') ;
+          s += mark(c, x, y, d.k, 8);
+          s += Rr(x + 14, y - 3, 3, 8, 1.5, d.s);
+          if (d.k === 'gap') {
+            s += Rr(x + 24, y - 14, 220, 98, 14, card(c), c.night ? '' : `stroke="${c.p.ln}"`) + img(x + 32, y - 6, 56, 74, d.ph) + T(x + 98, y + 8, d.b + ' · ' + d.t, 11, c.p.tx2) + T(x + 98, y + 26, 'no answer', 11, red(c)) + yesNo(c, x + 118, y + 56, .9);
+            y += 112;
+          } else { s += said(x + 24, y + 4, d.said, c.p.tx); y += 44; }
+        });
+        return [c.p.bg, s];
+      } },
+    { id: 'c2', name: 'Chats, with the missed ones', from: 'WhatsApp and Messages: a missed call sits in the chat, ready to call back',
+      take: 'Each block is a chat (today\'s look). What you said are the bubbles. A gap is a "missed" bubble with the desk photo inside and ✓ ✕ under it, in the chat where it happened. The list shows a red dot on a chat that still has one.',
+      draw(c) {
+        let s = head(c, gapsLeft(c, 250, 33));
+        s += Rr(12, 74, 276, 30, 15, card(c), c.night ? '' : `stroke="${c.p.ln}"`) + C(30, 89, 7, POL) + T(44, 93, 'Polity · 9 – 11', 11.5, c.p.tx) + C(270, 89, 4, red(c));
+        let y = 126;
+        DAY.slice(0, 4).forEach(d => {
+          if (d.k === 'gap') {
+            s += T(150, y, d.t + ' · missed', 9.5, red(c), 'text-anchor="middle"');
+            s += Rr(70, y + 8, 160, 150, 18, c.night ? '#2A1210' : '#FDF0EE') + img(80, y + 18, 70, 92, d.ph) + T(160, y + 40, 'were you', 11, c.p.tx2) + T(160, y + 56, 'studying?', 11, c.p.tx2) + yesNo(c, 104, y + 134, .9);
+            y += 172;
+          } else {
+            const w = 20 + d.said.length * 6.2;
+            s += T(278, y, d.t, 9, c.p.tx3, 'text-anchor="end"') + Rr(278 - w, y + 6, w, 28, 14, c.night ? '#123A2C' : '#DDF3E7') + T(278 - w + 12, y + 24, d.said, 11.5, c.p.tx) + mark(c, 278 - w - 14, y + 20, d.k, 7);
+            y += 50;
+          }
+        });
+        s += Rr(12, 552, 276, 30, 15, card(c), c.night ? '' : `stroke="${c.p.ln}"`) + C(30, 567, 7, MAT) + T(44, 571, 'Maths · 2 – 3', 11.5, c.p.tx) + C(270, 567, 4, red(c));
+        return [c.p.bg, s];
+      } },
+    { id: 'c3', name: 'The gaps first, then the day', from: 'Superhuman and Gmail: the inbox to clear on top, the rest below',
+      take: 'On top, the gaps as a small stack of cards to clear: the photo, the time, ✓ or ✕ (or swipe). When the stack is empty it folds away. Below, the day\'s blocks as quiet rows; open one to read and fix its check-ins.',
+      draw(c) {
+        let s = head(c);
+        s += Rr(30, 84, 240, 250, 22, card(c), `opacity=".5" ${c.night ? '' : `stroke="${c.p.ln}"`}`) + Rr(20, 92, 260, 250, 22, card(c), c.night ? '' : `stroke="${c.p.ln}"`);
+        s += img(34, 106, 232, 160, 8, 'yes', 14) + T(36, 290, 'Polity · 10:30', 12.5, c.p.tx) + T(264, 290, '1 / 2', 10.5, c.p.tx3, 'text-anchor="end"') + yesNo(c, 112, 318, 1);
+        let y = 380;
+        [['Polity', '9 – 11', POL, ['ok', 'ok', 'gap', 'ok']], ['Maths', '2 – 3', MAT, ['unsure', 'gap']]].forEach(([n, t, col, ks]) => {
+          s += Rr(12, y, 276, 64, 16, card(c), c.night ? '' : `stroke="${c.p.ln}"`) + C(34, y + 32, 8, col) + T(52, y + 28, n, 13.5, c.p.tx, 'font-weight="500"') + T(52, y + 46, t, 10.5, c.p.tx3);
+          ks.forEach((k, i) => s += mark(c, 190 + i * 22, y + 32, k, 7));
+          y += 76;
+        });
+        return [c.p.bg, s];
+      } },
+    { id: 'c4', name: 'The day ring', from: 'Apple Fitness and Oura: one ring says the day, tap a piece to see it',
+      take: 'One ring of the day\'s focus half hours: green counted, yellow unsure, a red gap, grey not counted. In the middle, how many counted. Tap a piece to see what you said; tap a red one and its photo opens with ✓ ✕.',
+      draw(c) {
+        let s = head(c); const cx = 150, cy = 210, r = 92, n = DAY.length;
+        DAY.forEach((d, i) => {
+          const a0 = -90 + i * 360 / n + 3, a1 = -90 + (i + 1) * 360 / n - 3, rad = a => a * Math.PI / 180;
+          const p0 = [cx + r * Math.cos(rad(a0)), cy + r * Math.sin(rad(a0))], p1 = [cx + r * Math.cos(rad(a1)), cy + r * Math.sin(rad(a1))];
+          s += P(`M${f(p0[0])} ${f(p0[1])}A${r} ${r} 0 0 1 ${f(p1[0])} ${f(p1[1])}`, 'none', stroke(markCol(c, d.k), d.k === 'gap' ? 14 : 18, d.k === 'gap' ? 'stroke-dasharray="2 4" stroke-linecap="butt"' : 'stroke-linecap="butt"'));
+        });
+        s += T(cx, cy + 8, '3', 38, c.p.tx, 'text-anchor="middle" font-weight="300"') + T(cx, cy + 30, 'of 6', 12, c.p.tx3, 'text-anchor="middle"');
+        s += Rr(16, 340, 268, 140, 18, card(c), c.night ? '' : `stroke="${c.p.ln}"`) + img(28, 352, 86, 116, 17) + T(126, 372, 'Maths · 3:00', 12.5, c.p.tx) + T(126, 392, 'no answer', 11, red(c)) + yesNo(c, 150, 440, 1);
+        s += [['9:30', 'ok'], ['10:00', 'ok'], ['11:00', 'ok'], ['2:30', 'unsure']].map(([t, k], i) => mark(c, 40 + i * 60, 520, k, 8) + T(54 + i * 60, 524, t, 10, c.p.tx2)).join('');
+        return [c.p.bg, s];
+      } },
+    { id: 'c5', name: 'The day as stories', from: 'Instagram Stories: tap through, one moment at a time',
+      take: 'The day plays as full-screen cards, one per half hour, with the desk photo and what you said. Little bars on top show where you are. A gap card waits with ✓ ✕; the others go by with a tap. At night it opens on the first gap.',
+      draw(c) {
+        let s = img(0, 0, 300, 625, 8, 'yes', 0) + Rr(0, 0, 300, 625, 0, c.lin([[0, '#000', .45], [.3, '#000', 0], [.7, '#000', 0], [1, '#000', .7]]));
+        DAY.forEach((d, i) => s += Rr(12 + i * 47, 16, 43, 3, 1.5, d.k === 'gap' ? '#FF8A7E' : '#fff', `opacity="${i < 2 ? 1 : i === 2 ? 1 : .4}"`));
+        s += C(26, 40, 7, POL) + T(40, 44, 'Polity · 10:30', 12, '#fff');
+        s += T(150, 470, 'no answer', 13, '#FFB3AA', 'text-anchor="middle"') + T(150, 494, 'were you studying?', 15, '#fff', 'text-anchor="middle"');
+        s += C(108, 548, 26, 'rgba(255,255,255,.92)') + tick(108, 548, 1.5, '#2F9E73', 2.4) + C(192, 548, 26, 'rgba(255,255,255,.92)') + cross(192, 548, 1.3, '#C9443A', 2.4);
+        return ['#000', s];
+      } },
+    { id: 'c6', name: 'The calendar day', from: 'Google Calendar and Fantastical: the day as a grid of hours',
+      take: 'The day in hours, like a calendar. Each block is an event with its half hours inside: ticks where you answered, and a gap as a striped half hour with a small photo. Tap the stripes and ✓ ✕ come up.',
+      draw(c) {
+        let s = head(c);
+        const y = h => 84 + (h - 8) * 62, stripes = c.id();
+        c.defs.push(`<pattern id="${stripes}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="${red(c)}" opacity=".22"/></pattern>`);
+        for (let h = 8; h <= 15; h++) s += T(14, y(h) + 4, `${(h % 12) || 12}`, 9.5, c.p.tx3) + L(34, y(h), 290, y(h), c.p.ln, 1);
+        const ev = (h0, h1, col, ks, name) => {
+          let g = Rr(44, y(h0) + 2, 238, y(h1) - y(h0) - 4, 10, mix(c.p.bg, col, c.night ? .35 : .22)) + Rr(44, y(h0) + 2, 4, y(h1) - y(h0) - 4, 2, col) + T(56, y(h0) + 18, name, 11.5, c.p.tx, 'font-weight="500"');
+          ks.forEach((d, i) => {
+            const yy = y(h0) + (i + 1) * 31;
+            if (d.k === 'gap') g += Rr(52, yy - 12, 224, 26, 6, `url(#${stripes})`) + img(244, yy - 10, 22, 22, d.ph, 'yes', 4) + T(60, yy + 5, d.t, 10, red(c));
+            else g += mark(c, 64, yy, d.k, 7) + T(78, yy + 4, d.said, 10.5, c.p.tx2, 'font-style="italic"');
+          });
+          return g;
+        };
+        s += ev(9, 11.25, POL, DAY.slice(0, 4), 'Polity') + ev(14, 15.25, MAT, DAY.slice(4), 'Maths');
+        s += Rr(12, 545, 276, 56, 18, card(c), c.night ? '' : `stroke="${c.p.ln}"`) + img(22, 553, 40, 40, 8, 'yes', 6) + T(72, 578, '10:30', 12, c.p.tx) + yesNo(c, 196, 573, .85);
+        return [c.p.bg, s];
+      } },
+    { id: 'c7', name: 'A receipt for the day', from: 'Monzo and bank apps: pending lines wait to be confirmed',
+      take: 'The day as a receipt: one line per half hour, what you said, and its coins. A gap is a "pending" line with a photo, waiting for ✓ (half its coins) or ✕. The total at the bottom grows as you settle them.',
+      draw(c) {
+        let s = head(c);
+        s += Rr(16, 78, 268, 470, 6, card(c), c.night ? '' : `stroke="${c.p.ln}"`);
+        let zig = 'M16 548'; for (let x = 16; x < 284; x += 12) zig += ` l6 8 l6 -8`; s += P(zig + ' V540 H16Z', card(c));
+        let y = 108;
+        DAY.forEach(d => {
+          s += T(30, y, d.t, 11, c.p.tx3, 'font-family="Roboto Mono,monospace"');
+          if (d.k === 'gap') { s += img(76, y - 14, 26, 32, d.ph, 'yes', 4) + T(110, y, 'pending', 11, red(c)) + yesNo(c, 214, y - 2, .62); y += 44; }
+          else { s += T(76, y, d.said, 11, c.p.tx) + coin(254, y - 4, 5) + T(266, y, d.k === 'ok' ? '10' : '5', 11, c.p.tx2, 'font-family="Roboto Mono,monospace"'); y += 34; }
+          s += L(30, y - 18, 270, y - 18, c.p.ln, .8, 'stroke-dasharray="2 3"');
+        });
+        s += T(30, y + 14, 'today', 12, c.p.tx2) + coin(242, y + 10, 7) + T(256, y + 15, '35', 15, c.p.tx, 'font-family="Roboto Mono,monospace" font-weight="600"');
+        return [c.p.bg, s];
+      } },
+    { id: 'c8', name: 'A strip of desk photos', from: 'Google Photos and BeReal: the day in pictures, swiped sideways',
+      take: 'A row of desk photos, one per half hour, swiped sideways. Tap one: below it, what you said and its mark. A gap\'s photo has a red edge and ✓ ✕ under it. The day reads as pictures first, words second.',
+      draw(c) {
+        let s = head(c, gapsLeft(c, 250, 33));
+        DAY.forEach((d, i) => { const x = 16 + i * 64, sel = i === 2; s += (sel ? Rr(x - 3, 83, 62, 86, 11, 'none', stroke(red(c), 2.5)) : '') + img(x, 86, 56, 80, d.ph, 'yes', 9) + T(x + 28, 184, d.t, 9.5, d.k === 'gap' ? red(c) : c.p.tx3, 'text-anchor="middle"'); });
+        s += Rr(12, 204, 276, 300, 20, card(c), c.night ? '' : `stroke="${c.p.ln}"`) + img(24, 216, 252, 200, 8, 'yes', 14) + T(28, 440, 'Polity · 10:30', 12.5, c.p.tx) + T(28, 458, 'no answer', 11, red(c)) + yesNo(c, 210, 450, .95);
+        s += C(150, 530, 3, c.p.tx3) + C(162, 530, 3, c.p.tk) + C(138, 530, 3, c.p.tk);
+        return [c.p.bg, s];
+      } },
+    { id: 'c9', name: 'A checklist', from: 'Things 3: each half hour a to-do, ticked or waiting',
+      take: 'Each half hour is a line with a circle. Answered ones are ticked, with your words beside them. A gap is an empty circle with its photo; tap the circle for ✓, swipe the line left for ✕. Calm and plain.',
+      draw(c) {
+        let s = head(c); let y = 96, lastB = '';
+        DAY.forEach(d => {
+          if (d.b !== lastB) { s += C(22, y + 4, 4, d.s) + T(32, y + 8, d.b, 12, c.p.tx2, 'font-weight="500"'); y += 26; lastB = d.b; }
+          if (d.k === 'gap') {
+            s += O(30, y + 14, 9, red(c), 1.8) + T(50, y + 12, d.t, 12, c.p.tx) + T(50, y + 28, 'tap ○ ✓ · swipe ✕', 9.5, c.p.tx3) + img(222, y - 4, 54, 40, d.ph, 'yes', 7);
+            y += 54;
+          } else {
+            s += (d.k === 'ok' ? C(30, y + 10, 9, c.p.em) + tick(30, y + 10, .7, '#fff', 1.8) : C(30, y + 10, 9, yel(c)) + T(30, y + 14, '?', 11, '#fff', 'text-anchor="middle" font-weight="600"'));
+            s += T(50, y + 8, d.t, 10, c.p.tx3) + said(50, y + 22, d.said, c.p.tx, 12);
+            y += 42;
+          }
+          s += L(50, y - 6, 288, y - 6, c.p.ln, .8);
+        });
+        return [c.p.bg, s];
+      } },
+    { id: 'c10', name: 'The half-hour strip and a sheet', from: 'GitHub\'s contribution strip and Strava: a strip to scan, a sheet for detail',
+      take: 'The day as Habit Analytics already draws it: one strip of half hours, green, yellow, red rings for gaps. Tap a square and a sheet rises with that half hour: the photo, your words, the mark to change, or ✓ ✕ for a gap.',
+      draw(c) {
+        let s = head(c);
+        const cells = ['n', 'n', 'n', 'ok', 'ok', 'gap', 'ok', 'n', 'n', 'n', 'n', 'unsure', 'gap', 'n', 'n', 'n', 'n', 'n'];
+        cells.forEach((k, i) => { const x = 16 + i * 15.2, y = 84; s += k === 'gap' ? Rr(x, y, 12, 26, 3, 'none', stroke(red(c), 1.6)) + (i === 12 ? Rr(x - 2, y - 2, 16, 30, 4, 'none', stroke(c.p.tx, 1.4)) : '') : Rr(x, y, 12, 26, 3, k === 'ok' ? c.p.em : k === 'unsure' ? yel(c) : c.p.tk); });
+        ['8', '10', '12', '2', '4'].forEach((t, i) => s += T(16 + i * 60.8, 126, t, 9.5, c.p.tx3));
+        s += T(16, 166, '3 counted · 1 unsure · 2 to settle', 11, c.p.tx2);
+        s += Rr(0, 300, 300, 325, 26, card(c), c.night ? '' : `stroke="${c.p.ln}"`) + Rr(132, 310, 36, 4, 2, c.p.tk);
+        s += img(20, 330, 120, 160, 17, 'yes', 14) + C(160, 340, 6, MAT) + T(172, 344, 'Maths', 12, c.p.tx2) + T(156, 372, '3:00 – 3:30', 14, c.p.tx) + T(156, 392, 'no answer', 11.5, red(c)) + yesNo(c, 180, 460, 1);
+        return [c.p.bg, s];
+      } },
+  ];
+
+  const cardHtml = (o, n) => `<article class="opt" data-item="check-${o.id}" data-title="Today (Check today + Night check) · ${n} · ${R15.esc(o.name)}">
+      <div class="phone ph" data-o="${o.id}"></div>
+      <h3>${n} · ${R15.esc(o.name)}</h3>
+      <p class="from">${R15.esc(o.from)}</p>
+      <p class="take">${R15.esc(o.take)}</p>
+      <div class="act"><button data-close>✓ This one</button><textarea data-comment placeholder="Change something…"></textarea></div>
+    </article>`;
+  document.getElementById('apps').innerHTML = OPTS.map((o, i) => cardHtml(o, i + 1)).join('');
+  function paint() {
+    document.querySelectorAll('.ph').forEach(el => {
+      const o = OPTS.find(x => x.id === el.dataset.o), c = ctx(Kit.pal());
+      const [bg, body] = o.draw(c);
+      el.innerHTML = svg(c, bg, body);
+    });
+  }
+  paint();
+  window.addEventListener('themechange', paint);
+  Kit.bind('Check today and Night check');
+})();
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>
