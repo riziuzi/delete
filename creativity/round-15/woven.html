@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 15 · Woven, every section</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r15.css">
+<style>
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; margin-top: 14px; }
+  @media (min-width: 700px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  figure { margin: 0; min-width: 0; }
+  figure img { display: block; width: 100%; border-radius: 14px; border: 1px solid var(--line); cursor: zoom-in; background: var(--bg); }
+  figcaption { font-size: 13px; color: var(--soft); margin-top: 5px; line-height: 1.3; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .pair img { border-radius: 10px; }
+  .pair span { font-size: 11.5px; color: var(--faint); display: block; text-align: center; margin-top: 2px; }
+  .icon { display: flex; gap: 18px; align-items: center; margin-top: 12px; }
+  .icon img { width: 92px; height: 92px; border-radius: 50%; }
+  .icon p { margin: 0; font-size: 15px; color: var(--soft); }
+  .lbx { position: fixed; inset: 0; background: rgba(0,0,0,.88); z-index: 300; display: none; place-items: center; padding: 14px; }
+  .lbx.on { display: grid; }
+  .lbx img { max-width: 100%; max-height: 92vh; border-radius: 18px; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>Woven: every section</h1>
+<p class="lead">Its name is <b>Woven</b>, after Anni Albers's weavings (<i>Six Prayers</i>, 1966). Each thread across is dyed in the home's sky, 6 am at the top down to midnight at the foot, and the hour you're in is brighter. It's in APK 70 as Settings › Background. Paper stays the default. The home doesn't change.</p>
+
+<section class="sec">
+  <h2>The setting, and the icon that comes with it</h2>
+  <div class="grid">
+    <figure><img data-t="img/settings70-%.webp" alt=""><figcaption>Settings › Background: Paper (default) or Woven</figcaption></figure>
+    <figure><img data-t="img/woven-settings-%.webp" alt=""><figcaption>Woven chosen</figcaption></figure>
+  </div>
+  <div class="icon">
+    <img src="img/logo2-icon.webp" alt="">
+    <p>Choose Woven and the app icon becomes logo 2, drawn on 24 squares, as soon as you leave the app. Go back to Paper and logo 1 comes back.</p>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>Every section, with Woven on</h2>
+  <p>Each Woven screen next to how it looks now. Night shows 10 pm; day shows 12:30 pm.</p>
+  <div class="grid">
+    <figure><div class="pair"><div><img data-t="img/woven-today-%.webp" alt=""><span>Woven</span></div><div><img data-t="img/today-built-%.webp" alt=""><span>Paper</span></div></div><figcaption>Today</figcaption></figure>
+    <figure><div class="pair"><div><img data-t="img/woven-schedule-%.webp" alt=""><span>Woven</span></div><div><img data-t="img/schedule70-%.webp" alt=""><span>Paper</span></div></div><figcaption>Schedule</figcaption></figure>
+    <figure><div class="pair"><div><img data-t="img/woven-schedule-empty-%.webp" alt=""><span>Woven</span></div><div><img data-t="img/schedule-empty70-%.webp" alt=""><span>Paper</span></div></div><figcaption>Schedule, nothing planned: the windows cut into the weave</figcaption></figure>
+    <figure><div class="pair"><div><img data-t="img/woven-stats-%.webp" alt=""><span>Woven</span></div><div><img data-t="img/stats70-%.webp" alt=""><span>Paper</span></div></div><figcaption>Habit Analytics</figcaption></figure>
+    <figure><div class="pair"><div><img data-t="img/woven-world-%.webp" alt=""><span>Woven</span></div><div><img data-t="img/world70-%.webp" alt=""><span>Paper</span></div></div><figcaption>World &amp; coins</figcaption></figure>
+    <figure><div class="pair"><div><img data-t="img/woven-voice-%.webp" alt=""><span>Woven</span></div><div><img data-t="img/voice70-%.webp" alt=""><span>Paper</span></div></div><figcaption>Voice</figcaption></figure>
+    <figure><div class="pair"><div><img data-t="img/woven-mountain-%.webp" alt=""><span>Woven</span></div><div><img data-t="img/mountain70-%.webp" alt=""><span>Paper</span></div></div><figcaption>Terraced Mountain (the island covers it)</figcaption></figure>
+  </div>
+</section>
+<nav class="next"><a href="index.html">← Everything</a><a href="stories-built.html">Stories, built →</a></nav>
+</main>
+<div class="lbx" id="lbx"><img alt=""></div>
+<script src="kit.js"></script>
+<script>
+function themed() { const t = Kit.theme(); document.querySelectorAll('img[data-t]').forEach(i => { const s = i.dataset.t.replace('%', t); if (i.getAttribute('src') !== s) i.src = s; }); }
+themed(); window.addEventListener('themechange', themed);
+const lbx = document.getElementById('lbx');
+document.querySelectorAll('figure img').forEach(i => i.addEventListener('click', () => { lbx.querySelector('img').src = i.currentSrc || i.src; lbx.classList.add('on'); }));
+lbx.addEventListener('click', () => lbx.classList.remove('on'));
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 package com.riziuzi.bamboo.ui
 
+import androidx.compose.ui.graphics.compositeOver
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -287,7 +288,7 @@ internal fun TodayContent(
         val y = with(density) { (HOUR * ((focusAt - 60 - fromH * 60) / 60f)).toPx() }.toInt()
         scroll.scrollTo(y.coerceAtLeast(0))
     }
-    Box(Modifier.fillMaxSize().background(Bamboo.Paper).testTag("today")) {
+    Box(Modifier.fillMaxSize().backdrop().testTag("today")) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             TodayTop(day.date, gaps.size, menu, onSkies)
             Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) {
@@ -372,7 +373,7 @@ private fun CalBlock(b: DayBlock, fromH: Int, now: Int, open: Set<String>, curre
     val tone = if (b.grey) TD.Grey else b.color
     Box(
         Modifier.padding(start = 52.dp).offset(y = top + 1.dp).fillMaxWidth().height(tall - 2.dp).clip(shape)
-            .background(if (b.planned || b.grey) Color.Transparent else tone.copy(alpha = 0.16f))
+            .background(if (b.planned || b.grey) Color.Transparent else tone.copy(alpha = 0.16f).compositeOver(Bamboo.Paper))
             .let {
                 when {
                     b.planned -> it.border(1.2.dp, tone.copy(alpha = 0.7f), shape)

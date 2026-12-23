@@ -238,6 +238,33 @@ class ArcTouchTest {
     }
 
     @Test
+    fun aGreyLanternSwingingBackCanBeCaughtAndPulledAgain() {
+        show(minute = 640f, notDone = setOf("s-polity"))
+        var r = touch.hits.hanging.first { it.first == "s-polity" }.second
+        // A short pull, let go: it swings back up its string.
+        rule.onNodeWithTag("arc-touch").performTouchInput {
+            down(r.center)
+            repeat(4) { moveBy(Offset(0f, 14f), delayMillis = 40L) }
+            up()
+        }
+        rule.mainClock.advanceTimeBy(50L)
+        assertEquals("s-polity", touch.pullBack)
+        assertTrue(pulled.isEmpty())
+        // Mid-swing (the tests' clock stands still, so it is caught the moment it was let go).
+        draw()
+        assertTrue("still catchable while it swings", touch.hits.grey.contains("s-polity"))
+        r = touch.hits.hanging.first { it.first == "s-polity" }.second
+        rule.onNodeWithTag("arc-touch").performTouchInput {
+            down(r.center)
+            repeat(12) { moveBy(Offset(0f, 30f), delayMillis = 40L) }
+            repeat(3) { moveBy(Offset(0f, 0f), delayMillis = 60L) }
+            up()
+        }
+        rule.mainClock.advanceTimeBy(50L)
+        assertEquals(listOf("s-polity"), pulled)
+    }
+
+    @Test
     fun aSkippedLanternWhoseTimePassedCanBePulledDownToo() {
         show(minute = 640f, skippedNow = setOf("s-polity"))
         assertTrue(touch.hits.grey.contains("s-polity"))

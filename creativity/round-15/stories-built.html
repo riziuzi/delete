@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 15 · Stories, built</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r15.css">
+<style>
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; margin-top: 14px; }
+  @media (min-width: 700px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  figure { margin: 0; min-width: 0; }
+  figure img { display: block; width: 100%; border-radius: 14px; border: 1px solid var(--line); cursor: zoom-in; background: var(--bg); }
+  figcaption { font-size: 13px; color: var(--soft); margin-top: 5px; line-height: 1.3; }
+  .lbx { position: fixed; inset: 0; background: rgba(0,0,0,.88); z-index: 300; display: none; place-items: center; padding: 14px; }
+  .lbx.on { display: grid; }
+  .lbx img { max-width: 100%; max-height: 92vh; border-radius: 18px; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>Stories, built</h1>
+<p class="lead">One button at the top of Habit Analytics, where the bars symbol was. It opens all four stories. A story that's ready plays when you tap it, and a white dot marks one you haven't seen. One that isn't ready yet says when it comes. Every card you ticked is in.</p>
+
+<section class="sec">
+  <h2>The button opens the four</h2>
+  <div class="grid">
+    <figure><img data-t="img/stories-sheet-%.webp" alt=""><figcaption>Ready ones play; the year comes on 1 Jan</figcaption></figure>
+    <figure><img data-t="img/stories-sheet-new-%.webp" alt=""><figcaption>Nothing yet: each one says when it comes</figcaption></figure>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>Day · at bedtime</h2>
+  <div class="grid">
+    <figure><img data-t="img/story-day-0-%.webp" alt=""><figcaption>Tonight</figcaption></figure>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>Week · Sunday 6 pm</h2>
+  <div class="grid" id="week"></div>
+</section>
+
+<section class="sec">
+  <h2>Month · on the 1st</h2>
+  <div class="grid" id="month"></div>
+</section>
+
+<section class="sec">
+  <h2>Year · 1 January</h2>
+  <div class="grid" id="year"></div>
+</section>
+<nav class="next"><a href="woven.html">← Woven</a><a href="index.html">Everything →</a></nav>
+</main>
+<div class="lbx" id="lbx"><img alt=""></div>
+<script src="kit.js"></script>
+<script>
+const names = {
+  week: ['The week in hours', 'Best subject', 'Your words', 'One change', 'The days you came', 'Subjects', 'Desk photos'],
+  month: ['The month in hours', 'Best subject', 'Your words', 'One change', 'The best week', 'Subjects', 'How much it grew', 'Mornings', 'Desk photos'],
+  year: ['The year in hours', 'Every day', 'The best month', 'Subjects', 'A photo a month', 'First and last words', 'Then and now'],
+};
+for (const [k, list] of Object.entries(names)) {
+  document.getElementById(k).innerHTML = list.map((n, i) => `<figure><img data-t="img/story-${k}-${i}-%.webp" alt=""><figcaption>${i + 1} · ${n}</figcaption></figure>`).join('');
+}
+function themed() { const t = Kit.theme(); document.querySelectorAll('img[data-t]').forEach(i => { const s = i.dataset.t.replace('%', t); if (i.getAttribute('src') !== s) i.src = s; }); }
+themed(); window.addEventListener('themechange', themed);
+const lbx = document.getElementById('lbx');
+document.addEventListener('click', e => { const i = e.target.closest('figure img'); if (i) { lbx.querySelector('img').src = i.currentSrc || i.src; lbx.classList.add('on'); } });
+lbx.addEventListener('click', () => lbx.classList.remove('on'));
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

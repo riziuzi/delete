@@ -1,5 +1,6 @@
 package com.riziuzi.bamboo.ui.home
 
+import com.riziuzi.bamboo.ui.backdrop
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -215,7 +216,7 @@ private fun VoiceContent(
     onCheckToday: () -> Unit,
     menu: @Composable () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(V.Bg).statusBarsPadding().navigationBarsPadding().testTag("voice")) {
+    Column(Modifier.fillMaxSize().backdrop(V.Bg).statusBarsPadding().navigationBarsPadding().testTag("voice")) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             menu()
             Spacer(Modifier.width(4.dp))

@@ -54,7 +54,7 @@ class TestAlarmService : Service() {
             ACTION_RESTART, null -> if (s == null) {
                 ring()
                 AwayNote.show(this, test = true)
-                runCatching { startActivity(PushupGateActivity.test(this)) }
+                ScreenPop.open(this, PushupGateActivity.test(this))
             }
             ACTION_FACE_SEEN -> if (s != null && !s.firstRep) sounds?.hush()
             ACTION_FACE_GONE -> sounds?.unhush()
@@ -84,7 +84,13 @@ class TestAlarmService : Service() {
 
     /** Cleared from the recent apps: it keeps ringing, and the note pops up so the way back is one tap. */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (TestAlarm.flow.value != null) AwayNote.show(this, test = true)
+        if (TestAlarm.flow.value != null) {
+            // Round 15: the note says at once when it comes back (if the phone kills Bamboo now). Still alive a moment
+            // later, it is still ringing, and the note says so instead.
+            val at = watch?.soon()
+            AwayNote.show(this, test = true, backAt = at)
+            main.postDelayed({ if (TestAlarm.flow.value != null) AwayNote.show(this, test = true, pop = false) }, 3_000L)
+        }
         super.onTaskRemoved(rootIntent)
     }
 

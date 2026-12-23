@@ -1,5 +1,7 @@
 package com.riziuzi.bamboo.ui.home
 
+import androidx.compose.ui.graphics.compositeOver
+import com.riziuzi.bamboo.ui.backdrop
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -19,6 +21,8 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material.icons.rounded.Grass
@@ -113,6 +117,15 @@ fun SettingsScreen() {
     }
     // A sound tapped here plays for a few seconds; leaving Settings ends it.
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Ambience.endTaste() } }
+    // Round 15: whether the alarm may open over other apps (checked again on coming back from the phone's settings).
+    val canOver = { android.os.Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(ctx) }
+    var overOthers by remember { mutableStateOf(canOver()) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) overOthers = canOver() }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
     SettingsContent(
         s,
         birdName = com.riziuzi.bamboo.sleep.AlarmSounds.bird(alarm.bird).name,
@@ -124,12 +137,23 @@ fun SettingsScreen() {
         onSound = { HomeSettings.setSound(ctx, it); Ambience.taste(ctx, it) },
         look = com.riziuzi.bamboo.ui.AppLook.mode,
         onLook = { com.riziuzi.bamboo.ui.AppLook.set(ctx, it) },
+        backdrop = com.riziuzi.bamboo.ui.Backdrop.kind,
+        onBackdrop = { com.riziuzi.bamboo.ui.Backdrop.set(ctx, it) },
         menu = { MenuButton(tint = Bamboo.Ink) },
         onGo = goTo,
         pushups = com.riziuzi.bamboo.sleep.wakePushups(),
         onPushups = { com.riziuzi.bamboo.sleep.WakePushups.set(ctx, it) },
         morningPhoto = com.riziuzi.bamboo.sleep.morningPhoto(),
         onMorningPhoto = { com.riziuzi.bamboo.sleep.MorningPhoto.set(ctx, it) },
+        overOthers = overOthers,
+        onOverOthers = {
+            runCatching {
+                ctx.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.fromParts("package", ctx.packageName, null))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        },
         // Round 14 (your note): a sound being tried stops when the Day card closes (or the focus sound is switched off).
         onDayClosed = { Ambience.endTaste() },
     )
@@ -162,6 +186,7 @@ private val findable = listOf(
     Find("Today", "today night check check today unanswered half hours settle", tab = com.riziuzi.bamboo.ui.Tab.NIGHT_CHECK),
     Find("Home", "home lantern arc saturn ring day view", app = true),
     Find("Look", "look night day dark light mode theme black", app = true),
+    Find("Background", "background woven weave paper texture wallpaper icon logo", app = true),
     Find("Test", "test practice tools", tab = com.riziuzi.bamboo.ui.Tab.TEST),
 )
 
@@ -187,6 +212,10 @@ private fun SettingsContent(
     onDayClosed: () -> Unit = {},
     morningPhoto: Boolean = false,
     onMorningPhoto: (Boolean) -> Unit = {},
+    overOthers: Boolean = true,
+    onOverOthers: () -> Unit = {},
+    backdrop: com.riziuzi.bamboo.ui.Backdrop.Kind = com.riziuzi.bamboo.ui.Backdrop.Kind.PAPER,
+    onBackdrop: (com.riziuzi.bamboo.ui.Backdrop.Kind) -> Unit = {},
 ) {
     var open by remember { mutableStateOf(startOpen) }
     val dayClosed by androidx.compose.runtime.rememberUpdatedState(onDayClosed)
@@ -198,7 +227,7 @@ private fun SettingsContent(
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         open = if (open == p) null else p
     }
-    Column(Modifier.fillMaxSize().background(Bamboo.Paper).statusBarsPadding().navigationBarsPadding().testTag("settings")) {
+    Column(Modifier.fillMaxSize().backdrop().statusBarsPadding().navigationBarsPadding().testTag("settings")) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             menu()
             Spacer(Modifier.width(4.dp))
@@ -242,6 +271,7 @@ private fun SettingsContent(
                 Spacer(Modifier.height(6.dp))
                 PushupsRow(pushups, onPushups)
                 MorningPhotoRow(morningPhoto, onMorningPhoto)
+                if (!overOthers) OverOthersRow(onOverOthers)
                 SettingRow(Icons.Rounded.Schedule, "Wake-up", night?.wake ?: "—", Part.MORNING.tone) { onGo(com.riziuzi.bamboo.ui.Tab.SCHEDULE) }
             }
             Spacer(Modifier.height(10.dp))
@@ -294,6 +324,7 @@ private fun SettingsContent(
                     }
                 }
                 LookRow(look, onLook)
+                BackdropRow(backdrop, onBackdrop)
             }
             Spacer(Modifier.height(8.dp))
             Row(
@@ -422,6 +453,26 @@ private fun MorningPhotoRow(on: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
+/**
+ * Round 15 (your note: after the phone kills Bamboo, the alarm should come back as the whole screen, sun and all).
+ * Android only lets the alarm open its screen by itself with "Display over other apps" allowed. Shown only until it is.
+ */
+@Composable
+private fun OverOthersRow(onAllow: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onAllow).padding(horizontal = 4.dp, vertical = 10.dp).testTag("settings-over-others"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Layers, contentDescription = null, tint = Part.MORNING.tone, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Text("Alarm over other apps", fontSize = 15.sp, color = Bamboo.Ink, modifier = Modifier.weight(1f))
+        Text(
+            "Allow", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color.White,
+            modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(Part.MORNING.tone).padding(horizontal = 14.dp, vertical = 6.dp),
+        )
+    }
+}
+
 /** Look: by the clock, day, or night; three symbols in bubbles, the chosen one filled. */
 @Composable
 private fun LookRow(look: com.riziuzi.bamboo.ui.AppLook.Mode, onLook: (com.riziuzi.bamboo.ui.AppLook.Mode) -> Unit) {
@@ -450,11 +501,40 @@ private fun LookRow(look: com.riziuzi.bamboo.ui.AppLook.Mode, onLook: (com.riziu
     }
 }
 
+/**
+ * Round 15 (your note on Schedule look 7): the background of every section but the home. Paper (the default) or
+ * Woven; Woven also makes logo 2 the app's icon.
+ */
+@Composable
+private fun BackdropRow(kind: com.riziuzi.bamboo.ui.Backdrop.Kind, onPick: (com.riziuzi.bamboo.ui.Backdrop.Kind) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 10.dp).testTag("settings-backdrop"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Wallpaper, contentDescription = null, tint = Bamboo.InkSoft, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Text("Background", fontSize = 15.sp, color = Bamboo.Ink, modifier = Modifier.weight(1f))
+        com.riziuzi.bamboo.ui.Backdrop.Kind.entries.forEach { k ->
+            val on = kind == k
+            Box(
+                Modifier.padding(start = 8.dp).size(40.dp).clip(RoundedCornerShape(20.dp))
+                    .border(if (on) 2.5.dp else 1.dp, if (on) Bamboo.Emerald else Bamboo.Track, RoundedCornerShape(20.dp))
+                    .padding(if (on) 4.dp else 0.dp).clip(RoundedCornerShape(20.dp))
+                    .clickable { onPick(k) }.testTag("backdrop-${k.name.lowercase()}"),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (k == com.riziuzi.bamboo.ui.Backdrop.Kind.WOVEN) com.riziuzi.bamboo.ui.WovenSwatch(Modifier.fillMaxSize())
+                else Box(Modifier.fillMaxSize().background(Bamboo.Paper))
+            }
+        }
+    }
+}
+
 /** A card for one part of the day: its symbol, name and summary; open, its rows below. */
 @Composable
 private fun PartCard(part: Part, summary: String, open: Boolean, onToggle: () -> Unit, rows: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (open) Bamboo.Card else part.tone.copy(alpha = 0.12f))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (open) Bamboo.Card else part.tone.copy(alpha = 0.12f).compositeOver(Bamboo.Paper))
             .testTag("settings-${part.name.lowercase()}"),
     ) {
         Row(
@@ -601,6 +681,12 @@ private fun LookRowPreview() {
     Box(Modifier.background(Bamboo.Card)) { LookRow(com.riziuzi.bamboo.ui.AppLook.Mode.TIME) {} }
 }
 
+@androidx.compose.ui.tooling.preview.Preview(widthDp = 360)
+@Composable
+private fun BackdropRowPreview() {
+    Box(Modifier.background(Bamboo.Card)) { BackdropRow(com.riziuzi.bamboo.ui.Backdrop.Kind.WOVEN) {} }
+}
+
 @Preview(widthDp = 400, heightDp = 60)
 @Composable
 private fun PushupsRowPreview() {
@@ -611,6 +697,12 @@ private fun PushupsRowPreview() {
 @Composable
 private fun NumberDrumHeldPreview() {
     Box(Modifier.background(Bamboo.Card).padding(horizontal = 12.dp, vertical = 30.dp)) { NumberDrum(24, 0..100, Part.MORNING.tone, {}, held = true) }
+}
+
+@Preview(widthDp = 400, heightDp = 60)
+@Composable
+private fun OverOthersRowPreview() {
+    Box(Modifier.background(Bamboo.Card).padding(horizontal = 12.dp)) { OverOthersRow {} }
 }
 
 @Preview(widthDp = 400, heightDp = 60)

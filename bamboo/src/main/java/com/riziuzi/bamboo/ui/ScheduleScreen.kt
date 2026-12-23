@@ -1,5 +1,6 @@
 package com.riziuzi.bamboo.ui
 
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -111,33 +112,39 @@ fun ScheduleScreen() {
     val tags = rememberLocal("tags", eager = true) { dao.tagsFlow() }?.value ?: emptyList()
     var editing by remember { mutableStateOf<PlanItem?>(null) }
     var adding by remember { mutableStateOf(false) }
+    var addAt by remember { mutableStateOf<Int?>(null) }
     val now = remember(items) { System.currentTimeMillis() }
+    val minute = Backdrop.minute()
+    // Round 15: nothing planned shows the windows into the day (look 1); otherwise the page is paper or the weave.
+    val empty = itemsL != null && items.isEmpty()
 
-    Column(Modifier.fillMaxSize().background(Bamboo.Paper).statusBarsPadding().navigationBarsPadding().testTag("schedule")) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            MenuButton(tint = Bamboo.Ink)
-            Spacer(Modifier.width(4.dp))
-            Text("Schedule", style = MaterialTheme.typography.titleLarge, color = Bamboo.Ink, modifier = Modifier.weight(1f))
-            TestBadge(Modifier.padding(end = 16.dp))
-        }
-        SlowNote(itemsL == null, Modifier.align(Alignment.CenterHorizontally), dark = true)
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (itemsL != null) {
-                DayPlanView(
-                    items = items,
-                    colors = tags.associate { it.name to tagColor(it.color) },
-                    nowMinute = java.time.LocalTime.now().let { it.hour * 60 + it.minute },
-                    next = DayPlan.upcoming(ctx, items, now)?.let { n -> n.item to "${clockTime(n.startUtc)} ${DayPlan.dayWord(n.startUtc, now)}".trim() },
-                    onEdit = { editing = it },
-                    onAdd = { adding = true },
-                )
+    Box(Modifier.fillMaxSize().let { if (empty) it.windowsPage(minute) else it.backdrop() }) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().testTag("schedule")) {
+            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                MenuButton(tint = Bamboo.Ink)
+                Spacer(Modifier.width(4.dp))
+                Text("Schedule", style = MaterialTheme.typography.titleLarge, color = Bamboo.Ink, modifier = Modifier.weight(1f))
+                TestBadge(Modifier.padding(end = 16.dp))
             }
-            // Add a block: one round + at the bottom right.
-            Box(
-                Modifier.align(Alignment.BottomEnd).padding(20.dp).size(56.dp).clip(CircleShape).background(Bamboo.Emerald)
-                    .clickable { adding = true }.testTag("plan-add"),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.Add, contentDescription = "Add a block", tint = Color.White, modifier = Modifier.size(26.dp)) }
+            SlowNote(itemsL == null, Modifier.align(Alignment.CenterHorizontally), dark = true)
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (itemsL != null) {
+                    DayPlanView(
+                        items = items,
+                        colors = tags.associate { it.name to tagColor(it.color) },
+                        nowMinute = minute.toInt(),
+                        next = DayPlan.upcoming(ctx, items, now)?.let { n -> n.item to "${clockTime(n.startUtc)} ${DayPlan.dayWord(n.startUtc, now)}".trim() },
+                        onEdit = { editing = it },
+                        onAdd = { at -> addAt = at; adding = true },
+                    )
+                }
+                // Add a block: one round + at the bottom right.
+                Box(
+                    Modifier.align(Alignment.BottomEnd).padding(20.dp).size(56.dp).clip(CircleShape).background(Bamboo.Emerald)
+                        .clickable { adding = true }.testTag("plan-add"),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.Add, contentDescription = "Add a block", tint = Color.White, modifier = Modifier.size(26.dp)) }
+            }
         }
     }
 
@@ -145,7 +152,8 @@ fun ScheduleScreen() {
         PlanSheet(
             existing = editing,
             items = items,
-            onDismiss = { adding = false; editing = null },
+            onDismiss = { adding = false; editing = null; addAt = null },
+            startAt = addAt,
         )
     }
 }
@@ -189,7 +197,7 @@ private fun DayPlanView(
     nowMinute: Int,
     next: Pair<PlanItem, String>?,
     onEdit: (PlanItem) -> Unit,
-    onAdd: () -> Unit,
+    onAdd: (Int?) -> Unit,
     startMode: DayMode = DayMode.LINE,
     startOpen: String? = null,
 ) {
@@ -224,7 +232,7 @@ private fun DayPlanView(
             if (dial) {
                 DayDial(items, colors, nowMinute, next, Modifier.fillMaxSize().testTag("schedule-dial"))
             } else if (items.isEmpty()) {
-                EmptyLine(onAdd)
+                WindowsDay(nowMinute.toFloat()) { at -> onAdd(at) }
             } else {
                 DayLine(
                     items, colors, nowMinute, all = mode == DayMode.CAL, open = open,
@@ -336,7 +344,7 @@ private fun Stop(item: PlanItem, tone: Color, isOpen: Boolean, live: Boolean, on
         }
         Box(
             Modifier.padding(start = 8.dp).weight(1f).fillMaxHeight().padding(vertical = 4.dp)
-                .clip(RoundedCornerShape(14.dp)).background(tone.copy(alpha = 0.16f * k)),
+                .clip(RoundedCornerShape(14.dp)).background(tone.copy(alpha = 0.16f).compositeOver(Bamboo.Paper).copy(alpha = k)),
         ) {
             Box(Modifier.width(3.dp).fillMaxHeight().background(tone.copy(alpha = k)))
             Column(Modifier.padding(start = 12.dp, end = 10.dp, top = 10.dp)) {
@@ -396,26 +404,6 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.instantT
         val up2 = waitForUpOrCancellation() ?: return@awaitEachGesture
         second.consume(); up2.consume()
         onDoubleTap()
-    }
-}
-
-/** No blocks yet: a faint line with three empty stops, and the + to add one. Never blank. */
-@Composable
-private fun EmptyLine(onAdd: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(start = 16.dp, top = 16.dp).testTag("schedule-line")) {
-        listOf("7:00 AM", "9:00 AM", "10:30 PM").forEachIndexed { i, t ->
-            Row(Modifier.height(STOP).clickable(onClick = onAdd)) {
-                Text(t, style = TabularDigits.copy(fontSize = 12.sp), color = Bamboo.InkSoft.copy(alpha = 0.5f), modifier = Modifier.width(64.dp).padding(top = 18.dp))
-                Box(Modifier.fillMaxHeight().width(28.dp)) {
-                    Box(Modifier.align(Alignment.TopCenter).width(2.dp).fillMaxHeight().background(Bamboo.Track.copy(alpha = 0.6f)))
-                    Box(
-                        Modifier.align(Alignment.TopCenter).padding(top = 16.dp).size(20.dp).clip(CircleShape).background(Bamboo.Paper)
-                            .border(1.5.dp, Bamboo.Track, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) { if (i == 1) Icon(Icons.Rounded.Add, contentDescription = null, tint = Bamboo.InkSoft, modifier = Modifier.size(14.dp)) }
-                }
-            }
-        }
     }
 }
 
@@ -492,12 +480,6 @@ private fun DayDialPreview() {
     Box(Modifier.background(Bamboo.Paper)) {
         DayDial(previewPlan, previewColors, 14 * 60 + 10, previewPlan[3] to "3:00 PM today", Modifier.fillMaxSize())
     }
-}
-
-@androidx.compose.ui.tooling.preview.Preview(widthDp = 360, heightDp = 300)
-@Composable
-private fun EmptyLinePreview() {
-    Box(Modifier.background(Bamboo.Paper)) { EmptyLine {} }
 }
 
 private enum class Kind(val label: String) { FOCUS("Focus"), NIGHT("Night sleep"), NAP("Nap") }

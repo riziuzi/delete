@@ -137,7 +137,7 @@ class SleepService : Service() {
             main.postDelayed(ringLimit, Rules.RING_LIMIT_MINUTES * 60_000L)
         }
         // While the phone is in use Android shows only a banner; open the push-up screen directly where allowed.
-        runCatching { startActivity(PushupGateActivity.intent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        ScreenPop.open(this, PushupGateActivity.intent(this))
     }
 
     /** "I'm waking up": one silent minute, then the alarm rings again, bigger. Not a snooze. */
@@ -157,7 +157,7 @@ class SleepService : Service() {
         if (!s.ringing || s.firstRepAtUtc != null) return
         sounds?.resumeWake()
         update(ringing = true)
-        runCatching { startActivity(PushupGateActivity.intent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        ScreenPop.open(this, PushupGateActivity.intent(this))
     }
 
     private fun goForeground(s: SleepEngine.State?, ringing: Boolean): Boolean = try {
@@ -187,7 +187,11 @@ class SleepService : Service() {
 
     /** Cleared from the recent apps while it rings: it keeps ringing, and the note pops up. */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (SleepEngine.state(this)?.ringing == true) AwayNote.show(this, test = false)
+        if (SleepEngine.state(this)?.ringing == true) {
+            val at = ringWatch?.soon()
+            AwayNote.show(this, test = false, backAt = at)
+            main.postDelayed({ if (SleepEngine.state(this)?.ringing == true) AwayNote.show(this, test = false, pop = false) }, 3_000L)
+        }
         super.onTaskRemoved(rootIntent)
     }
 

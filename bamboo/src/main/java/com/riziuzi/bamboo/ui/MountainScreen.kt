@@ -191,7 +191,7 @@ fun MountainScreen() {
         else -> null
     }
 
-    Box(Modifier.fillMaxSize().background(Bamboo.Paper).testTag("mountain")) {
+    Box(Modifier.fillMaxSize().backdrop().testTag("mountain")) {
         IslandView(
             island = island,
             look = look,

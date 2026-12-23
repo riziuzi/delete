@@ -54,7 +54,7 @@ import java.util.Locale
  */
 @Composable
 internal fun Page(title: String, tag: String, loaded: Boolean, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().background(Bamboo.Paper).statusBarsPadding().navigationBarsPadding().testTag(tag)) {
+    Column(Modifier.fillMaxSize().backdrop().statusBarsPadding().navigationBarsPadding().testTag(tag)) {
         // Top bar: the side-panel button at top-left (handbook Ch 18.7), then the page name.
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             MenuButton(tint = Bamboo.Ink)

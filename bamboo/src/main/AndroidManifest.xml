@@ -44,12 +44,34 @@
             android:name=".ui.MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Round 15: the launcher icon follows Settings > Background. Logo 1 (cut paper) with Paper, the default;
+             logo 2 (drawn on 24 squares) with Woven. One alias is on at a time (ui/Backdrop.kt, AppIcon). -->
+        <activity-alias
+            android:name=".LauncherPaper"
+            android:targetActivity=".ui.MainActivity"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher"
+            android:enabled="true"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherWoven"
+            android:targetActivity=".ui.MainActivity"
+            android:icon="@mipmap/ic_launcher_woven"
+            android:roundIcon="@mipmap/ic_launcher_woven"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Runs for the whole focus block: keeps the timer alive and asks the 30-minute voice question. -->
         <service

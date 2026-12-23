@@ -70,8 +70,8 @@ android {
         unitTests.all {
             if (System.getenv("PLANT_FRAMES").isNullOrBlank()) it.exclude("**/*Frames*")
             // The *TouchTest gesture tests boot Robolectric too: they run on this PC, not on CI, for the same reason.
-            // So does AlarmKillTest (the alarm coming back after the phone kills Bamboo).
-            if (System.getenv("CI") == "true") it.exclude("**/*TouchTest*", "**/*KillTest*")
+            // So do AlarmKillTest (the alarm coming back after the phone kills Bamboo) and AppIconTest (logo 2 with Woven).
+            if (System.getenv("CI") == "true") it.exclude("**/*TouchTest*", "**/*KillTest*", "**/AppIconTest*")
         }
     }
     lint {

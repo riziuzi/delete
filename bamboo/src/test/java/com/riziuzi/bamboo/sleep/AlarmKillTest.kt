@@ -85,6 +85,21 @@ class AlarmKillTest {
     }
 
     @Test
+    fun clearedItSaysAtOnceWhenItComesBack() {
+        val svc = start(TestAlarmService.ACTION_START)
+        val before = System.currentTimeMillis()
+        svc.get().onTaskRemoved(null)
+        val note = shadowOf(nm).getNotification(AwayNote.ID)
+        assertNotNull("a note the moment it is cleared", note)
+        val title = note.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+        assertTrue(title, title.contains("back in 15 s"))
+        assertTrue("it counts down", note.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
+        val w = watch()
+        assertNotNull(w)
+        assertTrue("and it is set to come back then", w!!.triggerAtTime - before in 13_000L..17_000L)
+    }
+
+    @Test
     fun theNoteOnLeavingPopsUp() {
         SleepService.ensureChannel(app)
         AwayNote.show(app, test = true)

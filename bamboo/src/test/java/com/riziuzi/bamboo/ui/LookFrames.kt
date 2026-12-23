@@ -190,7 +190,12 @@ class LookFrames {
         "today" to { Named("TodayScreenKt", "TodayContentPreview") },
         "today-settled" to { Named("TodayScreenKt", "TodaySettledPreview") },
         "today-empty" to { Named("TodayScreenKt", "TodayEmptyPreview") },
-        "story-buttons" to { Named("analytics.AnalyticsScreenKt", "StoryButtonPreview") },
+        "stories-sheet" to { com.riziuzi.bamboo.ui.analytics.StoriesSheetFrame() },
+        "stories-sheet-new" to { com.riziuzi.bamboo.ui.analytics.StoriesSheetFrame(newUser = true) },
+        "story-day-0" to { com.riziuzi.bamboo.ui.analytics.StoryFrame(com.riziuzi.bamboo.core.Stories.Cadence.DAY, 0) },
+        *(0..6).map { k -> "story-week-$k" to @androidx.compose.runtime.Composable { com.riziuzi.bamboo.ui.analytics.StoryFrame(com.riziuzi.bamboo.core.Stories.Cadence.WEEK, k) } }.toTypedArray(),
+        *(0..8).map { k -> "story-month-$k" to @androidx.compose.runtime.Composable { com.riziuzi.bamboo.ui.analytics.StoryFrame(com.riziuzi.bamboo.core.Stories.Cadence.MONTH, k) } }.toTypedArray(),
+        *(0..6).map { k -> "story-year-$k" to @androidx.compose.runtime.Composable { com.riziuzi.bamboo.ui.analytics.StoryFrame(com.riziuzi.bamboo.core.Stories.Cadence.YEAR, k) } }.toTypedArray(),
         "week-line" to { Named("analytics.AnalyticsScreenKt", "WeekLinePreview") },
         "gate-snap" to { Named("PushupGateActivityKt", "MorningSnapPreview") },
         "drum" to { Named("home.SettingsScreenKt", "NumberDrumHeldPreview") },
@@ -202,7 +207,8 @@ class LookFrames {
         "night-check-open" to { Named("NightCheckScreenKt", "NightCheckOpenPreview") },
         "night-check-done" to { Named("NightCheckScreenKt", "NightCheckDonePreview") },
         "schedule" to { ScheduleScreen() },
-        "schedule-empty" to { Box(Modifier.fillMaxSize().background(Bamboo.Paper).padding(top = 64.dp)) { Named("ScheduleScreenKt", "EmptyLinePreview") } },
+        // Round 15: the empty Schedule is look 1, the windows into the day (filmed from the real screen, plan cleared).
+        "schedule-empty" to { ScheduleScreen() },
         "settings" to { SettingsScreen() },
         "settings-day" to { Named("home.SettingsScreenKt", "SettingsDayOpenPreview") },
         "settings-morning" to { Named("home.SettingsScreenKt", "SettingsMorningOpenPreview") },
@@ -293,6 +299,15 @@ class LookFrames {
         "pushups-no-camera" to { Named("PushupGateActivityKt", "GateOverlayNoCameraPreview") },
         "lantern-sky" to { Named("lanterns.LanternSkyKt", "LanternSkyPreview") },
         "test-home" to { Named("TestHomeKt", "TestHomeScreenPreview") },
+        // Round 15 (your note on look 7): every section but the home with Settings › Background on Woven.
+        "woven-today" to { Named("TodayScreenKt", "TodayContentPreview") },
+        "woven-schedule" to { ScheduleScreen() },
+        "woven-schedule-empty" to { ScheduleScreen() },
+        "woven-stats" to { com.riziuzi.bamboo.ui.analytics.AnalyticsScreen() },
+        "woven-mountain" to { MountainScreen() },
+        "woven-world" to { WorldScreen() },
+        "woven-settings" to { SettingsScreen() },
+        "woven-voice" to { Named("home.VoiceScreenKt", "VoiceContentPreview") },
     )
 
     @Test
@@ -337,8 +352,15 @@ class LookFrames {
             }
         }
         val failed = mutableListOf<String>()
+        val dao = com.riziuzi.bamboo.data.BambooDb.get(ctx).dao()
+        val plan = kotlinx.coroutines.runBlocking { dao.plan() }
         screens.forEachIndexed { i, (name, _) ->
             if (only != null && name !in only) return@forEachIndexed
+            Backdrop.kind = if (name.startsWith("woven-")) Backdrop.Kind.WOVEN else Backdrop.Kind.PAPER
+            kotlinx.coroutines.runBlocking {
+                if (name.endsWith("schedule-empty")) plan.forEach { dao.dropPlanItem(it.id) }
+                else if (dao.plan().isEmpty()) plan.forEach { dao.putPlanItem(it) }
+            }
             // A first look, not kept: screens that build their picture or read the database get time to finish.
             runCatching {
                 AppLook.night = false
@@ -355,6 +377,8 @@ class LookFrames {
             for (night in listOf(false, true)) {
                 try {
                     AppLook.night = night
+                    // The weave and the windows at a fixed time: 12:30 pm in the day look, 10 pm in the night look.
+                    Backdrop.fixedMinute = if (night) 1320f else 750f
                     screen = i
                     n++
                     Snapshot.sendApplyNotifications()
@@ -368,6 +392,9 @@ class LookFrames {
             }
         }
         AppLook.night = false
+        Backdrop.kind = Backdrop.Kind.PAPER
+        Backdrop.fixedMinute = null
+        kotlinx.coroutines.runBlocking { if (dao.plan().isEmpty()) plan.forEach { dao.putPlanItem(it) } }
         File(root, "failed.txt").writeText(failed.joinToString("\n"))
     }
 }

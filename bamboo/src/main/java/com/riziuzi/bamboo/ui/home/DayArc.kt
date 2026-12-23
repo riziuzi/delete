@@ -378,6 +378,9 @@ internal fun DrawScope.dayArc(
             val body = Rect(cx - w / 2f, cy - hb / 2f, cx + w / 2f, cy + hb / 2f + tassel * 0.5f)
             hs.hanging += b.id to Rect(minOf(body.left, x - w / 2f), minOf(body.top, pivot.y + 8f * u), maxOf(body.right, x + w / 2f), body.bottom)
             hs.spots[b.id] = body
+            // Round 15 (your note: it couldn't be caught while it swung back): a grey one going back up its string is
+            // still grey, so a finger can catch it mid-swing and pull it again.
+            if (greyNow && b.kind == LanternKind.FOCUS) hs.grey += b.id
         }
         rotate(drawnAngle, pivot = pivot) {
             val end = top - Offset(0f, 1.5f * u)

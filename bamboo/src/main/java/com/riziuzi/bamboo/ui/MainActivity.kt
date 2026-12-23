@@ -135,7 +135,14 @@ class MainActivity : ComponentActivity() {
             android.widget.Toast.makeText(this, "Bamboo closed by itself last time. What happened is in Test.", android.widget.Toast.LENGTH_LONG).show()
         }
         AppLook.start(this)
+        Backdrop.start(this)
         setContent { FollowLook(); BambooTheme { BambooRoot() } }
+    }
+
+    /** Leaving Bamboo: the launcher icon is matched to the background (logo 2 with Woven), out of the way. */
+    override fun onStop() {
+        super.onStop()
+        AppIcon.match(this, Backdrop.woven)
     }
 
     /** Bamboo was already open: a notification asking for a screen (the night check) switches to it. */

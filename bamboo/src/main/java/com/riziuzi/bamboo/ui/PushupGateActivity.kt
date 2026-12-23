@@ -21,6 +21,7 @@ import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -217,11 +218,19 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
     var lastSeenAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var done by remember { mutableStateOf(false) }
     val target = remember { if (test) TestAlarm.pushups(ctx) else com.riziuzi.bamboo.sleep.WakePushups.now(ctx) }
-    // Round 15 (your note): the morning photo, taken the moment your face is first seen (kept only for a real morning).
+    // Round 15 (your notes): the morning photo. Not the first frame that shows a face: for a few seconds it looks at
+    // a frame every fifth of a second and keeps the best one. Kept with the day's photos, a test's too.
     val photoOn = remember { MorningPhoto.on(ctx) }
     val grab = remember { FrameGrab() }
+    val best = remember { BestShot() }
     var snapped by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var snapAt by remember { mutableLongStateOf(0L) }
+    fun keep(bmp: android.graphics.Bitmap) {
+        snapped = bmp
+        snapAt = System.currentTimeMillis()
+        val at = snapAt
+        Thread { DeskPhotos.save(ctx.applicationContext, at, MORNING, null, bmp, null) }.start()
+    }
     // No push-ups and no photo: nothing to see, so the sun itself turns it off.
     val tapOff = target == 0 && !photoOn
     // Trying it out: its own small service rings (round 14: so leaving or clearing the app doesn't stop it) and keeps
@@ -273,6 +282,8 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
         }
     }
     var risen by remember { mutableStateOf(false) }
+    // Done before the photo was chosen (quick push-ups): the best frame so far is the photo.
+    LaunchedEffect(done) { if (done && photoOn && snapped == null) best.finish()?.let { keep(it) } }
 
     fun onBody(b: Body?, view: Map<Joint, Pt>, t: Long) {
         joints = view
@@ -284,11 +295,7 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
                 backAt = 0L
                 toldFaceSeen()
             }
-            if (photoOn && snapped == null && !done) grab.take()?.let { bmp ->
-                snapped = bmp
-                snapAt = System.currentTimeMillis()
-                if (!test) Thread { DeskPhotos.save(ctx.applicationContext, snapAt, MORNING, null, bmp, null) }.start()
-            }
+            if (photoOn && snapped == null && !done) best.offer(t, view, grab)?.let { keep(it) }
         }
         if (done) return
         val s = counter.update(b, t)
@@ -296,8 +303,8 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
         val sh = listOfNotNull(view[Joint.L_SHOULDER], view[Joint.R_SHOULDER])
         if (sh.isNotEmpty()) {
             val y = sh.map { it.y }.average().toFloat()
-            if (s.progress < 0.1f) upY = if (upY.isNaN()) y else upY + (y - upY) * 0.2f
-            if (s.progress > 0.9f) downY = if (downY.isNaN()) y else downY + (y - downY) * 0.3f
+            if (s.progress < 0.1f) upY = if (upY.isNaN()) y else upY + (y - upY) * 0.06f
+            if (s.progress > 0.9f) downY = if (downY.isNaN()) y else downY + (y - downY) * 0.12f
         }
         if (s.count != count) {
             if (count == 0 && s.count > 0) toldFirstRep()
@@ -458,10 +465,15 @@ private fun BoxScope.GateOverlay(
         ),
     )
     val shown = rememberSmooth(joints)
-    FaceFrame(shown, face, depth, Modifier.fillMaxSize())
+    // Round 15 (your note: the line flicked up and down): the bar used to jump to each frame's depth. Now it rides
+    // a damped spring, quick enough to keep up with a fast push-up but too heavy to shake; the two lines glide too.
+    val depthShown by animateFloatAsState(depth, spring(dampingRatio = 1f, stiffness = 260f), label = "depth")
+    val upShown = glide(upY)
+    val downShown = glide(downY)
+    FaceFrame(shown, face, depthShown, Modifier.fillMaxSize())
     SoundEdge(loud)
-    BodyGlow(shown, depth, Modifier.fillMaxSize())
-    DepthLines(shown, depth, upY, downY, Modifier.fillMaxSize())
+    BodyGlow(shown, depthShown, Modifier.fillMaxSize())
+    DepthLines(shown, depthShown, upShown, downShown, Modifier.fillMaxSize())
     EdgeRing(count, target, done, Modifier.fillMaxSize())
     LightAsk(needLight)
     val wash by animateFloatAsState(if (done) 0.18f else 0f, tween(600), label = "wash")
@@ -567,6 +579,18 @@ private fun FaceFrame(joints: Map<Joint, Shown>, show: Boolean, depth: Float, mo
             drawPath(p, Mint.copy(alpha = f), style = stroke)
         }
     }
+}
+
+/** A line's height that glides to where it should be (NaN until there is one). */
+@Composable
+private fun glide(y: Float): Float {
+    val a = remember { androidx.compose.animation.core.Animatable(0f) }
+    var started by remember { mutableStateOf(false) }
+    LaunchedEffect(y) {
+        if (y.isNaN()) return@LaunchedEffect
+        if (!started) { a.snapTo(y); started = true } else a.animateTo(y, spring(dampingRatio = 1f, stiffness = 120f))
+    }
+    return if (y.isNaN() || !started) y else a.value
 }
 
 /** Round 10: while the alarm sounds the screen's edges glow warm, as loud as it is ([level] 0..1). */
@@ -813,12 +837,75 @@ private fun CameraWithPose(grab: FrameGrab, onLight: (Int) -> Unit, onFrame: (Bo
 /** Round 15: takes the picture the camera shows now (the morning photo), made small enough to keep. Main thread. */
 internal class FrameGrab {
     var view: PreviewView? = null
+    val width get() = view?.width?.toFloat() ?: 0f
+    val height get() = view?.height?.toFloat() ?: 0f
 
     fun take(): android.graphics.Bitmap? = runCatching {
         val b = view?.bitmap ?: return null
         val w = 480
         if (b.width <= w) b else android.graphics.Bitmap.createScaledBitmap(b, w, (b.height * w / b.width.toFloat()).toInt(), true)
     }.getOrNull()
+}
+
+/**
+ * Round 15 (your note: "take the best photo"): from the first moment your face is seen it looks at a frame every
+ * [EVERY_MS] for up to [WINDOW_MS], scores each ([Shot.score]: centred, close, level, still, sharp, lit) and keeps the
+ * best. A frame that is already very good ends the wait after [EARLY_MS]. Main thread.
+ */
+internal class BestShot {
+    private var startedAt = 0L
+    private var lastAt = 0L
+    private var prevNose: Pt? = null
+    private var best: android.graphics.Bitmap? = null
+    private var bestScore = -1f
+    private var chosen = false
+
+    /** A pose frame with your face in it; gives the photo once it is chosen. */
+    fun offer(t: Long, view: Map<Joint, Pt>, grab: FrameGrab): android.graphics.Bitmap? {
+        if (chosen) return null
+        val nose = view[Joint.NOSE] ?: return null
+        if (startedAt == 0L) startedAt = t
+        val move = prevNose?.let { com.riziuzi.bamboo.pose.Geo.dist(it, nose) } ?: 0f
+        prevNose = nose
+        if (t - lastAt >= EVERY_MS) {
+            lastAt = t
+            grab.take()?.let { bmp ->
+                val (gray, gw, gh) = grey(bmp)
+                val sc = com.riziuzi.bamboo.pose.Shot.score(
+                    nose, view[Joint.L_SHOULDER], view[Joint.R_SHOULDER], move, grab.width, grab.height,
+                    com.riziuzi.bamboo.pose.Shot.sharpness(gray, gw, gh), com.riziuzi.bamboo.pose.Shot.light(gray),
+                )
+                if (sc > bestScore) { best = bmp; bestScore = sc }
+            }
+        }
+        val waited = t - startedAt
+        if (best != null && (waited >= WINDOW_MS || (bestScore >= GOOD && waited >= EARLY_MS))) { chosen = true; return best }
+        return null
+    }
+
+    /** The alarm ended before the wait did: the best so far. */
+    fun finish(): android.graphics.Bitmap? {
+        if (chosen) return null
+        chosen = true
+        return best
+    }
+
+    private fun grey(bmp: android.graphics.Bitmap): Triple<IntArray, Int, Int> {
+        val w = 96
+        val h = (bmp.height * w / bmp.width.toFloat()).toInt().coerceAtLeast(1)
+        val small = android.graphics.Bitmap.createScaledBitmap(bmp, w, h, true)
+        val px = IntArray(w * h)
+        small.getPixels(px, 0, w, 0, 0, w, h)
+        if (small !== bmp) small.recycle()
+        return Triple(IntArray(px.size) { val c = px[it]; ((c shr 16 and 0xFF) * 3 + (c shr 8 and 0xFF) * 6 + (c and 0xFF)) / 10 }, w, h)
+    }
+
+    companion object {
+        const val EVERY_MS = 200L
+        const val WINDOW_MS = 3_500L
+        const val EARLY_MS = 1_200L
+        const val GOOD = 0.85f
+    }
 }
 
 /**
