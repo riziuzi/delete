@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 17 · Schedule, one page for every day</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r15.css">
+<style>
+  .trio { display: grid; grid-auto-flow: column; grid-auto-columns: 72%; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; margin-bottom: 8px; }
+  @media (min-width: 700px) { .trio { grid-auto-columns: calc((100% - 20px) / 3); overflow: visible; } }
+  .trio figure { margin: 0; scroll-snap-align: start; }
+  .trio .shot { display: block; width: 100%; aspect-ratio: 400 / 860; border-radius: 24px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); cursor: zoom-in; }
+  .trio img { display: block; width: 100%; height: 100%; }
+  .trio figcaption { text-align: center; font-size: 13px; color: var(--soft); margin-top: 5px; }
+  .opt.closed .trio .shot { outline: 2px solid var(--acc); outline-offset: 2px; }
+  .lbx { position: fixed; inset: 0; background: rgba(0,0,0,.88); z-index: 300; display: none; place-items: center; padding: 14px; }
+  .lbx.on { display: grid; }
+  .lbx img { max-width: 100%; max-height: 94vh; border-radius: 22px; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>Schedule: one page for every day</h1>
+<p class="lead">Every design draws the same page for nothing planned, the starter plan (Focus 9–11, Night sleep) and a full day. The day is always cut into morning, afternoon, evening and night; a part with nothing in it keeps its window. Swipe each row: empty → starter → full.</p>
+
+<section class="sec">
+  <h2>From apps (1 – 5)</h2>
+  <div class="opts" id="apps"></div>
+</section>
+<section class="sec">
+  <h2>From paintings (6 – 10)</h2>
+  <div class="opts" id="art"></div>
+</section>
+<nav class="next"><a href="hold.html">← Hold to think</a><a href="index.html">Everything →</a></nav>
+</main>
+<div class="lbx" id="lbx"><img alt=""></div>
+
+<script src="kit.js"></script>
+<script src="r15.js"></script>
+<script>
+(() => {
+  const L = [
+    { name: 'The windows hold the blocks', from: 'Your windows into the day, kept', take: 'Each part of the day is a window onto its sky. Blocks sit in it as frosted rows; a part with nothing has a dashed +.' },
+    { name: 'One ribbon', from: 'Structured: the day at its true length', take: 'One line down the day, coloured by the sky. Blocks are pills on it at true scale; a free part says so, with a +.' },
+    { name: 'Four sections', from: 'Things: sections that never move', take: 'Four cards of the same height, one per part. Rows of blocks, or one "Free" row in the part\'s tint.' },
+    { name: 'The dial over the list', from: 'Tiimo and sleep apps: the 24-hour ring', take: 'The day as a ring of the four skies; blocks are arcs on it. Under it, the same four lines, free or filled.' },
+    { name: 'Cards in the day\'s sky', from: 'Weather apps: the page is the sky', take: 'The page fades from morning at the top to night at the bottom. Blocks float as cards in their part; a free part is a dashed card.' },
+    { name: 'A Mondrian day', from: 'Piet Mondrian, Composition with Red, Blue and Yellow', take: 'The day as one grid with four rows. Blocks fill cells with colour, as wide as they are long; free cells stay white.' },
+    { name: 'Pencil hours', from: 'Agnes Martin\'s grids', take: 'One pale pencil line for each hour. A block tints its hours and writes its name in pencil; free hours say "free".' },
+    { name: 'The road', from: 'Hiroshige, The Fifty-three Stations of the Tōkaidō', take: 'The day is a road winding down the page. Blocks are stations along it; a free part is a rest stop.' },
+    { name: 'The scroll', from: 'The Tale of Genji picture scroll (emaki)', take: 'Four scenes divided by gold clouds, each its hour\'s sky. Blocks are written into their scene; an empty scene says "free".' },
+    { name: 'Four fields', from: 'Mark Rothko\'s colour fields', take: 'Each part of the day is a soft field of its sky\'s colour; blocks are lighter bands floating in it.' },
+  ];
+  const S = [['empty', 'Empty'], ['starter', 'Starter plan'], ['full', 'Full day']];
+  const card = (l, i) => `<article class="opt" data-item="sched17-${i + 1}" data-title="Schedule · aligned · ${i + 1} · ${R15.esc(l.name)}">
+      <div class="trio">${S.map(([k, c]) => `<figure><a class="shot"><img data-t="img/sched${i + 1}-${k}-%.webp" alt="${c}" loading="lazy"></a><figcaption>${c}</figcaption></figure>`).join('')}</div>
+      <h3>${i + 1} · ${R15.esc(l.name)}</h3>
+      <p class="from">${R15.esc(l.from)}</p>
+      <p class="take">${R15.esc(l.take)}</p>
+      <div class="act"><button data-close>✓ This one</button><textarea data-comment placeholder="Change something…"></textarea></div>
+    </article>`;
+  document.getElementById('apps').innerHTML = L.slice(0, 5).map(card).join('');
+  document.getElementById('art').innerHTML = L.slice(5).map((l, i) => card(l, i + 5)).join('');
+  const themed = () => { const t = Kit.theme(); document.querySelectorAll('img[data-t]').forEach(i => { const s = i.dataset.t.replace('%', t); if (i.getAttribute('src') !== s) i.src = s; }); };
+  themed(); window.addEventListener('themechange', themed);
+  const lbx = document.getElementById('lbx');
+  document.querySelectorAll('.shot img').forEach(i => i.addEventListener('click', () => { lbx.querySelector('img').src = i.currentSrc || i.src; lbx.classList.add('on'); }));
+  lbx.addEventListener('click', () => lbx.classList.remove('on'));
+})();
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

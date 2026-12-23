@@ -1227,23 +1227,33 @@ private fun BoxScope.SleepNight(block: BlockRow, tick: Long, onEnd: () -> Unit) 
     val s = SleepEngine.state(ctx) ?: return
     val asleep = !s.ringing && !s.windingDown(now)
     if (asleep) {
-        // Black, with a faint moon that drifts slowly so no pixel stays lit.
-        val drift = if (Motion.calm) 0f else breathe(-1f, 1f, 40_000, "moon-drift").value
-        val glow = if (Motion.calm) 0.14f else breathe(0.10f, 0.16f, 7_800, "moon-glow").value
+        // Round 16's night ring (brighter): black around it, and it drifts a few dp over 40 s so no pixel stays lit.
+        val drift = if (Motion.calm) 0f else breathe(-1f, 1f, 40_000, "ring-drift").value
+        val glow = if (Motion.calm) 1f else breathe(0.7f, 1f, 7_800, "ring-glow").value
         Box(Modifier.fillMaxSize().background(Color.Black).testTag("sleep-dark")) {
-            com.riziuzi.bamboo.ui.home.MoonGlyph(
-                22.dp, Color(0xFFC8D2E6).copy(alpha = glow),
-                Modifier.align(Alignment.Center).offset(x = (drift * 26).dp, y = (-60).dp),
-            )
-            // The time can still be made shorter (for trying the alarm), by dragging where the moon is.
-            Box(Modifier.align(Alignment.Center).fillMaxWidth().height(200.dp)) {
-                DragToShorten(s.wakeAtUtc - now, "sleep-wake-at", onCommit = { left -> shortenSleep(ctx, left) }) { shown, dragging ->
-                    if (dragging) Text(clockTime(now + shown), style = TabularDigits.copy(fontSize = 38.sp, fontWeight = FontWeight.Light), color = Color.White.copy(alpha = 0.6f))
-                    else Spacer(Modifier.height(50.dp))
+            Box(Modifier.align(Alignment.Center).offset(x = (drift * 8).dp, y = (-24).dp)) {
+                // The time can still be made shorter (for trying the alarm) by sliding the ring to the left.
+                DragToShorten(s.wakeAtUtc - now, "sleep-wake-at", onCommit = { left -> shortenSleep(ctx, left) }) { shown, _ ->
+                    com.riziuzi.bamboo.ui.home.NightRing(
+                        passed = com.riziuzi.bamboo.ui.home.ringPassed(s.windDownEndsAtUtc, s.wakeAtUtc, shown),
+                        leftMs = shown,
+                        wakeLabel = clockTime(now + shown).lowercase(),
+                        onEnd = onEnd,
+                        glow = glow,
+                    )
                 }
             }
             if (block.lockBreachCount > 0) PickUps(block.lockBreachCount, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 18.dp))
-            com.riziuzi.bamboo.ui.home.HoldToEnd(onEnd, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp), alpha = 0.35f)
+            val reps = com.riziuzi.bamboo.sleep.wakePushups()
+            if (reps > 0) Row(
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 44.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val tint = com.riziuzi.bamboo.ui.home.NightMoonlight.copy(alpha = 0.7f)
+                com.riziuzi.bamboo.ui.home.PushupGlyph(32.dp, tint)
+                Spacer(Modifier.width(4.dp))
+                Text("×$reps", style = TabularDigits.copy(fontSize = 14.sp), color = tint)
+            }
         }
         return
     }

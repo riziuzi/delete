@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 17 · Mascots</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r15.css">
+<style>
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--soft); margin: 8px 0 0; }
+  .legend span { white-space: nowrap; }
+  .masc { min-width: 0; }
+  .stage { position: relative; width: 100%; max-width: 360px; aspect-ratio: 1; margin: 0 auto 10px; border-radius: 26px; overflow: hidden; cursor: pointer;
+    background: radial-gradient(70% 60% at 50% 42%, color-mix(in srgb, var(--card) 70%, var(--bg)) 0%, var(--bg) 100%); border: 1px solid var(--line); -webkit-tap-highlight-color: transparent; }
+  .stage img, .stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+  .stage video.mv { opacity: 0; }
+  .stage.playing video.mv.cur { opacity: 1; }
+  .stage.playing video.idle, .stage.playing img.poster { opacity: 0; }
+  .stage .wait { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 13px; color: var(--faint); }
+  .moves { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 2px 0 8px; }
+  .moves button { margin: 0; font-size: 20px; line-height: 1; padding: 8px 0; width: 46px; }
+  .moves button.play { width: auto; padding: 8px 14px; font-size: 16px; }
+  .vote { display: flex; gap: 8px; }
+  .vote button { margin: 0; font-size: 18px; padding: 7px 16px; }
+  .vote button[data-vote="like"].on { border-color: var(--acc); background: var(--accBg); }
+  .vote button[data-vote="dislike"].on { border-color: var(--warn); color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, var(--card)); }
+  .masc[data-voted="like"] .stage { outline: 3px solid var(--acc); outline-offset: 3px; }
+  .masc[data-voted="dislike"] .stage { opacity: .55; }
+  .masc h3 { font-size: 18px; font-weight: 500; margin: 6px 0 2px; }
+  /* the intro player: a phone running the onboarding as a wireframe */
+  .intro { position: fixed; inset: 0; z-index: 300; display: none; place-items: center; background: rgba(0,0,0,.82); padding: 12px; }
+  .intro.on { display: grid; }
+  .iphone { position: relative; width: min(92vw, 360px, calc(46vh)); aspect-ratio: 9 / 19.5; border-radius: 42px; overflow: hidden; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .iphone .dots { position: absolute; top: 18px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; z-index: 3; }
+  .iphone .dots i { width: 7px; height: 7px; border-radius: 9px; background: var(--line); transition: all .3s; }
+  .iphone .dots i.on { width: 22px; background: var(--acc); }
+  .iphone .sym { position: absolute; top: 40px; left: 0; right: 0; text-align: center; font-size: 22px; z-index: 3; }
+  .iphone .mstage { position: absolute; left: 6%; right: 6%; top: 11%; aspect-ratio: 1; }
+  .iphone .mstage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; }
+  .iphone .mstage video.cur { opacity: 1; }
+  .iphone .wf { position: absolute; left: 8%; right: 8%; top: 56%; bottom: 5%; display: flex; flex-direction: column; gap: 9px; transition: transform .45s cubic-bezier(.2,.8,.2,1), opacity .45s; }
+  .iphone .wf.out { transform: translateX(-30%); opacity: 0; }
+  .iphone .wf.in { transform: translateX(30%); opacity: 0; }
+  .wf .b { background: color-mix(in srgb, var(--ink) 12%, var(--bg)); border-radius: 10px; }
+  .wf .t { height: 18px; width: 70%; align-self: center; border-radius: 9px; background: color-mix(in srgb, var(--ink) 22%, var(--bg)); }
+  .wf .l { height: 9px; width: 86%; align-self: center; }
+  .wf .row { display: flex; gap: 8px; align-items: center; }
+  .wf .pill { flex: 1; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 15px; color: var(--soft); }
+  .wf .chip { height: 30px; border-radius: 99px; flex: 1; }
+  .wf .tog { width: 34px; height: 20px; border-radius: 99px; background: var(--acc); opacity: .7; }
+  .wf .go { margin-top: auto; height: 46px; border-radius: 99px; background: var(--acc); opacity: .85; display: grid; place-items: center; color: var(--bg); font-size: 20px; }
+  .wf .num { flex: 1; text-align: center; font-size: 34px; font-weight: 300; color: var(--ink); }
+  .intro .x { position: absolute; top: 14px; right: 14px; font-size: 18px; }
+  .intro .hint { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; color: #cfd8d4; font-size: 13px; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>Mascots</h1>
+<p class="lead">Ten characters for the onboarding, modelled and animated in Blender. Tap a mascot to poke it. The symbols play its moments, and ▶ runs the whole onboarding with it, as a wireframe.</p>
+<div class="legend"><span>👋 hello</span><span>💤 sleep, then wake</span><span>🤔 think</span><span>💪 push-ups</span><span>🙏 asks for a permission</span><span>🎉 done</span><span>👆 tap = poke</span></div>
+
+<section class="sec">
+  <h2>From apps (1 – 5)</h2>
+  <div class="opts" id="apps"></div>
+</section>
+<section class="sec">
+  <h2>From Japanese craft (6 – 10)</h2>
+  <div class="opts" id="art"></div>
+</section>
+<p class="muted" style="margin-top:28px">Every moment starts and ends on the same pose, so the app can chain idle → moment → idle without a jump. The Blender projects are on this PC in BambooStudio/mascots.</p>
+<nav class="next"><a href="index.html">← Everything</a><a href="hold.html">Hold to think →</a></nav>
+</main>
+
+<div class="intro" id="intro">
+  <div class="iphone" id="iphone">
+    <div class="dots" id="dots"></div>
+    <div class="sym" id="sym"></div>
+    <div class="mstage" id="mstage"></div>
+    <div class="wf" id="wf"></div>
+  </div>
+  <button class="x" id="ix">✕</button>
+  <div class="hint">Tap the phone for the next step</div>
+</div>
+
+<script src="kit.js"></script>
+<script src="r15.js"></script>
+<script>
+(() => {
+  const M = [
+    { id: 'take', name: 'Take', what: 'a bamboo shoot', from: 'Bamboo\'s own sprout, kept as simple as Duolingo\'s owl: one shape, one colour story',
+      take: 'A plump shoot in a skirt of sheath leaves. Its two top leaves bounce after every move.' },
+    { id: 'pan', name: 'Pan', what: 'a panda cub', from: 'Plush toys, with a soft fur sheen',
+      take: 'Round and sleepy, with a bamboo leaf tucked behind one ear.' },
+    { id: 'hotaru', name: 'Hotaru', what: 'a firefly', from: 'Night apps like Calm: a soft light in the dark',
+      take: 'Hovers. Its lantern belly dims when it falls asleep and flares when it cheers.' },
+    { id: 'usagi', name: 'Usagi', what: 'the moon rabbit', from: 'The rabbit in the moon, from Japanese stories',
+      take: 'Tall ears that bend in one smooth curve and flop after every hop, with a gold crescent clip.' },
+    { id: 'fuku', name: 'Fuku', what: 'an owl', from: 'Squishmallow plush. Fukurō also reads "no hardship", a lucky owl',
+      take: 'The sleep coach: wings that talk like hands, ear tufts that spring.' },
+    { id: 'daruma', name: 'Daruma', what: 'the wishing doll', from: 'Papier-mâché daruma: you paint one eye when you set a goal',
+      take: 'Red lacquer with 福 (good fortune) in gold. No arms: every knock ends in a roly-poly wobble that comes back upright.' },
+    { id: 'chochin', name: 'Chōchin', what: 'a paper lantern', from: 'The home\'s own lantern branch, and festival chōchin',
+      take: 'Lit washi on bamboo ribs. It swings from its hanger, dims to sleep and flares to cheer.' },
+    { id: 'tsuru', name: 'Tsuru', what: 'an origami crane', from: 'Senbazuru: a thousand folded cranes for one wish',
+      take: 'Crisp folds of two-sided washi. It bows hello and tucks its head in to sleep.' },
+    { id: 'kokeshi', name: 'Kokeshi', what: 'a wooden doll', from: 'Tōhoku kokeshi, turned on a lathe and painted by hand',
+      take: 'Maple grain, a lacquered bob, plum blossoms. Its head tilts, nods and turns.' },
+    { id: 'maneki', name: 'Maneki', what: 'the beckoning cat', from: 'Maneki-neko, the lucky cat in shop windows',
+      take: 'Glossy porcelain. The raised paw beckons hello; the other holds a gold koban, for Bamboo\'s coins.' },
+  ];
+  const MOVES = [['hello', '👋'], ['sleep', '💤'], ['think', '🤔'], ['pushups', '💪'], ['ask', '🙏'], ['cheer', '🎉']];
+  const V = (m, c) => `vid/${m}-${c}.webm`;
+  const card = (m, i) => `<article class="opt masc" data-item="mascot17-${m.id}" data-title="Mascot · ${i + 1} · ${R15.esc(m.name)}" data-m="${m.id}">
+      <div class="stage"><img class="poster" src="img/${m.id}-poster.webp" alt="${R15.esc(m.name)}" onerror="this.remove()"><video class="idle" muted playsinline loop preload="none"></video></div>
+      <div class="moves">${MOVES.map(([c, s]) => `<button data-clip="${c}" title="${c}">${s}</button>`).join('')}<button class="play" data-intro>▶</button></div>
+      <h3>${i + 1} · ${R15.esc(m.name)} <span class="muted">· ${R15.esc(m.what)}</span></h3>
+      <p class="from">${R15.esc(m.from)}</p>
+      <p class="take">${R15.esc(m.take)}</p>
+      <div class="act"><div class="vote"><button data-vote="like">👍</button><button data-vote="dislike">👎</button></div>
+        <textarea data-comment placeholder="What to change…"></textarea></div>
+    </article>`;
+  document.getElementById('apps').innerHTML = M.slice(0, 5).map(card).join('');
+  document.getElementById('art').innerHTML = M.slice(5).map((m, i) => card(m, i + 5)).join('');
+
+  // ---- one mascot stage: idle loops; a moment plays once over it, then idle again
+  function Stage(el, m) {
+    const idle = el.querySelector('video.idle');
+    const acts = {};
+    let loaded = false, busy = null;
+    const make = c => {
+      if (acts[c]) return acts[c];
+      const v = document.createElement('video');
+      v.className = 'mv'; v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = V(m, c);
+      el.appendChild(v); acts[c] = v;
+      v.addEventListener('ended', () => { if (busy === c) back(); });
+      return v;
+    };
+    const back = () => { busy = null; idle.currentTime = 0; idle.play().catch(() => {}); el.classList.remove('playing'); Object.values(acts).forEach(a => a.classList.remove('cur')); };
+    function load() {
+      if (loaded) return; loaded = true;
+      idle.src = V(m, 'idle'); idle.play().catch(() => {});
+      idle.addEventListener('canplaythrough', () => ['tap', ...MOVES.map(x => x[0])].forEach(make), { once: true });
+    }
+    function play(c, done) {
+      load();
+      const v = make(c);
+      busy = c;
+      Object.values(acts).forEach(a => { if (a !== v) { a.pause(); a.classList.remove('cur'); } });
+      v.currentTime = 0;
+      const show = () => { if (busy !== c) return; v.classList.add('cur'); el.classList.add('playing'); idle.pause(); };
+      if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(show); else v.addEventListener('playing', show, { once: true });
+      v.play().catch(() => back());
+      if (done) v.addEventListener('ended', done, { once: true });
+    }
+    new IntersectionObserver(es => { const on = es[0].isIntersecting; if (on) { load(); if (!busy) idle.play().catch(() => {}); } else idle.pause(); }, { rootMargin: '200px' }).observe(el);
+    el.addEventListener('click', () => play('tap'));
+    return { play, load };
+  }
+  const stages = {};
+  document.querySelectorAll('.masc').forEach(c => {
+    const m = c.dataset.m;
+    stages[m] = Stage(c.querySelector('.stage'), m);
+    c.querySelectorAll('[data-clip]').forEach(b => b.addEventListener('click', () => stages[m].play(b.dataset.clip)));
+    c.querySelector('[data-intro]').addEventListener('click', () => intro(m));
+  });
+
+  // ---- the intro: the onboarding as a wireframe, the mascot acting each step
+  const STEPS = [
+    { clip: 'hello', sym: '👋', wf: '<div class="t"></div><div class="b l"></div><div class="b l" style="width:64%"></div><div class="go">→</div>' },
+    { clip: 'sleep', sym: '☀ 🌙', wf: '<div class="t" style="width:50%"></div><div class="row"><div class="b pill">☀ 7:00</div><div class="b pill">🌙 23:00</div></div><div class="b l" style="width:60%"></div><div class="go">→</div>' },
+    { clip: 'think', sym: '📚', wf: '<div class="t" style="width:56%"></div><div class="row"><div class="b chip"></div><div class="b chip"></div><div class="b chip"></div></div><div class="row"><div class="b chip"></div><div class="b chip"></div></div><div class="go">→</div>' },
+    { clip: 'pushups', sym: '💪', wf: '<div class="t" style="width:52%"></div><div class="row"><div class="b pill">−</div><div class="num">20</div><div class="b pill">+</div></div><div class="go">→</div>' },
+    { clip: 'ask', sym: '🔔', wf: '<div class="t" style="width:46%"></div>' + [0, 1, 2, 3].map(() => '<div class="row"><div class="b" style="flex:1;height:22px"></div><div class="tog"></div></div>').join('') + '<div class="go">→</div>' },
+    { clip: 'cheer', sym: '✓', wf: '<div class="t" style="width:40%"></div><div class="b l" style="width:70%"></div><div class="go">✓</div>' },
+  ];
+  const box = document.getElementById('intro'), ms = document.getElementById('mstage'), wf = document.getElementById('wf');
+  const dots = document.getElementById('dots'), sym = document.getElementById('sym');
+  let run = 0, step = 0, cur = null, vids = {}, timer = 0;
+  function intro(m) {
+    run++; step = 0; cur = m; clearTimeout(timer);
+    ms.innerHTML = ''; vids = {};
+    ['idle', ...STEPS.map(s => s.clip)].forEach(c => {
+      const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = V(m, c);
+      if (c === 'idle') v.loop = true;
+      ms.appendChild(v); vids[c] = v;
+    });
+    dots.innerHTML = STEPS.map(() => '<i></i>').join('');
+    box.classList.add('on');
+    show(0, run);
+  }
+  function only(v) { Object.values(vids).forEach(x => { if (x !== v) { x.classList.remove('cur'); if (!x.loop) x.pause(); } }); v.classList.add('cur'); }
+  function show(k, r) {
+    if (r !== run) return;
+    step = k; clearTimeout(timer);
+    [...dots.children].forEach((d, i) => d.classList.toggle('on', i === k));
+    sym.textContent = STEPS[k].sym;
+    wf.classList.add('in'); wf.innerHTML = STEPS[k].wf;
+    requestAnimationFrame(() => requestAnimationFrame(() => wf.classList.remove('in')));
+    const v = vids[STEPS[k].clip], idle = vids.idle;
+    v.currentTime = 0;
+    const go = () => { if (r === run && step === k) only(v); };
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(go); else v.addEventListener('playing', go, { once: true });
+    v.play().catch(() => {});
+    v.onended = () => {
+      if (r !== run || step !== k) return;
+      idle.currentTime = 0; idle.play().catch(() => {}); only(idle);
+      if (k < STEPS.length - 1) timer = setTimeout(() => next(r), 900);
+    };
+  }
+  function next(r) { if (r !== run) return; if (step < STEPS.length - 1) { wf.classList.add('out'); setTimeout(() => { wf.classList.remove('out'); show(step + 1, r); }, 260); } else show(0, r); }
+  document.getElementById('iphone').addEventListener('click', () => next(run));
+  const close = () => { run++; clearTimeout(timer); box.classList.remove('on'); ms.innerHTML = ''; };
+  document.getElementById('ix').addEventListener('click', e => { e.stopPropagation(); close(); });
+  box.addEventListener('click', e => { if (e.target === box) close(); });
+})();
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

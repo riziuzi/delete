@@ -175,8 +175,19 @@
       if (b) b.addEventListener('click', () => { const x = v(); x.closed = !x.closed; x.title = title; x.when = new Date().toISOString(); paint(); changed(); fire(); });
       if (ta) {
         ta.value = (st.items[id] || {}).comment || '';
-        ta.addEventListener('input', () => { const x = v(); x.title = title; if (ta.value.trim()) x.comment = ta.value; else delete x.comment; if (!x.closed && !x.comment) delete st.items[id]; changed(); });
+        ta.addEventListener('input', () => { const x = v(); x.title = title; if (ta.value.trim()) x.comment = ta.value; else delete x.comment; if (!x.closed && !x.comment && !x.vote) delete st.items[id]; changed(); });
       }
+      // optional like / dislike buttons: <button data-vote="like">, <button data-vote="dislike">
+      const votes = it.querySelectorAll('[data-vote]');
+      const paintV = () => { const vv = (st.items[id] || {}).vote || ''; votes.forEach(x => x.classList.toggle('on', x.dataset.vote === vv)); it.dataset.voted = vv; };
+      votes.forEach(btn => btn.addEventListener('click', () => {
+        const x = v(); x.title = title;
+        if (x.vote === btn.dataset.vote) delete x.vote; else x.vote = btn.dataset.vote;
+        x.when = new Date().toISOString();
+        if (!x.closed && !x.comment && !x.vote) delete st.items[id];
+        paintV(); changed(); fire();
+      }));
+      paintV();
       paint();
     });
   }

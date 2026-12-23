@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 17 · Hold to think</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r15.css">
+<style>
+  .shot { position: relative; display: block; width: 100%; max-width: 330px; margin: 0 auto 10px; aspect-ratio: 400 / 860; border-radius: 30px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); }
+  .shot video, .shot img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+  .opt.closed .shot { outline: 3px solid var(--acc); outline-offset: 3px; }
+  .bar { position: relative; height: 4px; max-width: 330px; margin: 0 auto 6px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--acc); }
+  .marks { display: flex; max-width: 330px; margin: 0 auto 8px; font-size: 13px; color: var(--faint); }
+  .marks span { text-align: center; }
+  .flow { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 14px; color: var(--soft); margin-top: 8px; }
+  .flow b { font-weight: 500; color: var(--ink); }
+</style>
+</head>
+<body><main>
+<a class="back" href="block.html">← App blocking</a>
+<h1>Hold to think</h1>
+<p class="lead">Your plant, with "Yes · hold 20 s" under it. Holding is two slow breaths with one line to think about; letting go goes back to the plant. After 20 s you choose: back to Maths, or 5 minutes (the first 5 free, every next 5 for 20 coins).</p>
+<div class="flow"><span><b>0 s</b> the plant</span><span>→ <b>hold</b> breathe in 4 s, out 6 s, twice</span><span>→ <b>20 s</b> choose</span></div>
+
+<section class="sec">
+  <h2>From apps (1 – 5)</h2>
+  <div class="opts" id="apps"></div>
+</section>
+<section class="sec">
+  <h2>From paintings (6 – 10)</h2>
+  <div class="opts" id="art"></div>
+</section>
+<p class="muted" style="margin-top:28px">Each film is the app's own code, drawn frame by frame at 12 a second, in real time: 2 s of the plant, the 20 s hold, then the choice.</p>
+<nav class="next"><a href="block.html">← App blocking</a><a href="schedule3.html">Schedule →</a></nav>
+</main>
+
+<script src="kit.js"></script>
+<script src="r15.js"></script>
+<script>
+(() => {
+  const L = [
+    { name: 'The plant breathes', from: 'Forest: the plant you would lose', take: 'The plant itself swells a little with each breath in, with a soft light behind it.', think: 'What did you open it for?' },
+    { name: 'A circle to breathe with', from: 'one sec: a pause before the app opens', take: 'A circle behind the plant grows as you breathe in and shrinks as you breathe out. A round hold with the seconds.', think: 'Will this help Maths?' },
+    { name: 'The tide', from: 'Calm and Headspace: breathing as water', take: 'Green water rises up the page as you breathe in and sinks as you breathe out.', think: 'Breathe. The pull will pass.' },
+    { name: 'Petals', from: 'Apple Watch Breathe', take: 'Six petals open around the plant on the breath in and fold on the breath out.', think: 'Is it worth your bamboo?' },
+    { name: 'The lantern', from: 'The home\'s own lantern', take: 'This block\'s lantern hangs over the plant and glows brighter as you breathe in.', think: '25 more minutes, then it\'s yours.' },
+    { name: 'Ensō', from: 'Zen ink: the circle drawn in one breath', take: 'One brush circle is drawn round the plant through the 20 s; the ink swells with each breath.', think: 'Notice the pull. Let it go.' },
+    { name: 'The great wave', from: 'Hokusai, The Great Wave off Kanagawa', take: 'A deep blue wave rises behind the plant as you breathe in and falls as you breathe out; Fuji stays still.', think: 'Ride it out.' },
+    { name: 'Two fields', from: 'Mark Rothko\'s colour fields', take: 'Two soft fields of colour; the line between them rises as you breathe in.', think: 'Do you need it, or want it?' },
+    { name: 'Dots', from: 'Yayoi Kusama\'s infinity dots', take: 'A field of dots gathers in round the plant on the breath in and spreads on the breath out.', think: 'One thing at a time.' },
+    { name: 'Ripples', from: 'Monet\'s water garden at Giverny', take: 'Every breath in sends a ring across the pond from the plant\'s foot.', think: 'In a minute you may not want it.' },
+  ];
+  const card = (l, i) => `<article class="opt" data-item="hold17-${i + 1}" data-title="Hold to think · ${i + 1} · ${R15.esc(l.name)}">
+      <div class="shot"><img data-t="img/hold${i + 1}-%.webp" alt=""><video data-t="vid/hold${i + 1}-%.webm" muted playsinline loop preload="none"></video></div>
+      <div class="bar"><i></i></div>
+      <div class="marks"><span style="width:8%">·</span><span style="width:78%">hold · breathe</span><span style="width:14%">choose</span></div>
+      <h3>${i + 1} · ${R15.esc(l.name)}</h3>
+      <p class="from">${R15.esc(l.from)}</p>
+      <p class="take">${R15.esc(l.take)} “${R15.esc(l.think)}”</p>
+      <div class="act"><button data-close>✓ This one</button><textarea data-comment placeholder="Change something…"></textarea></div>
+    </article>`;
+  document.getElementById('apps').innerHTML = L.slice(0, 5).map(card).join('');
+  document.getElementById('art').innerHTML = L.slice(5).map((l, i) => card(l, i + 5)).join('');
+  const themed = () => {
+    const t = Kit.theme();
+    document.querySelectorAll('[data-t]').forEach(el => {
+      const s = el.dataset.t.replace('%', t);
+      if (el.tagName === 'VIDEO') { if (el.dataset.src !== s) { el.dataset.src = s; if (el.getAttribute('src')) { el.src = s; el.play().catch(() => {}); } } }
+      else if (el.getAttribute('src') !== s) el.src = s;
+    });
+  };
+  themed(); window.addEventListener('themechange', themed);
+  // Play a film only while it is on screen; the bar under it shows where in the 25 s it is.
+  document.querySelectorAll('.opt').forEach(o => {
+    const v = o.querySelector('video'), bar = o.querySelector('.bar i');
+    v.addEventListener('timeupdate', () => { if (v.duration) bar.style.width = (100 * v.currentTime / v.duration) + '%'; });
+    new IntersectionObserver(es => {
+      if (es[0].isIntersecting) { if (!v.getAttribute('src')) v.src = v.dataset.src; v.play().catch(() => {}); } else v.pause();
+    }, { threshold: 0.4 }).observe(o.querySelector('.shot'));
+    o.querySelector('.shot').addEventListener('click', () => { v.currentTime = 0; v.play().catch(() => {}); });
+  });
+})();
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>
