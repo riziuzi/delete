@@ -12,10 +12,7 @@ import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import com.riziuzi.bamboo.desk.DeskPhotos
 import com.riziuzi.bamboo.ui.DayPhotosSheet
@@ -199,16 +196,28 @@ private fun SampleChip(on: Boolean, onToggle: (Boolean) -> Unit, modifier: Modif
     }
 }
 
-/** The highlights to show now: this span's when they are due, otherwise last Sunday's (the ▶ chip, all week). */
-private fun storyFor(i: Analytics.Input): Pair<String, Analytics.Highlights>? {
-    val now = i.now
-    val at = if (Analytics.highlightsDue(now, i.zone)) now else {
-        val t = Instant.ofEpochMilli(now).atZone(i.zone)
-        t.toLocalDate().with(java.time.temporal.TemporalAdjusters.previous(DayOfWeek.SUNDAY)).atTime(19, 0).atZone(i.zone).toInstant().toEpochMilli()
-    }
-    val h = Analytics.highlights(i, at) ?: return null
-    return Analytics.highlightsKey(at, i.zone) to h
+/**
+ * Round 15 (your note: where is the story?): a story is a set of cards about a finished span. A week's comes on its
+ * Sunday at 6 pm; a month's on the 1st after it. Both play by themselves once, the first time Habit Analytics opens
+ * after they come; after that a button at the top of Week (or Month) plays them again. There is no story of a day: the
+ * Day tab is the day's.
+ */
+private class StoryAt(val key: String, val h: Analytics.Highlights?, val at: Long, val ready: Boolean)
+
+private fun weekStoryOf(i: Analytics.Input, monday: LocalDate): StoryAt {
+    val at = Analytics.weekStoryAt(monday, i.zone)
+    val ready = i.now >= at
+    return StoryAt(Analytics.weekKey(monday), if (ready) Analytics.weekHighlights(i, monday) else null, at, ready)
 }
+
+private fun monthStoryOf(i: Analytics.Input, ym: YearMonth): StoryAt {
+    val at = Analytics.monthStoryAt(ym, i.zone)
+    val ready = i.now >= at
+    return StoryAt(Analytics.monthKey(ym), if (ready) Analytics.monthHighlights(i, ym) else null, at, ready)
+}
+
+/** How many cards a story has (as [Story] shows them). */
+private fun storyCards(h: Analytics.Highlights): Int = 1 + (if (h.best != null) 1 else 0) + (if (h.words.isNotEmpty()) 1 else 0) + (if (h.weakest != null) 1 else 0)
 
 @Composable
 internal fun AnalyticsContent(
@@ -227,7 +236,6 @@ internal fun AnalyticsContent(
     photos: Map<LocalDate, List<DeskPhotos.Photo>> = emptyMap(),
     startPhotos: Boolean = false,
     startSheet: LocalDate? = null,
-    emptyStill: Int = -1,
 ) {
     val today = input?.let { Instant.ofEpochMilli(it.now).atZone(it.zone).toLocalDate() } ?: LocalDate.now()
     val zone = input?.zone ?: ZoneId.systemDefault()
@@ -240,12 +248,24 @@ internal fun AnalyticsContent(
     var tab by remember { mutableIntStateOf(startTab) }
     var day by remember { mutableStateOf(today) }
     var month by remember { mutableStateOf(YearMonth.from(today)) }
-    val story = remember(input) { input?.let { storyFor(it) } }
-    var playing by remember { mutableStateOf(startStory) }
+    // The stories: the one due now plays by itself once; the week's and the month's shown are behind their buttons.
+    val due = remember(input) {
+        input?.let { i ->
+            val t = Instant.ofEpochMilli(i.now).atZone(i.zone).toLocalDate()
+            when {
+                t.dayOfMonth == 1 -> monthStoryOf(i, YearMonth.from(t).minusMonths(1))
+                t.dayOfWeek == DayOfWeek.SUNDAY -> weekStoryOf(i, Analytics.mondayOf(t))
+                else -> weekStoryOf(i, Analytics.mondayOf(t).minusWeeks(1))
+            }
+        }?.takeIf { it.h != null }
+    }
+    var playing by remember { mutableStateOf<StoryAt?>(if (startStory) due else null) }
     // The first open after Sunday 6 pm (or on the 1st) plays the cards once, then settles on Week.
-    LaunchedEffect(story?.first) {
-        val s = story ?: return@LaunchedEffect
-        if (input != null && Analytics.highlightsDue(input.now, input.zone) && !storySeen(s.first)) { playing = true; tab = 1 }
+    LaunchedEffect(due?.key) {
+        val d = due ?: return@LaunchedEffect
+        val t = input?.let { Instant.ofEpochMilli(it.now).atZone(it.zone) } ?: return@LaunchedEffect
+        val now = t.dayOfMonth == 1 || (t.dayOfWeek == DayOfWeek.SUNDAY && t.hour >= 18)
+        if (now && !storySeen(d.key)) { playing = d; tab = if (d.h?.month == true) 2 else 1 }
     }
     val subjectColor = { name: String? -> name?.let { colors[it] } ?: fallback(name) }
 
@@ -273,7 +293,8 @@ internal fun AnalyticsContent(
                         }) { onGo(Tab.NIGHT_CHECK) }
                     }
                     1 -> {
-                        if (story != null) PlayChip(story.second.month) { playing = true }
+                        val ws = remember(input, day) { input?.let { weekStoryOf(it, Analytics.mondayOf(day)) } }
+                        if (ws != null) StoryButton(ws, false, today) { playing = ws }
                         WeekTab(remember(input, day) { Analytics.week(input, day) }, today, subjectColor, onDay = { day = it; tab = 0 }) { onGo(Tab.NIGHT_CHECK) }
                     }
                     else -> {
@@ -281,8 +302,10 @@ internal fun AnalyticsContent(
                             month.month.getDisplayName(JTextStyle.FULL, Locale.ENGLISH) + if (month.year != today.year) " ${month.year}" else "",
                             canNext = month.isBefore(YearMonth.from(today)), onPrev = { month = month.minusMonths(1) }, onNext = { month = month.plusMonths(1) },
                         )
+                        val ms = remember(input, month) { input?.let { monthStoryOf(it, month) } }
+                        if (ms != null) StoryButton(ms, true, today) { playing = ms }
                         MonthTab(
-                            remember(input, month) { Analytics.month(input, month) }, today, subjectColor, photos, photosOn, emptyStill,
+                            remember(input, month) { Analytics.month(input, month) }, today, subjectColor, photos, photosOn,
                             onPhotos = { photosOn = it }, onPhotoDay = { sheetDay = it },
                         ) { day = it; tab = 0 }
                     }
@@ -294,12 +317,16 @@ internal fun AnalyticsContent(
             viewer?.let { PhotoViewer(it, 0, zone) { viewer = null } }
         }
         if (viewer != null) BackHandler { viewer = null }
-        AnimatedVisibility(playing && story != null, enter = fadeIn(tween(250)), exit = fadeOut(tween(250))) {
-            story?.let { (key, h) ->
-                Story(h, subjectColor, still = storyStill, onSchedule = { playing = false; onStorySeen(key); onGo(Tab.SCHEDULE) }) {
-                    playing = false
-                    onStorySeen(key)
-                    tab = 1
+        // Kept while it fades out.
+        var lastPlayed by remember { mutableStateOf<StoryAt?>(null) }
+        if (playing != null) lastPlayed = playing
+        AnimatedVisibility(playing?.h != null, enter = fadeIn(tween(250)), exit = fadeOut(tween(250))) {
+            val st = lastPlayed
+            val h = st?.h
+            if (st != null && h != null) {
+                Story(h, subjectColor, still = storyStill, onSchedule = { playing = null; onStorySeen(st.key); onGo(Tab.SCHEDULE) }) {
+                    playing = null
+                    onStorySeen(st.key)
                 }
             }
         }
@@ -368,16 +395,70 @@ private fun Stepper(label: String, canNext: Boolean, onPrev: () -> Unit, onNext:
     }
 }
 
+/**
+ * Round 15 (your note: the ▶ felt like a symbol, not a button): the story's button, at the top of Week and Month.
+ * Ready, it is the story's own green with a big ▶, the span it covers, and a dash for each card. Not yet, it says when
+ * it comes ("Sun 6 pm · in 4 days"); a span with nothing focused has no story and says so.
+ */
 @Composable
-private fun PlayChip(month: Boolean, onClick: () -> Unit) {
+private fun StoryButton(st: StoryAt, month: Boolean, today: LocalDate, onPlay: () -> Unit) {
+    val night = AppLook.night
+    val h = st.h
+    val ready = st.ready && h != null
+    val zone = ZoneId.systemDefault()
+    val at = Instant.ofEpochMilli(st.at).atZone(zone)
+    val shape = RoundedCornerShape(20.dp)
+    val title = when {
+        ready && month -> "Your " + h!!.days.first().month.getDisplayName(JTextStyle.FULL, Locale.ENGLISH)
+        ready -> "Your week"
+        month -> "Your month's story"
+        else -> "Your week's story"
+    }
+    val sub = when {
+        ready && month -> "${storyCards(h!!)} cards"
+        ready -> {
+            val a = h!!.days.first()
+            val b = h.days.last()
+            "${a.dayOfMonth} – ${b.dayOfMonth} ${b.month.getDisplayName(JTextStyle.SHORT, Locale.ENGLISH)} · ${storyCards(h)} cards"
+        }
+        st.ready -> if (month) "nothing focused that month" else "nothing focused that week"
+        else -> {
+            val days = java.time.temporal.ChronoUnit.DAYS.between(today, at.toLocalDate()).toInt()
+            val whenText = if (month) "${at.dayOfMonth} ${at.month.getDisplayName(JTextStyle.SHORT, Locale.ENGLISH)}" else "Sun 6 pm"
+            val left = when {
+                days <= 0 -> if (month) "tomorrow" else "this evening"
+                days == 1 -> "tomorrow"
+                days < 14 -> "in $days days"
+                else -> "in ${days / 7} weeks"
+            }
+            "$whenText · $left"
+        }
+    }
+    val (top, bottom) = if (night) Color(0xFF1F5A45) to Color(0xFF0B2A20) else Color(0xFF3FB98A) to Color(0xFF25805C)
     Row(
-        Modifier.clip(RoundedCornerShape(16.dp)).background(Bamboo.Mint).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp).testTag("stats-play"),
+        Modifier.fillMaxWidth().clip(shape)
+            .background(if (ready) Brush.linearGradient(listOf(top, bottom)) else androidx.compose.ui.graphics.SolidColor(Bamboo.Card))
+            .let { if (ready) it.clickable(onClick = onPlay) else it.border(1.dp, A.Faint, shape) }
+            .padding(horizontal = 14.dp, vertical = 12.dp).testTag(if (ready) "stats-play" else "stats-play-later"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("▶", fontSize = 12.sp, color = Bamboo.Emerald)
-        Spacer(Modifier.width(6.dp))
-        Text(if (month) "last month" else "this week", fontSize = 13.sp, color = Bamboo.Emerald)
+        Box(
+            Modifier.size(42.dp).clip(CircleShape).background(if (ready) Color.White.copy(alpha = 0.22f) else A.Tab),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (ready) Text("▶", fontSize = 16.sp, color = Color.White, modifier = Modifier.padding(start = 2.dp))
+            else Text("◷", fontSize = 19.sp, color = Bamboo.InkSoft)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = if (ready) Color.White else Bamboo.Ink)
+            Text(sub, fontSize = 12.5.sp, color = if (ready) Color.White.copy(alpha = 0.82f) else Bamboo.InkSoft)
+        }
+        if (ready) Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            repeat(storyCards(h!!)) { Box(Modifier.size(10.dp, 3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.75f))) }
+        }
     }
+    Spacer(Modifier.height(10.dp))
 }
 
 /** A card: its symbol and name in grey, then what it shows. */
@@ -725,7 +806,6 @@ private fun MonthTab(
     color: (String?) -> Color,
     photos: Map<LocalDate, List<DeskPhotos.Photo>> = emptyMap(),
     photosOn: Boolean = false,
-    emptyStill: Int = -1,
     onPhotos: (Boolean) -> Unit = {},
     onPhotoDay: (LocalDate) -> Unit = {},
     onDay: (LocalDate) -> Unit,
@@ -733,7 +813,7 @@ private fun MonthTab(
     val monthPhotos = remember(photos, m.month) { photos.filterKeys { YearMonth.from(it) == m.month } }
     val count = monthPhotos.values.sumOf { it.size }
     ACard("▦", "The month", "stats-month", action = { CameraToggle(photosOn) { onPhotos(!photosOn) } }) {
-        Calendar(m, today, monthPhotos, photosOn, emptyStill) { date -> if (photosOn) onPhotoDay(date) else onDay(date) }
+        Calendar(m, today, monthPhotos, photosOn) { date -> if (photosOn) onPhotoDay(date) else onDay(date) }
         Spacer(Modifier.height(6.dp))
         when {
             photosOn && count == 0 -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -745,13 +825,15 @@ private fun MonthTab(
             else -> Small(if (m.empty) "${m.days.count { it >= 0 }} days so far" else "${hm(m.total)} this month")
         }
     }
-    ACard("⌇", "Week over week", "stats-weeks") {
-        Line(m.weeks.map { it.second }, Bamboo.Emerald)
-        Spacer(Modifier.height(4.dp))
-        Small("wk " + m.weeks.joinToString("  ") { "${it.first}" } + " · " + "%.0f h".format(Locale.ENGLISH, m.weeks.lastOrNull()?.second ?: 0f))
+    // Round 15 (your note: an issue in the month): each week as a day's average over its days in the month so far,
+    // drawn from zero, the dates under each, and the week under way open (it isn't finished).
+    val spans = m.weekSpans.map { (a, b) -> if (a == b) "${a.dayOfMonth}" else "${a.dayOfMonth}–${b.dayOfMonth}" }
+    val underWay = m.weekSpans.lastOrNull()?.let { (_, b) -> !b.isBefore(today) && YearMonth.from(today) == m.month } == true
+    ACard("⌇", "A day, week by week", "stats-weeks") {
+        WeekLine(m.weeks.map { it.second }, spans, underWay, Bamboo.Emerald)
     }
-    ACard("▤", "Subjects over the weeks", "stats-month-subjects") {
-        Stacked(m.subjectsByWeek, m.weeks.map { "wk ${it.first}" }, color)
+    ACard("▤", "Subjects, a day, week by week", "stats-month-subjects") {
+        Stacked(m.subjectsByWeek, spans, color, underWay)
     }
     ACard("☾", "Sleep times", "stats-month-sleep") {
         val beds = m.bedByWeek
@@ -789,31 +871,11 @@ private fun CameraToggle(on: Boolean, onClick: () -> Unit) {
 
 private val SoftOut = CubicBezierEasing(0.3f, 0.7f, 0.2f, 1f)
 
-/** The empty month's little film: how many days have a photo yet, which one is flying in, and the camera's flash. */
-private class EmptyFill {
-    var filled by mutableIntStateOf(0)
-    var flying by mutableIntStateOf(-1)
-    val t = Animatable(0f)
-    val flash = Animatable(0f)
-    suspend fun reset() { filled = 0; flying = -1; t.snapTo(0f); flash.snapTo(0f) }
-}
-
-/** Where the calendar and each day sit, for the photo that flies into its day. */
-private class CellSpots {
-    var box: LayoutCoordinates? = null
-    val cells = HashMap<Int, LayoutCoordinates>()
-}
-
-private const val EMPTY_DAYS = 8
-
-/** The drawn photos the empty month fills its first days with (1 to 4 a day). */
-private fun emptyPhotos(k: Int) = (0 until 1 + ((k + 1) * 5) % 4).map { j -> DeskPhotos.Photo((k + 1) * 13L + j * 5, "yes", null, null, null) }
-
 /**
  * The month as squares (round 11's photo calendar, closed in round 15). Photos off: shaded by the minutes studied, as
  * before. Photos on: the rows grow and each day that has photos flips over, corner to corner, to show them (two share
- * the square, four make a grid, a number says how many). A month with no photos yet plays what it will keep: a flash,
- * and a photo flies into each of its first days.
+ * the square, four make a grid, a number says how many). Round 15 (your note): a month with no photos yet no longer
+ * plays made-up photos flying in; it stays the month, with a line under it. Today is marked on both faces.
  */
 @Composable
 private fun Calendar(
@@ -821,36 +883,13 @@ private fun Calendar(
     today: LocalDate,
     photos: Map<LocalDate, List<DeskPhotos.Photo>>,
     photosOn: Boolean,
-    emptyStill: Int,
     onDay: (LocalDate) -> Unit,
 ) {
     val first = m.month.atDay(1).dayOfWeek.value - 1
     val max = m.days.maxOrNull()?.coerceAtLeast(60) ?: 60
     val rows = (first + m.days.size + 6) / 7
     val cellH by animateDpAsState(if (photosOn) 58.dp else 34.dp, tween(450, easing = SoftOut), label = "cal-h")
-    val empty = photosOn && photos.isEmpty()
-    val fill = remember { EmptyFill() }
-    LaunchedEffect(empty, emptyStill) {
-        fill.reset()
-        if (!empty) return@LaunchedEffect
-        if (emptyStill >= 0) { fill.filled = emptyStill; fill.flying = emptyStill; fill.t.snapTo(0.62f); return@LaunchedEffect }
-        delay(600)
-        while (true) {
-            for (k in 0 until EMPTY_DAYS) {
-                fill.flying = k
-                fill.t.snapTo(0f)
-                launch { fill.flash.snapTo(0.6f); fill.flash.animateTo(0f, tween(380)) }
-                fill.t.animateTo(1f, tween(900, easing = SoftOut))
-                fill.flying = -1
-                fill.filled = k + 1
-                delay(600)
-            }
-            delay(1400)
-            fill.filled = 0
-        }
-    }
-    val spots = remember { CellSpots() }
-    Box(Modifier.fillMaxWidth().onPlaced { spots.box = it }) {
+    Box(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth()) { DAY_LETTERS.forEach { Small(it, A.Soft, Modifier.weight(1f).padding(start = 4.dp)) } }
             Spacer(Modifier.height(4.dp))
@@ -865,13 +904,11 @@ private fun Calendar(
                                 val dayPhotos = photos[date].orEmpty()
                                 DayCell(
                                     day = k + 1, v = v, max = max, isToday = date == today,
-                                    flipped = if (empty) k < fill.filled else photosOn && dayPhotos.isNotEmpty(),
-                                    delayMs = if (empty) 0 else (r + c) * 45,
-                                    outlined = empty,
-                                    back = if (empty) remember(k) { emptyPhotos(k) } else dayPhotos,
-                                    drawn = empty,
+                                    flipped = photosOn && dayPhotos.isNotEmpty(),
+                                    delayMs = (r + c) * 45,
+                                    back = dayPhotos,
                                     onClick = if (v >= 0) ({ onDay(date) }) else null,
-                                    modifier = Modifier.onPlaced { spots.cells[k] = it },
+                                    modifier = Modifier,
                                 )
                             }
                         }
@@ -879,20 +916,14 @@ private fun Calendar(
                 }
             }
         }
-        if (empty) {
-            // The camera's flash, then the photo flying from the middle into its day.
-            Box(Modifier.matchParentSize().graphicsLayer { alpha = fill.flash.value }.background(Color.White))
-            val k = fill.flying
-            if (k >= 0) FlyingPhoto(spots, k) { fill.t.value }
-        }
     }
 }
 
-/** One day: the shaded square, or (flipped over) its photos. */
+/** One day: the shaded square, or (flipped over) its photos. Today has its number in a dark round mark on both faces. */
 @Composable
 private fun DayCell(
-    day: Int, v: Int, max: Int, isToday: Boolean, flipped: Boolean, delayMs: Int, outlined: Boolean,
-    back: List<DeskPhotos.Photo>, drawn: Boolean, onClick: (() -> Unit)?, modifier: Modifier,
+    day: Int, v: Int, max: Int, isToday: Boolean, flipped: Boolean, delayMs: Int,
+    back: List<DeskPhotos.Photo>, onClick: (() -> Unit)?, modifier: Modifier,
 ) {
     val angle by animateFloatAsState(if (flipped) 180f else 0f, tween(550, delayMillis = delayMs, easing = SoftOut), label = "flip")
     val density = LocalDensity.current.density
@@ -903,26 +934,34 @@ private fun DayCell(
     ) {
         if (angle <= 90f) {
             val fill = when {
-                outlined || v < 0 -> Color.Transparent
+                v < 0 -> Color.Transparent
                 v == 0 -> A.Faint
                 else -> Bamboo.Emerald.copy(alpha = 0.25f + 0.75f * v / max)
             }
             Box(
-                Modifier.fillMaxSize().clip(shape).background(fill)
-                    .let { if (outlined) it.border(1.dp, A.Faint, shape) else if (isToday) it.border(1.5.dp, Bamboo.Ink, shape) else it },
+                Modifier.fillMaxSize().clip(shape).background(fill).let { if (isToday) it.border(1.5.dp, Bamboo.Ink, shape) else it },
                 contentAlignment = Alignment.Center,
             ) {
-                Text("$day", fontSize = 11.sp, color = if (outlined || v < 0) A.Soft else if (v > max * 0.6f) Color.White else Bamboo.InkSoft)
+                if (isToday) TodayMark(day)
+                else Text("$day", fontSize = 11.sp, color = if (v < 0) A.Soft else if (v > max * 0.6f) Color.White else Bamboo.InkSoft)
             }
         } else {
-            Box(Modifier.fillMaxSize().graphicsLayer { rotationY = 180f }) { PhotoFace(day, back, drawn) }
+            Box(Modifier.fillMaxSize().graphicsLayer { rotationY = 180f }) { PhotoFace(day, back, isToday) }
         }
+    }
+}
+
+/** Round 15 (your note): today's number, in a small dark round mark that shows on the shading and on photos alike. */
+@Composable
+private fun TodayMark(day: Int, modifier: Modifier = Modifier) {
+    Box(Modifier.then(modifier).size(19.dp).clip(CircleShape).background(Bamboo.Ink).testTag("cal-today"), contentAlignment = Alignment.Center) {
+        Text("$day", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Bamboo.Card)
     }
 }
 
 /** A day's photos in its square: one fills it, two or three share it, four or more make a grid; a number says how many. */
 @Composable
-private fun PhotoFace(day: Int, photos: List<DeskPhotos.Photo>, drawn: Boolean) {
+private fun PhotoFace(day: Int, photos: List<DeskPhotos.Photo>, isToday: Boolean = false) {
     val n = photos.size
     val pick = remember(photos) {
         val s = photos.sortedBy { it.timeMs }
@@ -932,22 +971,24 @@ private fun PhotoFace(day: Int, photos: List<DeskPhotos.Photo>, drawn: Boolean) 
             else -> (0 until 4).map { s[it * (s.size - 1) / 3] }
         }
     }
-    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp)).background(Color(0xFF222222))) {
+    val shape = RoundedCornerShape(6.dp)
+    Box(Modifier.fillMaxSize().clip(shape).background(Color(0xFF222222)).let { if (isToday) it.border(2.dp, Color.White, shape) else it }) {
         when (pick.size) {
             0 -> {}
-            1 -> DeskPhotoImage(pick[0], Modifier.fillMaxSize(), sample = 4, drawn = drawn)
+            1 -> DeskPhotoImage(pick[0], Modifier.fillMaxSize(), sample = 4)
             2 -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                pick.forEach { DeskPhotoImage(it, Modifier.fillMaxWidth().weight(1f), sample = 4, drawn = drawn) }
+                pick.forEach { DeskPhotoImage(it, Modifier.fillMaxWidth().weight(1f), sample = 4) }
             }
             else -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 pick.chunked(2).forEach { row ->
                     Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-                        row.forEach { DeskPhotoImage(it, Modifier.fillMaxHeight().weight(1f), sample = 4, drawn = drawn) }
+                        row.forEach { DeskPhotoImage(it, Modifier.fillMaxHeight().weight(1f), sample = 4) }
                     }
                 }
             }
         }
-        Text(
+        if (isToday) TodayMark(day, Modifier.align(Alignment.TopStart).padding(start = 2.dp, top = 2.dp))
+        else Text(
             "$day", fontSize = 9.5.sp, color = Color.White,
             style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 1f), 3f)),
             modifier = Modifier.align(Alignment.TopStart).padding(start = 3.dp, top = 1.dp),
@@ -960,45 +1001,6 @@ private fun PhotoFace(day: Int, photos: List<DeskPhotos.Photo>, drawn: Boolean) 
 }
 
 private fun mixF(a: Float, b: Float, t: Float) = a + (b - a) * t
-
-/** The empty month's photo: it rises in the middle of the calendar, then flies down into day [k] and becomes it. */
-@Composable
-private fun FlyingPhoto(spots: CellSpots, k: Int, t: () -> Float) {
-    val density = LocalDensity.current
-    val wPx = with(density) { 60.dp.toPx() }
-    val hPx = with(density) { 80.dp.toPx() }
-    Box(
-        Modifier.size(60.dp, 80.dp).graphicsLayer {
-            val box = spots.box
-            val c = spots.cells[k]
-            if (box == null || c == null || !box.isAttached || !c.isAttached) { alpha = 0f; return@graphicsLayer }
-            val p = box.localPositionOf(c, Offset.Zero)
-            val tx = p.x + c.size.width / 2f
-            val ty = p.y + c.size.height / 2f
-            val sx = box.size.width / 2f
-            val sy = box.size.height * 0.62f
-            val v = t()
-            transformOrigin = TransformOrigin.Center
-            shadowElevation = 6.dp.toPx()
-            shape = RoundedCornerShape(6.dp)
-            clip = true
-            if (v < 0.25f) {
-                val u = v / 0.25f
-                alpha = u
-                translationX = sx - wPx / 2f
-                translationY = sy + (1f - u) * hPx * 0.25f - hPx / 2f
-                scaleX = 1.2f; scaleY = 1.2f
-            } else {
-                val u = (v - 0.25f) / 0.75f
-                alpha = 1f
-                translationX = mixF(sx, tx, u) - wPx / 2f
-                translationY = mixF(sy, ty, u) - hPx / 2f
-                scaleX = mixF(1.2f, c.size.width / wPx, u)
-                scaleY = mixF(1.2f, c.size.height / hPx, u)
-            }
-        },
-    ) { SampleDeskPhoto((k + 1) * 13L) }
-}
 
 /** A small line with dots; NaN leaves a gap. [invert] puts smaller numbers higher (earlier to bed is better). */
 @Composable
@@ -1032,9 +1034,53 @@ private fun Line(pts: List<Float>, color: Color, invert: Boolean = false) {
     }
 }
 
-/** Each week's subjects stacked in their colours. */
+/**
+ * Round 15: the weeks of the month as hours a day, from zero: a dot each, its hours above it and its dates below.
+ * The week under way ([underWay], the last) is an open dot on a dashed line: it isn't finished yet.
+ */
 @Composable
-private fun Stacked(weeks: List<Map<String, Int>>, labels: List<String>, color: (String?) -> Color) {
+private fun WeekLine(hours: List<Float>, labels: List<String>, underWay: Boolean, color: Color) {
+    val tm = rememberTextMeasurer()
+    val soft = A.Soft
+    val ink = Bamboo.Ink
+    val faint = A.Faint
+    val card = Bamboo.Card
+    Canvas(Modifier.fillMaxWidth().height(96.dp).testTag("week-line")) {
+        if (hours.isEmpty()) return@Canvas
+        val top = 18.dp.toPx()
+        val bottom = size.height - 18.dp.toPx()
+        val pad = 22.dp.toPx()
+        val mx = hours.max().coerceAtLeast(0.5f)
+        fun at(k: Int): Offset {
+            val x = if (hours.size == 1) size.width / 2 else pad + k * (size.width - 2 * pad) / (hours.size - 1)
+            return Offset(x, bottom - (bottom - top) * (hours[k] / mx))
+        }
+        drawLine(faint, Offset(0f, bottom), Offset(size.width, bottom), 1.dp.toPx())
+        for (k in 1 until hours.size) {
+            val open = underWay && k == hours.size - 1
+            drawLine(
+                color, at(k - 1), at(k), 2.dp.toPx(), StrokeCap.Round,
+                if (open) PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())) else null,
+            )
+        }
+        hours.indices.forEach { k ->
+            val p = at(k)
+            val open = underWay && k == hours.size - 1
+            if (open) {
+                drawCircle(card, 4.dp.toPx(), p)
+                drawCircle(color, 4.dp.toPx(), p, style = Stroke(1.8f.dp.toPx()))
+            } else drawCircle(color, 3.5f.dp.toPx(), p)
+            val v = tm.measure("%.1f h".format(Locale.ENGLISH, hours[k]), TextStyle(fontSize = 10.sp))
+            drawText(v, ink, Offset((p.x - v.size.width / 2).coerceIn(0f, size.width - v.size.width), p.y - v.size.height - 4.dp.toPx()))
+            val l = tm.measure(labels.getOrElse(k) { "" } + if (open) " ·" else "", TextStyle(fontSize = 10.sp))
+            drawText(l, soft, Offset((p.x - l.size.width / 2).coerceIn(0f, size.width - l.size.width), size.height - l.size.height))
+        }
+    }
+}
+
+/** Each week's subjects stacked in their colours (minutes a day); the week under way a little paler. */
+@Composable
+private fun Stacked(weeks: List<Map<String, Int>>, labels: List<String>, color: (String?) -> Color, underWay: Boolean = false) {
     val tm = rememberTextMeasurer()
     val soft = A.Soft
     val faint = A.Faint
@@ -1054,7 +1100,7 @@ private fun Stacked(weeks: List<Map<String, Int>>, labels: List<String>, color: 
                 val m = w[s] ?: return@forEach
                 val sh = h * m / max
                 y -= sh
-                drawRect(colors[s]!!, Offset(x, y), Size(bw, sh))
+                drawRect(colors[s]!!.copy(alpha = if (underWay && k == weeks.size - 1) 0.6f else 1f), Offset(x, y), Size(bw, sh))
             }
             val r = tm.measure(labels[k], TextStyle(fontSize = 10.sp))
             drawText(r, soft, Offset(x + bw / 2 - r.size.width / 2, size.height - r.size.height))
@@ -1308,11 +1354,11 @@ private fun AnalyticsMonthSheetPreview() {
     }
 }
 
-/** No photos yet: the month plays what it will keep (held still on its sixth day). */
+/** No photos yet: the month as it is, today marked, and the line under it (round 15: no made-up photos). */
 @Preview(widthDp = 400, heightDp = 860)
 @Composable
 private fun AnalyticsMonthPhotosEmptyPreview() =
-    AnalyticsContent(sampleAnalytics(), sampleColors, menu = {}, startTab = 2, startPhotos = true, emptyStill = 5)
+    AnalyticsContent(sampleAnalytics(), sampleColors, menu = {}, startTab = 2, startPhotos = true)
 
 /** The lower half of each tab (frames show one screen at a time). */
 @Preview(widthDp = 400, heightDp = 860)
@@ -1339,6 +1385,16 @@ private fun AnalyticsStoryPreview() =
 
 @Preview(widthDp = 400, heightDp = 860)
 @Composable
+private fun AnalyticsStoryBestPreview() =
+    AnalyticsContent(sampleAnalytics(java.time.LocalDateTime.of(2026, 12, 27, 19, 0)), sampleColors, menu = {}, startTab = 1, startStory = true, storyStill = 1)
+
+@Preview(widthDp = 400, heightDp = 860)
+@Composable
+private fun AnalyticsStoryWordsPreview() =
+    AnalyticsContent(sampleAnalytics(java.time.LocalDateTime.of(2026, 12, 27, 19, 0)), sampleColors, menu = {}, startTab = 1, startStory = true, storyStill = 2)
+
+@Preview(widthDp = 400, heightDp = 860)
+@Composable
 private fun AnalyticsStorySuggestPreview() =
     AnalyticsContent(sampleAnalytics(java.time.LocalDateTime.of(2026, 12, 27, 19, 0)), sampleColors, menu = {}, startTab = 1, startStory = true, storyStill = 3)
 
@@ -1347,5 +1403,26 @@ private fun AnalyticsStorySuggestPreview() =
 private fun RingPreview() {
     Row(Modifier.background(Bamboo.Card).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Ring(0.86f, 88.dp); Ring(null, 88.dp); Ring(null, 88.dp, sprout = true)
+    }
+}
+
+/** Round 15: the story buttons: last week's ready to play, this week's still to come. */
+@Preview(widthDp = 400, heightDp = 170)
+@Composable
+private fun StoryButtonPreview() {
+    val i = sampleAnalytics(java.time.LocalDateTime.of(2026, 12, 23, 19, 0))
+    val today = LocalDate.of(2026, 12, 23)
+    Column(Modifier.background(Bamboo.Paper).padding(16.dp)) {
+        StoryButton(weekStoryOf(i, LocalDate.of(2026, 12, 14)), false, today) {}
+        StoryButton(weekStoryOf(i, LocalDate.of(2026, 12, 21)), false, today) {}
+    }
+}
+
+/** Round 15: the month's weeks as hours a day, the week under way open. */
+@Preview(widthDp = 400, heightDp = 140)
+@Composable
+private fun WeekLinePreview() {
+    Box(Modifier.background(Bamboo.Card).padding(16.dp)) {
+        WeekLine(listOf(2.1f, 2.8f, 3.0f, 2.4f), listOf("1–6", "7–13", "14–20", "21–23"), true, Bamboo.Emerald)
     }
 }

@@ -97,10 +97,10 @@ import kotlinx.coroutines.launch
 /** The side panel's destinations (handbook Ch 18.7, step 10), named as the handbook names them. */
 enum class Tab(val label: String, val icon: ImageVector) {
     GROVE("Focus Grove", Icons.Rounded.Spa),
-    /** The half hours whose check-in went unanswered, to answer ✓ or ✕ (round 3). */
-    NIGHT_CHECK("Night check", Icons.Rounded.Bedtime),
-    /** Every check-in today with the words it heard (round 3, from Utho). */
-    CHECK_TODAY("Check today", Icons.Rounded.Checklist),
+    /** Round 15: the night note's way in; it opens [CHECK_TODAY] (the Night check is part of Today now). */
+    NIGHT_CHECK("Today", Icons.Rounded.Checklist),
+    /** Round 15 (your close): Today, Check today and Night check as one screen (the calendar day, settled in a sheet). */
+    CHECK_TODAY("Today", Icons.Rounded.Checklist),
     /** The week of skies, one per day of check-ins (opened from Check today, not listed in the side panel). */
     SKIES("Skies", Icons.Rounded.AutoAwesome),
     MOUNTAIN("Terraced Mountain", Icons.Rounded.Landscape),
@@ -209,7 +209,7 @@ fun BambooRoot() {
 
     // Status bar icons: light over the green grove and the gate, dark over the light panel and pages (step 8).
     val view = LocalView.current
-    val darkIcons = !AppLook.night && !reviewGate && (panel.targetValue > 0.5f || (!running && tab != Tab.GROVE && tab != Tab.TREE_LAB && tab != Tab.TEST_HOME && tab != Tab.LANTERN_SKY && tab != Tab.NIGHT_CHECK && tab != Tab.SKIES))
+    val darkIcons = !AppLook.night && !reviewGate && (panel.targetValue > 0.5f || (!running && tab != Tab.GROVE && tab != Tab.TREE_LAB && tab != Tab.TEST_HOME && tab != Tab.LANTERN_SKY && tab != Tab.SKIES))
     LaunchedEffect(darkIcons) {
         val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
         WindowCompat.getInsetsController(window, view).apply {
@@ -235,8 +235,7 @@ fun BambooRoot() {
                     Tab.WORLD -> WorldScreen()
                     Tab.SCHEDULE -> ScheduleScreen()
                     Tab.SETTINGS -> com.riziuzi.bamboo.ui.home.SettingsScreen()
-                    Tab.NIGHT_CHECK -> NightCheckScreen(onClose = { tab = Tab.GROVE })
-                    Tab.CHECK_TODAY -> CheckTodayScreen()
+                    Tab.NIGHT_CHECK, Tab.CHECK_TODAY -> TodayScreen()
                     Tab.SKIES -> com.riziuzi.bamboo.ui.checkin.SkiesScreen()
                     Tab.VOICE -> com.riziuzi.bamboo.ui.home.VoiceScreen(onBack = { tab = Tab.SETTINGS })
                     Tab.TEST -> TestScreen()
@@ -322,12 +321,11 @@ fun BambooRoot() {
                 }
                 @Composable
                 fun row(t: Tab, sub: String? = null, badge: Int = 0) =
-                    PanelRow(t.label, t.icon, selected = t == tab, tag = "nav-${t.name.lowercase()}", sub = sub, badge = badge) { go(t) }
+                    PanelRow(t.label, t.icon, selected = t == tab || (t == Tab.CHECK_TODAY && tab == Tab.NIGHT_CHECK), tag = "nav-${t.name.lowercase()}", sub = sub, badge = badge) { go(t) }
                 // Grouped, with live lines (round 6, design 1).
                 PanelGroup("Today")
                 row(Tab.GROVE)
-                row(Tab.NIGHT_CHECK, badge = lines.nightWaiting)
-                row(Tab.CHECK_TODAY, if (lines.heardToday > 0) "${lines.heardToday} heard" else null)
+                row(Tab.CHECK_TODAY, if (lines.heardToday > 0) "${lines.heardToday} heard" else null, badge = lines.nightWaiting)
                 PanelGroup("Plan")
                 row(Tab.SCHEDULE, lines.next?.let { "next $it" })
                 row(Tab.STATS, lines.focusToday)

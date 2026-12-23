@@ -7,6 +7,7 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlin.math.roundToInt
 import java.time.ZoneId
 import java.time.temporal.IsoFields
 import java.time.temporal.TemporalAdjusters
@@ -238,9 +239,15 @@ object Analytics {
         val month: YearMonth,
         /** Focus minutes on each day of the month (index 0 = the 1st); -1 for days still to come. */
         val days: List<Int>,
-        /** Weeks that touch the month and have begun: ISO week number and hours focused. */
+        /**
+         * Weeks that touch the month and have begun: ISO week number and hours focused a day. Round 15 (your note: the
+         * month looked wrong): only the week's days in this month and up to today count, and it is a day's average, so
+         * the week under way and a week cut by the month's edge compare fairly with whole ones.
+         */
         val weeks: List<Pair<Int, Float>>,
-        /** Minutes per subject in each of those weeks. */
+        /** The days of each of those weeks that count (in the month, up to today): first and last. */
+        val weekSpans: List<Pair<LocalDate, LocalDate>> = emptyList(),
+        /** Minutes per subject a day in each of those weeks (over the same days). */
         val subjectsByWeek: List<Map<String, Int>>,
         /** Average time to bed in each week, as in [Night.bed]; null for a week with no nights. */
         val bedByWeek: List<Float?>,
@@ -258,16 +265,19 @@ object Analytics {
         // Weeks that have begun: a week still to come would pull the lines down to nothing.
         val mondays = dates.map { mondayOf(it) }.distinct().filter { !it.isAfter(today) }
         val ss = dates.flatMap { i.sessionsOn(it) }
-        val subjectsByWeek = mondays.map { mon ->
-            (0..6).map { mon.plusDays(it.toLong()) }.filter { YearMonth.from(it) == ym }.flatMap { i.sessionsOn(it) }
-                .filter { !it.subjectTag.isNullOrBlank() }.groupBy { it.subjectTag!! }.mapValues { (_, v) -> v.sumOf { i.minutes(it) } }
+        // Each week's days that count: in this month, and not after today.
+        val spans = mondays.map { mon -> (0..6).map { mon.plusDays(it.toLong()) }.filter { YearMonth.from(it) == ym && !it.isAfter(today) } }
+        val subjectsByWeek = spans.map { days ->
+            days.flatMap { i.sessionsOn(it) }.filter { !it.subjectTag.isNullOrBlank() }.groupBy { it.subjectTag!! }
+                .mapValues { (_, v) -> (v.sumOf { i.minutes(it) } / days.size.coerceAtLeast(1).toFloat()).roundToInt() }
         }
         return Month(
             month = ym,
             days = dates.map { d -> if (d.isAfter(today)) -1 else i.sessionsOn(d).sumOf { i.minutes(it) } },
-            weeks = mondays.map { mon ->
-                mon.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR) to (0..6).sumOf { i.sessionsOn(mon.plusDays(it.toLong())).sumOf { s -> i.minutes(s) } } / 60f
+            weeks = mondays.zip(spans).map { (mon, days) ->
+                mon.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR) to days.sumOf { d -> i.sessionsOn(d).sumOf { s -> i.minutes(s) } } / 60f / days.size.coerceAtLeast(1)
             },
+            weekSpans = spans.map { it.first() to it.last() },
             subjectsByWeek = subjectsByWeek,
             bedByWeek = mondays.map { mon ->
                 val beds = (0..6).mapNotNull { nightBefore(i, mon.plusDays(it.toLong()))?.bed }
@@ -303,19 +313,35 @@ object Analytics {
     /** The highlights for [now]'s span, or null if nothing was focused in it. */
     fun highlights(i: Input, now: Long = i.now): Highlights? {
         val t = i.dayOf(now)
-        val month = t.dayOfMonth == 1 && t.dayOfWeek != DayOfWeek.SUNDAY
-        val days: List<LocalDate>
-        val before: List<LocalDate>
-        if (month) {
-            val ym = YearMonth.from(t).minusMonths(1)
-            days = (1..ym.lengthOfMonth()).map { ym.atDay(it) }
-            val prev = ym.minusMonths(1)
-            before = (1..prev.lengthOfMonth()).map { prev.atDay(it) }
-        } else {
-            val mon = mondayOf(t)
-            days = (0..6).map { mon.plusDays(it.toLong()) }
-            before = days.map { it.minusWeeks(1) }
-        }
+        return if (t.dayOfMonth == 1 && t.dayOfWeek != DayOfWeek.SUNDAY) monthHighlights(i, YearMonth.from(t).minusMonths(1))
+        else weekHighlights(i, mondayOf(t))
+    }
+
+    /** Round 15: the story of the week that starts on [monday] (null if nothing was focused in it). */
+    fun weekHighlights(i: Input, monday: LocalDate): Highlights? {
+        val days = (0..6).map { monday.plusDays(it.toLong()) }
+        return build(i, false, days, days.map { it.minusWeeks(1) })
+    }
+
+    /** Round 15: the story of the month [ym] (null if nothing was focused in it). */
+    fun monthHighlights(i: Input, ym: YearMonth): Highlights? {
+        val prev = ym.minusMonths(1)
+        return build(i, true, (1..ym.lengthOfMonth()).map { ym.atDay(it) }, (1..prev.lengthOfMonth()).map { prev.atDay(it) })
+    }
+
+    /** Round 15: when the story of the week starting [monday] comes: its Sunday at 6 pm. */
+    fun weekStoryAt(monday: LocalDate, zone: ZoneId): Long = monday.plusDays(6).atTime(18, 0).atZone(zone).toInstant().toEpochMilli()
+
+    /** Round 15: when the story of the month [ym] comes: the 1st of the next month, first thing. */
+    fun monthStoryAt(ym: YearMonth, zone: ZoneId): Long = ym.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+
+    /** The key a week's story is remembered by once played (as [highlightsKey] gives it). */
+    fun weekKey(monday: LocalDate): String = monday.toString()
+
+    /** The key a month's story is remembered by once played (as [highlightsKey] gives it on the 1st after it). */
+    fun monthKey(ym: YearMonth): String = "m" + ym.plusMonths(1)
+
+    private fun build(i: Input, month: Boolean, days: List<LocalDate>, before: List<LocalDate>): Highlights? {
         val minutes = days.map { d -> i.sessionsOn(d).sumOf { i.minutes(it) } }
         if (minutes.sum() == 0) return null
         val (best, weakest) = bestAndWeakest(i, days)

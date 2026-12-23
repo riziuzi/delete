@@ -93,8 +93,8 @@ fun SleepSheet(initial: SleepPlan, onDismiss: () -> Unit, onStart: (SleepPlan) -
                 modifier = Modifier.testTag("sleep-readout"),
             )
             Text(
-                if (nap) "Wake at ${clockTime(wakeAt)} with ${com.riziuzi.bamboo.sleep.wakePushups()} push-ups"
-                else "${untilLabel(now, wakeAt)} from now · wake with ${com.riziuzi.bamboo.sleep.wakePushups()} push-ups",
+                if (nap) "Wake at ${clockTime(wakeAt)} with ${com.riziuzi.bamboo.sleep.pushupsLabel(com.riziuzi.bamboo.sleep.wakePushups())}"
+                else "${untilLabel(now, wakeAt)} from now · wake with ${com.riziuzi.bamboo.sleep.pushupsLabel(com.riziuzi.bamboo.sleep.wakePushups())}",
                 style = MaterialTheme.typography.bodyMedium, color = Bamboo.InkSoft,
             )
             Spacer(Modifier.height(18.dp))

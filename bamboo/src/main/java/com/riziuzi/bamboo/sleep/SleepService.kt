@@ -37,6 +37,7 @@ class SleepService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private var sounds: Sounds? = null
     private var watch: LockWatch? = null
+    private var ringWatch: RingWatch? = null
 
     private val armLock = Runnable { arm() }
     private val ringLimit = Runnable {
@@ -52,6 +53,7 @@ class SleepService : Service() {
         super.onCreate()
         ensureChannel(this)
         sounds = Sounds(this)
+        ringWatch = RingWatch(this, test = false)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -74,8 +76,8 @@ class SleepService : Service() {
             // Round 10: the push-up screen sees your face (a whisper of birds) or has lost it for 3 s (back over a minute).
             ACTION_FACE_SEEN -> if (s.ringing && s.firstRepAtUtc == null) sounds?.hush()
             ACTION_FACE_GONE -> sounds?.unhush()
-            // Round 14: the push-up screen was left while it rings: the note pops up again (silent; the bamboo rings).
-            ACTION_AWAY -> if (s.ringing) update(ringing = true)
+            // Round 14: the push-up screen was left while it rings. Round 15: a note of its own pops up, every time.
+            ACTION_AWAY -> if (s.ringing) AwayNote.show(this, test = false)
             ACTION_SHORTEN -> if (!s.ringing) {
                 // The timer was dragged down: re-time the end of the wind-down (the alarm itself is re-set by the engine).
                 if (s.windingDown(System.currentTimeMillis())) {
@@ -122,6 +124,8 @@ class SleepService : Service() {
         val first = SleepEngine.state(this)?.ringing != true
         SleepEngine.markRinging(this)
         update(ringing = true)
+        // Round 15: if the phone kills Bamboo while it rings, this brings it back within half a minute.
+        ringWatch?.start()
         val s = SleepEngine.state(this)
         val now = System.currentTimeMillis()
         if (s?.firstRepAtUtc == null) {
@@ -174,14 +178,16 @@ class SleepService : Service() {
     private fun finishService() {
         main.removeCallbacksAndMessages(null)
         watch?.stop()
+        ringWatch?.stop()
+        AwayNote.hide(this)
         sounds?.stopWake()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
-    /** Cleared from the recent apps while it rings: it keeps ringing, and the note comes up again. */
+    /** Cleared from the recent apps while it rings: it keeps ringing, and the note pops up. */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (SleepEngine.state(this)?.ringing == true) update(ringing = true)
+        if (SleepEngine.state(this)?.ringing == true) AwayNote.show(this, test = false)
         super.onTaskRemoved(rootIntent)
     }
 
@@ -261,7 +267,7 @@ class SleepService : Service() {
                     .setContentTitle(if (quiet) "Quiet minute" else "Good morning")
                     .setContentText(
                         if (quiet) "Get into position. The alarm rings again in a minute unless the push-ups start."
-                        else "Do ${WakePushups.now(ctx)} push-ups to stop the alarm",
+                        else AwayNote.stopLine(ctx, test = false),
                     )
                     .setCategory(NotificationCompat.CATEGORY_ALARM)
                     .setPriority(NotificationCompat.PRIORITY_MAX)

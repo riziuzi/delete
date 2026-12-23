@@ -18,6 +18,9 @@ import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material.icons.rounded.Grass
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MusicNote
@@ -71,6 +74,8 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -123,6 +128,8 @@ fun SettingsScreen() {
         onGo = goTo,
         pushups = com.riziuzi.bamboo.sleep.wakePushups(),
         onPushups = { com.riziuzi.bamboo.sleep.WakePushups.set(ctx, it) },
+        morningPhoto = com.riziuzi.bamboo.sleep.morningPhoto(),
+        onMorningPhoto = { com.riziuzi.bamboo.sleep.MorningPhoto.set(ctx, it) },
         // Round 14 (your note): a sound being tried stops when the Day card closes (or the focus sound is switched off).
         onDayClosed = { Ambience.endTaste() },
     )
@@ -147,11 +154,12 @@ private class Find(val label: String, val words: String, val part: Part? = null,
 private val findable = listOf(
     Find("Alarm sound", "alarm sound birds bamboo wake morning ring", part = Part.MORNING),
     Find("Push-ups", "push ups pushups wake alarm camera", part = Part.MORNING),
+    Find("Morning photo", "morning photo camera picture face selfie alarm", part = Part.MORNING),
     Find("Focus sound", "focus sound rain wind music ambience", part = Part.DAY),
     Find("Voice", "voice mic microphone language hindi english listen commands mic sound", tab = com.riziuzi.bamboo.ui.Tab.VOICE),
     Find("Check-ins", "check in checkin 30 minutes half hour", part = Part.DAY),
     Find("Night sleep", "night sleep bed bedtime wake schedule", part = Part.NIGHT),
-    Find("Night check", "night check unanswered half hours", tab = com.riziuzi.bamboo.ui.Tab.NIGHT_CHECK),
+    Find("Today", "today night check check today unanswered half hours settle", tab = com.riziuzi.bamboo.ui.Tab.NIGHT_CHECK),
     Find("Home", "home lantern arc saturn ring day view", app = true),
     Find("Look", "look night day dark light mode theme black", app = true),
     Find("Test", "test practice tools", tab = com.riziuzi.bamboo.ui.Tab.TEST),
@@ -177,6 +185,8 @@ private fun SettingsContent(
     pushups: Int = com.riziuzi.bamboo.core.Rules.WAKE_PUSHUPS,
     onPushups: (Int) -> Unit = {},
     onDayClosed: () -> Unit = {},
+    morningPhoto: Boolean = false,
+    onMorningPhoto: (Boolean) -> Unit = {},
 ) {
     var open by remember { mutableStateOf(startOpen) }
     val dayClosed by androidx.compose.runtime.rememberUpdatedState(onDayClosed)
@@ -225,12 +235,13 @@ private fun SettingsContent(
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).animateContentSize(tween(380))) {
             PartCard(
                 Part.MORNING,
-                summary = listOfNotNull(night?.wake, if (everyMorning) "a new bird each morning" else birdName, "$pushups push-ups").joinToString(" · "),
+                summary = listOfNotNull(night?.wake, if (everyMorning) "a new bird each morning" else birdName, com.riziuzi.bamboo.sleep.pushupsLabel(pushups)).joinToString(" · "),
                 open = open == Part.MORNING, onToggle = { toggle(Part.MORNING) },
             ) {
                 alarm()
                 Spacer(Modifier.height(6.dp))
                 PushupsRow(pushups, onPushups)
+                MorningPhotoRow(morningPhoto, onMorningPhoto)
                 SettingRow(Icons.Rounded.Schedule, "Wake-up", night?.wake ?: "—", Part.MORNING.tone) { onGo(com.riziuzi.bamboo.ui.Tab.SCHEDULE) }
             }
             Spacer(Modifier.height(10.dp))
@@ -267,7 +278,7 @@ private fun SettingsContent(
                 open = open == Part.NIGHT, onToggle = { toggle(Part.NIGHT) },
             ) {
                 SettingRow(Icons.Rounded.Bedtime, "Night sleep", night?.let { "${it.bed} – ${it.wake}" } ?: "—", Part.NIGHT.tone) { onGo(com.riziuzi.bamboo.ui.Tab.SCHEDULE) }
-                SettingRow(Icons.Rounded.Checklist, "Night check", "", Part.NIGHT.tone) { onGo(com.riziuzi.bamboo.ui.Tab.NIGHT_CHECK) }
+                SettingRow(Icons.Rounded.Checklist, "Today", "", Part.NIGHT.tone) { onGo(com.riziuzi.bamboo.ui.Tab.NIGHT_CHECK) }
             }
             Spacer(Modifier.height(18.dp))
             // App and Test: two small rows at the bottom.
@@ -303,10 +314,12 @@ private fun SettingsContent(
 private val TestPink get() = com.riziuzi.bamboo.ui.TestRed.Light
 private val TestRed get() = com.riziuzi.bamboo.ui.TestRed.Ink
 
-/** Round 14 (your note): the push-ups that stop the alarm, set with − and + (1 to 50). */
+/**
+ * Round 14 (your note): the push-ups that stop the alarm. Round 15 (your note: − and + were too slow): the number is
+ * dragged up or down, faster the further it goes, 0 to 100. 0 is no push-ups: turning the alarm off is enough.
+ */
 @Composable
 private fun PushupsRow(n: Int, onChange: (Int) -> Unit) {
-    val haptic = LocalHapticFeedback.current
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp).testTag("settings-pushups"),
         verticalAlignment = Alignment.CenterVertically,
@@ -314,20 +327,98 @@ private fun PushupsRow(n: Int, onChange: (Int) -> Unit) {
         Icon(Icons.Rounded.FitnessCenter, contentDescription = null, tint = Part.MORNING.tone, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
         Text("Push-ups", fontSize = 15.sp, color = Bamboo.Ink, modifier = Modifier.weight(1f))
-        @Composable
-        fun step(label: String, tag: String, to: Int, enabled: Boolean) {
-            Box(
-                Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).background(Part.MORNING.tone.copy(alpha = if (enabled) 0.16f else 0.06f))
-                    .clickable(enabled = enabled) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onChange(to) }
-                    .testTag(tag),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, fontSize = 18.sp, color = if (enabled) Bamboo.Ink else Bamboo.InkSoft.copy(alpha = 0.4f))
+        NumberDrum(n, com.riziuzi.bamboo.sleep.WakePushups.MIN..com.riziuzi.bamboo.sleep.WakePushups.MAX, Part.MORNING.tone, onChange)
+    }
+}
+
+/**
+ * A number set by dragging it up (more) or down (less), like a drum: a small drag moves it one at a time, a long one
+ * runs fast, with a soft tick at each number. While held, the numbers either side show faintly above and below.
+ */
+@Composable
+internal fun NumberDrum(value: Int, range: IntRange, tone: Color, onChange: (Int) -> Unit, modifier: Modifier = Modifier, held: Boolean = false) {
+    val haptic = LocalHapticFeedback.current
+    val latest = androidx.compose.runtime.rememberUpdatedState(value)
+    val change = androidx.compose.runtime.rememberUpdatedState(onChange)
+    var holding by remember { mutableStateOf(held) }
+    val k by animateFloatAsState(if (holding) 1f else 0f, tween(180), label = "drum")
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    Box(
+        // Held, the pill grows up and down past its row (into the gaps around it, nothing moves) like a drum, so the
+        // numbers either side show clear of the one in the middle.
+        modifier.size(66.dp, 44.dp)
+            .drawBehind {
+                val grow = 16.dp.toPx() * k
+                drawRoundRect(
+                    tone.copy(alpha = 0.14f + 0.12f * k),
+                    topLeft = androidx.compose.ui.geometry.Offset(0f, -grow),
+                    size = androidx.compose.ui.geometry.Size(size.width, size.height + 2f * grow),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(22.dp.toPx()),
+                )
             }
+            .pointerInput(range) {
+                val step = with(density) { 10.dp.toPx() }
+                val fast = with(density) { 110.dp.toPx() }
+                var from = 0
+                var dragged = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { from = latest.value; dragged = 0f; holding = true },
+                    onDragEnd = { holding = false },
+                    onDragCancel = { holding = false },
+                ) { c, dy ->
+                    c.consume()
+                    dragged -= dy
+                    val d = kotlin.math.abs(dragged)
+                    val steps = (d / step * (1f + d / fast)).toInt() * if (dragged < 0f) -1 else 1
+                    val v = (from + steps).coerceIn(range.first, range.last)
+                    if (v != latest.value) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        change.value(v)
+                    }
+                }
+            }
+            .testTag("pushups-drum"),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (k > 0.01f) {
+            val off = with(density) { 27.dp.toPx() } * k
+            if (value < range.last) Text("${value + 1}", fontSize = 12.sp, color = Bamboo.InkSoft.copy(alpha = 0.7f * k), modifier = Modifier.graphicsLayer { translationY = -off })
+            if (value > range.first) Text("${value - 1}", fontSize = 12.sp, color = Bamboo.InkSoft.copy(alpha = 0.7f * k), modifier = Modifier.graphicsLayer { translationY = off })
         }
-        step("−", "pushups-less", n - 1, n > com.riziuzi.bamboo.sleep.WakePushups.MIN)
-        Text("$n", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Bamboo.Ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(40.dp).testTag("pushups-count"))
-        step("+", "pushups-more", n + 1, n < com.riziuzi.bamboo.sleep.WakePushups.MAX)
+        Text(
+            "$value", fontSize = (17 + 2 * k).sp, fontWeight = FontWeight.Medium, color = Bamboo.Ink,
+            modifier = Modifier.testTag("pushups-count"),
+        )
+        // ⌃ ⌄: it moves up and down.
+        Canvas(Modifier.matchParentSize().padding(horizontal = 9.dp)) {
+            val a = (1f - k) * 0.5f
+            if (a <= 0.01f) return@Canvas
+            val x = size.width - 2.dp.toPx()
+            val w = 3.dp.toPx()
+            val c = size.height / 2f
+            val col = Bamboo.InkSoft.copy(alpha = a)
+            drawLine(col, androidx.compose.ui.geometry.Offset(x - w, c - 4.dp.toPx()), androidx.compose.ui.geometry.Offset(x, c - 7.dp.toPx()), 1.3f.dp.toPx())
+            drawLine(col, androidx.compose.ui.geometry.Offset(x, c - 7.dp.toPx()), androidx.compose.ui.geometry.Offset(x + w, c - 4.dp.toPx()), 1.3f.dp.toPx())
+            drawLine(col, androidx.compose.ui.geometry.Offset(x - w, c + 4.dp.toPx()), androidx.compose.ui.geometry.Offset(x, c + 7.dp.toPx()), 1.3f.dp.toPx())
+            drawLine(col, androidx.compose.ui.geometry.Offset(x, c + 7.dp.toPx()), androidx.compose.ui.geometry.Offset(x + w, c + 4.dp.toPx()), 1.3f.dp.toPx())
+        }
+    }
+}
+
+/**
+ * Round 15 (your note): the morning photo, off to start with. On, the alarm's camera takes one photo of you each
+ * morning (kept with the day's photos); with no push-ups set, your face and a tap then turn the alarm off.
+ */
+@Composable
+private fun MorningPhotoRow(on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onChange(!on) }.padding(horizontal = 4.dp, vertical = 6.dp).testTag("settings-morning-photo"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = Part.MORNING.tone, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Text("Morning photo", fontSize = 15.sp, color = Bamboo.Ink, modifier = Modifier.weight(1f))
+        Switch(on, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = Bamboo.Emerald, checkedThumbColor = Color.White))
     }
 }
 
@@ -514,6 +605,18 @@ private fun LookRowPreview() {
 @Composable
 private fun PushupsRowPreview() {
     Box(Modifier.background(Bamboo.Card).padding(horizontal = 12.dp)) { PushupsRow(10) {} }
+}
+
+@Preview(widthDp = 120, heightDp = 104)
+@Composable
+private fun NumberDrumHeldPreview() {
+    Box(Modifier.background(Bamboo.Card).padding(horizontal = 12.dp, vertical = 30.dp)) { NumberDrum(24, 0..100, Part.MORNING.tone, {}, held = true) }
+}
+
+@Preview(widthDp = 400, heightDp = 60)
+@Composable
+private fun MorningPhotoRowPreview() {
+    Box(Modifier.background(Bamboo.Card).padding(horizontal = 12.dp)) { MorningPhotoRow(true) {} }
 }
 
 @Preview(widthDp = 180, heightDp = 210)

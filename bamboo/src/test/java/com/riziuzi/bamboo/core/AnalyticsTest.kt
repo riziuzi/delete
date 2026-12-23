@@ -154,8 +154,12 @@ class AnalyticsTest {
         assertEquals(0, m.days[0])
         assertEquals(4, m.weeks.size) // Mondays 30 Nov, 7, 14, 21 Dec; the week of the 28th has not begun
         assertEquals(52, m.weeks[3].first)
-        assertEquals(1f, m.weeks[3].second, 0.001f)
-        assertEquals(mapOf("Polity" to 30, "Maths" to 30), m.subjectsByWeek[3])
+        // Round 15: a day's average over the week's days so far (Mon 21 and Tue 22): 1 h over 2 days.
+        assertEquals(0.5f, m.weeks[3].second, 0.001f)
+        assertEquals(LocalDate.of(2026, 12, 21) to LocalDate.of(2026, 12, 22), m.weekSpans[3])
+        // The first week starts on the 1st (Tue), not on Monday 30 Nov.
+        assertEquals(LocalDate.of(2026, 12, 1), m.weekSpans[0].first)
+        assertEquals(mapOf("Polity" to 15, "Maths" to 15), m.subjectsByWeek[3])
         assertEquals(listOf(5), m.mornings)
         assertNotNull(m.bedByWeek[3])
     }

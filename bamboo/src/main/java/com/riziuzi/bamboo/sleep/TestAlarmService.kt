@@ -22,13 +22,15 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Round 14 (your note: the tried alarm stopped when the app was cleared): Try the alarm now rings from a service, as
- * the real alarm does. Leave the push-up screen and it keeps ringing, and a silent "do the push-ups" note pops up;
- * clear Bamboo from the recent apps and it still rings (if the phone kills it anyway, it starts again by itself). Only
- * the push-ups, or Back on the test screen, end it. Nothing is saved, and the real alarm always wins.
+ * the real alarm does. Round 15 (your note: it still stopped, and no note came up): leave the push-up screen (Home,
+ * Back, another app) and a note pops up, every time; clear Bamboo and it keeps ringing, and if the phone kills Bamboo
+ * anyway a [RingWatch] starts it again within half a minute. Only the push-ups end it (or, for a test only, holding
+ * the red "test" mark). Nothing is saved, and the real alarm always wins.
  */
 class TestAlarmService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private var sounds: Sounds? = null
+    private var watch: RingWatch? = null
     private val limit = Runnable { end() }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -37,20 +39,22 @@ class TestAlarmService : Service() {
         super.onCreate()
         SleepService.ensureChannel(this)
         sounds = Sounds(this)
+        watch = RingWatch(this, test = true)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
         if (action == ACTION_STOP) { end(); return START_NOT_STICKY }
-        if (!foreground(away = action == ACTION_AWAY)) { stopSelf(); return START_NOT_STICKY }
+        if (!foreground()) { stopSelf(); return START_NOT_STICKY }
         val s = TestAlarm.flow.value
         when (action) {
-            // Started from the screen, or (no action) again by Android after it had to stop the app.
-            ACTION_START, null -> if (s == null) {
-                TestAlarm.flow.value = TestAlarm.State()
-                sounds?.startWake()
-                main.removeCallbacks(limit)
-                main.postDelayed(limit, Rules.RING_LIMIT_MINUTES * 60_000L)
+            ACTION_START -> if (s == null) ring()
+            // Started again after the phone killed Bamboo (by the ring watch, or by Android itself with no action):
+            // ring again, and bring the note (and with it the push-up screen) back.
+            ACTION_RESTART, null -> if (s == null) {
+                ring()
+                AwayNote.show(this, test = true)
+                runCatching { startActivity(PushupGateActivity.test(this)) }
             }
             ACTION_FACE_SEEN -> if (s != null && !s.firstRep) sounds?.hush()
             ACTION_FACE_GONE -> sounds?.unhush()
@@ -70,15 +74,23 @@ class TestAlarmService : Service() {
         return START_STICKY
     }
 
-    /** Cleared from the recent apps: it keeps ringing, and the note comes up so the way back is one tap. */
+    private fun ring() {
+        TestAlarm.flow.value = TestAlarm.State()
+        sounds?.startWake()
+        watch?.start()
+        main.removeCallbacks(limit)
+        main.postDelayed(limit, Rules.RING_LIMIT_MINUTES * 60_000L)
+    }
+
+    /** Cleared from the recent apps: it keeps ringing, and the note pops up so the way back is one tap. */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (TestAlarm.flow.value != null) foreground(away = true)
+        if (TestAlarm.flow.value != null) AwayNote.show(this, test = true)
         super.onTaskRemoved(rootIntent)
     }
 
-    private fun foreground(away: Boolean): Boolean = try {
+    private fun foreground(): Boolean = try {
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
-        ServiceCompat.startForeground(this, NOTIF_ID, note(this, away), type)
+        ServiceCompat.startForeground(this, NOTIF_ID, note(this), type)
         true
     } catch (e: Exception) {
         false
@@ -86,7 +98,9 @@ class TestAlarmService : Service() {
 
     private fun end() {
         main.removeCallbacksAndMessages(null)
+        watch?.stop()
         sounds?.stopWake()
+        AwayNote.hide(this)
         TestAlarm.flow.value = null
         runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
         stopSelf()
@@ -102,28 +116,25 @@ class TestAlarmService : Service() {
     companion object {
         const val NOTIF_ID = 4120
         const val ACTION_START = "com.riziuzi.bamboo.TEST_ALARM_START"
-        const val ACTION_AWAY = "com.riziuzi.bamboo.TEST_ALARM_AWAY"
+        const val ACTION_RESTART = "com.riziuzi.bamboo.TEST_ALARM_RESTART"
         const val ACTION_FACE_SEEN = "com.riziuzi.bamboo.TEST_ALARM_FACE_SEEN"
         const val ACTION_FACE_GONE = "com.riziuzi.bamboo.TEST_ALARM_FACE_GONE"
         const val ACTION_FIRST_REP = "com.riziuzi.bamboo.TEST_ALARM_FIRST_REP"
         const val ACTION_QUIET = "com.riziuzi.bamboo.TEST_ALARM_QUIET"
         const val ACTION_STOP = "com.riziuzi.bamboo.TEST_ALARM_STOP"
 
-        /**
-         * The note: quiet (low) while the push-up screen is open; on the alarm channel once you leave it, so it pops
-         * up. Either way it makes no sound of its own (the bamboo is already ringing).
-         */
-        internal fun note(ctx: Context, away: Boolean): Notification {
+        /** The service's own quiet note, there while it rings; the one that pops up when you leave is [AwayNote]. */
+        internal fun note(ctx: Context): Notification {
             val gate = PendingIntent.getActivity(
                 ctx, 41, PushupGateActivity.test(ctx),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            return NotificationCompat.Builder(ctx, if (away) "wake" else "sleep")
+            return NotificationCompat.Builder(ctx, "sleep")
                 .setSmallIcon(R.drawable.ic_stat_bamboo)
                 .setContentTitle("Test alarm")
-                .setContentText("Do ${TestAlarm.PUSHUPS} push-ups to stop it")
+                .setContentText(AwayNote.stopLine(ctx, test = true))
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
-                .setPriority(if (away) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_LOW)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setSilent(true)
                 .setOngoing(true)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -135,7 +146,8 @@ class TestAlarmService : Service() {
 
 /** The tried alarm's state while it rings (kept by [TestAlarmService]); null when it isn't ringing. */
 object TestAlarm {
-    const val PUSHUPS = 3
+    /** A test asks for 3 push-ups; none when Settings asks for none, so that morning can be tried too. */
+    fun pushups(ctx: Context): Int = if (WakePushups.now(ctx) == 0) 0 else 3
 
     data class State(val firstRep: Boolean = false, val quietUntil: Long? = null)
 
@@ -152,10 +164,12 @@ object TestAlarm {
     fun firstRep(ctx: Context) = send(ctx, TestAlarmService.ACTION_FIRST_REP)
     fun quiet(ctx: Context) = send(ctx, TestAlarmService.ACTION_QUIET)
 
+    /** The ring watch went off: Bamboo had been killed while a test rang. */
+    internal fun restart(ctx: Context) = send(ctx, TestAlarmService.ACTION_RESTART)
+
     /** The push-up screen left while it rings: the note pops up. */
     fun away(ctx: Context) {
-        if (flow.value == null) return
-        runCatching { ctx.getSystemService(NotificationManager::class.java).notify(TestAlarmService.NOTIF_ID, TestAlarmService.note(ctx, away = true)) }
+        if (flow.value != null) AwayNote.show(ctx, test = true)
     }
 
     fun stop(ctx: Context) {

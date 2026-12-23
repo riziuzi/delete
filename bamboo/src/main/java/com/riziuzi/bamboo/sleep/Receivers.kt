@@ -9,11 +9,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-/** The wake-up time arrived: the sleep service starts ringing and opens the push-up screen. */
+/**
+ * The wake-up time arrived: the sleep service starts ringing and opens the push-up screen. Round 15: also the
+ * [RingWatch] going off, which means Bamboo was killed while an alarm rang: it rings again.
+ */
 class WakeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ACTION) return
-        SleepService.wake(context)
+        when (intent.action) {
+            ACTION -> SleepService.wake(context)
+            RingWatch.ACTION -> if (SleepEngine.state(context)?.ringing == true) SleepService.wake(context) else RingWatch.cancel(context, false)
+            RingWatch.ACTION_TEST -> TestAlarm.restart(context)
+        }
     }
 
     companion object {

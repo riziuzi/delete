@@ -34,7 +34,7 @@ class ArcTouchTest {
     private val skipped = ArrayList<String>()
     private val pulled = ArrayList<String>()
 
-    private fun show(minute: Float = 600f, notDone: Set<String> = emptySet()) {
+    private fun show(minute: Float = 600f, notDone: Set<String> = emptySet(), skippedNow: Set<String> = emptySet()) {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             HomeStage(
@@ -42,7 +42,7 @@ class ArcTouchTest {
                 actions = ArcActions(
                     info = { null }, onMove = { _, _ -> null }, onPull = { pulled += it }, onSkip = { skipped += it }, onUndo = {}, onAdd = {}, onRed = { _, _ -> },
                 ),
-                touch = touch, notDone = notDone,
+                touch = touch, notDone = notDone, skipped = skippedNow,
             )
         }
         rule.mainClock.advanceTimeBy(100L)
@@ -188,6 +188,58 @@ class ArcTouchTest {
     fun aGreyLanternCanStillBePulledDownToDoItLate() {
         // 10:40, Polity (10:00 – 12:30) never started: grey. Pull it down far enough and it starts.
         show(minute = 640f, notDone = setOf("s-polity"))
+        assertTrue(touch.hits.grey.contains("s-polity"))
+        val r = touch.hits.hanging.first { it.first == "s-polity" }.second
+        rule.onNodeWithTag("arc-touch").performTouchInput {
+            down(r.center)
+            repeat(12) { moveBy(Offset(0f, 30f), delayMillis = 40L) }
+            repeat(3) { moveBy(Offset(0f, 0f), delayMillis = 60L) }
+            up()
+        }
+        rule.mainClock.advanceTimeBy(50L)
+        assertEquals(listOf("s-polity"), pulled)
+    }
+
+    @Test
+    fun theSunCantBeDraggedHoldingItTurnsTheArc() {
+        // 1:20 pm, the sun between the lanterns.
+        show(minute = 800f)
+        val sun = touch.hits.bulb
+        assertTrue(sun != Offset.Unspecified)
+        // The top of the sun: the nap lantern hangs just under it.
+        val top = sun + Offset(0f, -14f)
+        assertTrue((touch.hits.hanging + touch.hits.risen).none { it.second.inflate(24f).contains(top) })
+        rule.onNodeWithTag("arc-touch").performTouchInput {
+            down(top)
+            repeat(10) { moveBy(Offset(-12f, 0f)) }
+        }
+        rule.mainClock.advanceTimeBy(50L)
+        assertTrue("the arc turns, not the sun", touch.turnByArc && touch.turning)
+        rule.onNodeWithTag("arc-touch").performTouchInput { up() }
+    }
+
+    @Test
+    fun aGreyLanternLetGoWithAFlickGoesBackUpAndIsNotSkipped() {
+        show(minute = 640f, notDone = setOf("s-polity"))
+        val r = touch.hits.hanging.first { it.first == "s-polity" }.second
+        rule.onNodeWithTag("arc-touch").performTouchInput {
+            down(r.center)
+            repeat(3) { moveBy(Offset(0f, 12f)) }
+            repeat(3) { moveBy(Offset(0f, -90f)) }
+            up()
+        }
+        rule.mainClock.advanceTimeBy(50L)
+        assertTrue(skipped.isEmpty())
+        assertEquals("s-polity", touch.pullBack)
+        // Still grey and still there to pull once it has swung back (the tests' clock stands still: move the let-go back).
+        touch.pullBackAt = -10f
+        draw()
+        assertTrue(touch.hits.grey.contains("s-polity"))
+    }
+
+    @Test
+    fun aSkippedLanternWhoseTimePassedCanBePulledDownToo() {
+        show(minute = 640f, skippedNow = setOf("s-polity"))
         assertTrue(touch.hits.grey.contains("s-polity"))
         val r = touch.hits.hanging.first { it.first == "s-polity" }.second
         rule.onNodeWithTag("arc-touch").performTouchInput {

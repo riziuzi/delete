@@ -56,6 +56,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -87,6 +90,11 @@ import com.riziuzi.bamboo.pose.PushUpCounter
 import com.riziuzi.bamboo.sleep.SleepEngine
 import com.riziuzi.bamboo.sleep.SleepService
 import com.riziuzi.bamboo.sleep.TestAlarm
+import com.riziuzi.bamboo.sleep.AwayNote
+import com.riziuzi.bamboo.sleep.MorningPhoto
+import com.riziuzi.bamboo.desk.DeskPhotos
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import com.riziuzi.bamboo.sleep.Sounds
 import com.riziuzi.bamboo.ui.home.PushupGlyph
 import com.riziuzi.bamboo.ui.home.ZzGlyph
@@ -106,11 +114,12 @@ class PushupGateActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Try the alarm (side panel › Test): the whole morning now, with nothing saved. A real alarm always wins.
         val test = intent.getBooleanExtra(EXTRA_TEST, false) && SleepEngine.state(this)?.ringing != true
-        // Back does not close the alarm; the push-ups do. (Trying it out, Back leaves at any time.)
+        // Back does not close the alarm; the push-ups do. Round 15 (your note): a test is the same now, Back no longer
+        // ends it (only the push-ups, or holding the red test mark).
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (test) { TestAlarm.stop(this@PushupGateActivity); finish() }
-                else if (SleepEngine.state(this@PushupGateActivity)?.ringing != true) finish()
+                val ringing = if (test) TestAlarm.state.value != null else SleepEngine.state(this@PushupGateActivity)?.ringing == true
+                if (!ringing) finish()
             }
         })
         if (!test) TestAlarm.stop(this)
@@ -121,7 +130,11 @@ class PushupGateActivity : ComponentActivity() {
             BambooTheme {
                 Box(Modifier.fillMaxSize()) {
                     GateScreen(test = test, onClose = { if (test) finish() else finishAndOpenApp() })
-                    if (test) TestMark(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 14.dp, end = 16.dp))
+                    // Round 15: a test only, hold the mark to end it early (in case the camera can't see you).
+                    if (test) TestMark(
+                        Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 14.dp, end = 16.dp)
+                            .pointerInput(Unit) { detectTapGestures(onLongPress = { TestAlarm.stop(this@PushupGateActivity); finish() }) },
+                    )
                 }
             }
         }
@@ -129,7 +142,13 @@ class PushupGateActivity : ComponentActivity() {
 
     private var test = false
 
-    /** Round 14 (your note): left while it rings (home, or another app): the silent "do the push-ups" note pops up. */
+    /** Back on the push-up screen: the note that popped up when it was left goes. */
+    override fun onStart() {
+        super.onStart()
+        AwayNote.hide(this)
+    }
+
+    /** Round 14 (your note): left while it rings (home, or another app): the "do the push-ups" note pops up. */
     override fun onStop() {
         super.onStop()
         if (isFinishing || isChangingConfigurations) return
@@ -197,7 +216,14 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
     DisposableEffect(Unit) { onDispose { click.release() } }
     var lastSeenAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var done by remember { mutableStateOf(false) }
-    val target = if (test) TEST_PUSHUPS else remember { com.riziuzi.bamboo.sleep.WakePushups.now(ctx) }
+    val target = remember { if (test) TestAlarm.pushups(ctx) else com.riziuzi.bamboo.sleep.WakePushups.now(ctx) }
+    // Round 15 (your note): the morning photo, taken the moment your face is first seen (kept only for a real morning).
+    val photoOn = remember { MorningPhoto.on(ctx) }
+    val grab = remember { FrameGrab() }
+    var snapped by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var snapAt by remember { mutableLongStateOf(0L) }
+    // No push-ups and no photo: nothing to see, so the sun itself turns it off.
+    val tapOff = target == 0 && !photoOn
     // Trying it out: its own small service rings (round 14: so leaving or clearing the app doesn't stop it) and keeps
     // its own quiet minute; the sleep engine, the real alarm and the saved days never hear of it.
     val tried = TestAlarm.state.collectAsState().value
@@ -258,6 +284,11 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
                 backAt = 0L
                 toldFaceSeen()
             }
+            if (photoOn && snapped == null && !done) grab.take()?.let { bmp ->
+                snapped = bmp
+                snapAt = System.currentTimeMillis()
+                if (!test) Thread { DeskPhotos.save(ctx.applicationContext, snapAt, MORNING, null, bmp, null) }.start()
+            }
         }
         if (done) return
         val s = counter.update(b, t)
@@ -293,7 +324,7 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
         activity?.window?.let { w -> androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).isAppearanceLightStatusBars = lightSky }
     }
     Box(Modifier.fillMaxSize().background(Color.Black).testTag("gate")) {
-        if (hasCamera && opened) CameraWithPose(onLight = { light = (light * 3 + it) / 4 }) { b, v, t -> onBody(b, v, t) }
+        if (hasCamera && opened && !tapOff) CameraWithPose(grab, onLight = { light = (light * 3 + it) / 4 }) { b, v, t -> onBody(b, v, t) }
         // Too dark to see you: very dark, or dim with no one seen for a moment.
         val needLight = hasCamera && revealed && !done && (light < DARK || (light < DIM && now - lastSeenAt > 1_500))
         LaunchedEffect(needLight) {
@@ -343,8 +374,14 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
                 waking = waking != null,
                 quietLeft = quietLeft?.let { it / SleepEngine.QUIET_MS.toFloat() },
                 onTap = {
-                    opened = true
-                    if (!hasCamera) ask.launch(Manifest.permission.CAMERA)
+                    if (tapOff) {
+                        // Round 15: no push-ups set: the tap on the sun turns it off.
+                        done = true
+                        toldDone()
+                    } else {
+                        opened = true
+                        if (!hasCamera) ask.launch(Manifest.permission.CAMERA)
+                    }
                 },
                 onOpened = { revealed = true },
                 onWaking = {
@@ -353,6 +390,16 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
                 },
                 still = 0f,
             )
+        }
+        // Round 15: the photo just taken: a soft flash, and the photo resting in the corner a moment.
+        MorningSnap(snapped, snapAt, now)
+        // No push-ups set, the photo taken: one tap turns it off.
+        if (target == 0 && photoOn && snapped != null && !done) {
+            RoundGlyph(
+                { done = true; toldDone() },
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 48.dp).testTag("gate-off"),
+                size = 84,
+            ) { Text("✓", fontSize = 30.sp, color = Color.White) }
         }
         if (risen) SunRisen(night, still = 0f)
     }
@@ -422,7 +469,7 @@ private fun BoxScope.GateOverlay(
 
     // No body seen yet: the push-up figure shows what to do.
     AnimatedVisibility(
-        hasCamera && joints.isEmpty() && !done && !needLight, Modifier.align(Alignment.Center),
+        hasCamera && joints.isEmpty() && !done && !needLight && target > 0, Modifier.align(Alignment.Center),
         enter = fadeIn(tween(400)), exit = fadeOut(tween(300)),
     ) { PushupGlyph(110.dp, Color.White.copy(alpha = 0.7f)) }
 
@@ -442,7 +489,8 @@ private fun BoxScope.GateOverlay(
         Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Count(count, done)
+        // Round 15: with no push-ups set there is nothing to count.
+        if (target > 0 || done) Count(count, done) else Spacer(Modifier.height(64.dp))
         Spacer(Modifier.height(44.dp))
         Spacer(Modifier.height(64.dp))
     }
@@ -591,7 +639,7 @@ private fun DepthLines(joints: Map<Joint, Shown>, depth: Float, upY: Float, down
 /** Round 7, 3: the screen's own edge counts. A thin line runs around it from the top, a tenth per push-up. */
 @Composable
 private fun EdgeRing(count: Int, target: Int, done: Boolean, modifier: Modifier) {
-    val p by animateFloatAsState(if (done) 1f else count / target.toFloat(), tween(500), label = "ring")
+    val p by animateFloatAsState(if (done) 1f else if (target <= 0) 0f else count / target.toFloat(), tween(500), label = "ring")
     Canvas(modifier) {
         val i = 7.dp.toPx()
         val r = 28.dp.toPx()
@@ -733,7 +781,7 @@ private fun CameraGlyph(modifier: Modifier) {
 }
 
 @Composable
-private fun CameraWithPose(onLight: (Int) -> Unit, onFrame: (Body?, Map<Joint, Pt>, Long) -> Unit) {
+private fun CameraWithPose(grab: FrameGrab, onLight: (Int) -> Unit, onFrame: (Body?, Map<Joint, Pt>, Long) -> Unit) {
     val ctx = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val latest by rememberUpdatedState(onFrame)
@@ -749,8 +797,10 @@ private fun CameraWithPose(onLight: (Int) -> Unit, onFrame: (Body?, Map<Joint, P
         controller.imageAnalysisBackpressureStrategy = ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
         controller.setImageAnalysisAnalyzer(executor, analyzer)
         previewView.controller = controller
+        grab.view = previewView
         runCatching { controller.bindToLifecycle(owner) }
         onDispose {
+            grab.view = null
             controller.clearImageAnalysisAnalyzer()
             controller.unbind()
             analyzer.close()
@@ -758,6 +808,40 @@ private fun CameraWithPose(onLight: (Int) -> Unit, onFrame: (Body?, Map<Joint, P
         }
     }
     AndroidView(modifier = Modifier.fillMaxSize(), factory = { previewView })
+}
+
+/** Round 15: takes the picture the camera shows now (the morning photo), made small enough to keep. Main thread. */
+internal class FrameGrab {
+    var view: PreviewView? = null
+
+    fun take(): android.graphics.Bitmap? = runCatching {
+        val b = view?.bitmap ?: return null
+        val w = 480
+        if (b.width <= w) b else android.graphics.Bitmap.createScaledBitmap(b, w, (b.height * w / b.width.toFloat()).toInt(), true)
+    }.getOrNull()
+}
+
+/**
+ * Round 15: the morning photo just taken. A soft white flash, then the photo rests in the top corner for a few
+ * seconds, tilted a little like a print, and fades.
+ */
+@Composable
+private fun BoxScope.MorningSnap(photo: android.graphics.Bitmap?, at: Long, now: Long) {
+    if (photo == null) return
+    val age = (now - at).coerceAtLeast(0L)
+    if (age > 5_000L) return
+    val flash by animateFloatAsState(if (age < 150L) 0.55f else 0f, tween(450), label = "flash")
+    if (flash > 0.01f) Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = flash)))
+    val shown by animateFloatAsState(if (age < 4_000L) 1f else 0f, tween(700), label = "snap")
+    val img = remember(photo) { photo.asImageBitmap() }
+    Box(
+        Modifier.align(Alignment.TopStart).statusBarsPadding().padding(top = 56.dp, start = 18.dp)
+            .graphicsLayer { alpha = shown; rotationZ = -5f; translationY = (1f - shown) * -20f }
+            .size(74.dp, 98.dp).clip(RoundedCornerShape(6.dp)).background(Color.White).padding(4.dp, 4.dp, 4.dp, 12.dp)
+            .testTag("gate-snap"),
+    ) {
+        androidx.compose.foundation.Image(img, null, Modifier.fillMaxSize().clip(RoundedCornerShape(3.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+    }
 }
 
 private val sampleJoints = mapOf(
@@ -850,9 +934,31 @@ private fun dateText(now: Long): String = java.text.SimpleDateFormat("EEE d MMM"
 private const val FACE_GONE_MS = 3_000L
 
 /** Trying the alarm out: three push-ups end it. */
-private const val TEST_PUSHUPS = TestAlarm.PUSHUPS
+
 private const val WHISPER = 0.12f
 
 /** Below this brightness (0..255) the room is too dark; below [DIM] it is too dark once no one is seen. */
 private const val DARK = 28
 private const val DIM = 55
+
+/** Round 15: the morning photo just taken, resting in the corner over the camera. */
+@Preview(widthDp = 360, heightDp = 300)
+@Composable
+private fun MorningSnapPreview() {
+    // A drawn morning face in place of the camera's frame.
+    val bmp = remember {
+        android.graphics.Bitmap.createBitmap(120, 160, android.graphics.Bitmap.Config.ARGB_8888).apply {
+            eraseColor(0xFFCBBBA8.toInt())
+            val c = android.graphics.Canvas(this)
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            p.color = 0xFF5A6E8C.toInt(); c.drawRoundRect(18f, 108f, 102f, 190f, 30f, 30f, p)
+            p.color = 0xFFA97A5C.toInt(); c.drawRect(52f, 88f, 68f, 112f, p); c.drawCircle(60f, 70f, 24f, p)
+            p.color = 0xFF3B2A22.toInt(); c.drawArc(36f, 44f, 84f, 84f, 180f, 180f, true, p)
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF4B4F55), Color(0xFF2F3236), Color(0xFF1D1C1B))))) {
+        MorningSnap(bmp, at = 0L, now = 1_000L)
+        // No push-ups set, the photo taken: the ✓ that turns it off.
+        RoundGlyph({}, Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp), size = 84) { Text("✓", fontSize = 30.sp, color = Color.White) }
+    }
+}

@@ -605,13 +605,13 @@ internal fun PlanSheet(existing: PlanItem?, items: List<PlanItem>, onDismiss: ()
                 Kind.NAP -> {
                     Text("Length", style = MaterialTheme.typography.labelLarge, color = Bamboo.InkSoft)
                     Text(lengthLabel(napMinutes), style = TabularDigits.copy(fontSize = 26.sp, fontWeight = FontWeight.Light), color = Bamboo.Ink)
-                    Text("Wake at ${DayPlan.label((start + napMinutes) % (24 * 60))} with ${com.riziuzi.bamboo.sleep.wakePushups()} push-ups", style = MaterialTheme.typography.bodySmall, color = Bamboo.InkSoft)
+                    Text("Wake at ${DayPlan.label((start + napMinutes) % (24 * 60))} with ${com.riziuzi.bamboo.sleep.pushupsLabel(com.riziuzi.bamboo.sleep.wakePushups())}", style = MaterialTheme.typography.bodySmall, color = Bamboo.InkSoft)
                     StepRuler((15..120 step 15).toList(), napMinutes, { lengthLabel(it).replace(" min", "m").replace(" h", "h") }, { napMinutes = it }, minorTicks = 0)
                 }
                 Kind.NIGHT -> {
                     Text("Wake up at", style = MaterialTheme.typography.labelLarge, color = Bamboo.InkSoft)
                     Text(DayPlan.label(wake), style = TabularDigits.copy(fontSize = 26.sp, fontWeight = FontWeight.Light), color = Bamboo.Ink)
-                    Text("${lengthLabel(minutes)} of sleep · wake with ${com.riziuzi.bamboo.sleep.wakePushups()} push-ups", style = MaterialTheme.typography.bodySmall, color = Bamboo.InkSoft)
+                    Text("${lengthLabel(minutes)} of sleep · wake with ${com.riziuzi.bamboo.sleep.pushupsLabel(com.riziuzi.bamboo.sleep.wakePushups())}", style = MaterialTheme.typography.bodySmall, color = Bamboo.InkSoft)
                     TimeRuler(wake) { wake = it }
                 }
             }

@@ -78,7 +78,7 @@ internal class ArcHits {
     val spots = HashMap<String, Rect>()
     /** Where each hanging lantern's string is tied (a point on the arc) and how long it hangs at rest, in px. */
     val anchors = HashMap<String, Pair<Offset, Float>>()
-    /** Round 14: the grey lanterns (time passed, never done): they can still be pulled down to do them late. */
+    /** Round 14: the grey lanterns (time passed, never done or skipped): they can still be pulled down to do them late. */
     val grey = HashSet<String>()
     var bulb: Offset = Offset.Unspecified
 
@@ -319,26 +319,8 @@ private suspend fun PointerInputScope.arcLoop(
         // Round 14 (your note): a grey lantern (its time passed, never done) can still be pulled down to do it late.
         val revive = block != null && block.id in hits.grey && block.kind == LanternKind.FOCUS
 
-        // The now light: drag it along the day; it springs back when let go.
-        if (onBulb && hang == null) {
-            down.consume()
-            touch.turnByArc = false
-            touch.scrub = g.minuteAtX(p.x)
-            while (true) {
-                val e = awaitPointerEvent()
-                val c = e.changes.firstOrNull { it.id == down.id } ?: break
-                if (!c.pressed) break
-                c.consume()
-                touch.scrub = g.minuteAtX(c.position.x)
-            }
-            touch.backFrom = touch.scrub ?: now
-            touch.backHold = 0f
-            touch.backDur = 0.45f
-            touch.backAt = time()
-            touch.scrub = null
-            return@awaitEachGesture
-        }
-
+        // Round 15 (your note): the sun on the arc only moves with the time; it can't be dragged. Holding it turns the
+        // arc like anywhere else on it, and a tap on it does nothing.
         // Wait to see what the finger does: lifts (a tap), moves (a pull, a swipe), or stays (a hold).
         var moved: Offset? = null
         var movedChange: androidx.compose.ui.input.pointer.PointerInputChange? = null
@@ -389,7 +371,7 @@ private suspend fun PointerInputScope.arcLoop(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             touch.red = red
                         }
-                        onLine && m > now -> {
+                        onLine && m > now && !onBulb -> {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             actions().onAdd(snap15(m))
                         }
@@ -545,8 +527,10 @@ private suspend fun PointerInputScope.arcLoop(
             touch.ready = false
             // Round 13 (your note): pulled a little, then flicked up (or pushed up past where it hangs): it flies off
             // from where it is, skipped for today, as a swipe up does.
+            // Round 15 (your note: a grey lantern stopped taking a pull): not a grey one. Its time has passed, so a skip
+            // means nothing, and a little flick on letting go used to skip it without a sign. It goes back up its string.
             val upSpeed = -vt.calculateVelocity().y
-            if ((upSpeed > 1000f && off.y < 40f * u) || off.y < -40f * u) {
+            if (!revive && ((upSpeed > 1000f && off.y < 40f * u) || off.y < -40f * u)) {
                 touch.flownFrom[id] = (-off.y).coerceAtLeast(-60f * u)
                 touch.flownX[id] = off.x
                 touch.flownAt[id] = time()

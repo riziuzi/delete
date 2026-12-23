@@ -324,7 +324,7 @@ object DayPlan {
         val text = if (item.blockType == BlockType.FOCUS.name) {
             "Starts by itself in $REMIND_MINUTES minutes · ${lengthText(item.minutes)}, a check-in every 30 minutes."
         } else {
-            "The wind-down starts by itself in $REMIND_MINUTES minutes · wake at ${label(endMinute(item))} with ${com.riziuzi.bamboo.sleep.WakePushups.now(ctx)} push-ups."
+            "The wind-down starts by itself in $REMIND_MINUTES minutes · wake at ${label(endMinute(item))} with ${com.riziuzi.bamboo.sleep.pushupsLabel(com.riziuzi.bamboo.sleep.WakePushups.now(ctx))}."
         }
         note(ctx, "${title(item)} at $at", text)
     }

@@ -211,6 +211,8 @@ fun DayPhotosSheet(
                                     )
                                     // Nobody at the desk: a small red dot.
                                     if (p.result == "no") Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(7.dp).clip(CircleShape).background(Color(0xFFFF7468)))
+                                    // Round 15: the morning photo (taken by the alarm): a small warm sun.
+                                    if (p.result == MORNING) Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(8.dp).clip(CircleShape).background(Color(0xFFFFC46B)))
                                 }
                             }
                         }
@@ -224,6 +226,9 @@ fun DayPhotosSheet(
         if (viewer >= 0 && day != null) BackHandler { viewer = -1 }
     }
 }
+
+/** Round 15: what a photo taken by the alarm (the morning photo) is kept as, among the desk photos. */
+const val MORNING = "morning"
 
 /** The photos big, one at a time: swipe sideways, ✕ closes. Its time below, and a word when nobody was there. */
 @Composable
@@ -254,7 +259,7 @@ fun PhotoViewer(photos: List<DeskPhotos.Photo>, start: Int, zone: ZoneId, onClos
             }
             val p = photos[pager.currentPage.coerceIn(0, photos.size - 1)]
             Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                val note = when (p.result) { "no" -> " · no one at the desk"; "dark" -> " · too dark to see"; else -> "" }
+                val note = when (p.result) { "no" -> " · no one at the desk"; "dark" -> " · too dark to see"; MORNING -> " · morning"; else -> "" }
                 Text(
                     Instant.ofEpochMilli(p.timeMs).atZone(zone).format(photoTimeFmt).lowercase(Locale.ENGLISH) + note,
                     fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f),

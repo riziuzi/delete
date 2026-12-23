@@ -522,6 +522,8 @@ fun GroveScreen(
     fun arcPull(id: String) {
         val item = planItems.firstOrNull { it.id == id && it.blockType == BlockType.FOCUS.name } ?: return
         if (part != Part.IDLE || mode != BlockType.FOCUS.name) return
+        // Round 15: a grey lantern that had been skipped (its time passed) is pulled down to do it late: not skipped now.
+        if (id in skippedToday) { DayPlan.unskip(ctx, item); skipVersion++ }
         slotId = id
         pulledSlot = id
         prefs.edit().putString("slot", id).apply()
