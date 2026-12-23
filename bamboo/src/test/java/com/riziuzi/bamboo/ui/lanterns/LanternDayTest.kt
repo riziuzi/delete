@@ -47,7 +47,8 @@ class LanternDayTest {
     fun nightComesAtDusk() {
         assertEquals(0f, LanternDay.nightness(720f), 0f)
         assertEquals(1f, LanternDay.nightness(1360f), 0f)
-        assertEquals(0.5f, LanternDay.nightness(1185f), 0.01f)
+        assertEquals(0.5f, LanternDay.nightness(1200f), 0.01f)
+        assertTrue("dusk is slow: a quarter at 7:15 pm", LanternDay.nightness(1155f) < 0.3f)
         assertEquals(1f, LanternDay.nightness(120f), 0f)
     }
 

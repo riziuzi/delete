@@ -115,12 +115,16 @@ fun SettingsScreen() {
         night = night,
         voiceLang = langLabel(voice.lang),
         onView = { HomeSettings.setDayView(ctx, it) },
-        onSoundOn = { HomeSettings.setSoundOn(ctx, it) },
+        onSoundOn = { HomeSettings.setSoundOn(ctx, it); if (!it) Ambience.endTaste() },
         onSound = { HomeSettings.setSound(ctx, it); Ambience.taste(ctx, it) },
         look = com.riziuzi.bamboo.ui.AppLook.mode,
         onLook = { com.riziuzi.bamboo.ui.AppLook.set(ctx, it) },
         menu = { MenuButton(tint = Bamboo.Ink) },
         onGo = goTo,
+        pushups = com.riziuzi.bamboo.sleep.wakePushups(),
+        onPushups = { com.riziuzi.bamboo.sleep.WakePushups.set(ctx, it) },
+        // Round 14 (your note): a sound being tried stops when the Day card closes (or the focus sound is switched off).
+        onDayClosed = { Ambience.endTaste() },
     )
 }
 
@@ -170,8 +174,13 @@ private fun SettingsContent(
     alarm: @Composable () -> Unit = { AlarmSoundsSection() },
     startOpen: Part? = null,
     startSearch: String? = null,
+    pushups: Int = com.riziuzi.bamboo.core.Rules.WAKE_PUSHUPS,
+    onPushups: (Int) -> Unit = {},
+    onDayClosed: () -> Unit = {},
 ) {
     var open by remember { mutableStateOf(startOpen) }
+    val dayClosed by androidx.compose.runtime.rememberUpdatedState(onDayClosed)
+    LaunchedEffect(open == Part.DAY) { if (open != Part.DAY) dayClosed() }
     var appOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf(startSearch) }
     val haptic = LocalHapticFeedback.current
@@ -214,16 +223,14 @@ private fun SettingsContent(
             return@Column
         }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).animateContentSize(tween(380))) {
-            val pushups = "${com.riziuzi.bamboo.core.Rules.WAKE_PUSHUPS} push-ups"
             PartCard(
                 Part.MORNING,
-                summary = listOfNotNull(night?.wake, if (everyMorning) "a new bird each morning" else birdName, pushups).joinToString(" · "),
+                summary = listOfNotNull(night?.wake, if (everyMorning) "a new bird each morning" else birdName, "$pushups push-ups").joinToString(" · "),
                 open = open == Part.MORNING, onToggle = { toggle(Part.MORNING) },
             ) {
                 alarm()
                 Spacer(Modifier.height(6.dp))
-                SettingRow(Icons.Rounded.FitnessCenter, "Push-ups", "${com.riziuzi.bamboo.core.Rules.WAKE_PUSHUPS}", Part.MORNING.tone)
-                SettingRow(Icons.Rounded.Grass, "A bamboo joins", "30 s", Part.MORNING.tone)
+                PushupsRow(pushups, onPushups)
                 SettingRow(Icons.Rounded.Schedule, "Wake-up", night?.wake ?: "—", Part.MORNING.tone) { onGo(com.riziuzi.bamboo.ui.Tab.SCHEDULE) }
             }
             Spacer(Modifier.height(10.dp))
@@ -265,7 +272,11 @@ private fun SettingsContent(
             Spacer(Modifier.height(18.dp))
             // App and Test: two small rows at the bottom.
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Bamboo.Card)) {
-                SettingRow(Icons.Rounded.Home, "Home", s.dayView.label, Bamboo.InkSoft, tag = "settings-app") { appOpen = !appOpen }
+                // Round 14 (your note): the Home row sits in the card like the Look row below it (16 dp in, 12 dp from
+                // the right edge), so its symbol and its "Lantern arc ›" line up with Look's.
+                Box(Modifier.padding(start = 12.dp, end = 8.dp, top = 2.dp)) {
+                    SettingRow(Icons.Rounded.Home, "Home", s.dayView.label, Bamboo.InkSoft, tag = "settings-app") { appOpen = !appOpen }
+                }
                 if (appOpen) Row(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     HomeSettings.DayView.entries.forEach { v ->
                         ViewCard(v, selected = s.dayView == v, Modifier.weight(1f)) { onView(v) }
@@ -291,6 +302,34 @@ private fun SettingsContent(
 
 private val TestPink get() = com.riziuzi.bamboo.ui.TestRed.Light
 private val TestRed get() = com.riziuzi.bamboo.ui.TestRed.Ink
+
+/** Round 14 (your note): the push-ups that stop the alarm, set with − and + (1 to 50). */
+@Composable
+private fun PushupsRow(n: Int, onChange: (Int) -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp).testTag("settings-pushups"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.FitnessCenter, contentDescription = null, tint = Part.MORNING.tone, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Text("Push-ups", fontSize = 15.sp, color = Bamboo.Ink, modifier = Modifier.weight(1f))
+        @Composable
+        fun step(label: String, tag: String, to: Int, enabled: Boolean) {
+            Box(
+                Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).background(Part.MORNING.tone.copy(alpha = if (enabled) 0.16f else 0.06f))
+                    .clickable(enabled = enabled) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onChange(to) }
+                    .testTag(tag),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, fontSize = 18.sp, color = if (enabled) Bamboo.Ink else Bamboo.InkSoft.copy(alpha = 0.4f))
+            }
+        }
+        step("−", "pushups-less", n - 1, n > com.riziuzi.bamboo.sleep.WakePushups.MIN)
+        Text("$n", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Bamboo.Ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(40.dp).testTag("pushups-count"))
+        step("+", "pushups-more", n + 1, n < com.riziuzi.bamboo.sleep.WakePushups.MAX)
+    }
+}
 
 /** Look: by the clock, day, or night; three symbols in bubbles, the chosen one filled. */
 @Composable
@@ -447,6 +486,10 @@ private fun SettingsContentPreview() = SettingsSample()
 @Composable
 private fun SettingsDayOpenPreview() = SettingsSample(startOpen = Part.DAY)
 
+@Preview(widthDp = 400, heightDp = 900)
+@Composable
+private fun SettingsMorningOpenPreview() = SettingsSample(startOpen = Part.MORNING)
+
 @Preview(widthDp = 400, heightDp = 500)
 @Composable
 private fun SettingsSearchPreview() = SettingsSample(startSearch = "sou")
@@ -465,6 +508,12 @@ private fun PartCardPreview() {
 @Composable
 private fun LookRowPreview() {
     Box(Modifier.background(Bamboo.Card)) { LookRow(com.riziuzi.bamboo.ui.AppLook.Mode.TIME) {} }
+}
+
+@Preview(widthDp = 400, heightDp = 60)
+@Composable
+private fun PushupsRowPreview() {
+    Box(Modifier.background(Bamboo.Card).padding(horizontal = 12.dp)) { PushupsRow(10) {} }
 }
 
 @Preview(widthDp = 180, heightDp = 210)

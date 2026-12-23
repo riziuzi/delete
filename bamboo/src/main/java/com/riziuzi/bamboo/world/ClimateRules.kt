@@ -211,9 +211,13 @@ object ClimateMarks {
      */
     fun of(blocks: List<BlockRow>, planned: List<PlannedBlock>): List<Mark> {
         val out = ArrayList<Mark>()
-        val started = blocks.mapNotNull { it.queueId }.toHashSet()
+        val started = blocks.flatMap { listOfNotNull(it.queueId, it.planRef) }.toHashSet()
+        // Round 14 (plan A): a planned copy marked missed at its time but done later (a grey lantern pulled down)
+        // counts as done: the late run is its mark, and the missed note gives way to it.
+        val doneLater = blocks.filter { it.status != BlockStatus.MISSED.name }.mapNotNull { it.planRef }.toHashSet()
         for (b in blocks) {
             if (b.status == BlockStatus.IN_PROGRESS.name) continue
+            if (b.status == BlockStatus.MISSED.name && b.queueId != null && b.queueId in doneLater) continue
             when (b.blockType) {
                 BlockType.FOCUS.name -> {
                     val target = b.targetSessions.coerceAtLeast(1)

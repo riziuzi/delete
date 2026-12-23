@@ -19,7 +19,22 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.animation.core.animate
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Velocity
+import kotlinx.coroutines.Job
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.composed
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -238,6 +253,83 @@ object UiSounds {
  * (an editor open inside it first, then the sheet; handbook Ch 18.5 step 11). It rises over a soft shade; a tap
  * on the shade or dragging the handle down closes it. [onBack] is what Back does (by default it closes).
  */
+/**
+ * Round 14 (your note): a sheet that comes down from anywhere on it, not only its handle, with a flick that carries on:
+ * let go quickly half way and it still goes all the way, slowing as it arrives; let go slowly and it settles back.
+ * A list inside scrolls first; at its top, the rest of the pull brings the sheet down.
+ */
+@Stable
+class SheetDrag internal constructor(private val scope: CoroutineScope, private val minClose: Float, private val onClose: () -> Unit) {
+    /** How far the sheet has come down (px). */
+    var off by mutableFloatStateOf(0f)
+        internal set
+    internal var height by mutableFloatStateOf(0f)
+    private var glide: Job? = null
+
+    /** 0 open … 1 all the way down. */
+    val down: Float get() = (off / height.coerceAtLeast(1f)).coerceIn(0f, 1f)
+
+    fun reset() { glide?.cancel(); off = 0f }
+
+    internal fun by(dy: Float) { glide?.cancel(); off = (off + dy).coerceAtLeast(0f) }
+
+    internal fun settle(v: Float) {
+        glide?.cancel()
+        val h = height.coerceAtLeast(1f)
+        val close = v > -300f && off + Motion.projected(v) > minOf(h * 0.5f, minClose)
+        glide = scope.launch {
+            animate(off, if (close) h else 0f, initialVelocity = v, animationSpec = Motion.glide()) { x, _ -> off = x.coerceAtLeast(0f) }
+            if (close) onClose()
+        }
+    }
+
+    internal val connection = object : NestedScrollConnection {
+        // Once the sheet has come down a little, a scroll back up lifts the sheet before it scrolls the list.
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            if (available.y < 0f && off > 0f) {
+                val take = maxOf(available.y, -off)
+                by(take)
+                return Offset(0f, take)
+            }
+            return Offset.Zero
+        }
+
+        // A list already at its top hands the rest of a pull down to the sheet.
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            if (available.y > 0f && source == NestedScrollSource.UserInput) {
+                by(available.y)
+                return Offset(0f, available.y)
+            }
+            return Offset.Zero
+        }
+
+        override suspend fun onPreFling(available: Velocity): Velocity {
+            if (off > 0f) { settle(available.y); return available }
+            return Velocity.Zero
+        }
+    }
+}
+
+@Composable
+fun rememberSheetDrag(onClose: () -> Unit): SheetDrag {
+    val close by rememberUpdatedState(onClose)
+    val scope = rememberCoroutineScope()
+    val minClose = with(LocalDensity.current) { 120.dp.toPx() }
+    return remember(scope, minClose) { SheetDrag(scope, minClose) { close() } }
+}
+
+/** Moves the sheet with [d] (put it before the sheet's clip and background). */
+fun Modifier.sheetFollows(d: SheetDrag): Modifier = onSizeChanged { d.height = it.height.toFloat() }.graphicsLayer { translationY = d.off }
+
+/** Lets the whole sheet be pulled down and flicked (put it after the sheet's background). */
+fun Modifier.sheetDrag(d: SheetDrag): Modifier = composed {
+    nestedScroll(d.connection).draggable(
+        rememberDraggableState { dy -> d.by(dy) },
+        Orientation.Vertical,
+        onDragStopped = { v -> d.settle(v) },
+    )
+}
+
 @Composable
 fun CalmSheet(
     visible: Boolean,
@@ -248,10 +340,14 @@ fun CalmSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val dismiss by rememberUpdatedState(onDismiss)
+    val sheet = rememberSheetDrag { dismiss() }
+    LaunchedEffect(visible) { if (visible) sheet.reset() }
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(visible, enter = fadeIn(tween(220)), exit = fadeOut(tween(200))) {
             Box(
-                Modifier.fillMaxSize().background(scrim)
+                Modifier.fillMaxSize()
+                    // The shade lifts as the sheet comes down.
+                    .drawBehind { drawRect(scrim, alpha = scrim.alpha * (1f - sheet.down)) }
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { dismiss() }
                     .testTag("sheet-scrim"),
             )
@@ -262,30 +358,17 @@ fun CalmSheet(
             enter = slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it },
             exit = slideOutVertically(tween(220, easing = FastOutLinearInEasing)) { it },
         ) {
-            val drag = remember { Animatable(0f) }
-            val scope = rememberCoroutineScope()
             Column(
                 Modifier.fillMaxWidth()
-                    .graphicsLayer { translationY = drag.value }
+                    .sheetFollows(sheet)
                     .shadow(8.dp, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.08f))
                     .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(color)
+                    .sheetDrag(sheet)
                     // The sheet takes its own taps, so nothing behind it can be pressed through it.
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .testTag("sheet"),
             ) {
-                Box(
-                    Modifier.fillMaxWidth().height(28.dp).pointerInput(Unit) {
-                        detectVerticalDragGestures(
-                            onDragEnd = {
-                                if (drag.value > 96.dp.toPx()) dismiss() else scope.launch { drag.animateTo(0f, tween(180)) }
-                            },
-                            onDragCancel = { scope.launch { drag.animateTo(0f, tween(180)) } },
-                        ) { change, dy ->
-                            change.consume()
-                            scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) }
-                        }
-                    }.testTag("sheet-handle"),
-                    contentAlignment = Alignment.Center,
-                ) {
+                Box(Modifier.fillMaxWidth().height(28.dp).testTag("sheet-handle"), contentAlignment = Alignment.Center) {
                     Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFC9D8D0)))
                 }
                 content()

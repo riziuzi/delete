@@ -87,6 +87,20 @@ class ClimateRulesTest {
         return ClimateRules.run(day(0), day(7), Stress(), ClimateRules.days(ClimateMarks.of(blocks, plan)))
     }
 
+    /** Round 14 (plan A): a planned block that wasn't done at its time but was done later the same day counts as done. */
+    @Test
+    fun aPlannedBlockDoneLateCountsAsDone() {
+        val ref = "plan-focus@${day(3)}"
+        val plan = listOf(planned(ref, "FOCUS", at(day(3), 9), 120, 4))
+        val missedAtItsTime = focus("m3", day(3), 0, 4, BlockStatus.MISSED).copy(queueId = ref, planRef = ref)
+        val late = focus("l3", day(3), 4, 4).copy(startedAtUtc = at(day(3), 15), endedAtUtc = at(day(3), 17), planRef = ref)
+        fun rain(blocks: List<BlockRow>) = ClimateMarks.of(blocks, plan).filter { it.habit == Habit.RAIN }
+        assertEquals(listOf(0.0), rain(emptyList()).map { it.score }) // never started: missed
+        assertEquals(listOf(0.0), rain(listOf(missedAtItsTime)).map { it.score })
+        assertEquals(listOf(1.0), rain(listOf(late)).map { it.score }) // pulled down late: done, and not missed too
+        assertEquals(listOf(1.0), rain(listOf(missedAtItsTime, late)).map { it.score }) // the missed note gives way
+    }
+
     @Test
     fun scoresForOneRecord() {
         assertEquals(1.0, ClimateRules.wakeScore(true, 0), 1e-9)

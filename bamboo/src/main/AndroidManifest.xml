@@ -130,6 +130,17 @@
                 android:value="Sleep lock and wake-up alarm: watches whether the face-down phone is picked up during sleep and rings the wake-up alarm, which stops after push-ups." />
         </service>
 
+        <!-- Try the alarm (Test): rings like the real wake-up alarm, so clearing the app doesn't stop it. -->
+        <service
+            android:name=".sleep.TestAlarmService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="A practice run of the wake-up alarm, which stops after push-ups." />
+        </service>
+
         <receiver
             android:name=".sleep.WakeReceiver"
             android:exported="false" />

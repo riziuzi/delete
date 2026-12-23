@@ -311,25 +311,63 @@ private val GoldTop = lerp(Bamboo.IdleTop, Color(0xFFFFB061), 0.42f)
 private val GoldBottom = lerp(Bamboo.IdleBottom, Color(0xFFFF9D66), 0.2f)
 private val DuskTop = lerp(Bamboo.NightTop, Color(0xFF8A78B8), 0.45f)
 private val DuskBottom = lerp(Bamboo.NightBottom, Color(0xFF5B4E7A), 0.3f)
+private val RoseTop = lerp(GoldTop, DuskTop, 0.45f)
+private val RoseBottom = lerp(GoldBottom, DuskBottom, 0.4f)
+
+/**
+ * Round 14 (your note: the evening went dark too quickly): the sky through the day, with more steps and a longer
+ * evening: warm from 4 pm, gold at 6:30, rose at 7:20, dusk at 8:10, deep blue at 9, night by 10; dawn from 4:30 am.
+ */
 private val SkyKeys = listOf(
     Triple(0f, Bamboo.NightTop, Bamboo.NightBottom),
-    Triple(300f, Bamboo.NightTop, Bamboo.NightBottom),
+    Triple(270f, Bamboo.NightTop, Bamboo.NightBottom),
+    Triple(330f, lerp(Bamboo.NightTop, DuskTop, 0.55f), lerp(Bamboo.NightBottom, DuskBottom, 0.55f)),
     Triple(390f, DawnTop, DawnBottom),
-    Triple(500f, Bamboo.IdleTop, Bamboo.IdleBottom),
-    Triple(1000f, Bamboo.IdleTop, Bamboo.IdleBottom),
+    Triple(450f, lerp(DawnTop, Bamboo.IdleTop, 0.6f), lerp(DawnBottom, Bamboo.IdleBottom, 0.6f)),
+    Triple(540f, Bamboo.IdleTop, Bamboo.IdleBottom),
+    Triple(960f, Bamboo.IdleTop, Bamboo.IdleBottom),
+    Triple(1050f, lerp(Bamboo.IdleTop, GoldTop, 0.5f), lerp(Bamboo.IdleBottom, GoldBottom, 0.5f)),
     Triple(1110f, GoldTop, GoldBottom),
-    Triple(1190f, DuskTop, DuskBottom),
-    Triple(1260f, Bamboo.NightTop, Bamboo.NightBottom),
+    Triple(1160f, RoseTop, RoseBottom),
+    Triple(1210f, DuskTop, DuskBottom),
+    Triple(1260f, lerp(DuskTop, Bamboo.NightTop, 0.55f), lerp(DuskBottom, Bamboo.NightBottom, 0.55f)),
+    Triple(1320f, Bamboo.NightTop, Bamboo.NightBottom),
     Triple(1440f, Bamboo.NightTop, Bamboo.NightBottom),
 )
 
+/** The sky's two colours for each minute of the day: straight between the keys, then softened over 50 minutes, so
+ *  no shade arrives with a jump or waits at a key. */
+private val SkyTable: FloatArray by lazy {
+    val n = 1440
+    val raw = FloatArray(n * 6)
+    for (m in 0 until n) {
+        val i = SkyKeys.indexOfLast { it.first <= m }.coerceIn(0, SkyKeys.size - 2)
+        val (m0, t0, b0) = SkyKeys[i]
+        val (m1, t1, b1) = SkyKeys[i + 1]
+        val f = ((m - m0) / (m1 - m0)).coerceIn(0f, 1f)
+        val t = lerp(t0, t1, f)
+        val b = lerp(b0, b1, f)
+        raw[m * 6] = t.red; raw[m * 6 + 1] = t.green; raw[m * 6 + 2] = t.blue
+        raw[m * 6 + 3] = b.red; raw[m * 6 + 4] = b.green; raw[m * 6 + 5] = b.blue
+    }
+    val w = 25
+    val out = FloatArray(n * 6)
+    for (m in 0 until n) for (c in 0 until 6) {
+        var sum = 0f
+        for (d in -w..w) sum += raw[((m + d + n) % n) * 6 + c]
+        out[m * 6 + c] = sum / (2 * w + 1)
+    }
+    out
+}
+
 internal fun skyAt(minute: Float): Pair<Color, Color> {
-    val m = minute.coerceIn(0f, 1440f)
-    val i = SkyKeys.indexOfLast { it.first <= m }.coerceIn(0, SkyKeys.size - 2)
-    val (m0, t0, b0) = SkyKeys[i]
-    val (m1, t1, b1) = SkyKeys[i + 1]
-    val f = smooth(m0, m1, m)
-    return lerp(t0, t1, f) to lerp(b0, b1, f)
+    val m = ((minute % 1440f) + 1440f) % 1440f
+    val i = m.toInt().coerceIn(0, 1439)
+    val j = (i + 1) % 1440
+    val f = m - i
+    val k = SkyTable
+    fun at(c: Int) = k[i * 6 + c] + (k[j * 6 + c] - k[i * 6 + c]) * f
+    return Color(at(0), at(1), at(2)) to Color(at(3), at(4), at(5))
 }
 
 private fun DrawScope.sky(minute: Float, night: Float, t: Float) {

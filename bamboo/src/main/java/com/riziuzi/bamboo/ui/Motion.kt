@@ -32,6 +32,15 @@ object Motion {
         infiniteRepeatable(tween(periodMs / 2, easing = sine), RepeatMode.Reverse)
 
     val standard = FastOutSlowInEasing
+
+    /**
+     * Where a fling ends (Apple's projection, "Designing Fluid Interfaces", WWDC 2018): the distance it would glide at
+     * the normal scroll deceleration (0.998 per ms), so a quick flick goes all the way even from half way.
+     */
+    fun projected(velocity: Float, decel: Float = 0.998f): Float = velocity / 1000f * decel / (1f - decel)
+
+    /** Round 14: carries on at the finger's speed and slows as it arrives, without a bounce (pass the speed in). */
+    fun <T> glide(): SpringSpec<T> = spring(dampingRatio = 1f, stiffness = 260f)
 }
 
 /** A value that breathes between [from] and [to] over [periodMs]; fixed at the middle during tests. */
@@ -40,4 +49,36 @@ fun breathe(from: Float, to: Float, periodMs: Int, label: String): State<Float> 
     if (Motion.calm) return remember { mutableFloatStateOf((from + to) / 2f) }
     val t = rememberInfiniteTransition(label = label)
     return t.animateFloat(from, to, Motion.breathing(periodMs), label = label)
+}
+
+/**
+ * The finger's speed as it lets go (px/s): the average over its last [window] ms, so a short quick flick of two moves
+ * counts in full, and a finger that stopped before lifting has none.
+ */
+class Flick(private val window: Long = 80L) {
+    private val ts = ArrayDeque<Long>()
+    private val ps = ArrayDeque<androidx.compose.ui.geometry.Offset>()
+
+    fun add(time: Long, p: androidx.compose.ui.geometry.Offset) {
+        ts.addLast(time); ps.addLast(p)
+        while (ts.size > 2 && time - ts.first() > 200L) { ts.removeFirst(); ps.removeFirst() }
+    }
+
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+    fun add(c: androidx.compose.ui.input.pointer.PointerInputChange) {
+        c.historical.forEach { add(it.uptimeMillis, it.position) }
+        add(c.uptimeMillis, c.position)
+    }
+
+    fun reset() { ts.clear(); ps.clear() }
+
+    fun velocity(): androidx.compose.ui.geometry.Offset {
+        if (ts.size < 2) return androidx.compose.ui.geometry.Offset.Zero
+        val tn = ts.last()
+        var i = ts.size - 1
+        while (i > 0 && tn - ts[i - 1] <= window) i--
+        val dt = (tn - ts[i]).toFloat()
+        if (dt <= 0f) return androidx.compose.ui.geometry.Offset.Zero
+        return (ps.last() - ps[i]) * (1000f / dt)
+    }
 }

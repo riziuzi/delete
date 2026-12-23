@@ -85,14 +85,18 @@ object LanternDay {
         return focus.sumOf { lit(it, minute).toDouble() }.toFloat() / total * 100f
     }
 
-    /** 0 in the day, 1 at night, easing through dusk (7 to 8:30 pm) and dawn (5 to 6:30 am). */
+    /**
+     * 0 in the day, 1 at night. Round 14 (your note: the evening went dark too quickly): a three-hour dusk (6:30 to
+     * 9:30 pm, half way at 8) and a two-and-a-half-hour dawn (4:45 to 7:15 am), each easing in and out.
+     */
     fun nightness(minute: Float): Float {
         val m = ((minute % 1440f) + 1440f) % 1440f
+        fun ease(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
         return when {
-            m < 300f -> 1f
-            m < 390f -> 1f - (m - 300f) / 90f
-            m < 1140f -> 0f
-            m < 1230f -> (m - 1140f) / 90f
+            m < 285f -> 1f
+            m < 435f -> 1f - ease((m - 285f) / 150f)
+            m < 1110f -> 0f
+            m < 1290f -> ease((m - 1110f) / 180f)
             else -> 1f
         }
     }

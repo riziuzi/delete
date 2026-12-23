@@ -1,5 +1,6 @@
 package com.riziuzi.bamboo.plan
 
+import com.riziuzi.bamboo.data.DayChange
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -126,6 +127,45 @@ object DayPlan {
     fun takeByHand(ctx: Context, item: PlanItem, zone: ZoneId = ZoneId.systemDefault()) {
         val day = java.time.LocalDate.now(zone)
         prefs(ctx).edit().putBoolean("taken:${item.id}@$day", true).apply()
+        record(ctx, item.id, day, DayChange.TAKEN, true)
+    }
+
+    /**
+     * Round 14 (plan A), once: runs started by hand before build 67 kept their planned block in the app's notes
+     * ("slot:<run>" in [ui]); the run itself now says it ([BlockRow.planRef]), on the day it started.
+     */
+    suspend fun linkOldRuns(ctx: Context, ui: android.content.SharedPreferences) {
+        val p = prefs(ctx)
+        if (p.getBoolean("linkedOldRuns", false)) return
+        runCatching {
+            val dao = BambooDb.get(ctx).dao()
+            ui.all.forEach { (k, v) ->
+                if (!k.startsWith("slot:") || v !is String) return@forEach
+                val b = dao.block(k.removePrefix("slot:")) ?: return@forEach
+                val day = Instant.ofEpochMilli(b.startedAtUtc).atZone(ZoneId.of(b.timezone)).toLocalDate()
+                dao.linkPlan(b.clientEventId, ref(v, day))
+            }
+            p.edit().putBoolean("linkedOldRuns", true).apply()
+        }
+    }
+
+    /** "plan item @ day": the day's copy of a planned block, as runs ([BlockRow.planRef]) and [PlannedBlock] name it. */
+    fun ref(itemId: String, day: java.time.LocalDate = java.time.LocalDate.now()): String = "$itemId@$day"
+
+    /**
+     * Round 14 (plan A): one day's change to the plan is kept in the database too ([DayChange]), next to the quick
+     * copy here that the arc reads while it draws.
+     */
+    private fun record(ctx: Context, itemId: String, day: java.time.LocalDate, kind: String, on: Boolean) {
+        val app = ctx.applicationContext
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching {
+                val dao = BambooDb.get(app).dao()
+                val r = ref(itemId, day)
+                if (on) dao.putDayChange(DayChange(r, kind, itemId, day.toString(), System.currentTimeMillis()))
+                else dao.dropDayChange(r, kind)
+            }
+        }
     }
 
     /**
@@ -135,6 +175,7 @@ object DayPlan {
     fun skipToday(ctx: Context, item: PlanItem, zone: ZoneId = ZoneId.systemDefault()) {
         val day = java.time.LocalDate.now(zone)
         prefs(ctx).edit().putBoolean("skip:${item.id}@$day", true).putBoolean("taken:${item.id}@$day", true).apply()
+        record(ctx, item.id, day, DayChange.SKIP, true)
     }
 
     /** A block started early by hand was cancelled in its first seconds: today's copy is given back (unless skipped). */
@@ -143,6 +184,7 @@ object DayPlan {
         val p = prefs(ctx)
         if (p.getBoolean("skip:$itemId@$day", false)) return
         p.edit().remove("taken:$itemId@$day").apply()
+        record(ctx, itemId, day, DayChange.TAKEN, false)
     }
 
     fun unskip(ctx: Context, item: PlanItem, zone: ZoneId = ZoneId.systemDefault()) {
@@ -150,6 +192,7 @@ object DayPlan {
         val p = prefs(ctx)
         if (!p.getBoolean("skip:${item.id}@$day", false)) return
         p.edit().remove("skip:${item.id}@$day").remove("taken:${item.id}@$day").apply()
+        record(ctx, item.id, day, DayChange.SKIP, false)
     }
 
     /** The plan items skipped today. */
@@ -169,6 +212,7 @@ object DayPlan {
         val kept = if (p.getString("goneDay", null) == day) p.getStringSet("gone", emptySet()).orEmpty() else emptySet()
         val line = listOf(item.id, item.blockType, item.startMinute, item.minutes, item.nap, item.plant, item.subject.orEmpty()).joinToString("|")
         p.edit().putString("goneDay", day).putStringSet("gone", kept.filterNot { it.startsWith(item.id + "|") }.toSet() + line).apply()
+        record(ctx, item.id, java.time.LocalDate.parse(day), DayChange.KEEP, true)
     }
 
     /** The plan items removed today (see [keepGoneToday]); empty on any other day. */
@@ -280,7 +324,7 @@ object DayPlan {
         val text = if (item.blockType == BlockType.FOCUS.name) {
             "Starts by itself in $REMIND_MINUTES minutes · ${lengthText(item.minutes)}, a check-in every 30 minutes."
         } else {
-            "The wind-down starts by itself in $REMIND_MINUTES minutes · wake at ${label(endMinute(item))} with ${Rules.WAKE_PUSHUPS} push-ups."
+            "The wind-down starts by itself in $REMIND_MINUTES minutes · wake at ${label(endMinute(item))} with ${com.riziuzi.bamboo.sleep.WakePushups.now(ctx)} push-ups."
         }
         note(ctx, "${title(item)} at $at", text)
     }
@@ -301,6 +345,8 @@ object DayPlan {
             if (dao.planned(queueId) != null) return
             // Started early by hand from the tag sheet's Today's slots: today's copy is done already.
             if (prefs(ctx).getBoolean("taken:$queueId", false)) return
+            // Round 14: or the run says so itself (pulled off the arc early, on another phone's copy of the data...).
+            if (dao.runForPlan(queueId) != null) return
             val focus = item.blockType == BlockType.FOCUS.name
             if (com.riziuzi.bamboo.rest.Rest.resting(ctx, now)) {
                 VoiceLog.add("plan:skip-resting")

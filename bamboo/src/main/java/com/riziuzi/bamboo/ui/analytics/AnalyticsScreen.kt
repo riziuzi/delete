@@ -10,6 +10,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -107,6 +108,16 @@ import java.util.Locale
 fun AnalyticsScreen() {
     val ctx = LocalContext.current
     val goTo = LocalGoTo.current
+    // Round 14 (your note: "how will I check it"): Test › Habit Analytics, or the light red flask here, shows three
+    // months of sample days so you can see how progress looks. Nothing is saved; your own days stay as they are.
+    if (AnalyticsSample.on) {
+        val sample = remember { sampleAnalytics(java.time.LocalDateTime.now(), days = 95, zone = ZoneId.systemDefault(), grow = true) }
+        AnalyticsContent(
+            sample, sampleColors, menu = { MenuButton(tint = Bamboo.Ink) }, onGo = goTo,
+            sample = true, onSample = { AnalyticsSample.on = it },
+        )
+        return
+    }
     val dao = remember { BambooDb.get(ctx).dao() }
     val zone = remember { ZoneId.systemDefault() }
     // Three months back, so the Month tab can step back and the week before a month's first week is there.
@@ -130,7 +141,29 @@ fun AnalyticsScreen() {
         onGo = goTo,
         storySeen = { key -> prefs.getString("storySeen", null) == key },
         onStorySeen = { key -> prefs.edit().putString("storySeen", key).apply() },
+        sample = false, onSample = { AnalyticsSample.on = it },
     )
+}
+
+/** Test only: Habit Analytics shows sample days instead of yours while this is on (until Bamboo closes). */
+object AnalyticsSample {
+    var on by mutableStateOf(false)
+}
+
+/** Test only (light red): the flask that turns the sample days on, and off again. */
+@Composable
+private fun SampleChip(on: Boolean, onToggle: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(com.riziuzi.bamboo.ui.TestRed.Light.copy(alpha = if (on) 1f else 0.7f))
+            .clickable { onToggle(!on) }.padding(horizontal = 10.dp).testTag("analytics-sample"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Science, contentDescription = if (on) "Show my days" else "Show sample days", tint = com.riziuzi.bamboo.ui.TestRed.Ink, modifier = Modifier.size(16.dp))
+        if (on) {
+            Spacer(Modifier.width(6.dp))
+            Text("sample  ×", fontSize = 12.sp, color = com.riziuzi.bamboo.ui.TestRed.Ink)
+        }
+    }
 }
 
 /** The highlights to show now: this span's when they are due, otherwise last Sunday's (the ▶ chip, all week). */
@@ -156,6 +189,8 @@ private fun AnalyticsContent(
     startStory: Boolean = false,
     storyStill: Int = -1,
     startScroll: Int = 0,
+    sample: Boolean? = null,
+    onSample: (Boolean) -> Unit = {},
 ) {
     val today = input?.let { Instant.ofEpochMilli(it.now).atZone(it.zone).toLocalDate() } ?: LocalDate.now()
     var tab by remember { mutableIntStateOf(startTab) }
@@ -175,6 +210,7 @@ private fun AnalyticsContent(
             Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp)) {
                 Box(Modifier.align(Alignment.CenterStart)) { menu() }
                 Icon(Icons.Rounded.BarChart, contentDescription = "Habit Analytics", tint = Bamboo.InkSoft, modifier = Modifier.align(Alignment.Center).size(22.dp))
+                if (sample != null) SampleChip(sample, onSample, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
             }
             Switch3(tab) { tab = it }
             if (input == null) return@Column
@@ -887,8 +923,12 @@ private const val HOLD_MS = 350L
 // ------------------------------------------------------------------ previews and sample data
 
 /** A believable fortnight for previews and frames: Polity, Maths and History blocks, misses, and nights. */
-internal fun sampleAnalytics(nowAt: java.time.LocalDateTime = java.time.LocalDateTime.of(2026, 12, 22, 19, 0)): Analytics.Input {
-    val zone = ZoneId.of("Asia/Kolkata")
+internal fun sampleAnalytics(
+    nowAt: java.time.LocalDateTime = java.time.LocalDateTime.of(2026, 12, 22, 19, 0),
+    days: Int = 20,
+    zone: ZoneId = ZoneId.of("Asia/Kolkata"),
+    grow: Boolean = false,
+): Analytics.Input {
     fun ms(d: LocalDate, h: Int, m: Int = 0) = d.atTime(h, m).atZone(zone).toInstant().toEpochMilli()
     val today = nowAt.toLocalDate()
     val blocks = ArrayList<BlockRow>()
@@ -899,17 +939,20 @@ internal fun sampleAnalytics(nowAt: java.time.LocalDateTime = java.time.LocalDat
         "Maths" to listOf("probability", "integration problems", "probability questions"),
         "History" to listOf("akbar and the mughals", "mughals dates", "akbar notes"),
     )
-    for (back in 0..20) {
+    for (back in 0..days) {
         val d = today.minusDays(back.toLong())
         if (back % 7 == 5) continue // one quiet day a week
         val plan = listOf(Triple(9, 4, "Polity"), Triple(14, 2, "Maths"), Triple(19, 2, "History"))
         plan.forEachIndexed { pi, (h, n, subj) ->
             if (back == 0 && h >= 19) return@forEachIndexed
             val id = "b$back-$pi"
-            val done = if ((back + pi) % 4 == 3) n - 1 else n
+            // With [grow], the further back, the more was missed, so the months show the progress.
+            val slack = if (grow) (back / 20).coerceAtMost(3) else 0
+            val missed = (if ((back + pi) % 4 == 3) 1 else 0) + (if ((back * 7 + pi * 3) % 5 < slack) 1 else 0)
+            val done = (n - missed).coerceAtLeast(if (grow && back > 70 && (back + pi) % 3 == 0) 0 else 1)
             val start = ms(d, h, if (pi == 1) 0 else 5 * (back % 3))
             blocks += BlockRow(id, null, BlockType.FOCUS.name, d.toString(), "MORNING", n * 30, n, done,
-                if (done == n) BlockStatus.COMPLETED.name else BlockStatus.PARTIAL.name, null, start, start + n * 1_800_000L, zone.id, 1_800_000L, schemaVersion = 1, ruleVersion = 1)
+                when (done) { n -> BlockStatus.COMPLETED.name; 0 -> BlockStatus.MISSED.name; else -> BlockStatus.PARTIAL.name }, null, start, start + n * 1_800_000L, zone.id, 1_800_000L, schemaVersion = 1, ruleVersion = 1)
             repeat(done) { k ->
                 val text = said.getValue(subj)[(back + k) % said.getValue(subj).size]
                 sessions += SessionRow(id, k, if ((back + k) % 9 == 4) null else subj, text, cameraVerified = (back + k) % 6 != 2, responseLatencyMs = null,
@@ -930,7 +973,16 @@ internal fun sampleAnalytics(nowAt: java.time.LocalDateTime = java.time.LocalDat
     return Analytics.Input(blocks, sessions, misses, plan, zone, nowAt.atZone(zone).toInstant().toEpochMilli())
 }
 
-private val sampleColors = mapOf("Polity" to Color(0xFF5B8FB9), "Maths" to Color(0xFFE0B23D), "History" to Color(0xFFC9776B))
+internal val sampleColors = mapOf("Polity" to Color(0xFF5B8FB9), "Maths" to Color(0xFFE0B23D), "History" to Color(0xFFC9776B))
+
+@Preview(widthDp = 220, heightDp = 60)
+@Composable
+private fun SampleChipPreview() {
+    Row(Modifier.background(Bamboo.Paper).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        SampleChip(false, {})
+        SampleChip(true, {})
+    }
+}
 
 @Preview(widthDp = 400, heightDp = 1300)
 @Composable

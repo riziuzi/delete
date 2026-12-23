@@ -95,7 +95,36 @@ data class BlockRow(
     @ColumnInfo(defaultValue = "0") val plant: Int = 0,
     /** Focus: the session title the student typed ("Chapter 4"), if any. */
     val title: String? = null,
+    /**
+     * Round 14 (plan A): the day's copy of a planned block this run was for, "plan item id @ day" (as
+     * [PlannedBlock.id]), however it started: by itself on time ([queueId] is the same then), pulled early by hand,
+     * or late (a grey lantern pulled down hours after). One planned copy can have more than one run; null for a run
+     * that wasn't in the plan. When it was done is the run's own start and end, next to the plan's time.
+     */
+    val planRef: String? = null,
 )
+
+/**
+ * Round 14 (plan A): a change to one day's copy of the plan, for that day only: [SKIP] (swiped off the arc today),
+ * [TAKEN] (done by hand today, so it doesn't start again by itself) or [KEEP] (removed from the plan today after it
+ * was done, so today's sky keeps it). The plan ([PlanItem]) is every day's; these rows are only their day's, and
+ * nothing in the past is ever rewritten.
+ */
+@Entity(tableName = "plan_day_changes", primaryKeys = ["planRef", "kind"])
+data class DayChange(
+    /** "plan item id @ day", as [BlockRow.planRef]. */
+    val planRef: String,
+    val kind: String,
+    val itemId: String,
+    val day: String,
+    val createdAtUtc: Long,
+) {
+    companion object {
+        const val SKIP = "SKIP"
+        const val TAKEN = "TAKEN"
+        const val KEEP = "KEEP"
+    }
+}
 
 /** One finished 30-minute session; unique by (block, session number) like the cloud table. */
 @Entity(tableName = "focus_sessions", primaryKeys = ["blockId", "sessionIndex"])
@@ -249,6 +278,23 @@ abstract class BambooDao {
 
     @Query("SELECT * FROM schedule_blocks WHERE habitDay = :day ORDER BY startedAtUtc")
     abstract fun blocksOn(day: String): Flow<List<BlockRow>>
+
+    /** The latest run for a day's copy of a planned block ("item @ day"), if it ran at all. */
+    @Query("SELECT * FROM schedule_blocks WHERE planRef = :ref AND status != 'MISSED' ORDER BY startedAtUtc DESC LIMIT 1")
+    abstract suspend fun runForPlan(ref: String): BlockRow?
+
+    /** Links an older run to the planned copy it was for (only if it has no link yet). */
+    @Query("UPDATE schedule_blocks SET planRef = :ref WHERE clientEventId = :id AND planRef IS NULL")
+    abstract suspend fun linkPlan(id: String, ref: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun putDayChange(c: DayChange)
+
+    @Query("DELETE FROM plan_day_changes WHERE planRef = :ref AND kind = :kind")
+    abstract suspend fun dropDayChange(ref: String, kind: String)
+
+    @Query("SELECT * FROM plan_day_changes WHERE day = :day")
+    abstract suspend fun dayChanges(day: String): List<DayChange>
 
     @Query("SELECT * FROM schedule_blocks WHERE habitDay >= :fromDay ORDER BY startedAtUtc")
     abstract fun blocksSince(fromDay: String): Flow<List<BlockRow>>
@@ -643,9 +689,9 @@ abstract class BambooDao {
 @Database(
     entities = [
         PlannedBlock::class, PlanItem::class, TagRow::class, BlockRow::class, SessionRow::class, ActiveRow::class,
-        AlarmRow::class, ClimateRow::class, CoinRow::class, OutboxRow::class, WorldRow::class,
+        AlarmRow::class, ClimateRow::class, CoinRow::class, OutboxRow::class, WorldRow::class, DayChange::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = false,
 )
 abstract class BambooDb : RoomDatabase() {
@@ -710,8 +756,25 @@ abstract class BambooDb : RoomDatabase() {
         }
     }
 
+    /**
+     * Round 14 (plan A): a run says which day's planned copy it was for (planRef; the ones started by themselves
+     * already said it in queueId), and one day's changes to the plan get their own table.
+     */
+    private object MIGRATION_7_8 : androidx.room.migration.Migration(7, 8) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE schedule_blocks ADD COLUMN planRef TEXT")
+            db.execSQL("UPDATE schedule_blocks SET planRef = queueId WHERE queueId IS NOT NULL")
+            db.execSQL(DAY_CHANGES_TABLE_SQL)
+        }
+    }
+
     companion object {
         @Volatile private var instance: BambooDb? = null
+
+        /** One day's changes to the plan, as Room makes the table. */
+        const val DAY_CHANGES_TABLE_SQL =
+            "CREATE TABLE IF NOT EXISTS `plan_day_changes` (`planRef` TEXT NOT NULL, `kind` TEXT NOT NULL, " +
+                "`itemId` TEXT NOT NULL, `day` TEXT NOT NULL, `createdAtUtc` INTEGER NOT NULL, PRIMARY KEY(`planRef`, `kind`))"
 
         /** The weather table as Room makes it (a test checks the two stay the same). */
         const val CLIMATE_TABLE_SQL =
@@ -747,7 +810,7 @@ abstract class BambooDb : RoomDatabase() {
 
         private fun open(ctx: Context, file: String): BambooDb =
             Room.databaseBuilder(ctx.applicationContext, BambooDb::class.java, file)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .build()
     }
 }

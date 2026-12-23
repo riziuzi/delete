@@ -261,13 +261,18 @@ fun BambooRoot() {
         if (!running && !reviewGate && !(overlay && tab == Tab.GROVE)) {
             Box(
                 Modifier.padding(top = 120.dp).width(24.dp).fillMaxHeight().pointerInput(widthPx) {
+                    // Round 14: a flick carries on: quick and short still opens it all the way, slowing as it arrives.
+                    val fl = Flick()
                     detectHorizontalDragGestures(
+                        onDragStart = { fl.reset() },
                         onDragEnd = {
-                            panelOpen = panel.value > 0.35f
-                            scope.launch { if (panelOpen) panel.animateTo(1f, Motion.noBounce()) else panel.animateTo(0f, tween(220)) }
+                            val v = fl.velocity().x / widthPx
+                            panelOpen = panel.value + Motion.projected(v) > 0.5f
+                            scope.launch { panel.animateTo(if (panelOpen) 1f else 0f, Motion.glide(), initialVelocity = v) }
                         },
                     ) { change, dx ->
                         change.consume()
+                        fl.add(change)
                         scope.launch { panel.snapTo((panel.value + dx / widthPx).coerceIn(0f, 1f)) }
                     }
                 }.testTag("menu-edge"),
@@ -288,13 +293,17 @@ fun BambooRoot() {
                     .shadow(8.dp)
                     .background(Drawer.Surface)
                     .pointerInput(widthPx) {
+                        val fl = Flick()
                         detectHorizontalDragGestures(
+                            onDragStart = { fl.reset() },
                             onDragEnd = {
-                                panelOpen = panel.value >= 0.7f
-                                scope.launch { if (!panelOpen) panel.animateTo(0f, tween(220)) else panel.animateTo(1f, Motion.noBounce()) }
+                                val v = fl.velocity().x / widthPx
+                                panelOpen = panel.value + Motion.projected(v) > 0.5f
+                                scope.launch { panel.animateTo(if (panelOpen) 1f else 0f, Motion.glide(), initialVelocity = v) }
                             },
                         ) { change, dx ->
                             change.consume()
+                            fl.add(change)
                             scope.launch { panel.snapTo((panel.value + dx / widthPx).coerceIn(0f, 1f)) }
                         }
                     }

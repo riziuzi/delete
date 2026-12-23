@@ -101,6 +101,7 @@ object SleepEngine {
             lockBreachCount = 0,
             schemaVersion = Rules.SCHEMA_VERSION,
             ruleVersion = Rules.VERSION,
+            planRef = queueId,
         )
         dao.insertBlock(block)
         dao.enqueue(Letters.blockStarted(block, now))

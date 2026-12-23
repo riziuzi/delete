@@ -74,6 +74,8 @@ class SleepService : Service() {
             // Round 10: the push-up screen sees your face (a whisper of birds) or has lost it for 3 s (back over a minute).
             ACTION_FACE_SEEN -> if (s.ringing && s.firstRepAtUtc == null) sounds?.hush()
             ACTION_FACE_GONE -> sounds?.unhush()
+            // Round 14: the push-up screen was left while it rings: the note pops up again (silent; the bamboo rings).
+            ACTION_AWAY -> if (s.ringing) update(ringing = true)
             ACTION_SHORTEN -> if (!s.ringing) {
                 // The timer was dragged down: re-time the end of the wind-down (the alarm itself is re-set by the engine).
                 if (s.windingDown(System.currentTimeMillis())) {
@@ -113,6 +115,8 @@ class SleepService : Service() {
     }
 
     private fun ring() {
+        // The real alarm always wins over one being tried.
+        TestAlarm.stop(this)
         main.removeCallbacks(armLock)
         watch?.stop()
         val first = SleepEngine.state(this)?.ringing != true
@@ -175,6 +179,12 @@ class SleepService : Service() {
         stopSelf()
     }
 
+    /** Cleared from the recent apps while it rings: it keeps ringing, and the note comes up again. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (SleepEngine.state(this)?.ringing == true) update(ringing = true)
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         main.removeCallbacksAndMessages(null)
         watch?.stop()
@@ -196,6 +206,7 @@ class SleepService : Service() {
         const val ACTION_SHORTEN = "com.riziuzi.bamboo.SLEEP_SHORTEN"
         const val ACTION_FACE_SEEN = "com.riziuzi.bamboo.SLEEP_FACE_SEEN"
         const val ACTION_FACE_GONE = "com.riziuzi.bamboo.SLEEP_FACE_GONE"
+        const val ACTION_AWAY = "com.riziuzi.bamboo.SLEEP_AWAY"
 
         private fun send(ctx: Context, action: String) {
             runCatching { ContextCompat.startForegroundService(ctx, Intent(ctx, SleepService::class.java).setAction(action)) }
@@ -211,6 +222,7 @@ class SleepService : Service() {
         fun shortened(ctx: Context) = send(ctx, ACTION_SHORTEN)
         fun faceSeen(ctx: Context) = send(ctx, ACTION_FACE_SEEN)
         fun faceGone(ctx: Context) = send(ctx, ACTION_FACE_GONE)
+        fun away(ctx: Context) = send(ctx, ACTION_AWAY)
 
         fun ensureChannel(ctx: Context) {
             if (Build.VERSION.SDK_INT < 26) return
@@ -249,7 +261,7 @@ class SleepService : Service() {
                     .setContentTitle(if (quiet) "Quiet minute" else "Good morning")
                     .setContentText(
                         if (quiet) "Get into position. The alarm rings again in a minute unless the push-ups start."
-                        else "Do ${Rules.WAKE_PUSHUPS} push-ups to stop the alarm",
+                        else "Do ${WakePushups.now(ctx)} push-ups to stop the alarm",
                     )
                     .setCategory(NotificationCompat.CATEGORY_ALARM)
                     .setPriority(NotificationCompat.PRIORITY_MAX)

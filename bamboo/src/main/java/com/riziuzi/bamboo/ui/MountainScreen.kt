@@ -53,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -299,9 +300,12 @@ private fun DetailsHandle(onOpen: () -> Unit) {
 @Composable
 private fun BoxScope.DetailsSheet(open: Boolean, onClose: () -> Unit, content: LazyListScope.() -> Unit) {
     val close by rememberUpdatedState(onClose)
+    // Round 14: pulled down from anywhere on it, and a flick carries on (as the plant picker).
+    val sheet = rememberSheetDrag { close() }
+    LaunchedEffect(open) { if (open) sheet.reset() }
     AnimatedVisibility(open, enter = fadeIn(tween(220)), exit = fadeOut(tween(220))) {
         Box(
-            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f))
+            Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = 0.3f * (1f - sheet.down)) }
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() }
                 .testTag("details-scrim"),
         )
@@ -313,13 +317,10 @@ private fun BoxScope.DetailsSheet(open: Boolean, onClose: () -> Unit, content: L
         exit = slideOutVertically(tween(260)) { it } + fadeOut(tween(200)),
     ) {
         Column(
-            Modifier.fillMaxWidth().fillMaxHeight(0.86f).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .background(Bamboo.Paper).testTag("details"),
+            Modifier.fillMaxWidth().fillMaxHeight(0.86f).sheetFollows(sheet).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .background(Bamboo.Paper).sheetDrag(sheet).testTag("details"),
         ) {
-            Box(
-                Modifier.fillMaxWidth().height(28.dp).pointerInput(Unit) { detectVerticalDragGestures { _, dy -> if (dy > 8f) close() } },
-                contentAlignment = Alignment.Center,
-            ) {
+            Box(Modifier.fillMaxWidth().height(28.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.width(40.dp).height(4.dp).clip(CircleShape).background(Bamboo.Track))
             }
             LazyColumn(

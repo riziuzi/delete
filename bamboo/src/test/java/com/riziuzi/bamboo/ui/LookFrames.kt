@@ -197,6 +197,22 @@ class LookFrames {
         "schedule-empty" to { Box(Modifier.fillMaxSize().background(Bamboo.Paper).padding(top = 64.dp)) { Named("ScheduleScreenKt", "EmptyLinePreview") } },
         "settings" to { SettingsScreen() },
         "settings-day" to { Named("home.SettingsScreenKt", "SettingsDayOpenPreview") },
+        "settings-morning" to { Named("home.SettingsScreenKt", "SettingsMorningOpenPreview") },
+        "analytics-sample" to { com.riziuzi.bamboo.ui.analytics.AnalyticsSample.on = true; com.riziuzi.bamboo.ui.analytics.AnalyticsScreen() },
+        "analytics-mine" to { com.riziuzi.bamboo.ui.analytics.AnalyticsSample.on = false; com.riziuzi.bamboo.ui.analytics.AnalyticsScreen() },
+        "test-screen" to { TestScreen() },
+        // Round 14: the sky through the day, midnight to midnight (top half the sky's top, bottom half its foot).
+        "sky-strip" to {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val n = 288
+                val w = size.width / n
+                for (i in 0 until n) {
+                    val (top, bottom) = com.riziuzi.bamboo.ui.lanterns.skyAt(i * 5f)
+                    drawRect(top, androidx.compose.ui.geometry.Offset(i * w, 0f), androidx.compose.ui.geometry.Size(w + 1f, size.height / 2f))
+                    drawRect(bottom, androidx.compose.ui.geometry.Offset(i * w, size.height / 2f), androidx.compose.ui.geometry.Size(w + 1f, size.height / 2f))
+                }
+            }
+        },
         "settings-search" to { Named("home.SettingsScreenKt", "SettingsSearchPreview") },
         "alarm-sounds" to { Named("home.AlarmSoundPickerKt", "AlarmSoundsCardPreview") },
         "voice" to { Named("home.VoiceScreenKt", "VoiceContentPreview") },
@@ -238,11 +254,17 @@ class LookFrames {
         // Round 12: the arc slid close: the bubble sinks to half, the controls go down with it.
         "home-arc" to { ArcHome(680f) },
         "home-zoom" to { ArcHome(680f, { zoom = 1f }) },
-        // Round 12: the earth turned like a dial, to 4:40 pm and to 9:15 pm (the sky and the look go with it).
-        "arc-dial" to { ArcHome(680f, { turnByDial = true; dialing = true; dialFrom = -1f; scrub = 1000f }) },
-        "arc-dial-small" to { ArcHome(680f, { turnByDial = true; dialing = true; dialFrom = -1f; scrub = 770f }) },
+        // Round 14: the arc held and turned (the earth stays still): the day slides under the sun, to 12:50, 4:40 pm,
+        // and 9:15 pm with the arc close (the sky and the look go with it).
+        "arc-turn-small" to { ArcHome(680f, { turnByArc = true; turning = true; scrub = 770f }) },
+        "arc-turn" to { ArcHome(680f, { turnByArc = true; turning = true; scrub = 1000f }) },
+        "arc-turn-night" to { if (!AppLook.night) AppLook.k = AppLook.lookAt(1275f); ArcHome(680f, { zoom = 1f; turnByArc = true; turning = true; scrub = 1275f }) },
         "arc-grey-now" to { Arc(640f, notDone = setOf("s-polity")) },
-        "arc-dial-night" to { if (!AppLook.night) AppLook.k = AppLook.lookAt(1275f); ArcHome(680f, { zoom = 1f; turnByDial = true; dialing = true; dialFrom = -1f; scrub = 1275f }) },
+        // Round 14: the grey one pulled down to do it late: it lights up as the string goes tight.
+        "arc-grey-pull" to { Arc(640f, { pulled = "s-polity"; pullAt = androidx.compose.ui.geometry.Offset(-40f, 150f) }, notDone = setOf("s-polity")) },
+        "arc-grey-ready" to { Arc(640f, { pulled = "s-polity"; pullAt = androidx.compose.ui.geometry.Offset(-50f, 270f); ready = true; readyAt = -1f }, notDone = setOf("s-polity")) },
+        // Round 14: a bowed string, pulled to the side and not yet tight.
+        "arc-pull-side" to { Arc(680f, { pulled = "s-revision"; pullAt = androidx.compose.ui.geometry.Offset(120f, 60f) }) },
         "subject-new" to { Box(Modifier.fillMaxSize().background(Bamboo.Card)) { Named("ScheduleScreenKt", "SubjectChipsNewPreview") } },
         "alarm-sun" to { SunOpening("6:30", "Wed 23 Dec", AppLook.night, true, null, {}, {}, {}, still = 4.85f) },
         "alarm-sun-hop" to { SunOpening("6:30", "Wed 23 Dec", AppLook.night, true, null, {}, {}, {}, still = 4.45f) },

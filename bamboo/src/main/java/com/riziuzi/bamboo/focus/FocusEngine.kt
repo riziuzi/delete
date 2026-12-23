@@ -149,7 +149,7 @@ object FocusEngine {
      */
     suspend fun start(
         ctx: Context, minutes: Int, queueId: String? = null, plant: Int = 0, title: String? = null,
-        sessionMs: Long = FocusTiming.sessionMs(ctx), test: Boolean = false,
+        sessionMs: Long = FocusTiming.sessionMs(ctx), test: Boolean = false, planRef: String? = queueId,
     ): String {
         val dao = BambooDb.get(ctx).dao()
         dao.runningBlockOf(BlockType.FOCUS.name)?.let { return it.clientEventId }
@@ -178,6 +178,7 @@ object FocusEngine {
             sessionMs = sessionMs,
             schemaVersion = Rules.SCHEMA_VERSION,
             ruleVersion = Rules.VERSION,
+            planRef = planRef,
             plant = plant,
             title = title?.trim()?.takeIf { it.isNotEmpty() }?.take(60),
         )

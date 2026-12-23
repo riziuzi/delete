@@ -273,6 +273,8 @@ fun GroveScreen(
         // Day 1 gets the starter plan (Ch 1); the next planned block's alarms are set again.
         DayPlan.seedIfNew(ctx)
         DayPlan.reschedule(ctx)
+        // Round 14 (plan A): runs pulled off the arc before the database knew their planned copy learn it now.
+        DayPlan.linkOldRuns(ctx, prefs)
         Subjects.seedIfNew(ctx)
     }
 
@@ -311,7 +313,8 @@ fun GroveScreen(
         slotId = null
         prefs.edit().remove("slot").apply()
         scope.launch {
-            val id = FocusEngine.start(ctx, m, plant = plant, title = name)
+            // Round 14 (plan A): the run says which planned copy it was for, early, on time or late.
+            val id = FocusEngine.start(ctx, m, plant = plant, title = name, planRef = s?.let { DayPlan.ref(it.id) })
             if (s != null) {
                 prefs.edit().putString("slot:$id", s.id).apply()
                 DayPlan.takeByHand(ctx, s)
@@ -404,7 +407,7 @@ fun GroveScreen(
     // Read every time (not remembered): a block pulled off the arc gets its slot written a moment after it starts,
     // and the lantern that was pulled is the one that glides down even in that moment.
     val linkedSlot = landBlock?.let { b ->
-        b.queueId?.substringBefore("@") ?: prefs.getString("slot:${b.clientEventId}", null)
+        (b.planRef ?: b.queueId)?.substringBefore("@") ?: prefs.getString("slot:${b.clientEventId}", null)
             ?: pulledSlot?.takeIf { b.startedAtUtc > System.currentTimeMillis() - 60_000L }
     }
     val focusLantern = linkedSlot?.let { id -> lanterns.firstOrNull { it.id == id } }
@@ -453,7 +456,7 @@ fun GroveScreen(
     val habitDay = remember(now / 3_600_000L) { Rules.habitDay(now, java.time.ZoneId.systemDefault()).toString() }
     val todayBlocks = rememberLocal("blocksOn:$habitDay") { dao.blocksOn(habitDay) }?.value ?: emptyList()
     fun runOf(id: String): BlockRow? = todayBlocks.lastOrNull { b ->
-        b.queueId?.substringBefore("@") == id || prefs.getString("slot:${b.clientEventId}", null) == id
+        (b.planRef ?: b.queueId)?.substringBefore("@") == id || prefs.getString("slot:${b.clientEventId}", null) == id
     }
     // Round 12 (your close): a block removed from the plan today after it was done keeps its lantern in today's sky.
     val goneDone = remember(planItems, todayBlocks) {
@@ -924,7 +927,7 @@ internal fun IdleBottom(
                         tall = { NapSteps[it] % 30 == 0 },
                         digitsTag = "wake-time",
                         modifier = Modifier.fillMaxWidth(),
-                        rest = { SleepSymbols(true, shortLength(plan.napMinutes), Rules.WAKE_PUSHUPS) },
+                        rest = { SleepSymbols(true, shortLength(plan.napMinutes), com.riziuzi.bamboo.sleep.wakePushups()) },
                         below = startPill,
                     )
                 } else {
@@ -937,7 +940,7 @@ internal fun IdleBottom(
                         tall = { (it * 5) % 60 == 0 },
                         digitsTag = "wake-time",
                         modifier = Modifier.fillMaxWidth(),
-                        rest = { SleepSymbols(false, shortLength(((wakeAt - now) / 60_000L).toInt().coerceAtLeast(0)), Rules.WAKE_PUSHUPS) },
+                        rest = { SleepSymbols(false, shortLength(((wakeAt - now) / 60_000L).toInt().coerceAtLeast(0)), com.riziuzi.bamboo.sleep.wakePushups()) },
                         below = startPill,
                     )
                 }
@@ -1249,7 +1252,7 @@ private fun BoxScope.SleepNight(block: BlockRow, tick: Long, onEnd: () -> Unit) 
                 contentAlignment = Alignment.Center,
             ) { com.riziuzi.bamboo.ui.home.PushupGlyph(84.dp) }
             Spacer(Modifier.height(10.dp))
-            Text("×${Rules.WAKE_PUSHUPS}", style = TabularDigits.copy(fontSize = 18.sp), color = Color.White.copy(alpha = 0.85f))
+            Text("×${com.riziuzi.bamboo.sleep.wakePushups()}", style = TabularDigits.copy(fontSize = 18.sp), color = Color.White.copy(alpha = 0.85f))
             Spacer(Modifier.height(64.dp))
         } else {
             DragToShorten(s.windDownEndsAtUtc - now, "wind-down", onCommit = { left -> shortenSleep(ctx, left) }) { shown, _ ->

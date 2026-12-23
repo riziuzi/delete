@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -85,6 +86,7 @@ import com.riziuzi.bamboo.pose.Pt
 import com.riziuzi.bamboo.pose.PushUpCounter
 import com.riziuzi.bamboo.sleep.SleepEngine
 import com.riziuzi.bamboo.sleep.SleepService
+import com.riziuzi.bamboo.sleep.TestAlarm
 import com.riziuzi.bamboo.sleep.Sounds
 import com.riziuzi.bamboo.ui.home.PushupGlyph
 import com.riziuzi.bamboo.ui.home.ZzGlyph
@@ -107,9 +109,12 @@ class PushupGateActivity : ComponentActivity() {
         // Back does not close the alarm; the push-ups do. (Trying it out, Back leaves at any time.)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (test || SleepEngine.state(this@PushupGateActivity)?.ringing != true) finish()
+                if (test) { TestAlarm.stop(this@PushupGateActivity); finish() }
+                else if (SleepEngine.state(this@PushupGateActivity)?.ringing != true) finish()
             }
         })
+        if (!test) TestAlarm.stop(this)
+        this.test = test
         AppLook.start(this)
         setContent {
             FollowLook()
@@ -120,6 +125,16 @@ class PushupGateActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private var test = false
+
+    /** Round 14 (your note): left while it rings (home, or another app): the silent "do the push-ups" note pops up. */
+    override fun onStop() {
+        super.onStop()
+        if (isFinishing || isChangingConfigurations) return
+        if (test) TestAlarm.away(this)
+        else if (SleepEngine.state(this)?.ringing == true) SleepService.away(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -182,16 +197,13 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
     DisposableEffect(Unit) { onDispose { click.release() } }
     var lastSeenAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var done by remember { mutableStateOf(false) }
-    val target = if (test) TEST_PUSHUPS else Rules.WAKE_PUSHUPS
-    // Trying it out: the screen plays the sounds itself and keeps its own quiet minute, so the sleep engine, the
-    // alarm service and the saved days never hear of it.
-    val testSounds = remember { if (test) Sounds(ctx) else null }
-    var testFirstRep by remember { mutableStateOf(false) }
-    var testQuietUntil by remember { mutableStateOf<Long?>(null) }
-    DisposableEffect(Unit) {
-        testSounds?.startWake()
-        onDispose { testSounds?.release() }
-    }
+    val target = if (test) TEST_PUSHUPS else remember { com.riziuzi.bamboo.sleep.WakePushups.now(ctx) }
+    // Trying it out: its own small service rings (round 14: so leaving or clearing the app doesn't stop it) and keeps
+    // its own quiet minute; the sleep engine, the real alarm and the saved days never hear of it.
+    val tried = TestAlarm.state.collectAsState().value
+    val testFirstRep = tried?.firstRep == true
+    val testQuietUntil = tried?.quietUntil
+    LaunchedEffect(Unit) { if (test) TestAlarm.start(ctx) }
     // The quiet minute ("I'm waking up") is kept by the sleep engine; read it twice a second.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -206,23 +218,14 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
     val quietLeft = (if (test) testQuietUntil else live?.quietUntilUtc)?.let { it - now }?.takeIf { it > 0 }
 
     // What the screen tells the alarm: the service for the real one, this screen's own sounds when trying it out.
-    fun toldFaceSeen() = if (test) testSounds?.hush() else SleepService.faceSeen(ctx)
-    fun toldFaceGone() = if (test) testSounds?.unhush() else SleepService.faceGone(ctx)
-    fun toldFirstRep() {
-        if (!test) return SleepService.firstRep(ctx)
-        testFirstRep = true
-        testQuietUntil = null
-        testSounds?.stopWake()
-    }
-    fun toldDone() = if (test) testSounds?.stopWake() else SleepService.done(ctx)
+    fun toldFaceSeen() = if (test) TestAlarm.faceSeen(ctx) else SleepService.faceSeen(ctx)
+    fun toldFaceGone() = if (test) TestAlarm.faceGone(ctx) else SleepService.faceGone(ctx)
+    fun toldFirstRep() = if (test) TestAlarm.firstRep(ctx) else SleepService.firstRep(ctx)
+    fun toldDone() = if (test) TestAlarm.stop(ctx) else SleepService.done(ctx)
     fun toldQuiet() {
         if (!test) return SleepService.quiet(ctx)
         if (testFirstRep || testQuietUntil != null) return
-        testQuietUntil = System.currentTimeMillis() + SleepEngine.QUIET_MS
-        testSounds?.quietMinute(SleepEngine.QUIET_MS) {
-            testQuietUntil = null
-            if (!testFirstRep) testSounds?.resumeWake()
-        }
+        TestAlarm.quiet(ctx)
     }
 
     // Round 10: the sun first; the camera starts at the tap (straight to it if the push-ups had already begun).
@@ -847,7 +850,7 @@ private fun dateText(now: Long): String = java.text.SimpleDateFormat("EEE d MMM"
 private const val FACE_GONE_MS = 3_000L
 
 /** Trying the alarm out: three push-ups end it. */
-private const val TEST_PUSHUPS = 3
+private const val TEST_PUSHUPS = TestAlarm.PUSHUPS
 private const val WHISPER = 0.12f
 
 /** Below this brightness (0..255) the room is too dark; below [DIM] it is too dark once no one is seen. */

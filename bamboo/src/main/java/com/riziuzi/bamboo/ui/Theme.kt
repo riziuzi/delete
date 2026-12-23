@@ -76,11 +76,8 @@ object AppLook {
     /** By the clock: night once the home's sky is more than half way into the night (tests keep the day). */
     fun nightAt(minute: Float): Boolean = !Motion.calm && LanternDay.nightness(minute) >= 0.5f
 
-    /** For the dragged sun: the look eases across dusk and dawn instead of flipping. */
-    fun lookAt(minute: Float): Float {
-        val x = LanternDay.nightness(minute)
-        return x * x * (3f - 2f * x)
-    }
+    /** For the dragged sun: the look eases across dusk and dawn instead of flipping (nightness already eases). */
+    fun lookAt(minute: Float): Float = LanternDay.nightness(minute)
 
     fun nowMinute(): Float {
         val t = java.time.LocalTime.now()

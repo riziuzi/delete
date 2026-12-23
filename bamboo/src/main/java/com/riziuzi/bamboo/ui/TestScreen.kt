@@ -231,6 +231,31 @@ fun TestScreen() {
                     }
                 }
             }
+            // Round 14 (your note): Habit Analytics with three months of sample days, to see how progress looks. Nothing
+            // is saved; the flask on Habit Analytics turns it off (or on) too.
+            item(key = "analytics-sample") {
+                Card(Modifier.testTag("test-analytics")) {
+                    Label("HABIT ANALYTICS")
+                    Spacer(Modifier.height(4.dp))
+                    Text("See it with three months of days", style = MaterialTheme.typography.titleMedium, color = Bamboo.Ink)
+                    Text(
+                        "Sample days that get better month by month. Only the picture changes; your days stay as they are.",
+                        style = MaterialTheme.typography.bodyMedium, color = Bamboo.InkSoft,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val sample = com.riziuzi.bamboo.ui.analytics.AnalyticsSample.on
+                        Choice("Sample days", sample, "analytics-sample-on") {
+                            com.riziuzi.bamboo.ui.analytics.AnalyticsSample.on = true
+                            goTo(Tab.STATS)
+                        }
+                        Choice("My days", !sample, "analytics-sample-off") {
+                            com.riziuzi.bamboo.ui.analytics.AnalyticsSample.on = false
+                            goTo(Tab.STATS)
+                        }
+                    }
+                }
+            }
             if (!on) return@Page
 
             item(key = "look") {
