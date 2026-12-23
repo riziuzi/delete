@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 12 · What I found</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r12.css">
+<style>
+  .list { margin-top: 18px; display: grid; gap: 8px; }
+  .f { display: grid; grid-template-columns: 34px 1fr; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+  .f .n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; }
+  .f.fix .n { background: var(--accBg); color: var(--acc); }
+  .f.close .n { background: #fff5dc; color: #a0670b; }
+  html[data-theme="night"] .f.close .n { background: #2a2310; color: #f2c46b; }
+  .f.pick .n { background: #eaf3fb; color: #2f6fa8; }
+  html[data-theme="night"] .f.pick .n { background: #0d1a26; color: #9cc8f0; }
+  .f b { font-weight: 500; color: var(--ink); }
+  .f p { margin: 2px 0 0; font-size: 14.5px; }
+  .f a { font-size: 14px; }
+  .g { margin-top: 30px; }
+  .key { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 14px; color: var(--soft); }
+  .key span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+  .key .k1::before { background: var(--acc); } .key .k2::before { background: #e0b452; } .key .k3::before { background: #8db7dc; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>What I found</h1>
+<p class="lead">You asked for a thorough check across the features. 21 things, from your notes and from going through the code.</p>
+<div class="key"><span class="k1">fixed in APK 62</span><span class="k2">waiting for your close</span><span class="k3">waiting for your pick</span></div>
+
+<h2 class="g">Fixed in APK 62</h2>
+<div class="list">
+  <div class="f fix"><span class="n">1</span><div><b>Tilt leaned the wrong way.</b><p>The sign was reversed. Now they lean to the low side. <a href="home.html">See it</a></p></div></div>
+  <div class="f fix"><span class="n">2</span><div><b>The pull only caught "centre right".</b><p>It looked for the lantern where it would hang without the sway and tilt. Now it finds it where it is, string included.</p></div></div>
+  <div class="f fix"><span class="n">3</span><div><b>A pulled lantern jumped back before gliding, and sometimes didn't glide at all.</b><p>It now stays where you let go and glides from there. The app also lost which lantern was pulled for a moment; fixed.</p></div></div>
+  <div class="f fix"><span class="n">4</span><div><b>A swiped lantern popped back, then left slowly.</b><p>It flies on from your finger; a quick flick counts.</p></div></div>
+  <div class="f fix"><span class="n">5</span><div><b>Slide the arc down was never built.</b><p>Round 10, step 9: done.</p></div></div>
+  <div class="f fix"><span class="n">6</span><div><b>A skipped block still lit up at its time and rose as if done.</b><p>Now only its empty string stays.</p></div></div>
+  <div class="f fix"><span class="n">7</span><div><b>A block started early stayed at its planned time on the arc and lit up again then.</b><p>It now hangs, lights and rises when it really ran.</p></div></div>
+  <div class="f fix"><span class="n">8</span><div><b>"Next" was wrong after a skip.</b><p>The side panel, Schedule's dial and the alarm that starts the next block all counted today's skipped (or already done) block. They pass over it now.</p></div></div>
+  <div class="f fix"><span class="n">9</span><div><b>Cancel in the first seconds lost the block for the day.</b><p>Pull a lantern to start, cancel at once, and it wouldn't start at its own time any more. Now it's given back.</p></div></div>
+  <div class="f fix"><span class="n">10</span><div><b>Schedule waited on every tap.</b><p>About a third of a second, for a possible double tap. Now it opens at once. <a href="plan.html#tap">Try it</a></p></div></div>
+  <div class="f fix"><span class="n">11</span><div><b>Lantern sky showed a sample day.</b><p>It shows your own plan now.</p></div></div>
+</div>
+
+<h2 class="g">Waiting for your pick</h2>
+<div class="list">
+  <div class="f pick"><span class="n">12</span><div><b>Skip (today) and add (every day) disagree.</b><p>That's the "Overlaps 9:00 – 11:00" after you swiped Polity off. <a href="plan.html#sync">Pick A or B</a></p></div></div>
+  <div class="f pick"><span class="n">13</span><div><b>Moving a lantern onto a skipped block's time is refused.</b><p>Same cause, same fix.</p></div></div>
+  <div class="f pick"><span class="n">14</span><div><b>Schedule doesn't show what's skipped today.</b><p>Same fix: it shows it struck through, with ↺.</p></div></div>
+  <div class="f pick"><span class="n">15</span><div><b>Habit Analytics counts a skipped block's hours as planned.</b><p>Same fix.</p></div></div>
+</div>
+
+<h2 class="g">Waiting for your close</h2>
+<div class="list">
+  <div class="f close"><span class="n">16</span><div><b>A block you didn't do still rises as if done.</b><p>It should stay grey on its string. <a href="plan.html#missed">See it</a></p></div></div>
+  <div class="f close"><span class="n">17</span><div><b>Removing a block you did today makes its lantern vanish from today's sky.</b><p>The record is kept; only the sky loses it. <a href="plan.html#history">See it</a></p></div></div>
+  <div class="f close"><span class="n">18</span><div><b>No "+ New" subject in the add sheet</b><p>Neither from the arc nor in Schedule. <a href="plan.html#tag">See it</a></p></div></div>
+  <div class="f close"><span class="n">19</span><div><b>The string doesn't light up, and the pull is straight down only.</b><p><a href="home.html">See it</a></p></div></div>
+  <div class="f close"><span class="n">20</span><div><b>The undo is too bold.</b><p><a href="home.html">See it</a></p></div></div>
+  <div class="f close"><span class="n">21</span><div><b>No Try the alarm, no 1-minute session.</b><p><a href="test.html">See it</a></p></div></div>
+</div>
+<p class="muted" style="margin-top:24px">Your history is safe: nothing in the plan, the arc or Schedule ever deletes a past block, check-in, photo or coin. <a href="plan.html#history">How I checked</a></p>
+</main>
+<script src="kit.js"></script>
+<script src="../notes.js"></script>
+</body>
+</html>

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 12 · The home, touch it</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r12.css">
+<style>
+  .play { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 16px; align-items: start; }
+  @media (min-width: 760px) { .play { grid-template-columns: 360px 1fr; } }
+  .scr { width: 100%; max-width: 360px; aspect-ratio: 400 / 700; border-radius: 32px; overflow: hidden; border: 1px solid var(--line); background: #000; }
+  .scr canvas { display: block; width: 100%; height: 100%; }
+  .scr.small { max-width: 300px; }
+  .tilt { display: flex; align-items: center; gap: 10px; margin-top: 12px; max-width: 360px; }
+  .tilt input { flex: 1; accent-color: var(--acc); }
+  .tilt span { font-size: 20px; color: var(--soft); }
+  .try { display: grid; gap: 8px; }
+  .try div { display: flex; gap: 10px; align-items: center; font-size: 15px; color: var(--soft); }
+  .try b { display: inline-grid; place-items: center; min-width: 30px; height: 30px; border-radius: 15px; background: var(--accBg); color: var(--acc); font-weight: 500; }
+  .item { margin-top: 26px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 16px; }
+  .item.closed { border-color: var(--acc); }
+  .item h3 { font-size: 19px; font-weight: 500; margin: 4px 0 6px; }
+  .pill { display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: 99px; border: 1px solid; margin: 0 6px 6px 0; }
+  .pill.app { color: var(--acc); border-color: var(--acc); background: var(--accBg); }
+  .pill.new { color: #a0670b; border-color: #e0b452; background: #fff5dc; }
+  html[data-theme="night"] .pill.new { color: #f2c46b; border-color: #6b5318; background: #2a2310; }
+  .you { font-size: 14.5px; color: var(--soft); border-left: 3px solid var(--line); padding-left: 10px; margin: 8px 0; font-style: italic; }
+  .you b { font-style: normal; color: var(--faint); font-weight: 500; }
+  .demos { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 12px; }
+  @media (min-width: 640px) { .demos { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); } }
+  .demos figure { margin: 0; }
+  .demos figcaption { font-size: 13.5px; color: var(--soft); margin-top: 6px; line-height: 1.35; }
+  .demos figcaption b { color: var(--ink); font-weight: 500; }
+  .demos img { width: 100%; max-width: 300px; border-radius: 28px; border: 1px solid var(--line); display: block; }
+  .act { margin-top: 14px; display: grid; gap: 8px; }
+  .act button { margin: 0; justify-self: start; font-size: 15px; padding: 9px 18px; }
+  .act textarea { width: 100%; min-height: 54px; resize: vertical; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 9px 12px; font: 15px/1.4 system-ui, sans-serif; }
+  .vs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; max-width: 420px; }
+  .vs canvas { width: 100%; aspect-ratio: 1; border-radius: 20px; display: block; }
+  .vs figure { margin: 0; text-align: center; font-size: 13.5px; color: var(--soft); }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>The home: touch it</h1>
+<p class="lead">Your notes on the home, each one moving. The phone at the top is live: use your finger.</p>
+
+<div class="play">
+  <div>
+    <div class="scr"><canvas id="live"></canvas></div>
+    <div class="tilt"><span>◢</span><input id="tilt" type="range" min="-1" max="1" step="0.01" value="0" aria-label="Tilt"><span>◣</span></div>
+    <p class="muted" id="tiltNote">Slide to tilt (or tilt your phone, if it lets the page see it).</p>
+  </div>
+  <div class="card try">
+    <div><b>↓</b> Pull Revision or Maths down, any way, like a string. Far enough and the string lights up. Let go: it starts.</div>
+    <div><b>↺</b> Let go early: it goes back up its string, swinging.</div>
+    <div><b>↑</b> Swipe one up: it flies off. Tap the dashed one to bring it back.</div>
+    <div><b>⇣</b> Slide down on the empty sky: the arc comes close. Slide up: back.</div>
+    <div><b>◢</b> Tilt: they lean to the low side.</div>
+    <button id="reset" style="justify-self:start;margin-top:6px">↺ Start again</button>
+  </div>
+</div>
+
+<article class="item" data-item="pull" data-title="Pull it down like a string">
+  <span class="pill app">Part in APK 62</span><span class="pill new">New · close to build</span>
+  <h3>Pull it down like a string</h3>
+  <p class="you"><b>You:</b> "the string should lighten up (showing that it is ready to be released)… when I leave it it goes back even if the session start is triggered… I need it to behave like a string, why it is only coming down if I am pulling it in centre right"</p>
+  <p><b>Already in APK 62:</b> it grabs anywhere on the lantern or its string, wherever it has swung to (it used to look in the wrong place when it swayed, hence only "centre right"). Let go far enough and it stays there, then glides down into focus. It no longer jumps back.</p>
+  <p><b>New, for you to close:</b> pull it any way, not only straight down. The string stays tied to the arc and leans with your finger. Past the point where it would start, the string lights up warm, with a soft tick. Let go early and it goes back up its string, swinging like a real one.</p>
+  <div class="demos">
+    <figure><div class="scr small"><canvas data-demo="far"></canvas></div><figcaption><b>Far enough:</b> the string lights up. Let go: it stays, then glides down and the timer comes in.</figcaption></figure>
+    <figure><div class="scr small"><canvas data-demo="early"></canvas></div><figcaption><b>Let go early:</b> back up the string, swinging.</figcaption></figure>
+    <figure><img data-t="img/arc-launched-%.webp" alt=""><figcaption><b>APK 62, the real screen:</b> let go far enough, it stays where it was let go.</figcaption></figure>
+  </div>
+  <div class="act"><button data-close>✓ Close · build the string</button><textarea data-comment placeholder="Anything about the pull…"></textarea></div>
+</article>
+
+<article class="item" data-item="swipe" data-title="Swipe off: no pop back">
+  <span class="pill app">In APK 62</span>
+  <h3>Swipe off: no pop back</h3>
+  <p class="you"><b>You:</b> "if I am swiping up the lantern and leaving it should have gone away, but it quickly comes back (pops back) and then leaves slowly"</p>
+  <p>It carries on up from where your finger let go, fast at first, fading as it goes. A quick flick is enough. Then the empty string with the dashed lantern: tap it and it comes back.</p>
+  <div class="demos">
+    <figure><div class="scr small"><canvas data-demo="swipe"></canvas></div><figcaption><b>Swipe up, let go:</b> it flies on. Tap the dashed one: back.</figcaption></figure>
+    <figure><img data-t="img/arc-fling-%.webp" alt=""><figcaption><b>APK 62, the real screen:</b> mid-flight, from where it was let go.</figcaption></figure>
+  </div>
+  <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything about swiping off…"></textarea></div>
+</article>
+
+<article class="item" data-item="undo" data-title="A softer undo">
+  <span class="pill new">New · close to build</span>
+  <h3>A softer undo</h3>
+  <p class="you"><b>You:</b> "the undo symbol is too bold and not soft, make it a bit softer"</p>
+  <p>Thinner lines, a fainter dashed lantern, a smaller curl.</p>
+  <div class="vs">
+    <figure><canvas id="undoOld"></canvas>Now</figure>
+    <figure><canvas id="undoNew"></canvas>Softer</figure>
+  </div>
+  <div class="act"><button data-close>✓ Close · use the softer one</button><textarea data-comment placeholder="Softer still, or not so faint…"></textarea></div>
+</article>
+
+<article class="item" data-item="slide" data-title="Slide the arc down">
+  <span class="pill app">In APK 62</span>
+  <h3>Slide the arc down</h3>
+  <p class="you"><b>You:</b> "why the lantern arc on swiping down not coming down? Correct it too"</p>
+  <p>Step 9 of the arc you closed in round 10; I hadn't built it. Slide down on the empty sky: the arc comes close, the lanterns get bigger and the bubble steps back. Slide up: back.</p>
+  <div class="demos">
+    <figure><div class="scr small"><canvas data-demo="slide"></canvas></div><figcaption><b>Slide down, then up.</b></figcaption></figure>
+    <figure><img data-t="img/arc-zoom-%.webp" alt=""><figcaption><b>APK 62, the real screen:</b> the arc close.</figcaption></figure>
+  </div>
+  <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Closer, less close, anything…"></textarea></div>
+</article>
+
+<article class="item" data-item="tilt" data-title="Tilt: they lean to the low side">
+  <span class="pill app">In APK 62</span>
+  <h3>Tilt: they lean to the low side</h3>
+  <p class="you"><b>You:</b> "When tilting phone on left the lantern is going right"</p>
+  <p>The sign was the wrong way round. Now tilt left and they lean left, like real lanterns. The finished ones in the sky drift the same way.</p>
+  <div class="demos">
+    <figure><div class="scr small"><canvas data-demo="tilt"></canvas></div><figcaption><b>The phone tilts, the lanterns follow.</b></figcaption></figure>
+  </div>
+  <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything about the tilt…"></textarea></div>
+</article>
+
+<article class="item" data-item="skipped-past" data-title="A skipped lantern stays empty">
+  <span class="pill app">In APK 62</span>
+  <h3>A skipped lantern stays empty</h3>
+  <p>A block you swiped off used to light up at its time and then rise as if you had done it. Now, when its time comes, only its empty string is left. A block you start early (pulled down) now hangs, lights and rises at the time it really ran.</p>
+  <div class="demos">
+    <figure><img data-t="img/arc-skipped-past-%.webp" alt=""><figcaption><b>APK 62:</b> Polity skipped; at 11:20 only its string is left.</figcaption></figure>
+  </div>
+  <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything…"></textarea></div>
+</article>
+</main>
+<script src="kit.js"></script>
+<script src="arc.js"></script>
+<script>
+const { HomeSim, path, ghost } = Arc12;
+// pictures follow the day | night switch
+function themed() { const t = Kit.theme(); document.querySelectorAll('img[data-t]').forEach(i => { const s = i.dataset.t.replace('%', t); if (i.getAttribute('src') !== s) i.src = s; }); drawUndo(); }
+// the live phone
+const live = new HomeSim(document.getElementById('live'), { interactive: true });
+const slider = document.getElementById('tilt');
+slider.addEventListener('input', () => live.tilt = +slider.value);
+let sawPhone = false;
+window.addEventListener('deviceorientation', e => {
+  if (e.gamma == null) return;
+  if (!sawPhone) { sawPhone = true; document.getElementById('tiltNote').textContent = 'Tilt your phone: the lanterns follow.'; }
+  const v = Math.max(-1, Math.min(1, e.gamma / 35)); live.tilt = v; slider.value = v;
+});
+document.getElementById('reset').onclick = () => { live.reset(); slider.value = 0; live.tilt = 0; };
+// the demos: a finger doing it for you, over and over
+const R = [200, 176], M = [Arc12.X(20.5), Arc12.Y(Arc12.X(20.5)) + 48];
+const DEMOS = {
+  far: { period: 7.2, script: path([[0.4, R[0], R[1], 0], [0.7, R[0], R[1], 1], [1.9, R[0] + 55, R[1] + 170, 1], [2.3, R[0] + 55, R[1] + 170, 1], [2.35, R[0] + 55, R[1] + 170, 0]]) },
+  early: { period: 4.6, script: path([[0.4, R[0], R[1], 0], [0.7, R[0], R[1], 1], [1.4, R[0] - 40, R[1] + 45, 1], [1.5, R[0] - 40, R[1] + 45, 1], [1.55, R[0] - 40, R[1] + 45, 0]]) },
+  swipe: { period: 6, script: t => t < 2 ? path([[0.4, M[0], M[1], 0], [0.7, M[0], M[1], 1], [0.95, M[0] + 14, M[1] - 70, 1], [1.0, M[0] + 14, M[1] - 70, 0]])(t)
+           : path([[3.2, M[0], M[1] + 2, 0], [3.5, M[0], M[1] + 2, 1], [3.6, M[0], M[1] + 2, 0], [3.8, M[0], M[1] + 2, 0]])(t) },
+  slide: { period: 6, script: t => t < 2.6 ? path([[0.4, 330, 70, 0], [0.7, 330, 70, 1], [1.6, 330, 190, 1], [1.65, 330, 190, 0]])(t)
+           : path([[3.4, 330, 220, 0], [3.7, 330, 220, 1], [4.4, 330, 100, 1], [4.45, 330, 100, 0]])(t) },
+  tilt: { period: 8, tiltFn: t => Math.sin(t / 8 * Math.PI * 2) * .9, phoneIcon: true },
+};
+document.querySelectorAll('canvas[data-demo]').forEach(c => new HomeSim(c, DEMOS[c.dataset.demo]));
+// the undo, now and softer, big
+function drawUndo() {
+  [['undoOld', false], ['undoNew', true]].forEach(([id, soft]) => {
+    const c = document.getElementById(id); if (!c.clientWidth) return; const d = Math.min(2, devicePixelRatio || 1);
+    c.width = c.clientWidth * d; c.height = c.clientWidth * d; const x = c.getContext('2d'); const p = Arc12.pal();
+    x.setTransform(c.width / 120, 0, 0, c.width / 120, 0, 0);
+    const g = x.createLinearGradient(0, 0, 0, 120); g.addColorStop(0, p.sky0); g.addColorStop(1, p.sky1); x.fillStyle = g; x.fillRect(0, 0, 120, 120);
+    x.strokeStyle = 'rgba(255,255,255,.6)'; x.lineWidth = .8; x.beginPath(); x.moveTo(60, 8); x.lineTo(60, 38); x.stroke();
+    x.save(); x.translate(60, 62); x.scale(1.6, 1.6); ghost(x, 0, 0, 1, soft); x.restore();
+  });
+}
+themed(); window.addEventListener('themechange', themed); window.addEventListener('resize', drawUndo);
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>
