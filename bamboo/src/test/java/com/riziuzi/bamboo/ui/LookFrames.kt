@@ -200,6 +200,9 @@ class LookFrames {
         "arc-red" to { Arc(680f, { red = 500f to 530f }, missed = listOf(500f to 530f)) },
         "arc-scrub" to { Arc(680f, { scrub = 960f }) },
         "arc-zoom" to { Arc(680f, { zoom = 1f }) },
+        // The sun dragged into the evening: the sky and (by the clock) the app's look go with it.
+        "arc-dusk" to { if (!AppLook.night) AppLook.k = AppLook.lookAt(1185f); Arc(680f, { scrub = 1185f }) },
+        "arc-dragged-night" to { if (!AppLook.night) AppLook.k = AppLook.lookAt(1290f); Arc(680f, { scrub = 1290f }) },
         "arc-launched" to { Arc(680f, { launched = "s-revision"; launchPull = 150f; launchAt = 0f }) },
         "arc-fling" to { Arc(680f, { flownAt["s-maths-pm"] = -0.18f; flownFrom["s-maths-pm"] = 70f }, skipped = setOf("s-maths-pm")) },
         "arc-skipped-past" to { Arc(680f, skipped = setOf("s-polity")) },

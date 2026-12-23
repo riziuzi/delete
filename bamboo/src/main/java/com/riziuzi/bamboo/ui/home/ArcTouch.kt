@@ -124,6 +124,16 @@ internal class ArcTouch {
     var scrub by mutableStateOf<Float?>(null)
     var backFrom by mutableFloatStateOf(0f)
     var backAt by mutableFloatStateOf(-100f)
+
+    /**
+     * The time the now light points at while it is dragged, or springing back (0.45 s) after; null once it is at
+     * [minute] again. The sky and the app's look follow it.
+     */
+    fun draggedMinute(minute: Float, t: Float): Float? {
+        scrub?.let { return it }
+        val back = smooth(0f, 0.45f, t - backAt)
+        return if (back < 1f) backFrom + (minute - backFrom) * back else null
+    }
     /** The red piece asked about (step 8). */
     var red by mutableStateOf<Pair<Float, Float>?>(null)
     /** A short line after a move ("4:15 – 5:45 pm · in Schedule ✓"). */

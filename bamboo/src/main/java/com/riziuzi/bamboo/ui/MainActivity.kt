@@ -52,6 +52,8 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Timelapse
+import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -342,6 +344,20 @@ fun BambooRoot() {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     close()
                     ctx.startActivity(CheckInActivity.test(ctx))
+                }
+                // Try the alarm: the whole morning now (sun, sounds, camera, 3 push-ups); nothing saved.
+                PanelRow("Try the alarm", Icons.Rounded.WbTwilight, selected = false, tag = "nav-try-alarm", sub = "The whole morning, now", test = true) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    close()
+                    ctx.startActivity(PushupGateActivity.test(ctx))
+                }
+                // A 1-minute session: a real block from the dive to the check-in and the result; it never counts.
+                PanelRow("A 1-minute session", Icons.Rounded.Timelapse, selected = false, tag = "nav-minute", sub = "Start to finish in a minute", test = true) {
+                    go(Tab.GROVE)
+                    scope.launch {
+                        val plant = com.riziuzi.bamboo.ui.plants.PlantShop.now(ctx).chosen
+                        if (com.riziuzi.bamboo.focus.FocusEngine.startTest(ctx, plant) != null) com.riziuzi.bamboo.focus.FocusService.start(ctx)
+                    }
                 }
                 PanelRow(Tab.TREE_LAB.label, Tab.TREE_LAB.icon, selected = tab == Tab.TREE_LAB, tag = "nav-tree-lab", test = true) { go(Tab.TREE_LAB) }
                 PanelRow(Tab.TEST_HOME.label, Tab.TEST_HOME.icon, selected = tab == Tab.TEST_HOME, tag = "nav-test-home", sub = "New plants on the home screen", test = true) { go(Tab.TEST_HOME) }

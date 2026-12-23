@@ -147,13 +147,17 @@ object FocusEngine {
      * Starts a focus block of [minutes] now (0 = a stopwatch, which counts up until the student stops it), growing
      * [plant] and titled [title]. Returns the block id (or the one already running).
      */
-    suspend fun start(ctx: Context, minutes: Int, queueId: String? = null, plant: Int = 0, title: String? = null): String {
+    suspend fun start(
+        ctx: Context, minutes: Int, queueId: String? = null, plant: Int = 0, title: String? = null,
+        sessionMs: Long = FocusTiming.sessionMs(ctx), test: Boolean = false,
+    ): String {
         val dao = BambooDb.get(ctx).dao()
         dao.runningBlockOf(BlockType.FOCUS.name)?.let { return it.clientEventId }
+        // A finished test block still waiting for its result to be closed goes now, so it never counts.
+        if (!test) discardTest(ctx)
         setPause(ctx, null)
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
-        val sessionMs = FocusTiming.sessionMs(ctx)
         val stopwatch = minutes <= 0
         val planned = if (stopwatch) 0 else minutes.coerceIn(Rules.MIN_FOCUS_MINUTES, Rules.MAX_FOCUS_MINUTES)
         val target = if (stopwatch) Rules.STOPWATCH_SESSIONS else Rules.sessionsFor(planned)
@@ -177,13 +181,44 @@ object FocusEngine {
             plant = plant,
             title = title?.trim()?.takeIf { it.isNotEmpty() }?.take(60),
         )
+        if (test) focusPrefs(ctx).edit().putString(TEST_BLOCK, block.clientEventId).apply()
         dao.insertBlock(block)
-        dao.enqueue(Letters.blockStarted(block, now))
+        if (!test) dao.enqueue(Letters.blockStarted(block, now))
         val firstEnd = now + Rules.sessionLengthMs(planned, 0, sessionMs)
         dao.setActive(ActiveRow(blockId = block.clientEventId, sessionIndex = 0, sessionEndsAtUtc = firstEnd, awaitingVoiceReply = false))
         Alarms.scheduleBoundary(ctx, firstEnd, block.clientEventId, 0)
         return block.clientEventId
     }
+
+    /**
+     * Test (side panel): a real focus block that lasts one minute, from the dive to the check-in and the result.
+     * It earns no coins, sends nothing, and is removed when its result is closed, so it never shows in the grove,
+     * Analytics or the Mountain. Null when a block is already running.
+     */
+    suspend fun startTest(ctx: Context, plant: Int): String? {
+        val dao = BambooDb.get(ctx).dao()
+        if (dao.runningBlockOf(BlockType.FOCUS.name) != null) return null
+        discardTest(ctx)
+        return start(ctx, Rules.SESSION_MINUTES, plant = plant, title = "1-minute test", sessionMs = TEST_SESSION_MS, test = true)
+    }
+
+    /** The one-minute test block, while it is running or its result is up. */
+    fun testBlock(ctx: Context): String? = focusPrefs(ctx).getString(TEST_BLOCK, null)
+
+    fun isTest(ctx: Context, blockId: String?): Boolean = blockId != null && blockId == testBlock(ctx)
+
+    /** Removes the finished test block with its check-in and its (zero) coins; a running one is left alone. */
+    suspend fun discardTest(ctx: Context) {
+        val id = testBlock(ctx) ?: return
+        val dao = BambooDb.get(ctx).dao()
+        val block = dao.block(id)
+        if (block != null && block.status == BlockStatus.IN_PROGRESS.name) return
+        dao.dropTestBlock(id)
+        focusPrefs(ctx).edit().remove(TEST_BLOCK).apply()
+    }
+
+    private const val TEST_BLOCK = "testBlock"
+    private const val TEST_SESSION_MS = 60_000L
 
     /** The question is being asked for session [index]. */
     suspend fun markAsked(ctx: Context, blockId: String, index: Int) {
@@ -220,7 +255,8 @@ object FocusEngine {
         val sessionMinutes = Math.round(
             Rules.sessionLengthMs(block.plannedMinutes, index, block.sessionMs).toDouble() * Rules.SESSION_MINUTES / block.sessionMs.coerceAtLeast(1L),
         ).toInt()
-        val coins = Rules.coinsForSession(minutes = sessionMinutes)
+        val test = isTest(ctx, blockId)
+        val coins = if (test) 0 else Rules.coinsForSession(minutes = sessionMinutes)
         val updated = block.copy(
             completedSessions = done,
             status = if (complete) BlockStatus.COMPLETED.name else BlockStatus.IN_PROGRESS.name,
@@ -250,7 +286,7 @@ object FocusEngine {
             createdAtUtc = now,
             ruleVersion = Rules.VERSION,
         )
-        val letters = buildList {
+        val letters = if (test) emptyList() else buildList {
             add(Letters.sessionCompleted(session, now))
             if (complete) add(Letters.blockEnded(updated, now))
         }
@@ -319,10 +355,11 @@ object FocusEngine {
             endReason = reason.name,
             endedAtUtc = now,
         )
+        val test = isTest(ctx, blockId)
         dao.updateBlock(ended)
-        dao.enqueue(Letters.blockEnded(ended, now))
-        // An unanswered check-in: a red mark on the day, and one question about it in the evening.
-        if (reason == EndReason.NO_VOICE_REPLY) {
+        if (!test) dao.enqueue(Letters.blockEnded(ended, now))
+        // An unanswered check-in: a red mark on the day, and one question about it in the evening (not for a test).
+        if (reason == EndReason.NO_VOICE_REPLY && !test) {
             dao.active()?.takeIf { it.blockId == blockId }?.let { a ->
                 val len = Rules.sessionLengthMs(block.plannedMinutes, a.sessionIndex, block.sessionMs)
                 Attendance.miss(ctx, blockId, a.sessionIndex, a.sessionEndsAtUtc - len, a.sessionEndsAtUtc)

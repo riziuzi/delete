@@ -16,7 +16,6 @@ import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Grass
@@ -293,7 +292,7 @@ private fun SettingsContent(
 private val TestPink get() = com.riziuzi.bamboo.ui.TestRed.Light
 private val TestRed get() = com.riziuzi.bamboo.ui.TestRed.Ink
 
-/** Look: with the phone, day, or night; three symbols in bubbles, the chosen one filled. */
+/** Look: by the clock, day, or night; three symbols in bubbles, the chosen one filled. */
 @Composable
 private fun LookRow(look: com.riziuzi.bamboo.ui.AppLook.Mode, onLook: (com.riziuzi.bamboo.ui.AppLook.Mode) -> Unit) {
     Row(
@@ -304,7 +303,7 @@ private fun LookRow(look: com.riziuzi.bamboo.ui.AppLook.Mode, onLook: (com.riziu
         Spacer(Modifier.width(12.dp))
         Text("Look", fontSize = 15.sp, color = Bamboo.Ink, modifier = Modifier.weight(1f))
         listOf(
-            com.riziuzi.bamboo.ui.AppLook.Mode.PHONE to Icons.Rounded.Smartphone,
+            com.riziuzi.bamboo.ui.AppLook.Mode.TIME to Icons.Rounded.Schedule,
             com.riziuzi.bamboo.ui.AppLook.Mode.DAY to Icons.Rounded.WbSunny,
             com.riziuzi.bamboo.ui.AppLook.Mode.NIGHT to Icons.Rounded.DarkMode,
         ).forEach { (m, icon) ->
@@ -434,7 +433,7 @@ private fun SettingsSample(startOpen: Part? = null, startSearch: String? = null)
     SettingsContent(
         HomeSettings.State(HomeSettings.DayView.ARC, true, HomeSettings.Sound.WIND),
         birdName = "Wood pigeon and birds", everyMorning = false, night = NightTimes("10:30 PM", "6:30 AM"), voiceLang = "English",
-        onView = {}, onSoundOn = {}, onSound = {}, look = com.riziuzi.bamboo.ui.AppLook.Mode.PHONE, onLook = {}, menu = {},
+        onView = {}, onSoundOn = {}, onSound = {}, look = com.riziuzi.bamboo.ui.AppLook.Mode.TIME, onLook = {}, menu = {},
         alarm = { AlarmSoundsCard(com.riziuzi.bamboo.sleep.AlarmSounds.DEFAULT, null, { _, _ -> }, { _, _ -> }, {}) },
         startOpen = startOpen, startSearch = startSearch,
     )
@@ -465,7 +464,7 @@ private fun PartCardPreview() {
 @Preview(widthDp = 400, heightDp = 60)
 @Composable
 private fun LookRowPreview() {
-    Box(Modifier.background(Bamboo.Card)) { LookRow(com.riziuzi.bamboo.ui.AppLook.Mode.PHONE) {} }
+    Box(Modifier.background(Bamboo.Card)) { LookRow(com.riziuzi.bamboo.ui.AppLook.Mode.TIME) {} }
 }
 
 @Preview(widthDp = 180, heightDp = 210)

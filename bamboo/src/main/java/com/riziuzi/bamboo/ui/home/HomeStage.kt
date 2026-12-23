@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableFloatStateOf
@@ -130,6 +132,7 @@ internal fun HomeStage(
     touch: ArcTouch = remember { ArcTouch() },
 ) {
     val time = remember { mutableFloatStateOf(0f) }
+    val latestMinuteForLook = rememberUpdatedState(minute)
     if (!Motion.calm) {
         LaunchedEffect(Unit) {
             val start = withFrameNanos { it }
@@ -149,6 +152,18 @@ internal fun HomeStage(
     }
     LaunchedEffect(arcLive, dive > 0.001f) { if ((!arcLive || dive > 0.001f) && touch.zoom > 0f) touch.zoomGoal = 0f }
     val zoom = if (arcLive) touch.zoom else 0f
+    // The sun dragged along the day takes the app's look with it (Settings › Look › by the clock), and back again.
+    val sunDragged by remember { derivedStateOf { touch.scrub != null } }
+    LaunchedEffect(arcLive, sunDragged, touch.backAt) {
+        if (Motion.calm) return@LaunchedEffect
+        while (true) {
+            val m = if (arcLive) touch.draggedMinute(latestMinuteForLook.value, time.floatValue) else null
+            AppLook.preview = m?.let { AppLook.lookAt(it) }
+            if (m == null) break
+            withFrameNanos { }
+        }
+    }
+    DisposableEffect(Unit) { onDispose { AppLook.preview = null } }
     LaunchedEffect(blocks) { touch.settle(blocks) }
     val latestBlocks by rememberUpdatedState(blocks)
     val latestMinute by rememberUpdatedState(minute)
@@ -193,12 +208,18 @@ internal fun HomeStage(
         val geo = StageGeo(wPx, hPx, dive, zoom)
         // The app's night look keeps the home in its night forest all day, under a sky that fades to black.
         val appNight = AppLook.night
-        val night = if (appNight) 1f else maxOf(LanternDay.nightness(minute), nightLook)
+        // The sky is the sky of the time the sun points at: now, or where it is dragged along the arc (and the app's
+        // look goes with it, AppLook.preview). Read while drawing, so a drag only redraws.
+        fun skyMinute(t: Float): Float = (if (arcLive) touch.draggedMinute(minute, t) else null) ?: minute
+        fun nightAt(t: Float): Float = maxOf(LanternDay.nightness(skyMinute(t)), nightLook).let { it + (1f - it) * AppLook.k }
 
         Canvas(Modifier.fillMaxSize().testTag("home-stage")) {
             val t = time.floatValue
-            val (skyTop, skyBottom) = if (appNight) DeepSkyTop to DeepSkyBottom
-                else skyAt(minute).let { (a, b) -> lerp(a, Bamboo.NightTop, nightLook) to lerp(b, Bamboo.NightBottom, nightLook) }
+            val skyM = skyMinute(t)
+            val night = nightAt(t)
+            val look = AppLook.k
+            val (skyTop, skyBottom) = skyAt(skyM).let { (a, b) -> lerp(a, Bamboo.NightTop, nightLook) to lerp(b, Bamboo.NightBottom, nightLook) }
+                .let { (a, b) -> if (look <= 0f) a to b else lerp(a, DeepSkyTop, look) to lerp(b, DeepSkyBottom, look) }
             drawRect(Brush.verticalGradient(listOf(skyTop, skyBottom)))
             with(GroveArt) { beams(0.05f * (1f - night) * (1f - geo.f)) }
             if (night > 0.01f) stars(t, night * (1f - geo.f), geo.u)
@@ -249,7 +270,7 @@ internal fun HomeStage(
 
         if (ring) {
             Canvas(Modifier.fillMaxSize()) {
-                saturnRing(RingGeo(geo.idleC, geo.r, geo.u, minute), blocks, minute, time.floatValue, geo.chrome, front = true, ringLabels, night, missed)
+                saturnRing(RingGeo(geo.idleC, geo.r, geo.u, minute), blocks, minute, time.floatValue, geo.chrome, front = true, ringLabels, nightAt(time.floatValue), missed)
             }
         }
 
@@ -265,7 +286,7 @@ internal fun HomeStage(
         if (arcLive && geo.chrome > 0.01f) {
             Canvas(Modifier.fillMaxSize()) {
                 arcOverlay(
-                    touch, ArcGeo(size.width, size.height, zoom), measurer, blocks, minute, time.floatValue, appNight || night > 0.5f, geo.chrome,
+                    touch, ArcGeo(size.width, size.height, zoom), measurer, blocks, minute, time.floatValue, appNight || nightAt(time.floatValue) > 0.5f, geo.chrome,
                     info = { id -> latestActions?.info?.invoke(id) }, bubbleTop = geo.idleC.y - geo.r,
                 )
             }

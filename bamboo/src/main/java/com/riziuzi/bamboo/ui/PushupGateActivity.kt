@@ -85,6 +85,7 @@ import com.riziuzi.bamboo.pose.Pt
 import com.riziuzi.bamboo.pose.PushUpCounter
 import com.riziuzi.bamboo.sleep.SleepEngine
 import com.riziuzi.bamboo.sleep.SleepService
+import com.riziuzi.bamboo.sleep.Sounds
 import com.riziuzi.bamboo.ui.home.PushupGlyph
 import com.riziuzi.bamboo.ui.home.ZzGlyph
 import java.util.concurrent.Executors
@@ -101,14 +102,33 @@ class PushupGateActivity : ComponentActivity() {
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // Back does not close the alarm; the push-ups do.
+        // Try the alarm (side panel › Test): the whole morning now, with nothing saved. A real alarm always wins.
+        val test = intent.getBooleanExtra(EXTRA_TEST, false) && SleepEngine.state(this)?.ringing != true
+        // Back does not close the alarm; the push-ups do. (Trying it out, Back leaves at any time.)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (SleepEngine.state(this@PushupGateActivity)?.ringing != true) finish()
+                if (test || SleepEngine.state(this@PushupGateActivity)?.ringing != true) finish()
             }
         })
         AppLook.start(this)
-        setContent { FollowLook(); BambooTheme { GateScreen(onClose = { finishAndOpenApp() }) } }
+        setContent {
+            FollowLook()
+            BambooTheme {
+                Box(Modifier.fillMaxSize()) {
+                    GateScreen(test = test, onClose = { if (test) finish() else finishAndOpenApp() })
+                    if (test) TestMark(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 14.dp, end = 16.dp))
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // The real alarm arriving while the test one is open: start again as the real one.
+        if (this.intent.getBooleanExtra(EXTRA_TEST, false) && !intent.getBooleanExtra(EXTRA_TEST, false)) {
+            setIntent(intent)
+            recreate()
+        }
     }
 
     private fun finishAndOpenApp() {
@@ -117,8 +137,13 @@ class PushupGateActivity : ComponentActivity() {
     }
 
     companion object {
+        const val EXTRA_TEST = "test"
+
         fun intent(ctx: Context): Intent = Intent(ctx, PushupGateActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+
+        /** Try the alarm: the sun, the sounds, the camera and 3 push-ups, now; nothing saved, the real alarm untouched. */
+        fun test(ctx: Context): Intent = intent(ctx).putExtra(EXTRA_TEST, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 }
 
@@ -138,9 +163,9 @@ private val Mint = Color(0xFF9BE8A8)
  * click (no vibration, so the phone doesn't slide).
  */
 @Composable
-private fun GateScreen(onClose: () -> Unit) {
+private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
     val ctx = LocalContext.current
-    val state = remember { SleepEngine.state(ctx) }
+    val state = remember { if (test) null else SleepEngine.state(ctx) }
     var hasCamera by remember {
         mutableStateOf(ctx.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
@@ -157,7 +182,16 @@ private fun GateScreen(onClose: () -> Unit) {
     DisposableEffect(Unit) { onDispose { click.release() } }
     var lastSeenAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var done by remember { mutableStateOf(false) }
-    val target = Rules.WAKE_PUSHUPS
+    val target = if (test) TEST_PUSHUPS else Rules.WAKE_PUSHUPS
+    // Trying it out: the screen plays the sounds itself and keeps its own quiet minute, so the sleep engine, the
+    // alarm service and the saved days never hear of it.
+    val testSounds = remember { if (test) Sounds(ctx) else null }
+    var testFirstRep by remember { mutableStateOf(false) }
+    var testQuietUntil by remember { mutableStateOf<Long?>(null) }
+    DisposableEffect(Unit) {
+        testSounds?.startWake()
+        onDispose { testSounds?.release() }
+    }
     // The quiet minute ("I'm waking up") is kept by the sleep engine; read it twice a second.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -167,9 +201,29 @@ private fun GateScreen(onClose: () -> Unit) {
             kotlinx.coroutines.delay(500)
         }
     }
-    val live = remember(now) { SleepEngine.state(ctx) }
-    val ringing = live?.ringing == true
-    val quietLeft = live?.quietUntilUtc?.let { it - now }?.takeIf { it > 0 }
+    val live = remember(now) { if (test) null else SleepEngine.state(ctx) }
+    val ringing = if (test) !done else live?.ringing == true
+    val quietLeft = (if (test) testQuietUntil else live?.quietUntilUtc)?.let { it - now }?.takeIf { it > 0 }
+
+    // What the screen tells the alarm: the service for the real one, this screen's own sounds when trying it out.
+    fun toldFaceSeen() = if (test) testSounds?.hush() else SleepService.faceSeen(ctx)
+    fun toldFaceGone() = if (test) testSounds?.unhush() else SleepService.faceGone(ctx)
+    fun toldFirstRep() {
+        if (!test) return SleepService.firstRep(ctx)
+        testFirstRep = true
+        testQuietUntil = null
+        testSounds?.stopWake()
+    }
+    fun toldDone() = if (test) testSounds?.stopWake() else SleepService.done(ctx)
+    fun toldQuiet() {
+        if (!test) return SleepService.quiet(ctx)
+        if (testFirstRep || testQuietUntil != null) return
+        testQuietUntil = System.currentTimeMillis() + SleepEngine.QUIET_MS
+        testSounds?.quietMinute(SleepEngine.QUIET_MS) {
+            testQuietUntil = null
+            if (!testFirstRep) testSounds?.resumeWake()
+        }
+    }
 
     // Round 10: the sun first; the camera starts at the tap (straight to it if the push-ups had already begun).
     var opened by remember { mutableStateOf(state?.firstRepAtUtc != null) }
@@ -180,13 +234,13 @@ private fun GateScreen(onClose: () -> Unit) {
     var backAt by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) {
         // Opened afresh: whatever an earlier screen told the alarm about your face no longer holds.
-        if (ringing) SleepService.faceGone(ctx)
+        if (ringing && !test) SleepService.faceGone(ctx)
     }
     LaunchedEffect(now) {
         if (faceSeen && now - faceAt > FACE_GONE_MS) {
             faceSeen = false
             backAt = now
-            SleepService.faceGone(ctx)
+            toldFaceGone()
         }
     }
     var risen by remember { mutableStateOf(false) }
@@ -199,7 +253,7 @@ private fun GateScreen(onClose: () -> Unit) {
             if (!faceSeen && ringing && count == 0 && !done) {
                 faceSeen = true
                 backAt = 0L
-                SleepService.faceSeen(ctx)
+                toldFaceSeen()
             }
         }
         if (done) return
@@ -212,17 +266,17 @@ private fun GateScreen(onClose: () -> Unit) {
             if (s.progress > 0.9f) downY = if (downY.isNaN()) y else downY + (y - downY) * 0.3f
         }
         if (s.count != count) {
-            if (count == 0 && s.count > 0) SleepService.firstRep(ctx)
+            if (count == 0 && s.count > 0) toldFirstRep()
             if (s.count > count) click.play()
             count = s.count
             if (count >= target) {
                 done = true
-                SleepService.done(ctx)
+                toldDone()
             }
         }
     }
 
-    if (state == null) {
+    if (state == null && !test) {
         Box(Modifier.fillMaxSize().background(Color.Black).testTag("gate"), contentAlignment = Alignment.Center) {
             RoundGlyph(onClose, Modifier.testTag("gate-open")) { Text("✓", fontSize = 26.sp, color = Color.White) }
         }
@@ -272,7 +326,7 @@ private fun GateScreen(onClose: () -> Unit) {
             needLight = needLight,
             waking = waking,
             onWaking = {
-                SleepService.quiet(ctx)
+                toldQuiet()
                 now = System.currentTimeMillis()
             },
             face = faceSeen && count == 0 && !done,
@@ -291,7 +345,7 @@ private fun GateScreen(onClose: () -> Unit) {
                 },
                 onOpened = { revealed = true },
                 onWaking = {
-                    SleepService.quiet(ctx)
+                    toldQuiet()
                     now = System.currentTimeMillis()
                 },
                 still = 0f,
@@ -310,7 +364,8 @@ private fun GateScreen(onClose: () -> Unit) {
         closeOnce()
     }
     // The block may also end elsewhere (from the notification, the ✕, or the ring limit): close then too.
-    DisposableEffect(Unit) {
+    DisposableEffect(test) {
+        if (test) return@DisposableEffect onDispose { }
         val p = ctx.getSharedPreferences("sleep", Context.MODE_PRIVATE)
         val l = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, _ ->
             now = System.currentTimeMillis()
@@ -790,6 +845,9 @@ private fun dateText(now: Long): String = java.text.SimpleDateFormat("EEE d MMM"
 
 /** No face for this long and the alarm comes back; while a face is seen the warm edge sits at [WHISPER]. */
 private const val FACE_GONE_MS = 3_000L
+
+/** Trying the alarm out: three push-ups end it. */
+private const val TEST_PUSHUPS = 3
 private const val WHISPER = 0.12f
 
 /** Below this brightness (0..255) the room is too dark; below [DIM] it is too dark once no one is seen. */

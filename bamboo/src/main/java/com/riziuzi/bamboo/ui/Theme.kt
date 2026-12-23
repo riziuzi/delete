@@ -1,74 +1,129 @@
 package com.riziuzi.bamboo.ui
 
 import android.content.Context
-import android.content.res.Configuration
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.riziuzi.bamboo.R
+import com.riziuzi.bamboo.ui.lanterns.LanternDay
+import kotlinx.coroutines.delay
 
 /**
  * Day or night look for the whole app. Day is the app as it has always been; night is AMOLED black with dark green
- * cards. Settings › Look picks it (round 10): with the phone's dark mode (the default), always day, or always night.
+ * cards. Settings › Look picks it: by the clock (the default: night from 7:45 pm to 5:45 am, the middle of dusk and
+ * dawn on the home's sky), always day, or always night. The phone's own dark mode is not followed.
+ *
+ * The look is a number, [k]: 0 is day, 1 is night. It eases over 0.6 s when it turns, and while the sun is dragged
+ * along the home's arc it follows the time the sun points at ([preview]), so the whole app dusks and dawns with it.
  */
 object AppLook {
-    var night by mutableStateOf(false)
+    var k by mutableFloatStateOf(0f)
 
-    enum class Mode { PHONE, DAY, NIGHT }
+    /** The night look is on (more than half way there). Setting it jumps straight to that look. */
+    var night: Boolean
+        get() = k >= 0.5f
+        set(v) {
+            k = if (v) 1f else 0f
+        }
 
-    var mode by mutableStateOf(Mode.PHONE)
+    enum class Mode { TIME, DAY, NIGHT }
+
+    var mode by mutableStateOf(Mode.TIME)
         private set
+
+    /** The look of the time the home's sun is dragged to (0..1); null while it is not dragged. Used by the clock mode. */
+    var preview by mutableStateOf<Float?>(null)
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
 
     /** Before an activity's first frame: the saved mode and the look it gives now, so nothing flashes. */
     fun start(ctx: Context) {
-        mode = runCatching { Mode.valueOf(prefs(ctx).getString("look", null) ?: "") }.getOrDefault(Mode.PHONE)
-        night = of(mode, phoneDark(ctx))
+        mode = runCatching { Mode.valueOf(prefs(ctx).getString("look", null) ?: "") }.getOrDefault(Mode.TIME)
+        k = goal(mode, nightAt(nowMinute()))
     }
 
+    /** A new mode; [FollowLook] eases the look to it. */
     fun set(ctx: Context, m: Mode) {
         prefs(ctx).edit().putString("look", m.name).apply()
         mode = m
-        night = of(m, phoneDark(ctx))
     }
 
-    fun of(m: Mode, phoneDark: Boolean) = when (m) {
-        Mode.PHONE -> phoneDark
-        Mode.DAY -> false
-        Mode.NIGHT -> true
+    fun goal(m: Mode, clockNight: Boolean): Float = when (m) {
+        Mode.TIME -> if (clockNight) 1f else 0f
+        Mode.DAY -> 0f
+        Mode.NIGHT -> 1f
     }
 
-    private fun phoneDark(ctx: Context) =
-        (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    /** By the clock: night once the home's sky is more than half way into the night (tests keep the day). */
+    fun nightAt(minute: Float): Boolean = !Motion.calm && LanternDay.nightness(minute) >= 0.5f
+
+    /** For the dragged sun: the look eases across dusk and dawn instead of flipping. */
+    fun lookAt(minute: Float): Float {
+        val x = LanternDay.nightness(minute)
+        return x * x * (3f - 2f * x)
+    }
+
+    fun nowMinute(): Float {
+        val t = java.time.LocalTime.now()
+        return t.hour * 60f + t.minute + t.second / 60f
+    }
 }
 
-/** In each activity's content: keeps [AppLook.night] in step with the mode and the phone's dark mode. */
+/**
+ * In each activity's content: keeps [AppLook.k] in step with the mode and the clock (read every 20 s), and with the
+ * home's dragged sun while there is one.
+ */
 @Composable
 fun FollowLook() {
-    val want = AppLook.of(AppLook.mode, isSystemInDarkTheme())
-    SideEffect { if (AppLook.night != want) AppLook.night = want }
+    var minute by remember { mutableFloatStateOf(AppLook.nowMinute()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(20_000)
+            minute = AppLook.nowMinute()
+        }
+    }
+    val goal = AppLook.goal(AppLook.mode, AppLook.nightAt(minute))
+    val dragged by remember { derivedStateOf { AppLook.preview != null && AppLook.mode == AppLook.Mode.TIME } }
+    LaunchedEffect(goal, dragged) {
+        if (dragged) {
+            snapshotFlow { AppLook.preview }.collect { p -> if (p != null) AppLook.k = p }
+        } else if (AppLook.k != goal) {
+            animate(AppLook.k, goal, animationSpec = tween(600)) { v, _ -> AppLook.k = v }
+        }
+    }
 }
 
 /** [day] in the day look, [night] in the night look: for a screen's own colours that are not in [Bamboo]. */
-fun dayNight(day: Color, night: Color): Color = if (AppLook.night) night else day
+fun dayNight(day: Color, night: Color): Color = mix(day, night)
+
+/** [day] and [night] mixed by the look ([AppLook.k]): exactly one of them, except while the look turns. */
+private fun mix(day: Color, night: Color): Color {
+    val k = AppLook.k
+    return if (k <= 0f) day else if (k >= 1f) night else lerp(day, night, k)
+}
 
 /** One colour for the day look and one for the night look; reading it follows [AppLook.night]. */
 private class Two(val day: Color, val night: Color) {
-    val now: Color get() = if (AppLook.night) night else day
+    val now: Color get() = mix(day, night)
 }
 
 private val paper = Two(Color(0xFFF4F7F2), Color(0xFF000000))

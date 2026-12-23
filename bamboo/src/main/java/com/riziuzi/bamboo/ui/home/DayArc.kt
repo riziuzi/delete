@@ -337,8 +337,7 @@ internal fun DrawScope.dayArc(
     // The bulb at now: a small round light on the arc. Round 10: drag it along the day; let go and it springs back.
     if (minute >= 360f) {
         touch?.hits?.bulb = now
-        val back = touch?.let { smooth(0f, 0.45f, t - it.backAt) } ?: 1f
-        val shownMinute = touch?.scrub ?: if (back < 1f) touch!!.backFrom + (minute - touch.backFrom) * back else minute
+        val shownMinute = touch?.draggedMinute(minute, t) ?: minute
         val bulb = geo.at(shownMinute)
         val big = if (touch?.scrub != null) 1.35f else 1f
         val pulse = 0.85f + 0.15f * sin(t * 2.2f) * calm

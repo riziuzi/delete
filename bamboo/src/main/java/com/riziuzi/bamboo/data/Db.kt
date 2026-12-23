@@ -373,6 +373,20 @@ abstract class BambooDao {
     @Query("DELETE FROM outbox_sync_queue WHERE clientEventId = :id AND kind = :kind")
     abstract suspend fun dropLetter(id: String, kind: String): Int
 
+    @Query("DELETE FROM focus_sessions WHERE blockId = :id")
+    abstract suspend fun dropSessionsOf(id: String)
+
+    @Query("DELETE FROM coin_entries WHERE refId LIKE :id || '#%'")
+    abstract suspend fun dropCoinsOf(id: String)
+
+    /** The one-minute test block (side panel › Test) once its result is closed: it, its check-in and its coins go. */
+    @Transaction
+    open suspend fun dropTestBlock(id: String) {
+        dropSessionsOf(id)
+        dropCoinsOf(id)
+        deleteBlock(id)
+    }
+
     /**
      * A block cancelled in its grace seconds: the block, its running state and its waiting "started" letter go,
      * all at once. If that letter was already sent, a "cancelled" letter tells the cloud instead.

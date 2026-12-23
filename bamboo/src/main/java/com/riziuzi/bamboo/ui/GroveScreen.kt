@@ -205,6 +205,8 @@ fun GroveScreen(
     var pulledSlot by remember { mutableStateOf<String?>(null) }
     var dismissed by remember { mutableStateOf(prefs.getString("dismissedResult", null)) }
     var cancelledAt by remember { mutableLongStateOf(prefs.getLong("cancelledAt", 0L)) }
+    // The one-minute test block whose result was just closed: hidden at once, then removed (FocusEngine.discardTest).
+    var testGone by remember { mutableStateOf<String?>(null) }
     var showSheet by rememberSaveable { mutableStateOf(false) }
     var showSleepSheet by rememberSaveable { mutableStateOf(false) }
     var showPlants by rememberSaveable { mutableStateOf(false) }
@@ -365,18 +367,25 @@ fun GroveScreen(
 
     // ----- the result of a block that just ended -----
     val ended = latest?.takeIf {
-        loaded && it.status != BlockStatus.IN_PROGRESS.name && it.clientEventId != dismissed &&
+        loaded && it.status != BlockStatus.IN_PROGRESS.name && it.clientEventId != dismissed && it.clientEventId != testGone &&
             (it.endedAtUtc ?: 0L) > maxOf(System.currentTimeMillis() - 12 * 3_600_000L, cancelledAt)
     }
     val focusResult = ended?.takeIf { it.blockType == BlockType.FOCUS.name }
     fun dismissResult(e: BlockRow) {
+        if (FocusEngine.isTest(ctx, e.clientEventId)) {
+            // A test leaves nothing behind; the result closed is the last of it.
+            testGone = e.clientEventId
+            achievement = null
+            scope.launch { FocusEngine.discardTest(ctx) }
+            return
+        }
         dismissed = e.clientEventId
         prefs.edit().putString("dismissedResult", e.clientEventId).apply()
         achievement = null
     }
     // The first finished study session earns the Fiddlehead Fern (C5).
     LaunchedEffect(focusResult?.clientEventId) {
-        if (focusResult != null && PlantShop.checkFirstSession(ctx)) achievement = "New plant · ${PlantSpecies.of(PlantSpecies.FIDDLEHEAD_FERN).name}"
+        if (focusResult != null && !FocusEngine.isTest(ctx, focusResult.clientEventId) && PlantShop.checkFirstSession(ctx)) achievement = "New plant · ${PlantSpecies.of(PlantSpecies.FIDDLEHEAD_FERN).name}"
     }
 
     // ----- the dive (G1–G5): 1.1 s in, 0.9 s back out; a reopened app starts where it was -----
@@ -672,6 +681,9 @@ fun GroveScreen(
         }
 
         CalmPill(pill, onGone = { pill = null }, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp))
+        // The one-minute test (side panel › Test): a small test mark while it runs and while its result is up.
+        val testShown = landBlock?.clientEventId?.takeIf { dive.value > 0.5f && FocusEngine.isTest(ctx, it) }
+        if (testShown != null) TestMark(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 14.dp, end = 16.dp))
 
         // Stop asks first (F9). Sleep gets the same small question.
         val endBlock = shownBlock
