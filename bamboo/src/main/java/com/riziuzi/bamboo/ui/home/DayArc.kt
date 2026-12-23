@@ -201,7 +201,7 @@ internal fun DrawScope.dayArc(
 
         // Round 12 (your notes): a block whose time came and went undone (skipped, or never started) never lights or
         // rises: it stays on its string until midnight, grey and unlit, the shape of the lantern it would have been.
-        if ((b.id in skipped && phase != LanternPhase.LATER && phase != LanternPhase.NEXT) || (b.id in notDone && phase == LanternPhase.DONE)) {
+        if ((b.id in skipped && phase != LanternPhase.LATER && phase != LanternPhase.NEXT) || (b.id in notDone && (phase == LanternPhase.DONE || (phase == LanternPhase.NOW && touch?.pulled != b.id && touch?.launched != b.id)))) {
             val greyTop = hangTop
             touch?.hits?.let { hs ->
                 val r = Rect(x - w / 2f, greyTop.y, x + w / 2f, greyTop.y + hb + tassel * 0.5f)
@@ -235,7 +235,8 @@ internal fun DrawScope.dayArc(
                 val out = 1f - (1f - k) * (1f - k)
                 val up = from + (230f * u) * out
                 val fade = (1f - smooth(0f, 140f * u, from) * 0.7f) * (1f - smooth(0.05f, 0.55f, flown))
-                translate(sin(flown * 6f) * 4f * u, -up) {
+                val side = (touch?.flownX?.get(b.id) ?: 0f) * (1f - 0.4f * out)
+                translate(side + sin(flown * 6f) * 4f * u, -up) {
                     scale(HANG_K * (1f - 0.25f * out), pivot = hangTop) {
                         translate(hangTop.x, hangTop.y) { paperLantern(b, fw, fh, LanternDay.sessions(b), 0f, 0.3f * fade, 0f, 0f, fade * alpha, t, u, night, marks[b.id], null, 0f) }
                     }
@@ -347,7 +348,7 @@ internal fun DrawScope.dayArc(
             launchS < 2.9f -> 1f - smooth(2.5f, 2.9f, launchS)
             else -> 0f
         }
-        val nearly = if (touch?.pulled == b.id) 0.15f * smooth(0.6f * PULL_READY * u, PULL_READY * u, stretch) else 0f
+        val nearly = if (touch?.pulled == b.id && b.kind == LanternKind.FOCUS) 0.15f * smooth(0.6f * PULL_READY * u, PULL_READY * u, stretch) else 0f
         touch?.hits?.let { hs ->
             // Where the lantern really is: swung by the breeze and the tilt, so a finger finds it wherever it hangs.
             // The string below the arc counts too, so it can be pulled by the string or the lantern.

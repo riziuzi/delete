@@ -115,6 +115,8 @@ internal class ArcTouch {
     var lift by mutableFloatStateOf(0f)
     val flownAt = mutableStateMapOf<String, Float>()
     val flownFrom = mutableStateMapOf<String, Float>()
+    /** Round 13: how far to the side it was when it flew off (a flick up from a pull), in px. */
+    val flownX = mutableStateMapOf<String, Float>()
     /**
      * Slid down on the sky (step 9): 0 = the arc as it is, 1 = the arc close (bigger and lower, the bubble steps
      * back). Follows the finger while it moves; [zoomGoal] is where it settles after.
@@ -139,6 +141,8 @@ internal class ArcTouch {
     var backDur by mutableFloatStateOf(0.45f)
     /** Round 12: the earth (the island's bubble) is being turned like a dial; since [dialFrom], or let go at [dialEnd]. */
     var dialing by mutableStateOf(false)
+    /** Round 13: the day shown was turned on the earth (it turns with it), not the sun dragged along the arc. */
+    var turnByDial by mutableStateOf(false)
     var dialFrom by mutableFloatStateOf(-100f)
     var dialEnd by mutableFloatStateOf(-100f)
 
@@ -151,6 +155,13 @@ internal class ArcTouch {
         val back = smooth(backHold, backHold + backDur, t - backAt)
         return if (back < 1f) backFrom + (minute - backFrom) * back else null
     }
+
+    /**
+     * How far the earth is turned (degrees, clockwise), when the day was turned on it: a full turn is a whole day, so
+     * it follows the finger round exactly.
+     */
+    fun earthTurn(minute: Float, t: Float): Float =
+        if (!turnByDial) 0f else ((draggedMinute(minute, t) ?: minute) - minute) / 1440f * 360f
 
     /** How much the dial's marks show: in as it is turned, out once it has turned back. */
     fun dialShown(t: Float): Float =
@@ -266,6 +277,7 @@ private suspend fun PointerInputScope.arcLoop(
         // The now light: drag it along the day; it springs back when let go.
         if (onBulb && hang == null) {
             down.consume()
+            touch.turnByDial = false
             touch.scrub = g.minuteAtX(p.x)
             while (true) {
                 val e = awaitPointerEvent()
@@ -313,6 +325,7 @@ private suspend fun PointerInputScope.arcLoop(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     touch.flownAt.remove(ghost)
                     touch.flownFrom.remove(ghost)
+                    touch.flownX.remove(ghost)
                     actions().onUndo(ghost)
                 }
                 sky != null -> {
@@ -417,6 +430,7 @@ private suspend fun PointerInputScope.arcLoop(
             touch.lift = 0f
             if (gone) {
                 touch.flownFrom[id] = at
+                touch.flownX.remove(id)
                 touch.flownAt[id] = time()
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 actions().onSkip(id)
@@ -424,7 +438,8 @@ private suspend fun PointerInputScope.arcLoop(
         } else {
             // Pulled, any way (round 12): it follows the finger on its string, which stays tied to the arc and leans
             // with it. Stretched far enough below, the string lights up (a soft tick); let go there and it starts now.
-            if (block.kind != LanternKind.FOCUS) return@awaitEachGesture
+            // Only a focus block starts by a pull; any lantern can still be flicked up and away after a pull.
+            val canPull = block.kind == LanternKind.FOCUS
             val rest = hits.anchors[id]?.second ?: return@awaitEachGesture
             fun stretch(off: Offset): Float {
                 val v = Offset(off.x, rest + off.y)
@@ -434,13 +449,16 @@ private suspend fun PointerInputScope.arcLoop(
             touch.launched = null
             touch.pullBack = null
             touch.ready = false
+            val vt = VelocityTracker()
+            vt.addPosition(down.uptimeMillis, p)
             while (true) {
                 val e = awaitPointerEvent()
                 val c = e.changes.firstOrNull { it.id == down.id } ?: break
                 if (!c.pressed) break
                 c.consume()
+                vt.addPosition(c.uptimeMillis, c.position)
                 touch.pullAt = c.position - p
-                val r = stretch(touch.pullAt) > PULL_READY * u
+                val r = canPull && stretch(touch.pullAt) > PULL_READY * u
                 if (r && !touch.ready) {
                     touch.readyAt = time()
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -453,6 +471,17 @@ private suspend fun PointerInputScope.arcLoop(
             touch.pulled = null
             touch.pullAt = Offset.Zero
             touch.ready = false
+            // Round 13 (your note): pulled a little, then flicked up (or pushed up past where it hangs): it flies off
+            // from where it is, skipped for today, as a swipe up does.
+            val upSpeed = -vt.calculateVelocity().y
+            if ((upSpeed > 1000f && off.y < 40f * u) || off.y < -40f * u) {
+                touch.flownFrom[id] = (-off.y).coerceAtLeast(-60f * u)
+                touch.flownX[id] = off.x
+                touch.flownAt[id] = time()
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                actions().onSkip(id)
+                return@awaitEachGesture
+            }
             if (far) {
                 // It stays where it was let go, and glides down from there once the block starts.
                 touch.launched = id
@@ -470,10 +499,14 @@ private suspend fun PointerInputScope.arcLoop(
 }
 
 /**
- * Round 12: the earth (the island in its bubble) turns like a dial. Slide sideways on it and the day turns with it:
- * the sun moves along the arc, and the sky and the app's look follow, with a feeble click every quarter hour ([tick],
- * true on the hour). Let go and it rests a moment, then turns back to now; take hold again before that and it turns
- * on from there. A tap is [onTap]. [radius] is the bubble's, in px; the modifier's box is the bubble's square.
+ * Round 12: the earth (the island in its bubble) turns like a dial. Hold it and turn it, any way (round, or sideways
+ * along its top), and it turns under the finger; the day turns with it: a full turn is a whole day, the sun moves
+ * along the arc, and the sky and the app's look follow, with a feeble click every quarter hour ([tick], true on the
+ * hour). Let go and it rests a moment, then turns back to now; take hold again before that and it turns on from there.
+ * A tap is [onTap]. [radius] is the bubble's, in px; the modifier's box is the bubble's square.
+ *
+ * Round 13: every move on the earth is its own (consumed from the first), so nothing else can take the drag; and it
+ * follows the finger's angle round the centre, so it turns like a real dial.
  */
 internal fun Modifier.earthDial(
     touch: ArcTouch,
@@ -486,47 +519,53 @@ internal fun Modifier.earthDial(
     val slop = viewConfiguration.touchSlop
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
+        down.consume()
         val p = down.position
-        var moved: Offset? = null
+        var moved = false
         while (true) {
             val e = awaitPointerEvent()
             val c = e.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
             if (!c.pressed) {
+                c.consume()
                 onTap()
                 return@awaitEachGesture
             }
-            val d = c.position - p
-            if (d.getDistance() > slop) {
-                moved = d
+            c.consume()
+            if ((c.position - p).getDistance() > slop) {
+                moved = true
                 break
             }
         }
-        val d = moved ?: return@awaitEachGesture
-        if (abs(d.y) > abs(d.x) * 1.2f) return@awaitEachGesture
-        // Sideways: the dial. Its rim follows the finger (a full turn is a whole day), from wherever the day is shown.
+        if (!moved) return@awaitEachGesture
         val r = radius().coerceAtLeast(1f)
+        val centre = Offset(size.width / 2f, size.height / 2f)
         var m = (touch.draggedMinute(minute(), time()) ?: minute()).coerceIn(360f, 1440f)
         var q = kotlin.math.floor(m / 15f).toInt()
         var last = p
+        touch.turnByDial = true
         touch.dialing = true
         touch.dialFrom = time()
-        fun turnTo(pos: Offset) {
-            m = (m + (pos.x - last.x) / r / (2f * kotlin.math.PI.toFloat()) * 1440f).coerceIn(360f, 1440f)
+        touch.scrub = m
+        while (true) {
+            val e = awaitPointerEvent()
+            val c = e.changes.firstOrNull { it.id == down.id } ?: break
+            if (!c.pressed) break
+            c.consume()
+            val pos = c.position
+            // How far round the centre the finger moved (clockwise is later in the day); near the centre, where the
+            // angle means little, the same move counts less, like on a real dial.
+            val a = last - centre
+            val d = pos - last
+            val far = maxOf(a.getDistance(), 0.35f * r)
+            val turn = (a.x * d.y - a.y * d.x) / (far * far)
             last = pos
+            m = (m + turn / (2f * kotlin.math.PI.toFloat()) * 1440f).coerceIn(360f, 1440f)
             touch.scrub = m
             val nq = kotlin.math.floor(m / 15f).toInt()
             if (nq != q) {
                 tick(nq % 4 == 0)
                 q = nq
             }
-        }
-        turnTo(p + d)
-        while (true) {
-            val e = awaitPointerEvent()
-            val c = e.changes.firstOrNull { it.id == down.id } ?: break
-            if (!c.pressed) break
-            c.consume()
-            turnTo(c.position)
         }
         touch.backFrom = touch.scrub ?: m
         touch.backHold = 2f

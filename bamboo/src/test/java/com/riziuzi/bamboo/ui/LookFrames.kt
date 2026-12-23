@@ -236,8 +236,10 @@ class LookFrames {
         "home-arc" to { ArcHome(680f) },
         "home-zoom" to { ArcHome(680f, { zoom = 1f }) },
         // Round 12: the earth turned like a dial, to 4:40 pm and to 9:15 pm (the sky and the look go with it).
-        "arc-dial" to { ArcHome(680f, { dialing = true; dialFrom = -1f; scrub = 1000f }) },
-        "arc-dial-night" to { if (!AppLook.night) AppLook.k = AppLook.lookAt(1275f); ArcHome(680f, { zoom = 1f; dialing = true; dialFrom = -1f; scrub = 1275f }) },
+        "arc-dial" to { ArcHome(680f, { turnByDial = true; dialing = true; dialFrom = -1f; scrub = 1000f }) },
+        "arc-dial-small" to { ArcHome(680f, { turnByDial = true; dialing = true; dialFrom = -1f; scrub = 770f }) },
+        "arc-grey-now" to { Arc(640f, notDone = setOf("s-polity")) },
+        "arc-dial-night" to { if (!AppLook.night) AppLook.k = AppLook.lookAt(1275f); ArcHome(680f, { zoom = 1f; turnByDial = true; dialing = true; dialFrom = -1f; scrub = 1275f }) },
         "subject-new" to { Box(Modifier.fillMaxSize().background(Bamboo.Card)) { Named("ScheduleScreenKt", "SubjectChipsNewPreview") } },
         "alarm-sun" to { SunOpening("6:30", "Wed 23 Dec", AppLook.night, true, null, {}, {}, {}, still = 4.85f) },
         "alarm-sun-hop" to { SunOpening("6:30", "Wed 23 Dec", AppLook.night, true, null, {}, {}, {}, still = 4.45f) },

@@ -472,10 +472,21 @@ fun GroveScreen(
     }
     // Round 12 (your close): a block whose time has passed and was never done (phone off, Rest, or just not started)
     // doesn't rise as if it had been: it stays on its string, grey and unlit, until midnight.
+    // Round 13 (your note): nor does it light and fill during its own time when nothing started (the app wasn't there
+    // at 9, so the 9 o'clock block never began): two minutes in with no run, it is grey too, until it is pulled down.
+    // A run that ended with nothing in it (stopped before a single check-in) counts as not done.
     val notDone = remember(shownLanterns, todayBlocks, skippedToday, now / 60_000L) {
         val m = minuteOf(now)
-        shownLanterns.filter { l -> m >= l.end && l.id !in skippedToday && runOf(l.id)?.let { it.status == BlockStatus.MISSED.name } != false }
-            .map { it.id }.toSet()
+        shownLanterns.filter { l ->
+            if (l.id in skippedToday) return@filter false
+            val run = runOf(l.id)?.takeIf { it.status != BlockStatus.MISSED.name }
+            val did = run != null && (run.status == BlockStatus.IN_PROGRESS.name || run.status == BlockStatus.COMPLETED.name || run.completedSessions > 0)
+            when {
+                m >= l.end -> !did
+                m >= l.start + 2 -> run == null
+                else -> false
+            }
+        }.map { it.id }.toSet()
     }
     fun arcInfo(id: String): com.riziuzi.bamboo.ui.home.ArcInfo? {
         val item = planItems.firstOrNull { it.id == id } ?: return null

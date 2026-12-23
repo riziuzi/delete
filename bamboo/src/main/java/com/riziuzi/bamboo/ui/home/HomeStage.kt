@@ -31,6 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -256,7 +259,11 @@ internal fun HomeStage(
 
             with(GroveArt) { bubble(geo.bubbleC, geo.r * geo.bubbleScale, geo.bubbleAlpha) }
             val glowLevel = if (focus != null) 1.15f else 1f
-            islandToLand(geo.turf, geo.islandR, geo.landW, geo.z, glowLevel, night)
+            // Round 13: turned like a dial, the earth turns under the finger (the plant with it, below).
+            val earthTurn = if (arcLive) touch.earthTurn(minute, t) else 0f
+            rotate(earthTurn, pivot = geo.idleC) {
+                islandToLand(geo.turf, geo.islandR, geo.landW, geo.z, glowLevel, night)
+            }
             motes(t, geo.f, night, geo.turf)
 
             // The scheduled block's lantern leaves the arc (or ring) and glides down to hang over the land.
@@ -278,6 +285,17 @@ internal fun HomeStage(
             species, progress,
             Modifier.offset { IntOffset(geo.plantLeft.roundToInt(), geo.plantTop.roundToInt()) }
                 .size((BOX_W * geo.plantScale / dp).dp, (BOX_H * geo.plantScale / dp).dp)
+                .graphicsLayer {
+                    // Round 13: the plant turns with the earth, round the bubble's middle.
+                    val turn = if (arcLive) touch.earthTurn(minute, time.floatValue) else 0f
+                    rotationZ = turn
+                    if (turn != 0f) {
+                        transformOrigin = TransformOrigin(
+                            (geo.idleC.x - geo.plantLeft) / (BOX_W * geo.plantScale),
+                            (geo.idleC.y - geo.plantTop) / (BOX_H * geo.plantScale),
+                        )
+                    }
+                }
                 .withered(withered),
         )
 
