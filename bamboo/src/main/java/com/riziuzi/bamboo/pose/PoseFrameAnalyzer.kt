@@ -10,6 +10,8 @@ import androidx.camera.view.PreviewView
 import androidx.camera.view.transform.CoordinateTransform
 import androidx.camera.view.transform.ImageProxyTransformFactory
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.face.FaceDetection
+import com.google.mlkit.vision.face.FaceDetectorOptions
 import com.google.mlkit.vision.pose.Pose
 import com.google.mlkit.vision.pose.PoseDetection
 import com.google.mlkit.vision.pose.PoseLandmark
@@ -24,8 +26,24 @@ class PoseFrameAnalyzer(
     private val previewView: PreviewView,
     /** How bright each frame is, 0 (black) to 255, on the main thread; the morning screen asks for light when low. */
     private val onLight: ((Int) -> Unit)? = null,
+    /** Round 16: the morning photo wants faces now; then about four times a second the face model scores yours. */
+    private val faceWanted: () -> Boolean = { false },
+    /** A face's score ([Shot.face]) and when, on the main thread. */
+    private val onFace: ((score: Float, timeMs: Long) -> Unit)? = null,
     private val onFrame: (body: Body?, viewPoints: Map<Joint, Pt>, timeMs: Long) -> Unit,
 ) : ImageAnalysis.Analyzer {
+    private val faces by lazy {
+        FaceDetection.getClient(
+            FaceDetectorOptions.Builder()
+                .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
+                .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL)
+                .setMinFaceSize(0.12f)
+                .build(),
+        )
+    }
+    private var lastFaceAt = 0L
+    private var lastFaceCx = Float.NaN
+    private var lastFaceCy = Float.NaN
 
     private val detector = PoseDetection.getClient(
         PoseDetectorOptions.Builder().setDetectorMode(PoseDetectorOptions.STREAM_MODE).build(),
@@ -40,9 +58,14 @@ class PoseFrameAnalyzer(
             proxy.close()
             return
         }
-        onLight?.let { cb -> val light = brightness(proxy); main.post { cb(light) } }
+        val light = if (onLight != null || onFace != null) brightness(proxy) else 128
+        onLight?.let { cb -> main.post { cb(light) } }
         val source = transformFactory.getOutputTransform(proxy)
-        val input = InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees)
+        val rotation = proxy.imageInfo.rotationDegrees
+        val input = InputImage.fromMediaImage(media, rotation)
+        // Upright, the frame is this wide and tall (the face's box is in upright pixels).
+        val w = (if (rotation % 180 == 0) proxy.width else proxy.height).toFloat()
+        val h = (if (rotation % 180 == 0) proxy.height else proxy.width).toFloat()
         detector.process(input)
             .addOnSuccessListener { pose ->
                 val body = toBody(pose)
@@ -53,7 +76,30 @@ class PoseFrameAnalyzer(
                 }
             }
             .addOnFailureListener { main.post { onFrame(null, emptyMap(), System.currentTimeMillis()) } }
-            .addOnCompleteListener { proxy.close() }
+            .addOnCompleteListener {
+                val now = System.currentTimeMillis()
+                val cb = onFace
+                if (cb == null || now - lastFaceAt < FACE_EVERY_MS || !runCatching(faceWanted).getOrDefault(false)) {
+                    proxy.close(); return@addOnCompleteListener
+                }
+                lastFaceAt = now
+                faces.process(input)
+                    .addOnSuccessListener { list ->
+                        val f = list.maxByOrNull { it.boundingBox.width() } ?: return@addOnSuccessListener
+                        val box = f.boundingBox
+                        val cx = box.exactCenterX()
+                        val cy = box.exactCenterY()
+                        val move = if (lastFaceCx.isNaN()) 0f else kotlin.math.hypot(cx - lastFaceCx, cy - lastFaceCy)
+                        lastFaceCx = cx; lastFaceCy = cy
+                        val score = Shot.face(
+                            f.smilingProbability, f.leftEyeOpenProbability, f.rightEyeOpenProbability,
+                            f.headEulerAngleY, f.headEulerAngleX, f.headEulerAngleZ,
+                            box.width().toFloat(), cx, cy, w, h, move, light,
+                        )
+                        main.post { cb(score, now) }
+                    }
+                    .addOnCompleteListener { proxy.close() }
+            }
     }
 
     /** The mean of every 16th pixel's brightness in every 16th row. */
@@ -87,9 +133,15 @@ class PoseFrameAnalyzer(
         return keys.withIndex().associate { (i, k) -> k to Pt(arr[2 * i], arr[2 * i + 1]) }
     }
 
-    fun close() = detector.close()
+    fun close() {
+        detector.close()
+        if (onFace != null) runCatching { faces.close() }
+    }
 
     companion object {
+        /** How often the face model looks, while the morning photo wants faces. */
+        const val FACE_EVERY_MS = 250L
+
         private val JOINTS = mapOf(
             PoseLandmark.NOSE to Joint.NOSE,
             PoseLandmark.LEFT_SHOULDER to Joint.L_SHOULDER, PoseLandmark.RIGHT_SHOULDER to Joint.R_SHOULDER,

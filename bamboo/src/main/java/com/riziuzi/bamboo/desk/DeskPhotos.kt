@@ -32,10 +32,10 @@ object DeskPhotos {
     }.getOrDefault(emptyList())
 
     /** Saves one check (call off the main thread: it writes a small JPEG). */
-    fun save(ctx: Context, timeMs: Long, result: String, blockId: String?, photo: Bitmap?, face: RectF?) {
+    fun save(ctx: Context, timeMs: Long, result: String, blockId: String?, photo: Bitmap?, face: RectF?, quality: Int = 72) {
         val name = photo?.let { bmp ->
             val n = "$timeMs.jpg"
-            runCatching { File(dir(ctx), n).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 72, it) } }.getOrNull()?.let { n }
+            runCatching { File(dir(ctx), n).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, quality, it) } }.getOrNull()?.let { n }
         }
         val o = JSONObject().put("t", timeMs).put("r", result)
         if (blockId != null) o.put("k", blockId)

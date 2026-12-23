@@ -23,6 +23,9 @@ import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material.icons.rounded.Grass
@@ -120,9 +123,18 @@ fun SettingsScreen() {
     // Round 15: whether the alarm may open over other apps (checked again on coming back from the phone's settings).
     val canOver = { android.os.Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(ctx) }
     var overOthers by remember { mutableStateOf(canOver()) }
+    // Round 16: whether the battery lets Bamboo run without limits, and whether the phone force-stopped it mid-alarm.
+    var batteryFree by remember { mutableStateOf(com.riziuzi.bamboo.sleep.AlarmGuard.batteryFree(ctx)) }
+    var stoppedAt by remember { mutableStateOf(com.riziuzi.bamboo.sleep.AlarmGuard.forceStoppedAt(ctx)) }
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(owner) {
-        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) overOthers = canOver() }
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                overOthers = canOver()
+                batteryFree = com.riziuzi.bamboo.sleep.AlarmGuard.batteryFree(ctx)
+                stoppedAt = com.riziuzi.bamboo.sleep.AlarmGuard.forceStoppedAt(ctx)
+            }
+        }
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
@@ -156,6 +168,12 @@ fun SettingsScreen() {
         },
         // Round 14 (your note): a sound being tried stops when the Day card closes (or the focus sound is switched off).
         onDayClosed = { Ambience.endTaste() },
+        batteryFree = batteryFree,
+        stoppedByPhone = stoppedAt > 0L,
+        onBattery = { com.riziuzi.bamboo.sleep.AlarmGuard.askBattery(ctx) },
+        onAppInfo = { com.riziuzi.bamboo.sleep.AlarmGuard.seen(ctx); stoppedAt = 0L; com.riziuzi.bamboo.sleep.AlarmGuard.openAppInfo(ctx) },
+        // A phone that stopped Bamboo mid-alarm: Morning opens by itself, on the fix.
+        startOpen = if (stoppedAt > 0L) Part.MORNING else null,
     )
 }
 
@@ -216,6 +234,10 @@ private fun SettingsContent(
     onOverOthers: () -> Unit = {},
     backdrop: com.riziuzi.bamboo.ui.Backdrop.Kind = com.riziuzi.bamboo.ui.Backdrop.Kind.PAPER,
     onBackdrop: (com.riziuzi.bamboo.ui.Backdrop.Kind) -> Unit = {},
+    batteryFree: Boolean = true,
+    stoppedByPhone: Boolean = false,
+    onBattery: () -> Unit = {},
+    onAppInfo: () -> Unit = {},
 ) {
     var open by remember { mutableStateOf(startOpen) }
     val dayClosed by androidx.compose.runtime.rememberUpdatedState(onDayClosed)
@@ -272,6 +294,7 @@ private fun SettingsContent(
                 PushupsRow(pushups, onPushups)
                 MorningPhotoRow(morningPhoto, onMorningPhoto)
                 if (!overOthers) OverOthersRow(onOverOthers)
+                AlarmAliveRow(batteryFree, stoppedByPhone, onBattery, onAppInfo)
                 SettingRow(Icons.Rounded.Schedule, "Wake-up", night?.wake ?: "—", Part.MORNING.tone) { onGo(com.riziuzi.bamboo.ui.Tab.SCHEDULE) }
             }
             Spacer(Modifier.height(10.dp))
@@ -470,6 +493,61 @@ private fun OverOthersRow(onAllow: () -> Unit) {
             "Allow", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color.White,
             modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(Part.MORNING.tone).padding(horizontal = 14.dp, vertical = 6.dp),
         )
+    }
+}
+
+/**
+ * Round 16 (your note: cleared, the alarm went quiet and never came back). Your phone force-stops an app cleared from
+ * the recent apps, and nothing can come back from that. Bamboo now stays out of the recent apps while it rings, and
+ * these three things on the phone keep it alive the rest of the time: lock it in the recent apps, no battery limits,
+ * and auto launch (on OnePlus inside the app's page, under Battery). Opens into the three steps; red when the phone
+ * did stop Bamboo mid-alarm.
+ */
+@Composable
+private fun AlarmAliveRow(batteryFree: Boolean, stopped: Boolean, onBattery: () -> Unit, onAppInfo: () -> Unit, startOpen: Boolean = stopped) {
+    var open by remember { mutableStateOf(startOpen) }
+    val red = Color(0xFFC0473F)
+    Column(Modifier.fillMaxWidth().testTag("settings-alarm-alive")) {
+        Row(
+            Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 4.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.Lock, contentDescription = null, tint = if (stopped) red else Part.MORNING.tone, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Alarm can't be cleared", fontSize = 15.sp, color = Bamboo.Ink)
+                if (stopped) Text("Your phone stopped Bamboo while it rang", fontSize = 12.sp, color = red)
+            }
+            Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = Bamboo.InkSoft, modifier = Modifier.size(20.dp).rotate(if (open) 180f else 0f))
+        }
+        AnimatedVisibility(open, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Column(
+                Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 10.dp)
+                    .clip(RoundedCornerShape(14.dp)).background(Part.MORNING.tone.copy(alpha = 0.10f).compositeOver(Bamboo.Card)).padding(12.dp),
+            ) {
+                AliveStep(Icons.Rounded.Lock, "Recents › hold Bamboo › lock", done = null, action = null, onAction = {})
+                AliveStep(Icons.Rounded.BatteryChargingFull, "Battery · no limits", done = batteryFree, action = "Allow", onAction = onBattery, tag = "alive-battery")
+                AliveStep(Icons.Rounded.RocketLaunch, "Battery › auto launch on", done = null, action = "Open", onAction = onAppInfo, tag = "alive-launch")
+            }
+        }
+    }
+}
+
+@Composable
+private fun AliveStep(icon: ImageVector, label: String, done: Boolean?, action: String?, onAction: () -> Unit, tag: String = "") {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(30.dp).clip(RoundedCornerShape(15.dp)).background(Color.White.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = Part.MORNING.tone, modifier = Modifier.size(17.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(label, fontSize = 14.sp, color = Bamboo.Ink, modifier = Modifier.weight(1f))
+        when {
+            done == true -> Text("✓", fontSize = 18.sp, color = Bamboo.Emerald, modifier = Modifier.padding(end = 10.dp))
+            action != null -> Text(
+                action, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.White,
+                modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Part.MORNING.tone).clickable(onClick = onAction).padding(horizontal = 12.dp, vertical = 5.dp),
+            )
+        }
     }
 }
 
@@ -703,6 +781,12 @@ private fun NumberDrumHeldPreview() {
 @Composable
 private fun OverOthersRowPreview() {
     Box(Modifier.background(Bamboo.Card).padding(horizontal = 12.dp)) { OverOthersRow {} }
+}
+
+@Preview(widthDp = 400, heightDp = 230)
+@Composable
+private fun AlarmAliveRowPreview() {
+    Box(Modifier.background(Bamboo.Card).padding(horizontal = 12.dp)) { AlarmAliveRow(batteryFree = false, stopped = true, onBattery = {}, onAppInfo = {}) }
 }
 
 @Preview(widthDp = 400, heightDp = 60)

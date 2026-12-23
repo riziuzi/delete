@@ -16,6 +16,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
+import android.util.Size
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
@@ -146,15 +152,23 @@ class PushupGateActivity : ComponentActivity() {
     /** Back on the push-up screen: the note that popped up when it was left goes. */
     override fun onStart() {
         super.onStart()
+        com.riziuzi.bamboo.sleep.AlarmGuard.gateShown = true
         AwayNote.hide(this)
     }
 
-    /** Round 14 (your note): left while it rings (home, or another app): the "do the push-ups" note pops up. */
+    /**
+     * Round 14 (your note): left while it rings (home, or another app): the note pops up. Round 16: it counts down to
+     * the screen's return, and the screen leaves the recent apps, so there is nothing for the phone to clear (your
+     * OnePlus force-stops an app cleared from there, which nothing can bring back). It opens again by itself.
+     */
     override fun onStop() {
         super.onStop()
+        com.riziuzi.bamboo.sleep.AlarmGuard.gateShown = false
         if (isFinishing || isChangingConfigurations) return
-        if (test) TestAlarm.away(this)
-        else if (SleepEngine.state(this)?.ringing == true) SleepService.away(this)
+        val ringing = if (test) TestAlarm.state.value != null else SleepEngine.state(this)?.ringing == true
+        if (!ringing) return
+        if (test) TestAlarm.away(this) else SleepService.away(this)
+        com.riziuzi.bamboo.sleep.AlarmGuard.leave(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -205,8 +219,10 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
         mutableStateOf(ctx.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasCamera = it }
-    val counter = remember { PushUpCounter() }
-    var count by remember { mutableIntStateOf(0) }
+    // Round 16: push-ups already done this morning (the screen was left and came back) still count.
+    val before = remember { if (test) TestAlarm.state.value?.reps ?: 0 else state?.reps ?: 0 }
+    val counter = remember { PushUpCounter(startAt = before) }
+    var count by remember { mutableIntStateOf(before) }
     var depth by remember { mutableFloatStateOf(0f) }
     var joints by remember { mutableStateOf<Map<Joint, Pt>>(emptyMap()) }
     var light by remember { mutableIntStateOf(128) }
@@ -218,18 +234,23 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
     var lastSeenAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var done by remember { mutableStateOf(false) }
     val target = remember { if (test) TestAlarm.pushups(ctx) else com.riziuzi.bamboo.sleep.WakePushups.now(ctx) }
-    // Round 15 (your notes): the morning photo. Not the first frame that shows a face: for a few seconds it looks at
-    // a frame every fifth of a second and keeps the best one. Kept with the day's photos, a test's too.
+    // Round 16 (your note: the photos were really bad; pick the best face, not the first). The whole time the camera is
+    // on for the push-ups, the face model scores your face about four times a second ([Shot.face]: eyes open, a smile,
+    // looking at the phone, still, lit), and each time it is clearly better than the best so far a real photo is taken
+    // (the camera's own full picture, not the screen's). The best one is kept when it ends, with the day's photos, a
+    // test's too. The camera is on anyway, so this costs next to no battery.
     val photoOn = remember { MorningPhoto.on(ctx) }
     val grab = remember { FrameGrab() }
-    val best = remember { BestShot() }
+    DisposableEffect(Unit) { onDispose { grab.release() } }
+    val shot = remember { MorningShot() }
+    var photoReady by remember { mutableStateOf(false) }
     var snapped by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var snapAt by remember { mutableLongStateOf(0L) }
     fun keep(bmp: android.graphics.Bitmap) {
         snapped = bmp
         snapAt = System.currentTimeMillis()
         val at = snapAt
-        Thread { DeskPhotos.save(ctx.applicationContext, at, MORNING, null, bmp, null) }.start()
+        Thread { DeskPhotos.save(ctx.applicationContext, at, MORNING, null, bmp, null, quality = 90) }.start()
     }
     // No push-ups and no photo: nothing to see, so the sun itself turns it off.
     val tapOff = target == 0 && !photoOn
@@ -264,7 +285,7 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
     }
 
     // Round 10: the sun first; the camera starts at the tap (straight to it if the push-ups had already begun).
-    var opened by remember { mutableStateOf(state?.firstRepAtUtc != null) }
+    var opened by remember { mutableStateOf(state?.firstRepAtUtc != null || before > 0) }
     var revealed by remember { mutableStateOf(opened) }
     // Your face: seen makes it whisper; gone for 3 s brings the sound back over a minute.
     var faceSeen by remember { mutableStateOf(false) }
@@ -282,8 +303,8 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
         }
     }
     var risen by remember { mutableStateOf(false) }
-    // Done before the photo was chosen (quick push-ups): the best frame so far is the photo.
-    LaunchedEffect(done) { if (done && photoOn && snapped == null) best.finish()?.let { keep(it) } }
+    // Done: the best face of the whole session is the photo (it waits for a photo still being taken).
+    LaunchedEffect(done) { if (done && photoOn && snapped == null) shot.finish(grab)?.let { keep(it) } }
 
     fun onBody(b: Body?, view: Map<Joint, Pt>, t: Long) {
         joints = view
@@ -295,7 +316,6 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
                 backAt = 0L
                 toldFaceSeen()
             }
-            if (photoOn && snapped == null && !done) best.offer(t, view, grab)?.let { keep(it) }
         }
         if (done) return
         val s = counter.update(b, t)
@@ -310,6 +330,7 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
             if (count == 0 && s.count > 0) toldFirstRep()
             if (s.count > count) click.play()
             count = s.count
+            if (test) TestAlarm.setReps(count) else SleepEngine.setReps(ctx, count)
             if (count >= target) {
                 done = true
                 toldDone()
@@ -331,7 +352,13 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
         activity?.window?.let { w -> androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).isAppearanceLightStatusBars = lightSky }
     }
     Box(Modifier.fillMaxSize().background(Color.Black).testTag("gate")) {
-        if (hasCamera && opened && !tapOff) CameraWithPose(grab, onLight = { light = (light * 3 + it) / 4 }) { b, v, t -> onBody(b, v, t) }
+        if (hasCamera && opened && !tapOff) {
+            CameraWithPose(
+                grab, photo = photoOn, onLight = { light = (light * 3 + it) / 4 },
+                faceWanted = { photoOn && !shot.ended },
+                onFace = { sc, t -> shot.offer(sc, t, grab) { photoReady = true } },
+            ) { b, v, t -> onBody(b, v, t) }
+        }
         // Too dark to see you: very dark, or dim with no one seen for a moment.
         val needLight = hasCamera && revealed && !done && (light < DARK || (light < DIM && now - lastSeenAt > 1_500))
         LaunchedEffect(needLight) {
@@ -398,10 +425,8 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
                 still = 0f,
             )
         }
-        // Round 15: the photo just taken: a soft flash, and the photo resting in the corner a moment.
-        MorningSnap(snapped, snapAt, now)
-        // No push-ups set, the photo taken: one tap turns it off.
-        if (target == 0 && photoOn && snapped != null && !done) {
+        // No push-ups set, a photo taken: one tap turns it off.
+        if (target == 0 && photoOn && photoReady && !done) {
             RoundGlyph(
                 { done = true; toldDone() },
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 48.dp).testTag("gate-off"),
@@ -409,6 +434,8 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
             ) { Text("✓", fontSize = 30.sp, color = Color.White) }
         }
         if (risen) SunRisen(night, still = 0f)
+        // The photo kept: a soft flash, and it rests in the corner over the rising sun a moment.
+        MorningSnap(snapped, snapAt, now)
     }
     var closed by remember { mutableStateOf(false) }
     val closeOnce = { if (!closed) { closed = true; onClose() } }
@@ -693,8 +720,9 @@ private fun EdgeRing(count: Int, target: Int, done: Boolean, modifier: Modifier)
 }
 
 /**
- * A very soft click for each push-up: the first few ms of a real bamboo knock, very quiet. It plays as an alarm
- * sound, so it is heard on a silent phone too, and it never vibrates (a buzz would slide the phone on the floor).
+ * A click for each push-up: the first few ms of a real bamboo knock. It plays as an alarm sound, so it is heard on a
+ * silent phone too, and it never vibrates (a buzz would slide the phone on the floor). Round 16 (your note: "I cannot
+ * hear the tik tik"): the knock itself is now about 20 dB louder (it peaked at -20 dB), and it plays at full loudness.
  */
 private class RepClick(ctx: Context) {
     private val pool = SoundPool.Builder().setMaxStreams(2).setAudioAttributes(
@@ -704,14 +732,10 @@ private class RepClick(ctx: Context) {
     private val id = pool.load(ctx.applicationContext, R.raw.rep_click, 1)
 
     fun play() {
-        pool.play(id, VOLUME, VOLUME, 1, 0, 1f)
+        pool.play(id, 1f, 1f, 1, 0, 1f)
     }
 
     fun release() = pool.release()
-
-    private companion object {
-        const val VOLUME = 0.5f
-    }
 }
 
 /**
@@ -805,26 +829,49 @@ private fun CameraGlyph(modifier: Modifier) {
 }
 
 @Composable
-private fun CameraWithPose(grab: FrameGrab, onLight: (Int) -> Unit, onFrame: (Body?, Map<Joint, Pt>, Long) -> Unit) {
+private fun CameraWithPose(
+    grab: FrameGrab,
+    photo: Boolean,
+    onLight: (Int) -> Unit,
+    faceWanted: () -> Boolean,
+    onFace: (Float, Long) -> Unit,
+    onFrame: (Body?, Map<Joint, Pt>, Long) -> Unit,
+) {
     val ctx = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val latest by rememberUpdatedState(onFrame)
     val lightNow by rememberUpdatedState(onLight)
+    val faceNow by rememberUpdatedState(onFace)
+    val wanted by rememberUpdatedState(faceWanted)
     val controller = remember { LifecycleCameraController(ctx) }
     val previewView = remember { PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
     val executor = remember { Executors.newSingleThreadExecutor() }
-    val analyzer = remember { PoseFrameAnalyzer(previewView, onLight = { lightNow(it) }) { b, v, t -> latest(b, v, t) } }
+    val analyzer = remember {
+        PoseFrameAnalyzer(
+            previewView, onLight = { lightNow(it) },
+            faceWanted = { wanted() }, onFace = if (photo) { sc, t -> faceNow(sc, t) } else null,
+        ) { b, v, t -> latest(b, v, t) }
+    }
 
     DisposableEffect(Unit) {
         controller.cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
-        controller.setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
+        // Round 16: with the morning photo on, the camera can also take real photos (about 3 MP, no shutter sound).
+        controller.setEnabledUseCases(if (photo) CameraController.IMAGE_ANALYSIS or CameraController.IMAGE_CAPTURE else CameraController.IMAGE_ANALYSIS)
+        if (photo) {
+            controller.imageCaptureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
+            controller.imageCaptureResolutionSelector = ResolutionSelector.Builder()
+                .setResolutionStrategy(ResolutionStrategy(Size(1920, 1440), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER))
+                .build()
+        }
         controller.imageAnalysisBackpressureStrategy = ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
         controller.setImageAnalysisAnalyzer(executor, analyzer)
         previewView.controller = controller
         grab.view = previewView
+        grab.controller = if (photo) controller else null
         runCatching { controller.bindToLifecycle(owner) }
         onDispose {
             grab.view = null
+            grab.controller = null
             controller.clearImageAnalysisAnalyzer()
             controller.unbind()
             analyzer.close()
@@ -834,77 +881,99 @@ private fun CameraWithPose(grab: FrameGrab, onLight: (Int) -> Unit, onFrame: (Bo
     AndroidView(modifier = Modifier.fillMaxSize(), factory = { previewView })
 }
 
-/** Round 15: takes the picture the camera shows now (the morning photo), made small enough to keep. Main thread. */
+/**
+ * Round 16: takes the morning photo. [capture] is a real photo from the camera (its full picture, turned upright and
+ * mirrored the way you saw yourself, at most 1440 px); [take] is the screen's picture, only if no photo could be taken.
+ * Main thread.
+ */
 internal class FrameGrab {
     var view: PreviewView? = null
-    val width get() = view?.width?.toFloat() ?: 0f
-    val height get() = view?.height?.toFloat() ?: 0f
+    var controller: LifecycleCameraController? = null
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
     fun take(): android.graphics.Bitmap? = runCatching {
         val b = view?.bitmap ?: return null
-        val w = 480
+        val w = 720
         if (b.width <= w) b else android.graphics.Bitmap.createScaledBitmap(b, w, (b.height * w / b.width.toFloat()).toInt(), true)
     }.getOrNull()
+
+    fun capture(done: (android.graphics.Bitmap?) -> Unit) {
+        val c = controller ?: return done(null)
+        runCatching {
+            c.takePicture(worker, object : ImageCapture.OnImageCapturedCallback() {
+                override fun onCaptureSuccess(image: ImageProxy) {
+                    val bmp = runCatching { upright(image) }.getOrNull()
+                    image.close()
+                    main.post { done(bmp) }
+                }
+
+                override fun onError(exception: ImageCaptureException) {
+                    main.post { done(null) }
+                }
+            })
+        }.onFailure { done(null) }
+    }
+
+    /** One photo now, waiting at most 2 s. */
+    suspend fun captureNow(): android.graphics.Bitmap? = kotlinx.coroutines.withTimeoutOrNull(2_000L) {
+        kotlinx.coroutines.suspendCancellableCoroutine { k -> capture { if (k.isActive) k.resumeWith(Result.success(it)) } }
+    }
+
+    private fun upright(image: ImageProxy): android.graphics.Bitmap {
+        val src = image.toBitmap()
+        val scale = minOf(1f, 1440f / maxOf(src.width, src.height))
+        val m = android.graphics.Matrix().apply {
+            postRotate(image.imageInfo.rotationDegrees.toFloat())
+            postScale(-scale, scale)
+        }
+        val out = android.graphics.Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+        if (out !== src) src.recycle()
+        return out
+    }
+
+    fun release() = worker.shutdown()
 }
 
 /**
- * Round 15 (your note: "take the best photo"): from the first moment your face is seen it looks at a frame every
- * [EVERY_MS] for up to [WINDOW_MS], scores each ([Shot.score]: centred, close, level, still, sharp, lit) and keeps the
- * best. A frame that is already very good ends the wait after [EARLY_MS]. Main thread.
+ * Round 16 (your note: "pick the best picture as per the face… across all the time the camera is open"). Watches the
+ * face scores ([Shot.face]) for the whole session; each time one beats the best so far by [MARGIN] (and [GAP_MS] after
+ * the last photo), a real photo is taken and becomes the best. Main thread.
  */
-internal class BestShot {
-    private var startedAt = 0L
-    private var lastAt = 0L
-    private var prevNose: Pt? = null
+internal class MorningShot {
+    @Volatile var ended = false
+        private set
     private var best: android.graphics.Bitmap? = null
     private var bestScore = -1f
-    private var chosen = false
+    private var busy = false
+    private var lastAt = 0L
 
-    /** A pose frame with your face in it; gives the photo once it is chosen. */
-    fun offer(t: Long, view: Map<Joint, Pt>, grab: FrameGrab): android.graphics.Bitmap? {
-        if (chosen) return null
-        val nose = view[Joint.NOSE] ?: return null
-        if (startedAt == 0L) startedAt = t
-        val move = prevNose?.let { com.riziuzi.bamboo.pose.Geo.dist(it, nose) } ?: 0f
-        prevNose = nose
-        if (t - lastAt >= EVERY_MS) {
-            lastAt = t
-            grab.take()?.let { bmp ->
-                val (gray, gw, gh) = grey(bmp)
-                val sc = com.riziuzi.bamboo.pose.Shot.score(
-                    nose, view[Joint.L_SHOULDER], view[Joint.R_SHOULDER], move, grab.width, grab.height,
-                    com.riziuzi.bamboo.pose.Shot.sharpness(gray, gw, gh), com.riziuzi.bamboo.pose.Shot.light(gray),
-                )
-                if (sc > bestScore) { best = bmp; bestScore = sc }
-            }
+    fun offer(score: Float, t: Long, grab: FrameGrab, onPhoto: () -> Unit) {
+        if (ended || busy || score < bestScore + MARGIN || t - lastAt < GAP_MS) return
+        busy = true
+        lastAt = t
+        grab.capture { bmp ->
+            busy = false
+            if (bmp == null) return@capture
+            if (ended) { bmp.recycle(); return@capture }
+            best?.recycle()
+            best = bmp
+            bestScore = score
+            onPhoto()
         }
-        val waited = t - startedAt
-        if (best != null && (waited >= WINDOW_MS || (bestScore >= GOOD && waited >= EARLY_MS))) { chosen = true; return best }
-        return null
     }
 
-    /** The alarm ended before the wait did: the best so far. */
-    fun finish(): android.graphics.Bitmap? {
-        if (chosen) return null
-        chosen = true
-        return best
-    }
-
-    private fun grey(bmp: android.graphics.Bitmap): Triple<IntArray, Int, Int> {
-        val w = 96
-        val h = (bmp.height * w / bmp.width.toFloat()).toInt().coerceAtLeast(1)
-        val small = android.graphics.Bitmap.createScaledBitmap(bmp, w, h, true)
-        val px = IntArray(w * h)
-        small.getPixels(px, 0, w, 0, 0, w, h)
-        if (small !== bmp) small.recycle()
-        return Triple(IntArray(px.size) { val c = px[it]; ((c shr 16 and 0xFF) * 3 + (c shr 8 and 0xFF) * 6 + (c and 0xFF)) / 10 }, w, h)
+    /** It ended: the best photo (a photo still being taken is waited for; with none, one is taken now). */
+    suspend fun finish(grab: FrameGrab): android.graphics.Bitmap? {
+        ended = true
+        var waited = 0
+        while (busy && waited < 2_000) { kotlinx.coroutines.delay(100); waited += 100 }
+        return best ?: grab.captureNow() ?: grab.take()
     }
 
     companion object {
-        const val EVERY_MS = 200L
-        const val WINDOW_MS = 3_500L
-        const val EARLY_MS = 1_200L
-        const val GOOD = 0.85f
+        const val MARGIN = 0.04f
+        const val GAP_MS = 1_200L
     }
 }
 

@@ -190,8 +190,11 @@ class LookFrames {
         "today" to { Named("TodayScreenKt", "TodayContentPreview") },
         "today-settled" to { Named("TodayScreenKt", "TodaySettledPreview") },
         "today-empty" to { Named("TodayScreenKt", "TodayEmptyPreview") },
-        "stories-sheet" to { com.riziuzi.bamboo.ui.analytics.StoriesSheetFrame() },
-        "stories-sheet-new" to { com.riziuzi.bamboo.ui.analytics.StoriesSheetFrame(newUser = true) },
+        "stories-reel" to { com.riziuzi.bamboo.ui.analytics.StoriesReelFrame() },
+        "stories-reel-day" to { com.riziuzi.bamboo.ui.analytics.StoriesReelFrame(story = 1) },
+        "stories-reel-new" to { com.riziuzi.bamboo.ui.analytics.StoriesReelFrame(newUser = true) },
+        "stories-reel-new-week" to { com.riziuzi.bamboo.ui.analytics.StoriesReelFrame(newUser = true, story = 1) },
+        "stories-reel-close" to { com.riziuzi.bamboo.ui.analytics.StoriesReelFrame(newUser = true, story = 2, nowAt = java.time.LocalDateTime.of(2026, 12, 29, 20, 30)) },
         "story-day-0" to { com.riziuzi.bamboo.ui.analytics.StoryFrame(com.riziuzi.bamboo.core.Stories.Cadence.DAY, 0) },
         *(0..6).map { k -> "story-week-$k" to @androidx.compose.runtime.Composable { com.riziuzi.bamboo.ui.analytics.StoryFrame(com.riziuzi.bamboo.core.Stories.Cadence.WEEK, k) } }.toTypedArray(),
         *(0..8).map { k -> "story-month-$k" to @androidx.compose.runtime.Composable { com.riziuzi.bamboo.ui.analytics.StoryFrame(com.riziuzi.bamboo.core.Stories.Cadence.MONTH, k) } }.toTypedArray(),
@@ -209,9 +212,11 @@ class LookFrames {
         "schedule" to { ScheduleScreen() },
         // Round 15: the empty Schedule is look 1, the windows into the day (filmed from the real screen, plan cleared).
         "schedule-empty" to { ScheduleScreen() },
+        "schedule-default" to { ScheduleScreen() },
         "settings" to { SettingsScreen() },
         "settings-day" to { Named("home.SettingsScreenKt", "SettingsDayOpenPreview") },
         "settings-morning" to { Named("home.SettingsScreenKt", "SettingsMorningOpenPreview") },
+        "alarm-alive" to { Named("home.SettingsScreenKt", "AlarmAliveRowPreview") },
         "analytics-sample" to { com.riziuzi.bamboo.ui.analytics.AnalyticsSample.on = true; com.riziuzi.bamboo.ui.analytics.AnalyticsScreen() },
         "analytics-mine" to { com.riziuzi.bamboo.ui.analytics.AnalyticsSample.on = false; com.riziuzi.bamboo.ui.analytics.AnalyticsScreen() },
         "test-screen" to { TestScreen() },
@@ -303,6 +308,7 @@ class LookFrames {
         "woven-today" to { Named("TodayScreenKt", "TodayContentPreview") },
         "woven-schedule" to { ScheduleScreen() },
         "woven-schedule-empty" to { ScheduleScreen() },
+        "woven-schedule-default" to { ScheduleScreen() },
         "woven-stats" to { com.riziuzi.bamboo.ui.analytics.AnalyticsScreen() },
         "woven-mountain" to { MountainScreen() },
         "woven-world" to { WorldScreen() },
@@ -359,7 +365,16 @@ class LookFrames {
             Backdrop.kind = if (name.startsWith("woven-")) Backdrop.Kind.WOVEN else Backdrop.Kind.PAPER
             kotlinx.coroutines.runBlocking {
                 if (name.endsWith("schedule-empty")) plan.forEach { dao.dropPlanItem(it.id) }
-                else if (dao.plan().isEmpty()) plan.forEach { dao.putPlanItem(it) }
+                else if (name.endsWith("schedule-default")) {
+                    // Round 16: what a new student starts with (DayPlan's starter): Focus 9 to 11, night sleep 11 pm.
+                    dao.plan().forEach { dao.dropPlanItem(it.id) }
+                    val at = System.currentTimeMillis()
+                    dao.putPlanItem(com.riziuzi.bamboo.data.PlanItem("starter-focus", BlockType.FOCUS.name, 540, 120, false, at))
+                    dao.putPlanItem(com.riziuzi.bamboo.data.PlanItem("starter-sleep", BlockType.SLEEP_WAKE.name, 1380, 450, false, at))
+                } else if (dao.plan().map { it.id }.toSet() != plan.map { it.id }.toSet()) {
+                    dao.plan().forEach { dao.dropPlanItem(it.id) }
+                    plan.forEach { dao.putPlanItem(it) }
+                }
             }
             // A first look, not kept: screens that build their picture or read the database get time to finish.
             runCatching {

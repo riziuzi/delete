@@ -139,10 +139,29 @@ class MainActivity : ComponentActivity() {
         setContent { FollowLook(); BambooTheme { BambooRoot() } }
     }
 
-    /** Leaving Bamboo: the launcher icon is matched to the background (logo 2 with Woven), out of the way. */
+    private var toldStop = 0L
+
+    override fun onStart() {
+        super.onStart()
+        // Round 16: was Bamboo force-stopped while an alarm rang? (Settings › Morning then shows the fix.)
+        com.riziuzi.bamboo.sleep.AlarmGuard.checkLastExit(this)
+        com.riziuzi.bamboo.sleep.AlarmGuard.forceStoppedAt(this).takeIf { it > 0L && it != toldStop }?.let {
+            toldStop = it
+            android.widget.Toast.makeText(this, "Your phone stopped Bamboo while the alarm rang. Settings › Morning has the fix.", android.widget.Toast.LENGTH_LONG).show()
+        }
+        // Opened while the alarm should be ringing, after the phone stopped Bamboo: it rings again.
+        if (com.riziuzi.bamboo.sleep.SleepEngine.state(this)?.ringing == true) com.riziuzi.bamboo.sleep.SleepService.ensure(this)
+    }
+
+    /**
+     * Leaving Bamboo: the launcher icon is matched to the background (logo 2 with Woven), out of the way. Round 16:
+     * while a sleep runs or an alarm rings, Bamboo also leaves the recent apps, so it can't be cleared (and so
+     * force-stopped, on phones like yours) by accident in the night.
+     */
     override fun onStop() {
         super.onStop()
         AppIcon.match(this, Backdrop.woven)
+        com.riziuzi.bamboo.sleep.AlarmGuard.leave(this)
     }
 
     /** Bamboo was already open: a notification asking for a screen (the night check) switches to it. */

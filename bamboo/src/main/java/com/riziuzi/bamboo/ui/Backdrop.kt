@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.unit.dp
 import com.riziuzi.bamboo.ui.lanterns.skyAt
@@ -163,23 +164,38 @@ internal fun DrawScope.weave(minute: Float, night: Boolean, nowY: Float = weaveY
         val dye = skyAt(360f + (y / size.height) * 1080f).first
         // The hour you are in glows: full dye at now, fading out over [near] either side (no hard edge to read as a row).
         val glow = (1f - abs(y + th / 2 - nowY) / near).coerceIn(0f, 1f)
-        var c = mix(mix(dye, ground, 0.4f), dye, glow * glow * (3 - 2 * glow))
-        c = if (rnd.nextBoolean()) mix(c, Color.White, rnd.nextFloat() * 0.07f) else c.darker(rnd.nextFloat() * 0.06f)
+        // Round 16 (your note: the weave made Schedule and Today look noisy): every thread much paler, closer to the
+        // ground, and the hour you are in only half dyed.
+        var c = mix(mix(dye, ground, WEAVE_PALE), dye, 0.45f * glow * glow * (3 - 2 * glow))
+        c = if (rnd.nextBoolean()) mix(c, Color.White, rnd.nextFloat() * 0.035f) else c.darker(rnd.nextFloat() * 0.03f)
         drawRect(c, Offset(0f, y), androidx.compose.ui.geometry.Size(size.width, th))
         // The thread's round: a light line along its top, a shade under it.
-        drawLine(Color.White.copy(alpha = 0.16f), Offset(0f, y + th * 0.3f), Offset(size.width, y + th * 0.3f), 1f)
-        drawLine(Color.Black.copy(alpha = 0.12f), Offset(0f, y + th - 0.5f), Offset(size.width, y + th - 0.5f), 1f)
+        drawLine(Color.White.copy(alpha = 0.07f), Offset(0f, y + th * 0.3f), Offset(size.width, y + th * 0.3f), 1f)
+        drawLine(Color.Black.copy(alpha = 0.045f), Offset(0f, y + th - 0.5f), Offset(size.width, y + th - 0.5f), 1f)
         // The undyed warp over the weft, every other place, shifting each row.
         val from = if (row % 2 == 0) 0f else step / 2
         drawLine(
-            warp.copy(alpha = 0.62f), Offset(from, y + th / 2), Offset(size.width + step, y + th / 2), th + 1f,
+            warp.copy(alpha = 0.34f), Offset(from, y + th / 2), Offset(size.width + step, y + th / 2), th + 1f,
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(warpW, step - warpW)),
         )
         y += th
         row++
     }
-    grain(0.16f)
+    grain(0.06f)
 }
+
+/** How far each weft thread is mixed toward the ground (round 15: 0.4; round 16: paler, so the page stays quiet). */
+internal const val WEAVE_PALE = 0.74f
+
+/**
+ * Round 16 (your note: make the main things in Schedule and Today stronger over the weave). A block's fill: on Paper as
+ * before (its colour at [alpha] over paper); on Woven its colour twice as strong over a solid card, so it stands out.
+ */
+fun blockFill(tone: Color, alpha: Float): Color =
+    if (Backdrop.woven) tone.copy(alpha = (alpha * 2f).coerceAtMost(1f)).compositeOver(Bamboo.Card) else tone.copy(alpha = alpha).compositeOver(Bamboo.Paper)
+
+/** Behind a thing drawn only as an outline or text (a planned block, a closed stop): nothing on Paper, a card on Woven. */
+fun restFill(): Color = if (Backdrop.woven) Bamboo.Card.copy(alpha = 0.9f) else Color.Transparent
 
 // ------------------------------------------------------------------ texture, shared with the empty Schedule
 

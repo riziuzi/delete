@@ -140,7 +140,11 @@ internal object AwayNote {
                 .setOngoing(true)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setContentIntent(gate)
-                .setFullScreenIntent(gate, true)
+                .apply {
+                    // Counting down, it comes back by itself at the end; opening at once over the lock screen would
+                    // not wait for it.
+                    if (backAt == null) setFullScreenIntent(gate, true)
+                }
                 .build()
             val nm = ctx.getSystemService(NotificationManager::class.java)
             if (pop) nm.cancel(ID)

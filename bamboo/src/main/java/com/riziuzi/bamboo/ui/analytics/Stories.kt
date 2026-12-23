@@ -78,8 +78,8 @@ import java.util.Locale
 
 /*
  * Round 15 (your notes): every story behind one button at the very top of Habit Analytics, where the three bars
- * were. Tap it and the four stories are there: the day's, the week's, the month's and the year's. One that has come
- * plays; one still to come says when ("your week's story · Sun 6 pm · in 5 days").
+ * were. Round 16 (your note: no list in between): tap it and the cards play at once, as one reel ([Stories.reel]):
+ * the stories that have just come, the biggest first, then a card for each one still to come, saying when.
  */
 
 private fun month(d: LocalDate, style: JTextStyle = JTextStyle.SHORT) = d.month.getDisplayName(style, Locale.ENGLISH)
@@ -176,81 +176,6 @@ internal fun StoriesButton(fresh: Boolean, onClick: () -> Unit, modifier: Modifi
     }
 }
 
-// ------------------------------------------------------------------ the four stories, in a sheet
-
-@Composable
-internal fun StoriesSheet(
-    shelves: List<Pair<Cadence, Stories.Shelf>>,
-    now: Long,
-    zone: ZoneId,
-    seen: (String) -> Boolean,
-    onPlay: (Stories.Story) -> Unit,
-    onClose: () -> Unit,
-) {
-    Box(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
-    ) {
-        Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-                .background(Bamboo.Paper).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                .navigationBarsPadding().padding(horizontal = 16.dp).padding(top = 10.dp, bottom = 18.dp).testTag("stories-sheet"),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Bamboo.InkSoft.copy(alpha = 0.3f)))
-            Spacer(Modifier.height(2.dp))
-            shelves.forEach { (c, shelf) -> ShelfRow(c, shelf, now, zone, seen, onPlay) }
-        }
-    }
-}
-
-@Composable
-private fun ShelfRow(c: Cadence, shelf: Stories.Shelf, now: Long, zone: ZoneId, seen: (String) -> Boolean, onPlay: (Stories.Story) -> Unit) {
-    val night = AppLook.night
-    val st = shelf.ready
-    val shape = RoundedCornerShape(20.dp)
-    val (top, bottom) = cadenceColors(c, night)
-    Row(
-        Modifier.fillMaxWidth().clip(shape)
-            .background(if (st != null) Brush.linearGradient(listOf(top, bottom)) else SolidColor(Bamboo.Card))
-            .let { if (st != null) it.clickable { onPlay(st) } else it.border(1.dp, Bamboo.InkSoft.copy(alpha = 0.16f), shape).semantics(mergeDescendants = true) {} }
-            .padding(horizontal = 14.dp, vertical = 12.dp).testTag(if (st != null) "story-${cadenceWord(c)}" else "story-${cadenceWord(c)}-later"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(42.dp).clip(CircleShape).background(if (st != null) Color.White.copy(alpha = 0.22f) else Bamboo.InkSoft.copy(alpha = 0.1f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (st != null) Text("▶", fontSize = 16.sp, color = Color.White, modifier = Modifier.padding(start = 2.dp))
-            else Text("◷", fontSize = 19.sp, color = Bamboo.InkSoft)
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            if (st != null) {
-                Text(
-                    when (c) {
-                        Cadence.DAY -> "Your day"
-                        Cadence.WEEK -> "Your week"
-                        Cadence.MONTH -> "Your ${spanLabel(st)}"
-                        Cadence.YEAR -> "Your ${spanLabel(st)}"
-                    },
-                    fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color.White,
-                )
-                val n = st.cards.size
-                Text(
-                    (if (c == Cadence.DAY || c == Cadence.WEEK) spanLabel(st) + " · " else "") + "$n card" + (if (n == 1) "" else "s") +
-                        " · next ${comesLabel(shelf.next, now, zone).substringAfter(" · ")}",
-                    fontSize = 12.5.sp, color = Color.White.copy(alpha = 0.82f),
-                )
-            } else {
-                Text("Your ${cadenceWord(c)}'s story", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Bamboo.Ink)
-                Text(comesLabel(shelf.next, now, zone), fontSize = 12.5.sp, color = Bamboo.InkSoft)
-            }
-        }
-        if (st != null && !seen(st.key)) Box(Modifier.size(9.dp).clip(CircleShape).background(Color.White).testTag("story-new"))
-    }
-}
-
 // ------------------------------------------------------------------ the player
 
 private fun paletteOf(c: Card): Int = when (c) {
@@ -258,33 +183,54 @@ private fun paletteOf(c: Card): Int = when (c) {
     is Card.Best, is Card.Came, is Card.BestWeek, is Card.EveryDay, is Card.FirstLast -> 1
     is Card.Words, is Card.Photos, is Card.BestMonth -> 2
     is Card.Change, is Card.Subjects, is Card.Mornings -> 3
+    is Card.Coming -> when (c.cadence) { Cadence.DAY -> 3; Cadence.WEEK -> 0; Cadence.MONTH -> 1; Cadence.YEAR -> 2 }
 }
 
 /**
- * A story, card after card: five seconds each, the bars on top filling. Tap the right of the screen for the next,
- * the left for the one before, hold to pause, slide down to leave.
+ * The stories as one reel, card after card: five seconds each, the bars on top filling for the story playing. Tap the
+ * right of the screen for the next card (past a story's last, the next story), the left for the one before, hold to
+ * pause, slide down to leave. [still] (frames) stops on that card of story [stillStory].
  */
 @Composable
 internal fun StoryPlayer(
-    story: Stories.Story,
+    reel: List<Stories.Story>,
     photos: Map<LocalDate, List<DeskPhotos.Photo>>,
     color: (String?) -> Color,
+    now: Long = System.currentTimeMillis(),
+    zone: ZoneId = ZoneId.systemDefault(),
     still: Int = -1,
+    stillStory: Int = 0,
+    onSeen: (Stories.Story) -> Unit = {},
     onSchedule: () -> Unit,
     onDone: () -> Unit,
 ) {
     val night = AppLook.night
+    var si by remember { mutableIntStateOf(if (still >= 0) stillStory.coerceIn(0, reel.lastIndex) else 0) }
+    val story = reel[si]
     val cards = story.cards
-    var at by remember { mutableIntStateOf(if (still >= 0) still.coerceAtMost(cards.lastIndex) else 0) }
+    var at by remember { mutableIntStateOf(if (still >= 0) still.coerceAtMost(reel[si].cards.lastIndex) else 0) }
     var paused by remember { mutableStateOf(false) }
     val progress = remember { Animatable(if (still >= 0) 0.5f else 0f) }
-    var shown by remember { mutableIntStateOf(-1) }
-    LaunchedEffect(at, paused) {
+    var shown by remember { mutableStateOf(-1 to -1) }
+    fun next() {
+        when {
+            at < cards.lastIndex -> at++
+            si < reel.lastIndex -> { onSeen(story); si++; at = 0 }
+            else -> { onSeen(story); onDone() }
+        }
+    }
+    fun back() {
+        when {
+            at > 0 -> at--
+            si > 0 -> { si--; at = reel[si].cards.lastIndex }
+        }
+    }
+    LaunchedEffect(si, at, paused) {
         if (still >= 0) return@LaunchedEffect
-        if (shown != at) { progress.snapTo(0f); shown = at }
+        if (shown != si to at) { progress.snapTo(0f); shown = si to at }
         if (paused) return@LaunchedEffect
         progress.animateTo(1f, tween(((1f - progress.value) * STORY_CARD_MS).toInt().coerceAtLeast(1), easing = LinearEasing))
-        if (at < cards.lastIndex) at++ else onDone()
+        next()
     }
     val card = cards[at]
     val (top, bottom) = palette(paletteOf(card), night)
@@ -310,8 +256,8 @@ internal fun StoryPlayer(
                     when {
                         dy > 120f -> onDone()
                         held -> Unit
-                        down.position.x > size.width / 3f -> if (at < cards.lastIndex) at++ else onDone()
-                        else -> if (at > 0) at--
+                        down.position.x > size.width / 3f -> next()
+                        else -> back()
                     }
                 }
             },
@@ -328,11 +274,12 @@ internal fun StoryPlayer(
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Your ${cadenceWord(story.cadence)} · ${spanLabel(story)}", fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f),
+                if (card is Card.Coming) "Still to come" else "Your ${cadenceWord(story.cadence)} · ${spanLabel(story)}",
+                fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f),
                 modifier = Modifier.testTag("story-span"),
             )
             Spacer(Modifier.weight(0.6f))
-            Column(Modifier.fillMaxWidth().testTag("story-card-${card.javaClass.simpleName}")) { CardBody(card, story, photos, color, onSchedule) }
+            Column(Modifier.fillMaxWidth().testTag("story-card-${card.javaClass.simpleName}")) { CardBody(card, story, photos, color, onSchedule, now, zone) }
             Spacer(Modifier.weight(1f))
             Text("⌄", fontSize = 22.sp, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 14.dp))
         }
@@ -353,9 +300,13 @@ private val Dim = Color.White.copy(alpha = 0.78f)
 private fun hours(min: Int) = if (min >= 600) "${min / 60} h" else hm(min)
 
 @Composable
-private fun ColumnScope.CardBody(card: Card, story: Stories.Story, photos: Map<LocalDate, List<DeskPhotos.Photo>>, color: (String?) -> Color, onSchedule: () -> Unit) {
+private fun ColumnScope.CardBody(
+    card: Card, story: Stories.Story, photos: Map<LocalDate, List<DeskPhotos.Photo>>, color: (String?) -> Color, onSchedule: () -> Unit,
+    now: Long, zone: ZoneId,
+) {
     val month = story.cadence == Cadence.MONTH
     when (card) {
+        is Card.Coming -> ComingBody(card, story, now, zone)
         is Card.Tonight -> {
             Label(if (story.from == LocalDate.now()) "today" else spanLabel(story).lowercase())
             Big(hm(card.minutes))
@@ -655,6 +606,44 @@ private fun PhotoGrid(days: List<LocalDate?>, cols: Int, photos: Map<LocalDate, 
     }
 }
 
+/**
+ * Round 16 (your note: with nothing done yet, the first card says this card comes after completing today, the next
+ * when the week's comes). A ring fills as its span goes by; under it when it comes.
+ */
+@Composable
+private fun ColumnScope.ComingBody(card: Card.Coming, story: Stories.Story, now: Long, zone: ZoneId) {
+    val start = story.from.atStartOfDay(zone).toInstant().toEpochMilli()
+    val f = ((now - start).toFloat() / (story.readyAt - start).coerceAtLeast(1L)).coerceIn(0f, 1f)
+    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    val daysLeft = ChronoUnit.DAYS.between(today, Instant.ofEpochMilli(story.readyAt).atZone(zone).toLocalDate()).toInt()
+    Label("your ${cadenceWord(card.cadence)}'s story")
+    Spacer(Modifier.height(6.dp))
+    Mid(
+        when (card.cadence) {
+            Cadence.DAY -> "comes tonight, once today is done"
+            Cadence.WEEK -> if (daysLeft <= 0) "comes tonight" else "comes on Sunday, after ${daysLeft} more day${if (daysLeft == 1) "" else "s"}"
+            Cadence.MONTH -> "comes on ${Instant.ofEpochMilli(story.readyAt).atZone(zone).dayOfMonth} ${month(Instant.ofEpochMilli(story.readyAt).atZone(zone).toLocalDate(), JTextStyle.FULL)}"
+            Cadence.YEAR -> "comes on 1 January"
+        },
+    )
+    Spacer(Modifier.height(30.dp))
+    Box(Modifier.align(Alignment.CenterHorizontally).size(168.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val sw = 10.dp.toPx()
+            val r = size.minDimension / 2f - sw
+            drawCircle(White.copy(alpha = 0.18f), r, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+            drawArc(
+                White, -90f, 360f * f, false, topLeft = Offset(center.x - r, center.y - r), size = Size(2 * r, 2 * r),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = StrokeCap.Round),
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(comesLabel(story, now, zone).substringAfter(" · "), style = TabularDigits.copy(fontSize = 22.sp), color = White)
+            Text(comesLabel(story, now, zone).substringBefore(" · "), fontSize = 13.sp, color = Dim)
+        }
+    }
+}
+
 // ------------------------------------------------------------------ previews and frames
 
 private val previewNow = java.time.LocalDateTime.of(2026, 12, 23, 20, 30)
@@ -680,35 +669,33 @@ internal fun sampleStory(c: Cadence, nowAt: java.time.LocalDateTime = previewNow
 /** One card of a sample story, for the frames ([k] past the end shows the last). */
 @Composable
 internal fun StoryFrame(c: Cadence, k: Int) {
-    val (st, photos, _) = remember(c) { sampleStory(c) }
+    val (st, photos, i) = remember(c) { sampleStory(c) }
     CompositionLocalProvider(LocalSamplePhotos provides true) {
-        StoryPlayer(st, photos, { fallback(it) }, still = k, onSchedule = {}) {}
+        StoryPlayer(listOf(st), photos, { fallback(it) }, now = i.now, zone = i.zone, still = k, onSchedule = {}) {}
     }
 }
 
-/** The sheet over the page, for the frames: [fresh] = a story you haven't seen has come. */
+/** Round 16: what the Stories button plays: card [k] of story [story] of the reel; [newUser] has done nothing yet. */
 @Composable
-internal fun StoriesSheetFrame(newUser: Boolean = false) {
-    val i = remember(newUser) { if (newUser) sampleAnalytics(previewNow, days = 0) else sampleAnalytics(previewNow, days = 760, grow = true) }
+internal fun StoriesReelFrame(newUser: Boolean = false, story: Int = 0, k: Int = 0, nowAt: java.time.LocalDateTime = previewNow) {
+    val i = remember(newUser, nowAt) {
+        val s = sampleAnalytics(nowAt, days = if (newUser) 0 else 760, grow = true)
+        if (newUser) Analytics.Input(emptyList(), emptyList(), emptyList(), s.plan, s.zone, s.now) else s
+    }
     val photos = remember(i) { samplePhotos(i) }
-    val info = storyPhotos(photos, i.zone, true)
-    val shelves = Cadence.entries.map { c ->
-        c to Stories.shelf(i, c, info).let { if (newUser) Stories.Shelf(null, it.next) else it }
-    }
-    Box(Modifier.fillMaxSize()) {
-        // The page behind it, as it is when the button is tapped.
-        AnalyticsContent(i, emptyMap(), menu = {})
-        StoriesSheet(shelves, i.now, i.zone, seen = { it.startsWith("d") }, onPlay = {}, onClose = {})
+    val reel = remember(i) { Stories.reel(i, storyPhotos(photos, i.zone, true)) }
+    CompositionLocalProvider(LocalSamplePhotos provides true) {
+        StoryPlayer(reel, photos, { fallback(it) }, now = i.now, zone = i.zone, still = k, stillStory = story, onSchedule = {}) {}
     }
 }
 
 @Preview(widthDp = 400, heightDp = 860)
 @Composable
-private fun StoriesSheetPreview() = StoriesSheetFrame()
+private fun StoriesReelPreview() = StoriesReelFrame()
 
 @Preview(widthDp = 400, heightDp = 860)
 @Composable
-private fun StoriesSheetNewPreview() = StoriesSheetFrame(newUser = true)
+private fun StoriesReelNewPreview() = StoriesReelFrame(newUser = true)
 
 @Preview(widthDp = 400, heightDp = 860)
 @Composable

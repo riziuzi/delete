@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 16 · App blocking</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r15.css">
+<style>
+  .shot { display: block; width: 100%; max-width: 330px; margin: 0 auto 12px; aspect-ratio: 400 / 860; border-radius: 30px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); cursor: zoom-in; }
+  .shot img { display: block; width: 100%; height: 100%; }
+  .opt.closed .shot { outline: 3px solid var(--acc); outline-offset: 3px; }
+  .setup { display: grid; grid-template-columns: minmax(0, 220px) 1fr; gap: 18px; align-items: start; margin-top: 12px; }
+  .setup .shot { margin: 0; }
+  @media (max-width: 520px) { .setup { grid-template-columns: 1fr; } .setup .shot { max-width: 260px; margin: 0 auto; } }
+  .item { margin-top: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; }
+  .item.closed { border-color: var(--acc); }
+  .item h3 { font-size: 16px; margin: 0 0 2px; }
+  .item .act button { font-size: 14px; padding: 7px 14px; }
+  .lbx { position: fixed; inset: 0; background: rgba(0,0,0,.88); z-index: 300; display: none; place-items: center; padding: 14px; }
+  .lbx.on { display: grid; }
+  .lbx img { max-width: 100%; max-height: 94vh; border-radius: 22px; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>App blocking</h1>
+<p class="lead">During a block, opening Instagram shows this screen instead. The example: Maths until 4:30 pm, with 25 min left. Real screens, drawn by the app's code.</p>
+
+<div class="card setup">
+  <a class="shot"><img data-t="img/block-setup-%.webp" alt="Settings › Blocked apps"></a>
+  <div>
+    <h3>Settings › Blocked apps</h3>
+    <p>When it blocks, which apps, and the way out. Answer the three questions so I build it the way you want:</p>
+    <article class="item" data-item="block-when" data-title="Blocking: when">
+      <h3>1 · When should it block?</h3>
+      <p>During focus blocks, during sleep, or both. (Both are on in the picture.)</p>
+      <div class="act"><button data-close>✓ Both, as shown</button><textarea data-comment placeholder="Or: only focus blocks / only sleep / something else…"></textarea></div>
+    </article>
+    <article class="item" data-item="block-way" data-title="Blocking: the way out">
+      <h3>2 · Can you get past it?</h3>
+      <p>No way out · breathe for 10 s, then choose · 1 minute for 20 coins.</p>
+      <div class="act"><button data-close>✓ Breathe 10 s, as shown</button><textarea data-comment placeholder="Or: none / coins / let me choose in Settings…"></textarea></div>
+    </article>
+    <article class="item" data-item="block-apps" data-title="Blocking: which apps">
+      <h3>3 · Which apps by default?</h3>
+      <p>Instagram, YouTube and Snapchat ticked, and you change the list.</p>
+      <div class="act"><button data-close>✓ Like that</button><textarea data-comment placeholder="Other apps, or none until I pick…"></textarea></div>
+    </article>
+  </div>
+</div>
+
+<section class="sec">
+  <h2>From apps (1 – 5)</h2>
+  <div class="opts" id="apps"></div>
+</section>
+<section class="sec">
+  <h2>From paintings (6 – 10)</h2>
+  <div class="opts" id="art"></div>
+</section>
+<p class="muted" style="margin-top:28px">Android asks for one permission to see which app is open (Usage access). It will be added to the onboarding's last step and to Settings.</p>
+<nav class="next"><a href="night.html">← The sleep screen</a><a href="onboard.html">Onboarding →</a></nav>
+</main>
+<div class="lbx" id="lbx"><img alt=""></div>
+<script src="kit.js"></script>
+<script src="r15.js"></script>
+<script>
+(() => {
+  const L = [
+    { name: 'Calm', from: 'Opal',
+      take: 'A calm gradient. The app greyed out, the block and its time in a ring, and one way back.' },
+    { name: 'A breath first', from: 'one sec',
+      take: 'First a breath: the circle grows for a few seconds. Only then the choice, and "back to Maths" is the big button.' },
+    { name: 'Your plant', from: 'Forest',
+      take: 'The bamboo this block is growing, half grown. Open the app now and it stops growing.' },
+    { name: 'The lantern', from: 'The home\'s own lantern branch',
+      take: 'This block\'s lantern, lit on the branch and burning down to its end.' },
+    { name: 'Paused', from: 'Screen Time',
+      take: 'A plain sheet: the app with an hourglass and until when. A minute can be bought for 20 coins.' },
+    { name: 'This is not a pause', from: 'Magritte, The Treachery of Images (1929)',
+      take: 'The app painted plainly, and under it: "Ceci n\'est pas une pause."' },
+    { name: 'The circle in one stroke', from: 'Ensō, the Zen circle in one stroke of ink',
+      take: 'The circle closes as the block runs. Once it\'s closed, the app opens.' },
+    { name: 'A passing shower', from: 'Hiroshige, Sudden Shower over Shin-Ōhashi Bridge (1857)',
+      take: 'Wait out the rain. It\'s only passing: 25 min.' },
+    { name: 'Infinity dots', from: 'Yayoi Kusama, Infinity Nets (from 1959)',
+      take: 'One dot for each time you reached for a blocked app today. You see the urges.' },
+    { name: 'Dark fields', from: 'The Rothko Chapel (1971)',
+      take: 'Dark fields and nothing else. Only the time left and a quiet "stay".' },
+  ];
+  const card = (l, i) => `<article class="opt" data-item="block16-${i + 1}" data-title="Blocking · ${i + 1} · ${R15.esc(l.name)}">
+      <a class="shot"><img data-t="img/block${i + 1}-%.webp" alt="${R15.esc(l.name)}" loading="lazy"></a>
+      <h3>${i + 1} · ${R15.esc(l.name)}</h3>
+      <p class="from">${R15.esc(l.from)}</p>
+      <p class="take">${R15.esc(l.take)}</p>
+      <div class="act"><button data-close>✓ This one</button><textarea data-comment placeholder="Change something…"></textarea></div>
+    </article>`;
+  document.getElementById('apps').innerHTML = L.slice(0, 5).map(card).join('');
+  document.getElementById('art').innerHTML = L.slice(5).map((l, i) => card(l, i + 5)).join('');
+  const themed = () => { const t = Kit.theme(); document.querySelectorAll('img[data-t]').forEach(i => { const s = i.dataset.t.replace('%', t); if (i.getAttribute('src') !== s) i.src = s; }); };
+  themed(); window.addEventListener('themechange', themed);
+  const lbx = document.getElementById('lbx');
+  document.querySelectorAll('.shot img').forEach(i => i.addEventListener('click', () => { lbx.querySelector('img').src = i.currentSrc || i.src; lbx.classList.add('on'); }));
+  lbx.addEventListener('click', () => lbx.classList.remove('on'));
+})();
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

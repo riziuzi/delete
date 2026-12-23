@@ -344,7 +344,10 @@ private fun Stop(item: PlanItem, tone: Color, isOpen: Boolean, live: Boolean, on
         }
         Box(
             Modifier.padding(start = 8.dp).weight(1f).fillMaxHeight().padding(vertical = 4.dp)
-                .clip(RoundedCornerShape(14.dp)).background(tone.copy(alpha = 0.16f).compositeOver(Bamboo.Paper).copy(alpha = k)),
+                .clip(RoundedCornerShape(14.dp))
+                // Round 16: on Woven a closed stop sits on a card too, and an open one is twice as strong.
+                .background(androidx.compose.ui.graphics.lerp(restFill(), blockFill(tone, 0.16f), k))
+                .let { if (Backdrop.woven) it.border(1.dp, tone.copy(alpha = 0.35f + 0.3f * k), RoundedCornerShape(14.dp)) else it },
         ) {
             Box(Modifier.width(3.dp).fillMaxHeight().background(tone.copy(alpha = k)))
             Column(Modifier.padding(start = 12.dp, end = 10.dp, top = 10.dp)) {

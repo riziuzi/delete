@@ -808,6 +808,15 @@ abstract class BambooDb : RoomDatabase() {
             test = null
         }
 
+        /** Tests only: forgets both databases, so the next test opens its own (Robolectric closes them between tests). */
+        @androidx.annotation.VisibleForTesting
+        internal fun forgetAll() = synchronized(this) {
+            runCatching { instance?.close() }
+            runCatching { test?.close() }
+            instance = null
+            test = null
+        }
+
         private fun open(ctx: Context, file: String): BambooDb =
             Room.databaseBuilder(ctx.applicationContext, BambooDb::class.java, file)
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)

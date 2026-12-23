@@ -2,32 +2,44 @@ package com.riziuzi.bamboo.pose
 
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.random.Random
 
-/** Round 15: the morning photo keeps the best frame: centred, still, sharp and lit beats the first face seen. */
+/**
+ * Round 16 (your note: the photos were really bad; pick the best face, "a bit charming"). The morning photo is the
+ * face with open eyes, a smile, looking at the phone, still and lit, not just the first face the camera sees.
+ */
 class ShotTest {
     private val w = 480f
     private val h = 640f
 
-    @Test fun aCentredStillSharpFrameBeatsAMovingOffCentreBlurredOne() {
-        val good = Shot.score(Pt(240f, 250f), Pt(150f, 400f), Pt(330f, 400f), 1f, w, h, sharp = 150f, light = 130)
-        val first = Shot.score(Pt(90f, 420f), Pt(20f, 560f), Pt(170f, 590f), 30f, w, h, sharp = 25f, light = 130)
-        assertTrue("$good > $first", good > first + 0.3f)
-        assertTrue(good > 0.85f)
+    private fun face(
+        smile: Float? = 0.8f, eyes: Float? = 0.9f, yaw: Float = 2f, pitch: Float = 3f, roll: Float = 1f,
+        faceW: Float = 180f, cx: Float = 240f, cy: Float = 270f, move: Float = 2f, light: Int = 130,
+    ) = Shot.face(smile, eyes, eyes, yaw, pitch, roll, faceW, cx, cy, w, h, move, light)
+
+    @Test fun aSmilingOpenEyedFaceLookingAtThePhoneBeatsTheFirstFaceSeen() {
+        val best = face()
+        // The first face: mid push-up, looking down at the floor, moving, small and off to one side.
+        val first = face(smile = 0.05f, eyes = 0.6f, pitch = 22f, faceW = 70f, cx = 90f, cy = 480f, move = 30f)
+        assertTrue("$best > $first", best > first + 0.35f)
+        assertTrue(best > 0.85f)
     }
 
-    @Test fun tooDarkLosesToTheSameFrameLit() {
-        val dark = Shot.score(Pt(240f, 250f), Pt(150f, 400f), Pt(330f, 400f), 1f, w, h, 150f, light = 20)
-        val lit = Shot.score(Pt(240f, 250f), Pt(150f, 400f), Pt(330f, 400f), 1f, w, h, 150f, light = 120)
-        assertTrue(lit > dark)
+    @Test fun closedEyesNeverWin() {
+        val blink = face(eyes = 0.1f)
+        val plain = face(smile = 0.1f, yaw = 12f)
+        assertTrue("$plain > $blink", plain > blink)
     }
 
-    @Test fun edgesReadSharperThanAFlatBlur() {
-        val n = 32
-        val r = Random(3)
-        val crisp = IntArray(n * n) { if ((it % n / 4 + it / n / 4) % 2 == 0) 230 else 20 }
-        val flat = IntArray(n * n) { 120 + r.nextInt(3) }
-        assertTrue(Shot.sharpness(crisp, n, n) > 50f * Shot.sharpness(flat, n, n).coerceAtLeast(1f))
-        assertTrue(Shot.light(IntArray(4) { 100 }) == 100)
+    @Test fun aSmileBeatsTheSameFaceWithout() {
+        assertTrue(face(smile = 0.9f) > face(smile = 0.1f) + 0.15f)
+    }
+
+    @Test fun turnedAwayOrBlurredLoses() {
+        assertTrue(face() > face(yaw = 35f) + 0.15f)
+        assertTrue(face() > face(move = 60f))
+    }
+
+    @Test fun tooDarkLosesToTheSameFaceLit() {
+        assertTrue(face(light = 120) > face(light = 20))
     }
 }

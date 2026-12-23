@@ -52,6 +52,8 @@ object Stories {
         data class FirstLast(val first: String, val last: String) : Card
         /** Joints by the end of January, and by the end of the year. */
         data class ThenNow(val then: Int, val now: Int) : Card
+        /** Round 16: a story still to come, and when ([Story.readyAt]): the day's after today, the week's on Sunday. */
+        data class Coming(val cadence: Cadence) : Card
     }
 
     class Story(
@@ -187,6 +189,35 @@ object Stories {
             d.dayOfWeek == DayOfWeek.SUNDAY && t.hour >= 18 -> week(i, Analytics.mondayOf(d), photos)
             else -> null
         }?.takeIf { !it.empty }
+    }
+
+    // ------------------------------------------------------------------ round 16: one reel
+
+    /** A month's or the year's story still to come shows only this close to it ("not until they are very close"). */
+    const val CLOSE_DAYS = 3
+
+    /**
+     * Round 16 (your note: tap Stories and the cards play at once, no list in between). Everything, as one reel: the
+     * stories that have just come, the biggest first (the year, then the month, the week, the day), then one card for
+     * each story still to come that isn't already in it: the day's (after today), the week's (Sunday, in so many days),
+     * and the month's and the year's only when they are [CLOSE_DAYS] away. With nothing done yet the reel starts on
+     * "your day's story comes tonight". A story counts as just come for its own time: the day's until the next, the
+     * week's for a week, the month's for 10 days, the year's for January.
+     */
+    fun reel(i: Analytics.Input, photos: Photos = Photos()): List<Story> {
+        val shelves = Cadence.entries.associateWith { shelf(i, it, photos) }
+        val fresh = mapOf(Cadence.DAY to 2L, Cadence.WEEK to 7L, Cadence.MONTH to 10L, Cadence.YEAR to 31L)
+        val ready = listOf(Cadence.YEAR, Cadence.MONTH, Cadence.WEEK, Cadence.DAY).mapNotNull { c ->
+            shelves.getValue(c).ready?.takeIf { i.now - it.readyAt <= fresh.getValue(c) * 86_400_000L }
+        }
+        val today = i.dayOf(i.now)
+        val coming = Cadence.entries.filter { c -> ready.none { it.cadence == c } }.mapNotNull { c ->
+            val n = shelves.getValue(c).next
+            val days = java.time.temporal.ChronoUnit.DAYS.between(today, i.dayOf(n.readyAt))
+            if ((c == Cadence.MONTH || c == Cadence.YEAR) && days > CLOSE_DAYS) null
+            else Story(c, "coming-${n.key}", n.from, n.to, n.readyAt, listOf(Card.Coming(c)))
+        }
+        return ready + coming
     }
 
     // ------------------------------------------------------------------ pieces

@@ -29,7 +29,8 @@ class LockWatch(private val ctx: Context, private val onBreach: (why: String) ->
     private val proximity: Sensor? =
         sm?.getDefaultSensor(Sensor.TYPE_PROXIMITY, true) ?: sm?.getDefaultSensor(Sensor.TYPE_PROXIMITY)
     private var coveredSince = 0L
-    private var lastBreach = 0L
+    /** When the last pick-up was reported (none yet: null, so the first always counts, even just after a restart). */
+    private var lastBreach: Long? = null
     private var armed = false
 
     /** A pick-up is going on: the screen is on and unlocked. */
@@ -85,7 +86,7 @@ class LockWatch(private val ctx: Context, private val onBreach: (why: String) ->
     private fun report(why: String) {
         if (inUse && why != "lifted") return
         val now = SystemClock.elapsedRealtime()
-        if (now - lastBreach < 30_000) {
+        if (lastBreach?.let { now - it < 30_000 } == true) {
             if (why != "lifted") inUse = true
             return
         }

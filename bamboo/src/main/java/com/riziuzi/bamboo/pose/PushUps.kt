@@ -26,7 +26,7 @@ private fun smooth(prev: Float?, raw: Float) = prev?.let { ALPHA * raw + (1 - AL
  * back up, without waiting for a full lock-out. Works side-on or facing the phone. Frames where the person is
  * standing (long upright torso) are ignored.
  */
-class PushUpCounter(level: Level = Level.EASY) {
+class PushUpCounter(level: Level = Level.EASY, startAt: Int = 0) {
     /** How far the elbow must bend and open again, in degrees. */
     val range: Float
     /** The bottom must be at least this bent. */
@@ -45,7 +45,8 @@ class PushUpCounter(level: Level = Level.EASY) {
         start = s
     }
 
-    var count = 0
+    /** [startAt]: push-ups already done (round 16: the screen was left and opened again). */
+    var count = startAt
         private set
     private var phase = Phase.UNKNOWN
     private var smoothed: Float? = null

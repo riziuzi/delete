@@ -39,6 +39,16 @@ class SleepService : Service() {
     private var watch: LockWatch? = null
     private var ringWatch: RingWatch? = null
 
+    /** This service is ringing now (a fresh one after the phone stopped Bamboo is not, until [ring]). */
+    private var ringingNow = false
+
+    /** Round 16: the push-up screen was left [RingWatch.BACK_MS] ago and is still not back: it opens again. */
+    private val popBack = Runnable {
+        if (SleepEngine.state(this)?.ringing != true || AlarmGuard.gateShown) return@Runnable
+        AwayNote.show(this, test = false)
+        ScreenPop.open(this, PushupGateActivity.intent(this))
+    }
+
     private val armLock = Runnable { arm() }
     private val ringLimit = Runnable {
         scope.launch {
@@ -77,7 +87,10 @@ class SleepService : Service() {
             ACTION_FACE_SEEN -> if (s.ringing && s.firstRepAtUtc == null) sounds?.hush()
             ACTION_FACE_GONE -> sounds?.unhush()
             // Round 14: the push-up screen was left while it rings. Round 15: a note of its own pops up, every time.
-            ACTION_AWAY -> if (s.ringing) AwayNote.show(this, test = false)
+            // Round 16: and it says when it comes back, and comes back then by itself.
+            ACTION_AWAY -> if (s.ringing) leftGate()
+            // The app opened while the alarm should ring, after the phone stopped Bamboo: it rings again.
+            ACTION_ENSURE -> if (s.ringing && !ringingNow) ring()
             ACTION_SHORTEN -> if (!s.ringing) {
                 // The timer was dragged down: re-time the end of the wind-down (the alarm itself is re-set by the engine).
                 if (s.windingDown(System.currentTimeMillis())) {
@@ -106,11 +119,11 @@ class SleepService : Service() {
     }
 
     private fun arm() {
+        // Round 16 (your note: a weird sound in the night when the phone is picked up): a pick-up used to play a sharp
+        // bamboo snap at alarm loudness, with a buzz. Now it is only counted, in silence (you see it in the morning).
         val w = watch ?: LockWatch(this) { why ->
             VoiceLog.add("sleep:pickup:$why")
-            scope.launch {
-                if (SleepEngine.breach(this@SleepService) != null) sounds?.snap()
-            }
+            scope.launch { SleepEngine.breach(this@SleepService) }
         }.also { watch = it }
         w.start()
         update(ringing = false)
@@ -123,6 +136,8 @@ class SleepService : Service() {
         watch?.stop()
         val first = SleepEngine.state(this)?.ringing != true
         SleepEngine.markRinging(this)
+        ringingNow = true
+        AlarmGuard.ringing(this, true)
         update(ringing = true)
         // Round 15: if the phone kills Bamboo while it rings, this brings it back within half a minute.
         ringWatch?.start()
@@ -175,7 +190,21 @@ class SleepService : Service() {
         }
     }
 
+    /**
+     * Round 16 (your notes: leave it or clear it and a note should say at once when it comes back, and then it should
+     * come back with the sun and the push-ups). The note counts down [RingWatch.BACK_MS]; then the push-up screen
+     * opens again by itself. Killed meanwhile, the ring watch's alarm (moved to the same time) brings it back.
+     */
+    private fun leftGate() {
+        val at = ringWatch?.soon() ?: (System.currentTimeMillis() + RingWatch.BACK_MS)
+        AwayNote.show(this, test = false, backAt = at)
+        main.removeCallbacks(popBack)
+        main.postDelayed(popBack, (at - System.currentTimeMillis()).coerceAtLeast(0L))
+    }
+
     private fun finishService() {
+        ringingNow = false
+        AlarmGuard.ringing(this, false)
         main.removeCallbacksAndMessages(null)
         watch?.stop()
         ringWatch?.stop()
@@ -185,13 +214,9 @@ class SleepService : Service() {
         stopSelf()
     }
 
-    /** Cleared from the recent apps while it rings: it keeps ringing, and the note pops up. */
+    /** Cleared from the recent apps while it rings: it keeps ringing, the note says when it comes back, and it does. */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (SleepEngine.state(this)?.ringing == true) {
-            val at = ringWatch?.soon()
-            AwayNote.show(this, test = false, backAt = at)
-            main.postDelayed({ if (SleepEngine.state(this)?.ringing == true) AwayNote.show(this, test = false, pop = false) }, 3_000L)
-        }
+        if (SleepEngine.state(this)?.ringing == true) leftGate()
         super.onTaskRemoved(rootIntent)
     }
 
@@ -217,6 +242,7 @@ class SleepService : Service() {
         const val ACTION_FACE_SEEN = "com.riziuzi.bamboo.SLEEP_FACE_SEEN"
         const val ACTION_FACE_GONE = "com.riziuzi.bamboo.SLEEP_FACE_GONE"
         const val ACTION_AWAY = "com.riziuzi.bamboo.SLEEP_AWAY"
+        const val ACTION_ENSURE = "com.riziuzi.bamboo.SLEEP_ENSURE"
 
         private fun send(ctx: Context, action: String) {
             runCatching { ContextCompat.startForegroundService(ctx, Intent(ctx, SleepService::class.java).setAction(action)) }
@@ -233,6 +259,7 @@ class SleepService : Service() {
         fun faceSeen(ctx: Context) = send(ctx, ACTION_FACE_SEEN)
         fun faceGone(ctx: Context) = send(ctx, ACTION_FACE_GONE)
         fun away(ctx: Context) = send(ctx, ACTION_AWAY)
+        fun ensure(ctx: Context) = send(ctx, ACTION_ENSURE)
 
         fun ensureChannel(ctx: Context) {
             if (Build.VERSION.SDK_INT < 26) return

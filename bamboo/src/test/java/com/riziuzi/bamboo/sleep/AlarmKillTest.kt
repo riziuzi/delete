@@ -20,6 +20,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.shadows.ShadowLooper
+import org.robolectric.annotation.GraphicsMode
+import java.time.Duration
 
 /**
  * Round 15 (your note: clearing Bamboo still turned the alarm off, and leaving it brought no note). Plays out what a
@@ -28,6 +31,7 @@ import org.robolectric.shadows.ShadowAlarmManager
  * the push-up screen. Boots Robolectric, so it runs on the PC, not on CI.
  */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class AlarmKillTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
@@ -37,15 +41,27 @@ class AlarmKillTest {
     @Before fun setUp() {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         TestAlarm.flow.value = null
+        com.riziuzi.bamboo.data.BambooDb.forgetAll()
     }
+
+    /** Every screen and service a test opens, destroyed after it: one left running keeps later tests from settling. */
+    private val opened = mutableListOf<() -> Unit>()
 
     @After fun tearDown() {
         TestAlarm.flow.value = null
+        opened.asReversed().forEach { runCatching { it() } }
+        opened.clear()
+        ShadowLooper.idleMainLooper()
+        AlarmGuard.gateShown = false
+        com.riziuzi.bamboo.data.BambooDb.forgetAll()
     }
 
     private fun start(action: String?) =
         Robolectric.buildService(TestAlarmService::class.java, action?.let { Intent(app, TestAlarmService::class.java).setAction(it) })
-            .create().startCommand(0, 1)
+            .create().startCommand(0, 1).also { c -> opened += { c.destroy() } }
+
+    private fun gate() = Robolectric.buildActivity(PushupGateActivity::class.java, PushupGateActivity.test(app)).setup()
+        .also { c -> opened += { c.destroy() } }
 
     /** The ring watch's alarm, if one is set. */
     private fun watch() = shadowOf(am).scheduledAlarms.firstOrNull {
@@ -121,5 +137,106 @@ class AlarmKillTest {
         assertNull("no watch left to ring it again", watch())
         assertNull(shadowOf(nm).getNotification(AwayNote.ID))
         assertNull(TestAlarm.state.value)
+    }
+
+    // ---------------------------------------------------------------- round 16
+
+    private fun title(n: Notification) = n.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+
+    /**
+     * Your note: leave it and a note should say at once when it comes back; then it comes back with the sun and the
+     * push-ups. Left: "back in 15 s", counting down, and not opening at once; 15 s later the push-up screen opens again.
+     */
+    @Test
+    fun leftItSaysBackIn15sThenTheScreenOpensAgain() {
+        val svc = start(TestAlarmService.ACTION_START)
+        shadowOf(app).clearNextStartedActivities()
+        svc.get().onStartCommand(Intent(app, TestAlarmService::class.java).setAction(TestAlarmService.ACTION_AWAY), 0, 3)
+        val note = shadowOf(nm).getNotification(AwayNote.ID)
+        assertTrue(title(note), title(note).contains("back in 15 s"))
+        assertTrue("it counts down", note.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
+        assertNull("it waits the 15 s instead of opening at once", note.fullScreenIntent)
+        assertNull(shadowOf(app).nextStartedActivity)
+
+        ShadowLooper.idleMainLooper(14, java.util.concurrent.TimeUnit.SECONDS)
+        assertNull("not before the 15 s", shadowOf(app).nextStartedActivity)
+        ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS)
+        val opened = shadowOf(app).nextStartedActivity
+        assertEquals(PushupGateActivity::class.java.name, opened?.component?.className)
+        assertTrue("the test one", opened!!.getBooleanExtra(PushupGateActivity.EXTRA_TEST, false))
+        assertNotNull("and the note can open it over the lock screen now", shadowOf(nm).getNotification(AwayNote.ID).fullScreenIntent)
+    }
+
+    @Test
+    fun backOnTheScreenBeforeThenItDoesNotOpenAgain() {
+        val svc = start(TestAlarmService.ACTION_START)
+        shadowOf(app).clearNextStartedActivities()
+        svc.get().onStartCommand(Intent(app, TestAlarmService::class.java).setAction(TestAlarmService.ACTION_AWAY), 0, 3)
+        AlarmGuard.gateShown = true
+        ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.SECONDS)
+        assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    /**
+     * Your OnePlus force-stops an app cleared from the recent apps, which nothing comes back from. So the push-up
+     * screen, left while it rings, leaves the recent apps itself (and tells the alarm, which counts down to its return).
+     */
+    @Test
+    fun thePushUpScreenLeftWhileItRingsLeavesTheRecentApps() {
+        TestAlarm.flow.value = TestAlarm.State()
+        val gate = gate()
+        assertTrue(AlarmGuard.gateShown)
+        shadowOf(app).clearStartedServices()
+        gate.pause().stop()
+        assertTrue("it left the recent apps", gate.get().isFinishing)
+        assertTrue(!AlarmGuard.gateShown)
+        val told = generateSequence { shadowOf(app).nextStartedService }.toList()
+        assertTrue("the alarm was told: ${told.map { it.action }}", told.any { it.action == TestAlarmService.ACTION_AWAY })
+    }
+
+    @Test
+    fun notRingingTheScreenStaysWhereItIs() {
+        TestAlarm.flow.value = TestAlarm.State()
+        val gate = gate()
+        TestAlarm.flow.value = null
+        gate.pause().stop()
+        assertTrue(!gate.get().isFinishing)
+    }
+
+    /** Push-ups done before the screen was left still count when it opens again. */
+    @Test
+    fun pushUpsDoneSoFarAreKept() {
+        TestAlarm.flow.value = TestAlarm.State()
+        TestAlarm.setReps(2)
+        assertEquals(2, TestAlarm.state.value!!.reps)
+        assertEquals(2, com.riziuzi.bamboo.pose.PushUpCounter(startAt = 2).count)
+    }
+
+    /**
+     * Your note: a weird sound in the night when the phone was picked up. It was a sharp bamboo snap at alarm loudness,
+     * with a buzz, for every pick-up. Now a pick-up is only counted: no sound, no buzz.
+     */
+    @Test
+    fun aPickUpInTheNightIsCountedInSilence() {
+        val id = kotlinx.coroutines.runBlocking { SleepEngine.start(app, System.currentTimeMillis() + 3_600_000L, nap = false) }
+        // The wind-down is over; the screen is on and unlocked (the phone is in use).
+        app.getSharedPreferences("sleep", android.content.Context.MODE_PRIVATE).edit().putLong("windDownEnds", System.currentTimeMillis() - 1_000L).commit()
+        val svc = Robolectric.buildService(SleepService::class.java, Intent(app, SleepService::class.java).setAction(SleepService.ACTION_START)).create().startCommand(0, 1)
+            .also { c -> opened += { c.destroy() } }
+        val dao = com.riziuzi.bamboo.data.BambooDb.get(app).dao()
+        var n = 0
+        val until = System.currentTimeMillis() + 5_000L
+        while (n == 0 && System.currentTimeMillis() < until) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(50)
+            n = kotlinx.coroutines.runBlocking { dao.block(id)?.lockBreachCount ?: 0 }
+        }
+        assertEquals("the pick-up is counted", 1, n)
+        val vib = shadowOf(app.getSystemService(android.os.Vibrator::class.java))
+        assertTrue("no buzz", !vib.isVibrating)
+        svc.get().onStartCommand(Intent(app, SleepService::class.java).setAction(SleepService.ACTION_STOP), 0, 2)
+        ShadowLooper.idleMainLooper()
+        Thread.sleep(200)
+        ShadowLooper.idleMainLooper()
     }
 }

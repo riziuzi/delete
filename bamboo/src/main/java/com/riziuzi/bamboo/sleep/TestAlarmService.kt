@@ -33,6 +33,13 @@ class TestAlarmService : Service() {
     private var watch: RingWatch? = null
     private val limit = Runnable { end() }
 
+    /** Round 16: the push-up screen was left and is still not back: it opens again by itself. */
+    private val popBack = Runnable {
+        if (TestAlarm.flow.value == null || AlarmGuard.gateShown) return@Runnable
+        AwayNote.show(this, test = true)
+        ScreenPop.open(this, PushupGateActivity.test(this))
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -56,6 +63,7 @@ class TestAlarmService : Service() {
                 AwayNote.show(this, test = true)
                 ScreenPop.open(this, PushupGateActivity.test(this))
             }
+            ACTION_AWAY -> if (s != null) leftGate()
             ACTION_FACE_SEEN -> if (s != null && !s.firstRep) sounds?.hush()
             ACTION_FACE_GONE -> sounds?.unhush()
             ACTION_FIRST_REP -> if (s != null) {
@@ -76,22 +84,28 @@ class TestAlarmService : Service() {
 
     private fun ring() {
         TestAlarm.flow.value = TestAlarm.State()
+        AlarmGuard.ringing(this, true)
         sounds?.startWake()
         watch?.start()
         main.removeCallbacks(limit)
         main.postDelayed(limit, Rules.RING_LIMIT_MINUTES * 60_000L)
     }
 
-    /** Cleared from the recent apps: it keeps ringing, and the note pops up so the way back is one tap. */
+    /** Cleared from the recent apps: it keeps ringing, the note says when it comes back, and it does. */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (TestAlarm.flow.value != null) {
-            // Round 15: the note says at once when it comes back (if the phone kills Bamboo now). Still alive a moment
-            // later, it is still ringing, and the note says so instead.
-            val at = watch?.soon()
-            AwayNote.show(this, test = true, backAt = at)
-            main.postDelayed({ if (TestAlarm.flow.value != null) AwayNote.show(this, test = true, pop = false) }, 3_000L)
-        }
+        if (TestAlarm.flow.value != null) leftGate()
         super.onTaskRemoved(rootIntent)
+    }
+
+    /**
+     * Round 16 (your notes): left or cleared, a note says at once "back in 15 s" and counts down; then the push-up
+     * screen opens again by itself, with the sun. Killed meanwhile, the ring watch's alarm brings it back then.
+     */
+    private fun leftGate() {
+        val at = watch?.soon() ?: (System.currentTimeMillis() + RingWatch.BACK_MS)
+        AwayNote.show(this, test = true, backAt = at)
+        main.removeCallbacks(popBack)
+        main.postDelayed(popBack, (at - System.currentTimeMillis()).coerceAtLeast(0L))
     }
 
     private fun foreground(): Boolean = try {
@@ -103,6 +117,7 @@ class TestAlarmService : Service() {
     }
 
     private fun end() {
+        AlarmGuard.ringing(this, false)
         main.removeCallbacksAndMessages(null)
         watch?.stop()
         sounds?.stopWake()
@@ -123,6 +138,7 @@ class TestAlarmService : Service() {
         const val NOTIF_ID = 4120
         const val ACTION_START = "com.riziuzi.bamboo.TEST_ALARM_START"
         const val ACTION_RESTART = "com.riziuzi.bamboo.TEST_ALARM_RESTART"
+        const val ACTION_AWAY = "com.riziuzi.bamboo.TEST_ALARM_AWAY"
         const val ACTION_FACE_SEEN = "com.riziuzi.bamboo.TEST_ALARM_FACE_SEEN"
         const val ACTION_FACE_GONE = "com.riziuzi.bamboo.TEST_ALARM_FACE_GONE"
         const val ACTION_FIRST_REP = "com.riziuzi.bamboo.TEST_ALARM_FIRST_REP"
@@ -155,7 +171,8 @@ object TestAlarm {
     /** A test asks for 3 push-ups; none when Settings asks for none, so that morning can be tried too. */
     fun pushups(ctx: Context): Int = if (WakePushups.now(ctx) == 0) 0 else 3
 
-    data class State(val firstRep: Boolean = false, val quietUntil: Long? = null)
+    /** [reps]: push-ups done so far, kept when the push-up screen is left and opened again. */
+    data class State(val firstRep: Boolean = false, val quietUntil: Long? = null, val reps: Int = 0)
 
     internal val flow = MutableStateFlow<State?>(null)
     val state: StateFlow<State?> get() = flow
@@ -173,9 +190,13 @@ object TestAlarm {
     /** The ring watch went off: Bamboo had been killed while a test rang. */
     internal fun restart(ctx: Context) = send(ctx, TestAlarmService.ACTION_RESTART)
 
-    /** The push-up screen left while it rings: the note pops up. */
+    /** The push-up screen left while it rings: the note pops up, counting down to its return. */
     fun away(ctx: Context) {
-        if (flow.value != null) AwayNote.show(ctx, test = true)
+        if (flow.value != null) send(ctx, TestAlarmService.ACTION_AWAY)
+    }
+
+    fun setReps(n: Int) {
+        flow.value?.let { if (it.reps != n) flow.value = it.copy(reps = n) }
     }
 
     fun stop(ctx: Context) {

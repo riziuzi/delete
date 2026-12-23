@@ -51,6 +51,8 @@ object SleepEngine {
         val ringingSinceUtc: Long?,
         val firstRepAtUtc: Long?,
         val quietUntilUtc: Long?,
+        /** Push-ups done so far this morning, kept when the push-up screen is left and opened again. */
+        val reps: Int = 0,
     ) {
         fun windingDown(now: Long) = now < windDownEndsAtUtc
         val ringing get() = ringingSinceUtc != null
@@ -71,6 +73,7 @@ object SleepEngine {
             ringingSinceUtc = p.getLong("ringingSince", 0).takeIf { it > 0 },
             firstRepAtUtc = p.getLong("firstRep", 0).takeIf { it > 0 },
             quietUntilUtc = p.getLong("quietUntil", 0).takeIf { it > 0 },
+            reps = p.getInt("reps", 0),
         )
     }
 
@@ -168,6 +171,11 @@ object SleepEngine {
     fun markRinging(ctx: Context) {
         if (state(ctx)?.ringing == true) return
         prefs(ctx).edit().putLong("ringingSince", System.currentTimeMillis()).apply()
+    }
+
+    fun setReps(ctx: Context, n: Int) {
+        if (state(ctx) == null) return
+        prefs(ctx).edit().putInt("reps", n).apply()
     }
 
     fun markFirstRep(ctx: Context) {

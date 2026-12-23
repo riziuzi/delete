@@ -15,8 +15,8 @@ import com.riziuzi.bamboo.R
  * "The sting of bamboo" (handbook Ch 3), round 6: no siren, only real recordings. The wake-up starts with the
  * quiet sound you chose under it, birds that grow louder, and one bamboo of the kind you chose; every 30 seconds
  * another bamboo joins, each with its own pitch, side and rhythm, until a whole grove is sounding (seven), with
- * light vibration from the fourth. It stops the moment the first push-up begins. During sleep only one sharp snap
- * plays if the phone is picked up. "I'm waking up" gives one silent minute; after it everything comes back
+ * light vibration from the fourth. It stops the moment the first push-up begins. Silent all night (round 16: a pick-up
+ * no longer plays a snap). "I'm waking up" gives one silent minute; after it everything comes back
  * already bigger and keeps growing (so it never works as a snooze).
  *
  * Round 10 (your picks): while the camera sees your face the bamboos stop and the birds drop to a whisper; when your
@@ -29,7 +29,6 @@ class Sounds(private val ctx: Context) {
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
         .build()
     private val pool = SoundPool.Builder().setMaxStreams(12).setAudioAttributes(attrs).build()
-    private val snap = pool.load(ctx, R.raw.bamboo_snap, 1)
 
     /** This morning's sounds, read when the alarm starts. */
     private var choice: AlarmSounds.Choice = AlarmSounds.forMorning(ctx)
@@ -241,11 +240,6 @@ class Sounds(private val ctx: Context) {
         main.removeCallbacksAndMessages(null)
         stopLoops()
         vibrator?.cancel()
-    }
-
-    fun snap() {
-        pool.play(snap, 1f, 1f, 2, 0, 1f)
-        vibrator?.vibrate(VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
     fun release() {

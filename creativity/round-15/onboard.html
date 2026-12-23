@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 16 · Onboarding</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r15.css">
+<style>
+  .flows { display: grid; gap: 34px; margin-top: 14px; }
+  .strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+  .strip figure { margin: 0; scroll-snap-align: start; }
+  .strip img { display: block; width: 100%; aspect-ratio: 400 / 860; border-radius: 18px; border: 1px solid var(--line); background: var(--bg); cursor: zoom-in; }
+  .strip figcaption { font-size: 12px; color: var(--faint); margin-top: 4px; text-align: center; }
+  .opt.closed .strip img { outline: 2px solid var(--acc); outline-offset: 2px; }
+  .steps { margin: 6px 0 0; padding-left: 20px; color: var(--soft); font-size: 15px; }
+  .steps li { margin: 3px 0; }
+  .lbx { position: fixed; inset: 0; background: rgba(0,0,0,.88); z-index: 300; display: none; place-items: center; padding: 14px; }
+  .lbx.on { display: grid; }
+  .lbx img { max-width: 100%; max-height: 94vh; border-radius: 22px; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>Onboarding: ten ways in</h1>
+<p class="lead">The first time Bamboo opens. Every flow has the same five steps, so you can compare them. Swipe each row.</p>
+<div class="card">
+  <ol class="steps">
+    <li><b>Bamboo:</b> study in blocks, your bamboo grows</li>
+    <li><b>Your day:</b> wake and sleep times, which make your starter plan</li>
+    <li><b>Your first block:</b> subject, time and length</li>
+    <li><b>Mornings:</b> push-ups 0 to 100, the morning photo</li>
+    <li><b>Let Bamboo work:</b> notes, alarms, over other apps, camera, battery with no limits, locked in recent apps</li>
+  </ol>
+</div>
+
+<section class="sec">
+  <h2>From apps (1 – 5)</h2>
+  <div class="flows" id="apps"></div>
+</section>
+<section class="sec">
+  <h2>From paintings (6 – 10)</h2>
+  <div class="flows" id="art"></div>
+</section>
+<nav class="next"><a href="block.html">← App blocking</a><a href="index.html">Everything →</a></nav>
+</main>
+<div class="lbx" id="lbx"><img alt=""></div>
+<script src="kit.js"></script>
+<script src="r15.js"></script>
+<script>
+(() => {
+  const STEP = ['Bamboo', 'Your day', 'First block', 'Mornings', 'Let it work'];
+  const L = [
+    { name: 'Soft cards', from: 'Headspace, Calm',
+      take: 'A soft shape on top, one line, one button and the dots. Calm and quick.' },
+    { name: 'Your bamboo asks', from: 'Duolingo, Finch',
+      take: 'A small bamboo asks one thing at a time. Your answers stay above as bubbles, and the bamboo grows as you answer.' },
+    { name: 'Your day draws itself', from: 'Structured',
+      take: 'A line on the left fills with your day as you answer: wake, the first block, sleep. The question sits beside it.' },
+    { name: 'A deck', from: 'Fabulous',
+      take: 'Each step is the card on top, with the next ones peeking behind. Swipe to go on.' },
+    { name: 'Straight in, with a checklist', from: 'Things, Notion',
+      take: 'You land on the home at once. A sheet ticks off the set-up, with the open step inside it.' },
+    { name: 'Views of the mountain', from: 'Hokusai, Thirty-six Views of Mount Fuji (1830–32)',
+      take: 'One mountain, a new view each step: the wave, red Fuji, through bamboo, a climber, night boats. The step\'s name sits in a cartouche, like on the prints.' },
+    { name: 'Cut paper', from: 'Matisse, Jazz (1947)',
+      take: 'Each step is a cut-paper panel in one bold colour. The dots are snipped squares.' },
+    { name: 'One painting, stroke by stroke', from: 'Zheng Banqiao, bamboo in ink (18th century)',
+      take: 'The same ink painting gains a bamboo each step. The step number sits on a red seal.' },
+    { name: 'The squares fill', from: 'Paul Klee, Harmony of the Squares (1923)',
+      take: 'A grid of soft squares fills with colour as you go.' },
+    { name: 'Fireworks over the bridge', from: 'Hiroshige, Fireworks at Ryōgoku (1858)',
+      take: 'A river night. Each step lights one more firework over the bridge.' },
+  ];
+  const flow = (l, i) => `<article class="opt" data-item="ob16-${i + 1}" data-title="Onboarding · ${i + 1} · ${R15.esc(l.name)}">
+      <div class="strip">${STEP.map((s, k) => `<figure><img data-t="img/ob${i + 1}-${k}-%.webp" alt="${s}" loading="lazy"><figcaption>${k + 1} · ${s}</figcaption></figure>`).join('')}</div>
+      <h3>${i + 1} · ${R15.esc(l.name)}</h3>
+      <p class="from">${R15.esc(l.from)}</p>
+      <p class="take">${R15.esc(l.take)}</p>
+      <div class="act"><button data-close>✓ This one</button><textarea data-comment placeholder="Change something…"></textarea></div>
+    </article>`;
+  document.getElementById('apps').innerHTML = L.slice(0, 5).map(flow).join('');
+  document.getElementById('art').innerHTML = L.slice(5).map((l, i) => flow(l, i + 5)).join('');
+  const themed = () => { const t = Kit.theme(); document.querySelectorAll('img[data-t]').forEach(i => { const s = i.dataset.t.replace('%', t); if (i.getAttribute('src') !== s) i.src = s; }); };
+  themed(); window.addEventListener('themechange', themed);
+  const lbx = document.getElementById('lbx');
+  document.querySelectorAll('.strip img').forEach(i => i.addEventListener('click', () => { lbx.querySelector('img').src = i.currentSrc || i.src; lbx.classList.add('on'); }));
+  lbx.addEventListener('click', () => lbx.classList.remove('on'));
+})();
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

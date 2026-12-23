@@ -210,7 +210,6 @@ internal fun AnalyticsContent(
     startTab: Int = 0,
     startStory: Boolean = false,
     storyStill: Int = -1,
-    startStories: Boolean = false,
     startScroll: Int = 0,
     sample: Boolean? = null,
     onSample: (Boolean) -> Unit = {},
@@ -234,21 +233,21 @@ internal fun AnalyticsContent(
     val sampleShots = LocalSamplePhotos.current
     val info = remember(photos, sampleShots) { storyPhotos(photos, zone, sampleShots) }
     val due = remember(input, info) { input?.let { Stories.due(it, info) } }
-    val shelves by produceState<List<Pair<Stories.Cadence, Stories.Shelf>>?>(null, input, info) {
+    // Round 16 (your note): the button plays the cards at once, as one reel.
+    val reel by produceState<List<Stories.Story>?>(null, input, info) {
         val i = input ?: return@produceState
-        value = withContext(Dispatchers.Default) { Stories.Cadence.entries.map { it to Stories.shelf(i, it, info) } }
+        value = withContext(Dispatchers.Default) { Stories.reel(i, info) }
     }
     var seenTick by remember { mutableIntStateOf(0) }
     val seen = { key: String -> seenTick.let { storySeen(key) } }
     var playing by remember {
         mutableStateOf(
-            if (startStory) due ?: input?.let { Stories.shelf(it, Stories.Cadence.WEEK, info).ready } else null,
+            if (startStory) (due ?: input?.let { Stories.shelf(it, Stories.Cadence.WEEK, info).ready })?.let { listOf(it) } else null,
         )
     }
-    var storiesOpen by remember { mutableStateOf(startStories) }
     LaunchedEffect(due?.key) {
         val d = due ?: return@LaunchedEffect
-        if (!storySeen(d.key)) playing = d
+        if (!storySeen(d.key)) playing = listOf(d)
     }
     val subjectColor = { name: String? -> name?.let { colors[it] } ?: fallback(name) }
 
@@ -256,8 +255,9 @@ internal fun AnalyticsContent(
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp)) {
                 Box(Modifier.align(Alignment.CenterStart)) { menu() }
-                val fresh = shelves?.any { (_, sh) -> sh.ready?.let { !seen(it.key) } == true } == true
-                StoriesButton(fresh, onClick = { storiesOpen = true }, modifier = Modifier.align(Alignment.Center))
+                val fresh = reel?.any { it.cards.none { c -> c is Stories.Card.Coming } && !seen(it.key) } == true
+                // Tapped before the reel is worked out in the background: work it out now, so a tap is never lost.
+                StoriesButton(fresh, onClick = { (reel ?: input?.let { Stories.reel(it, info) })?.let { playing = it } }, modifier = Modifier.align(Alignment.Center))
                 if (sample != null) SampleChip(sample, onSample, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
             }
             Switch3(tab) { tab = it }
@@ -297,23 +297,21 @@ internal fun AnalyticsContent(
             viewer?.let { PhotoViewer(it, 0, zone) { viewer = null } }
         }
         if (viewer != null) BackHandler { viewer = null }
-        // The four stories, in a sheet over the page.
-        AnimatedVisibility(storiesOpen && playing == null, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
-            val sh = shelves
-            if (sh != null && input != null) StoriesSheet(sh, input.now, zone, seen, onPlay = { playing = it }, onClose = { storiesOpen = false })
-        }
-        if (storiesOpen && playing == null) BackHandler { storiesOpen = false }
         // Kept while it fades out.
-        var lastPlayed by remember { mutableStateOf<Stories.Story?>(null) }
+        var lastPlayed by remember { mutableStateOf<List<Stories.Story>?>(null) }
         if (playing != null) lastPlayed = playing
+        val markSeen = { st: Stories.Story -> if (st.cards.none { it is Stories.Card.Coming }) onStorySeen(st.key); seenTick++ }
         AnimatedVisibility(playing != null, enter = fadeIn(tween(250)), exit = fadeOut(tween(250))) {
-            val st = lastPlayed
-            if (st != null) {
-                val done = { playing = null; onStorySeen(st.key); seenTick++ }
-                StoryPlayer(st, photos, subjectColor, still = storyStill, onSchedule = { done(); storiesOpen = false; onGo(Tab.SCHEDULE) }) { done() }
+            val r = lastPlayed
+            if (r != null && r.isNotEmpty()) {
+                val done = { playing = null }
+                StoryPlayer(
+                    r, photos, subjectColor, now = input?.now ?: System.currentTimeMillis(), zone = zone, still = storyStill,
+                    onSeen = { markSeen(it) }, onSchedule = { done(); onGo(Tab.SCHEDULE) },
+                ) { done() }
             }
         }
-        if (playing != null) BackHandler { playing = null; lastPlayed?.let { onStorySeen(it.key) }; seenTick++ }
+        if (playing != null) BackHandler { playing = null }
     }
 }
 

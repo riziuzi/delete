@@ -103,4 +103,38 @@ class StoriesTest {
         assertEquals(Cadence.YEAR, y!!.cadence)
         assertEquals(2026, y.from.year)
     }
+
+    // ---------------------------------------------------------------- round 16: one reel
+
+    @Test fun withNothingDoneTheReelStartsOnTheDaysCardThenTheWeeks() {
+        val fresh = sampleAnalytics(tue, days = 0)
+        val noFocus = Analytics.Input(emptyList(), emptyList(), emptyList(), fresh.plan, fresh.zone, fresh.now)
+        val reel = Stories.reel(noFocus)
+        // Month and year are 10 days off: not yet ("not until they are very close").
+        assertEquals(listOf(Cadence.DAY, Cadence.WEEK), reel.map { it.cadence })
+        assertTrue(reel.all { it.cards.single() is Card.Coming })
+        assertEquals(Analytics.weekStoryAt(LocalDate.of(2026, 12, 21), noFocus.zone), reel[1].readyAt)
+    }
+
+    @Test fun storiesJustComePlayFirstTheBiggestFirst() {
+        val newYear = sampleAnalytics(LocalDateTime.of(2027, 1, 1, 10, 0), days = 400, grow = true)
+        val reel = Stories.reel(newYear)
+        val done = reel.filter { s -> s.cards.none { it is Card.Coming } }.map { it.cadence }
+        assertEquals(listOf(Cadence.YEAR, Cadence.MONTH, Cadence.WEEK), done.take(3))
+        assertTrue("the done ones come before any still to come", reel.indexOfFirst { s -> s.cards.any { it is Card.Coming } }.let { it == -1 || it >= done.size })
+    }
+
+    @Test fun onATuesdayTheWeekAndTheDayPlayAndNothingOld() {
+        val reel = Stories.reel(i)
+        assertEquals(Cadence.WEEK, reel.first().cadence)
+        assertEquals(LocalDate.of(2026, 12, 14), reel.first().from)
+        // Last year's story and November's are too old to lead; January's is still 10 days off.
+        assertTrue(reel.none { it.cadence == Cadence.YEAR || it.cadence == Cadence.MONTH })
+    }
+
+    @Test fun theMonthAndTheYearStillToComeShowWhenClose() {
+        val tue29 = sampleAnalytics(LocalDateTime.of(2026, 12, 29, 19, 0), days = 60)
+        val coming = Stories.reel(tue29).filter { s -> s.cards.any { it is Card.Coming } }.map { it.cadence }
+        assertTrue("$coming", Cadence.MONTH in coming && Cadence.YEAR in coming)
+    }
 }
