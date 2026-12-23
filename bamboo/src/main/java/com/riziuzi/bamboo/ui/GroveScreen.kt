@@ -68,6 +68,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -453,6 +455,28 @@ fun GroveScreen(
     fun runOf(id: String): BlockRow? = todayBlocks.lastOrNull { b ->
         b.queueId?.substringBefore("@") == id || prefs.getString("slot:${b.clientEventId}", null) == id
     }
+    // Round 12 (your close): a block removed from the plan today after it was done keeps its lantern in today's sky.
+    val goneDone = remember(planItems, todayBlocks) {
+        DayPlan.goneToday(ctx).filter { g -> planItems.none { it.id == g.id } && runOf(g.id)?.let { it.status != BlockStatus.MISSED.name } == true }
+    }
+    // What the arc shows is what happened: a focus block started early (pulled down, or from the tag sheet) hangs and
+    // lights at the time it really ran, and rises when it really ended, not at its planned time.
+    val shownLanterns = remember(lanterns, goneDone, todayBlocks, now / 60_000L) {
+        (if (goneDone.isEmpty()) lanterns else lanterns + LanternDay.fromPlan(goneDone)).map { l ->
+            if (l.kind != com.riziuzi.bamboo.ui.lanterns.LanternKind.FOCUS) return@map l
+            val run = runOf(l.id)?.takeIf { it.status != BlockStatus.MISSED.name } ?: return@map l
+            val s = minuteOf(run.startedAtUtc).toInt()
+            val e = run.endedAtUtc?.let { minuteOf(it).toInt() } ?: (s + (l.end - l.start))
+            if (s < 360) l else l.copy(start = s, end = maxOf(e, s + 1))
+        }
+    }
+    // Round 12 (your close): a block whose time has passed and was never done (phone off, Rest, or just not started)
+    // doesn't rise as if it had been: it stays on its string, grey and unlit, until midnight.
+    val notDone = remember(shownLanterns, todayBlocks, skippedToday, now / 60_000L) {
+        val m = minuteOf(now)
+        shownLanterns.filter { l -> m >= l.end && l.id !in skippedToday && runOf(l.id)?.let { it.status == BlockStatus.MISSED.name } != false }
+            .map { it.id }.toSet()
+    }
     fun arcInfo(id: String): com.riziuzi.bamboo.ui.home.ArcInfo? {
         val item = planItems.firstOrNull { it.id == id } ?: return null
         val focus = item.blockType == BlockType.FOCUS.name
@@ -465,6 +489,7 @@ fun GroveScreen(
                 if (focus) "${lengthLabel(mins)} · $done of $total check-ins" else lengthLabel(mins)
             }
             id in skippedToday -> "Skipped today"
+            id in notDone -> "Not done"
             else -> null
         }
         return com.riziuzi.bamboo.ui.home.ArcInfo(DayPlan.title(item), "${DayPlan.label(item.startMinute)} – ${DayPlan.label(DayPlan.endMinute(item))}", done, total, what)
@@ -503,17 +528,6 @@ fun GroveScreen(
             redVersion++
         }
     }
-    // What the arc shows is what happened: a focus block started early (pulled down, or from the tag sheet) hangs and
-    // lights at the time it really ran, and rises when it really ended, not at its planned time.
-    val shownLanterns = remember(lanterns, todayBlocks, now / 60_000L) {
-        lanterns.map { l ->
-            if (l.kind != com.riziuzi.bamboo.ui.lanterns.LanternKind.FOCUS) return@map l
-            val run = runOf(l.id)?.takeIf { it.status != BlockStatus.MISSED.name } ?: return@map l
-            val s = minuteOf(run.startedAtUtc).toInt()
-            val e = run.endedAtUtc?.let { minuteOf(it).toInt() } ?: (s + (l.end - l.start))
-            if (s < 360) l else l.copy(start = s, end = maxOf(e, s + 1))
-        }
-    }
     val arcActions = com.riziuzi.bamboo.ui.home.ArcActions(
         info = { arcInfo(it) },
         onMove = { id, m -> arcMove(id, m) },
@@ -524,8 +538,11 @@ fun GroveScreen(
         onRed = { span, yes -> arcRed(span, yes) },
     )
     val tagTone = slot?.let { s -> lanterns.firstOrNull { it.id == s.id }?.tone } ?: chosenRow?.let { tagColor(it.color) }
+    // The arc's touch state, kept here so the controls under the bubble can sink with it when the arc comes close.
+    val arcTouch = remember { com.riziuzi.bamboo.ui.home.ArcTouch() }
+    var groveH by remember { mutableIntStateOf(0) }
 
-    Box(Modifier.fillMaxSize().testTag("grove")) {
+    Box(Modifier.fillMaxSize().onSizeChanged { groveH = it.height }.testTag("grove")) {
         HomeStage(
             minute = minuteOf(now),
             blocks = shownLanterns,
@@ -541,6 +558,8 @@ fun GroveScreen(
             missed = missedToday,
             actions = arcActions.takeIf { part == Part.IDLE },
             skipped = skippedToday,
+            touch = arcTouch,
+            notDone = notDone,
         )
         addAt?.let { m -> PlanSheet(null, planItems, onDismiss = { addAt = null }, startAt = m) }
 
@@ -576,7 +595,9 @@ fun GroveScreen(
                     },
                     onStartFocus = { if (interactive) requestStart(minutes) },
                     onStartSleep = { if (interactive) requestSleep(plan) },
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp),
+                    // Round 12 (your note): with the arc close the bubble sinks to half, and these go down with it.
+                    modifier = Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = arcTouch.zoom * 0.44f * groveH }
+                        .navigationBarsPadding().padding(bottom = 14.dp),
                 )
             }
         }

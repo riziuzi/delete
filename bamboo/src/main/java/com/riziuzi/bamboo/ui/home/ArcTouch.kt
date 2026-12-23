@@ -74,10 +74,12 @@ internal class ArcHits {
     val risen = ArrayList<Pair<String, Rect>>()
     val ghosts = ArrayList<Pair<String, Rect>>()
     val spots = HashMap<String, Rect>()
+    /** Where each hanging lantern's string is tied (a point on the arc) and how long it hangs at rest, in px. */
+    val anchors = HashMap<String, Pair<Offset, Float>>()
     var bulb: Offset = Offset.Unspecified
 
     fun clear() {
-        hanging.clear(); risen.clear(); ghosts.clear(); spots.clear(); bulb = Offset.Unspecified
+        hanging.clear(); risen.clear(); ghosts.clear(); spots.clear(); anchors.clear(); bulb = Offset.Unspecified
     }
 }
 
@@ -88,19 +90,25 @@ internal class ArcTouch {
     var heldMinute by mutableFloatStateOf(0f)
     /** Let go (step 4): it stays where it landed until the plan says the same. */
     val landed = mutableStateMapOf<String, Int>()
-    /** Pulled straight down (step 5), in px. */
-    var pulled by mutableStateOf<String?>(null)
-    var pull by mutableFloatStateOf(0f)
     /**
-     * Let go far enough to start (step 5): the lantern stays where the finger left it ([launchPull]) and glides down
+     * Pulled (step 5; round 12: any way, like a string): how far the finger has moved since it took hold, in px. The
+     * string stays tied to the arc and leans to the finger; [ready] once it is stretched far enough to start
+     * ([PULL_READY]), from [readyAt] (its string lights up).
+     */
+    var pulled by mutableStateOf<String?>(null)
+    var pullAt by mutableStateOf(Offset.Zero)
+    var ready by mutableStateOf(false)
+    var readyAt by mutableFloatStateOf(-100f)
+    /**
+     * Let go far enough to start (step 5): the lantern stays where the finger left it ([launchOff]) and glides down
      * to the focus screen from there; it only eases back if the block never starts (2.5 s, e.g. a permission asked).
      */
     var launched by mutableStateOf<String?>(null)
-    var launchPull by mutableFloatStateOf(0f)
+    var launchOff by mutableStateOf(Offset.Zero)
     var launchAt by mutableFloatStateOf(-100f)
-    /** Let go too early: it eases back up from [pullBackFrom]. */
+    /** Let go too early: it goes back up its string from [pullBackOff], swinging like a real one. */
     var pullBack by mutableStateOf<String?>(null)
-    var pullBackFrom by mutableFloatStateOf(0f)
+    var pullBackOff by mutableStateOf(Offset.Zero)
     var pullBackAt by mutableFloatStateOf(-100f)
     /** Swiped up (step 11), in px while the finger is down; [flownAt] once it has gone, from [flownFrom] px up. */
     var lifted by mutableStateOf<String?>(null)
@@ -120,20 +128,33 @@ internal class ArcTouch {
     /** A finished lantern tapped (step 14): it floats forward, then back. */
     var forward by mutableStateOf<String?>(null)
     var forwardAt by mutableFloatStateOf(-100f)
-    /** The now light dragged along the day (step 7); [backFrom] and [backAt] spring it back. */
+    /**
+     * The now light dragged along the day (step 7), or the day turned on the earth's dial (round 12). Let go, it waits
+     * [backHold] s, then goes back to now from [backFrom] over [backDur] s.
+     */
     var scrub by mutableStateOf<Float?>(null)
     var backFrom by mutableFloatStateOf(0f)
     var backAt by mutableFloatStateOf(-100f)
+    var backHold by mutableFloatStateOf(0f)
+    var backDur by mutableFloatStateOf(0.45f)
+    /** Round 12: the earth (the island's bubble) is being turned like a dial; since [dialFrom], or let go at [dialEnd]. */
+    var dialing by mutableStateOf(false)
+    var dialFrom by mutableFloatStateOf(-100f)
+    var dialEnd by mutableFloatStateOf(-100f)
 
     /**
-     * The time the now light points at while it is dragged, or springing back (0.45 s) after; null once it is at
-     * [minute] again. The sky and the app's look follow it.
+     * The time the now light points at while it is dragged (or the dial turned), or going back after; null once it is
+     * at [minute] again. The sky and the app's look follow it.
      */
     fun draggedMinute(minute: Float, t: Float): Float? {
         scrub?.let { return it }
-        val back = smooth(0f, 0.45f, t - backAt)
+        val back = smooth(backHold, backHold + backDur, t - backAt)
         return if (back < 1f) backFrom + (minute - backFrom) * back else null
     }
+
+    /** How much the dial's marks show: in as it is turned, out once it has turned back. */
+    fun dialShown(t: Float): Float =
+        if (dialing) smooth(0f, 0.15f, t - dialFrom) else 1f - smooth(backHold + backDur - 0.6f, backHold + backDur + 0.2f, t - dialEnd)
     /** The red piece asked about (step 8). */
     var red by mutableStateOf<Pair<Float, Float>?>(null)
     /** A short line after a move ("4:15 – 5:45 pm · in Schedule ✓"). */
@@ -180,6 +201,9 @@ internal fun rememberTilt(): MutableFloatState {
     return tilt
 }
 
+/** How far (px of string past its resting length, ×u) a lantern is pulled before it can start (round 12: longer). */
+internal const val PULL_READY = 110f
+
 private fun snap15(m: Float): Int = ((m / 15f).roundToInt() * 15).coerceIn(360, 1425)
 
 /** The minute of the day at screen x on the arc. */
@@ -209,7 +233,8 @@ internal fun Modifier.arcGestures(
     time: () -> Float,
     actions: () -> ArcActions,
     haptic: HapticFeedback,
-): Modifier = pointerInput(Unit) { arcLoop(touch, geo, blocks, minute, missed, time, actions, haptic) }
+    tick: () -> Unit = {},
+): Modifier = pointerInput(Unit) { arcLoop(touch, geo, blocks, minute, missed, time, actions, haptic, tick) }
 
 private suspend fun PointerInputScope.arcLoop(
     touch: ArcTouch,
@@ -220,6 +245,7 @@ private suspend fun PointerInputScope.arcLoop(
     time: () -> Float,
     actions: () -> ArcActions,
     haptic: HapticFeedback,
+    tick: () -> Unit,
 ) {
     val slop = viewConfiguration.touchSlop
     awaitEachGesture {
@@ -249,6 +275,8 @@ private suspend fun PointerInputScope.arcLoop(
                 touch.scrub = g.minuteAtX(c.position.x)
             }
             touch.backFrom = touch.scrub ?: now
+            touch.backHold = 0f
+            touch.backDur = 0.45f
             touch.backAt = time()
             touch.scrub = null
             return@awaitEachGesture
@@ -368,41 +396,7 @@ private suspend fun PointerInputScope.arcLoop(
         }
 
         val d = moved
-        if (d.y > abs(d.x)) {
-            // Pulled down: the string stretches; let go far enough and it starts now.
-            if (block.kind != LanternKind.FOCUS) return@awaitEachGesture
-            touch.pulled = id
-            touch.launched = null
-            touch.pullBack = null
-            var ready = false
-            while (true) {
-                val e = awaitPointerEvent()
-                val c = e.changes.firstOrNull { it.id == down.id } ?: break
-                if (!c.pressed) break
-                c.consume()
-                touch.pull = (c.position.y - p.y).coerceAtLeast(0f)
-                // A soft tick the moment it is far enough to start.
-                val r = touch.pull > 70f * u
-                if (r && !ready) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                ready = r
-            }
-            val far = touch.pull > 70f * u
-            val at = touch.pull
-            touch.pulled = null
-            touch.pull = 0f
-            if (far) {
-                // It stays where it was let go, and glides down from there once the block starts.
-                touch.launched = id
-                touch.launchPull = at
-                touch.launchAt = time()
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                actions().onPull(id)
-            } else if (at > 0f) {
-                touch.pullBack = id
-                touch.pullBackFrom = at
-                touch.pullBackAt = time()
-            }
-        } else if (-d.y > abs(d.x)) {
+        if (-d.y > abs(d.x)) {
             // Swiped up and away: skipped for today; its string stays with the undo.
             touch.lifted = id
             val vt = VelocityTracker()
@@ -427,29 +421,166 @@ private suspend fun PointerInputScope.arcLoop(
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 actions().onSkip(id)
             }
+        } else {
+            // Pulled, any way (round 12): it follows the finger on its string, which stays tied to the arc and leans
+            // with it. Stretched far enough below, the string lights up (a soft tick); let go there and it starts now.
+            if (block.kind != LanternKind.FOCUS) return@awaitEachGesture
+            val rest = hits.anchors[id]?.second ?: return@awaitEachGesture
+            fun stretch(off: Offset): Float {
+                val v = Offset(off.x, rest + off.y)
+                return if (v.y <= 0f) 0f else v.getDistance() - rest
+            }
+            touch.pulled = id
+            touch.launched = null
+            touch.pullBack = null
+            touch.ready = false
+            while (true) {
+                val e = awaitPointerEvent()
+                val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                if (!c.pressed) break
+                c.consume()
+                touch.pullAt = c.position - p
+                val r = stretch(touch.pullAt) > PULL_READY * u
+                if (r && !touch.ready) {
+                    touch.readyAt = time()
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    tick()
+                }
+                touch.ready = r
+            }
+            val off = touch.pullAt
+            val far = touch.ready
+            touch.pulled = null
+            touch.pullAt = Offset.Zero
+            touch.ready = false
+            if (far) {
+                // It stays where it was let go, and glides down from there once the block starts.
+                touch.launched = id
+                touch.launchOff = off
+                touch.launchAt = time()
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                actions().onPull(id)
+            } else if (off != Offset.Zero) {
+                touch.pullBack = id
+                touch.pullBackOff = off
+                touch.pullBackAt = time()
+            }
         }
     }
+}
+
+/**
+ * Round 12: the earth (the island in its bubble) turns like a dial. Slide sideways on it and the day turns with it:
+ * the sun moves along the arc, and the sky and the app's look follow, with a feeble click every quarter hour ([tick],
+ * true on the hour). Let go and it rests a moment, then turns back to now; take hold again before that and it turns
+ * on from there. A tap is [onTap]. [radius] is the bubble's, in px; the modifier's box is the bubble's square.
+ */
+internal fun Modifier.earthDial(
+    touch: ArcTouch,
+    radius: () -> Float,
+    minute: () -> Float,
+    time: () -> Float,
+    onTap: () -> Unit,
+    tick: (hour: Boolean) -> Unit,
+): Modifier = pointerInput(Unit) {
+    val slop = viewConfiguration.touchSlop
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val p = down.position
+        var moved: Offset? = null
+        while (true) {
+            val e = awaitPointerEvent()
+            val c = e.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+            if (!c.pressed) {
+                onTap()
+                return@awaitEachGesture
+            }
+            val d = c.position - p
+            if (d.getDistance() > slop) {
+                moved = d
+                break
+            }
+        }
+        val d = moved ?: return@awaitEachGesture
+        if (abs(d.y) > abs(d.x) * 1.2f) return@awaitEachGesture
+        // Sideways: the dial. Its rim follows the finger (a full turn is a whole day), from wherever the day is shown.
+        val r = radius().coerceAtLeast(1f)
+        var m = (touch.draggedMinute(minute(), time()) ?: minute()).coerceIn(360f, 1440f)
+        var q = kotlin.math.floor(m / 15f).toInt()
+        var last = p
+        touch.dialing = true
+        touch.dialFrom = time()
+        fun turnTo(pos: Offset) {
+            m = (m + (pos.x - last.x) / r / (2f * kotlin.math.PI.toFloat()) * 1440f).coerceIn(360f, 1440f)
+            last = pos
+            touch.scrub = m
+            val nq = kotlin.math.floor(m / 15f).toInt()
+            if (nq != q) {
+                tick(nq % 4 == 0)
+                q = nq
+            }
+        }
+        turnTo(p + d)
+        while (true) {
+            val e = awaitPointerEvent()
+            val c = e.changes.firstOrNull { it.id == down.id } ?: break
+            if (!c.pressed) break
+            c.consume()
+            turnTo(c.position)
+        }
+        touch.backFrom = touch.scrub ?: m
+        touch.backHold = 2f
+        touch.backDur = 1.2f
+        touch.backAt = time()
+        touch.dialEnd = time()
+        touch.dialing = false
+        touch.scrub = null
+    }
+}
+
+/**
+ * The dial's marks round the bubble's rim (round 12): one every half hour, longer every three, turned by [turn]
+ * degrees (how far the day is turned from now), under a still warm dot at the top.
+ */
+internal fun DrawScope.dialMarks(c: Offset, r: Float, turn: Float, alpha: Float, u: Float) {
+    if (alpha <= 0.01f) return
+    for (i in 0 until 48) {
+        val major = i % 6 == 0
+        val a = (turn + i * 7.5f - 90f) * kotlin.math.PI.toFloat() / 180f
+        val r0 = r * (if (major) 0.88f else 0.925f)
+        val r1 = r * 0.965f
+        val dir = Offset(kotlin.math.cos(a), kotlin.math.sin(a))
+        drawLine(
+            Color.White.copy(alpha = (if (major) 0.8f else 0.42f) * alpha), c + dir * r0, c + dir * r1,
+            (if (major) 1.5f else 0.9f) * u, cap = StrokeCap.Round,
+        )
+    }
+    val top = Offset(c.x, c.y - r * 1.045f)
+    com.riziuzi.bamboo.ui.lanterns.LanternArt.run { glow(top, 9f * u, Warm.copy(alpha = 0.7f * alpha)) }
+    drawCircle(com.riziuzi.bamboo.ui.lanterns.LanternArt.WarmCore.copy(alpha = alpha), 2.6f * u, top)
 }
 
 /** The dashed lantern on an empty string, with the undo curl inside: it is the undo (round 10, your pick undo 2). */
 internal fun DrawScope.ghostLantern(c: Offset, u: Float, alpha: Float) {
     if (alpha <= 0.01f) return
+    // Round 12 (your close): softer: thinner lines, a fainter dashed lantern, a smaller curl.
     val w = 13f * u * 0.9f
     val h = 20f * u * 0.9f
-    drawOval(Color.White.copy(alpha = 0.16f * alpha), Offset(c.x - w, c.y - h), Size(2 * w, 2 * h))
+    drawOval(Color.White.copy(alpha = 0.08f * alpha), Offset(c.x - w, c.y - h), Size(2 * w, 2 * h))
     drawOval(
-        Color.White.copy(alpha = alpha), Offset(c.x - w, c.y - h), Size(2 * w, 2 * h),
-        style = Stroke(1.6f * u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.5f * u, 3f * u))),
+        Color.White.copy(alpha = 0.55f * alpha), Offset(c.x - w, c.y - h), Size(2 * w, 2 * h),
+        style = Stroke(1f * u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.5f * u, 3.5f * u))),
     )
     val k = u * 0.9f
+    val curl = Color.White.copy(alpha = 0.78f * alpha)
     drawArc(
-        Color.White.copy(alpha = alpha), 189f, 207f, false, Offset(c.x + k - 7f * k, c.y + 2f * k - 7f * k), Size(14f * k, 14f * k),
-        style = Stroke(2.4f * u, cap = StrokeCap.Round),
+        curl, 189f, 207f, false, Offset(c.x + k - 5.5f * k, c.y + 1.5f * k - 5.5f * k), Size(11f * k, 11f * k),
+        style = Stroke(1.3f * u, cap = StrokeCap.Round),
     )
     val head = Path().apply {
-        moveTo(c.x - 9f * k, c.y - 3f * k); lineTo(c.x - 7f * k, c.y + 3.5f * k); lineTo(c.x - 1f * k, c.y + 1f * k)
+        moveTo(c.x - 6.6f * k, c.y - 2.2f * k); lineTo(c.x - 5.4f * k, c.y + 2.4f * k); lineTo(c.x - 1f * k, c.y + 0.8f * k)
     }
-    drawPath(head, Color.White.copy(alpha = alpha), style = Stroke(2.4f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(head, curl, style = Stroke(1.3f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
 /** A quiet card (white by day, dark green by night) with up to three lines and the check-in dots. */
@@ -509,8 +640,8 @@ internal fun DrawScope.arcOverlay(
         val spot = touch.hits.spots[id] ?: return@let
         chip(measurer, LanternDay.label(touch.heldMinute.roundToInt()), Offset(spot.center.x, spot.top - 30f * u), night, alpha, u)
     }
-    // The now light, dragged: the time it points at.
-    touch.scrub?.let { m ->
+    // The now light, dragged (or the day turned on the dial, and resting a moment after): the time it points at.
+    touch.draggedMinute(minute, t)?.takeIf { touch.scrub != null || t - touch.backAt < touch.backHold }?.let { m ->
         val p = geo.at(m)
         chip(measurer, LanternDay.label(m.roundToInt()), Offset(p.x, p.y - 30f * u), night, alpha, u)
     }

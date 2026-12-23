@@ -31,11 +31,16 @@ import com.riziuzi.bamboo.ui.lanterns.LanternKind
 import com.riziuzi.bamboo.ui.lanterns.LanternPhase
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.exp
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
+
+/** Round 12: the paper of a lantern whose block was not done (grey, unlit). */
+private val NotDoneGrey = Color(0xFFA9ADAB)
 
 /** The hours written on the arc (6 am to midnight) and on the ring (four of them). */
 internal val ArcHours = listOf(360, 540, 720, 900, 1080, 1260, 1440)
@@ -117,6 +122,8 @@ internal fun DrawScope.dayArc(
     bubbleC: Offset, bubbleR: Float, labels: List<TextLayoutResult>, marks: Map<String, TextLayoutResult?>,
     releasedAt: Map<String, Float>, litAt: Map<String, Float>, skip: String?,
     touch: ArcTouch? = null, tilt: Float = 0f, skipped: Set<String> = emptySet(),
+    /** Round 12: blocks whose time has passed without them being done: they stay on their string, grey and unlit. */
+    notDone: Set<String> = emptySet(),
 ): LanternSpot? {
     touch?.hits?.clear()
     if (alpha <= 0.005f) return null
@@ -169,6 +176,7 @@ internal fun DrawScope.dayArc(
         val bubbleTop = if (dx < bubbleR) bubbleC.y - sqrt(bubbleR * bubbleR - dx * dx) else Float.MAX_VALUE
         val len = min(want, max(4f * u, bubbleTop - 6f * u - hb - tassel - pivot.y))
         val hangTop = Offset(x, pivot.y + len)
+        touch?.hits?.anchors?.put(b.id, pivot to len)
 
         // Resting in the sky at its depth, out to the side so the middle of the arc stays clear.
         val depth = doneOrder.indexOf(b.id).coerceIn(0, 2)
@@ -181,8 +189,8 @@ internal fun DrawScope.dayArc(
 
         if (b.id == skip) {
             // Pulled down to start: the glide begins where the finger let it go, string and all.
-            val held = if (touch?.launched == b.id && t - touch.launchAt < 3f) touch.launchPull else 0f
-            skipSpot = LanternSpot(Offset(hangTop.x, hangTop.y + held), HANG_K, pivot.y)
+            val held = if (touch?.launched == b.id && t - touch.launchAt < 3f) touch.launchOff else Offset.Zero
+            skipSpot = LanternSpot(Offset(pivot.x + held.x, pivot.y + maxOf(len + held.y, 6f * u)), HANG_K, pivot.y)
             return@forEachIndexed
         }
         // Round 10: tapped, it swings; tilt the phone and they all lean.
@@ -191,12 +199,30 @@ internal fun DrawScope.dayArc(
         // Tilt: the phone's lower side pulls the lanterns that way, like real ones (a positive angle swings left).
         val swing = (1.6f * sin(t * 1.9f + i * 1.7f) + 0.8f * sin(t * 0.43f + i)) * calm + tapSwing - tilt * 14f
 
-        // Skipped today (round 10): it flew off; its string stays, with the dashed lantern that undoes it.
-        if (b.id in skipped && phase != LanternPhase.LATER && phase != LanternPhase.NEXT) {
-            // Skipped, and its time has come: it never lights or rises; only its empty string is left.
+        // Round 12 (your notes): a block whose time came and went undone (skipped, or never started) never lights or
+        // rises: it stays on its string until midnight, grey and unlit, the shape of the lantern it would have been.
+        if ((b.id in skipped && phase != LanternPhase.LATER && phase != LanternPhase.NEXT) || (b.id in notDone && phase == LanternPhase.DONE)) {
+            val greyTop = hangTop
+            touch?.hits?.let { hs ->
+                val r = Rect(x - w / 2f, greyTop.y, x + w / 2f, greyTop.y + hb + tassel * 0.5f)
+                hs.hanging += b.id to r
+                hs.spots[b.id] = r
+            }
+            val gb = b.copy(tone = NotDoneGrey)
             rotate(swing * 0.6f, pivot = pivot) {
-                drawLine(Color.White.copy(alpha = (0.35f + 0.15f * night) * alpha), pivot, Offset(x, pivot.y + len + 6f * u), 0.8f * u)
-                drawCircle(LanternArt.Lacquer.copy(alpha = 0.6f * alpha), 1.3f * u, pivot)
+                drawLine(Color.White.copy(alpha = (0.32f + 0.12f * night) * alpha), pivot, greyTop - Offset(0f, 1.5f * u), 0.7f * u)
+                drawCircle(LanternArt.Lacquer.copy(alpha = 0.5f * alpha), 1.3f * u, pivot)
+                drawContext.canvas.saveLayer(Rect(0f, 0f, size.width, size.height), androidx.compose.ui.graphics.Paint().apply { this.alpha = (0.84f - 0.14f * night) * alpha })
+                translate(greyTop.x, greyTop.y) {
+                    scale(HANG_K, pivot = Offset.Zero) {
+                        when (b.kind) {
+                            LanternKind.FOCUS -> paperLantern(gb, fw, fh, LanternDay.sessions(b), 0f, 0f, 0f, 0f, 1f, t, u, night, marks[b.id], null, swing * 0.6f)
+                            LanternKind.NAP -> lotusLantern(gb, fw, 0f, t, u, 1f)
+                            LanternKind.SLEEP -> moonLantern(gb, fw, 0f, t, u, 1f, night)
+                        }
+                    }
+                }
+                drawContext.canvas.restore()
             }
             return@forEachIndexed
         }
@@ -282,20 +308,46 @@ internal fun DrawScope.dayArc(
             else -> 0.03f * night
         }
         val angle = swing + if (sRel >= 0f) 3f * sin(sRel * 9f) * (1f - sRel / 0.9f) else 0f
-        // Round 10: pulled down, the string stretches; swiped up, the lantern lifts and fades.
+        // Round 12: pulled any way, the string leans to the finger and stretches (it stays tied to the arc); let go
+        // early and it goes back up with a little bounce, swinging like a real one. Swiped up, it lifts and fades.
         val launchS = if (touch?.launched == b.id) t - touch.launchAt else 99f
         val backS = if (touch?.pullBack == b.id) t - touch.pullBackAt else 99f
-        val pull = when {
-            touch?.pulled == b.id -> touch.pull
-            launchS < 2.5f -> touch!!.launchPull
-            launchS < 2.9f -> touch!!.launchPull * (1f - smooth(2.5f, 2.9f, launchS))
-            backS < 0.35f -> touch!!.pullBackFrom * (1f - smooth(0f, 0.35f, backS))
-            else -> 0f
+        val off = when {
+            touch?.pulled == b.id -> touch.pullAt
+            launchS < 2.5f -> touch!!.launchOff
+            launchS < 2.9f -> touch!!.launchOff * (1f - smooth(2.5f, 2.9f, launchS))
+            else -> Offset.Zero
         }
         val lift = if (touch?.lifted == b.id) touch.lift else 0f
         val liftA = 1f - smooth(0f, 140f * u, lift) * 0.7f
-        val top = Offset(hangTop.x, hangTop.y + pull - lift)
-        val drawnAngle = if (pull > 0f || lift > 0f) 0f else angle
+        val drawnAngle: Float
+        val top: Offset
+        var stretch = 0f
+        if (off != Offset.Zero) {
+            val v = Offset(off.x, maxOf(len + off.y, 6f * u))
+            drawnAngle = -atan2(v.x, v.y) * 180f / PI.toFloat()
+            val l = v.getDistance()
+            stretch = l - len
+            top = Offset(x, pivot.y + l)
+        } else if (backS < 4f) {
+            val from = touch!!.pullBackOff
+            val v0 = Offset(from.x, maxOf(len + from.y, 6f * u))
+            val a0 = -atan2(v0.x, v0.y) * 180f / PI.toFloat()
+            stretch = (v0.getDistance() - len) * exp(-backS / 0.09f) * cos(backS * 16f)
+            drawnAngle = angle + a0 * exp(-backS / 1.1f) * cos(backS * 4.6f)
+            top = Offset(x, pivot.y + maxOf(len + stretch, 4f * u))
+        } else {
+            drawnAngle = if (lift > 0f) 0f else angle
+            top = Offset(hangTop.x, hangTop.y - lift)
+        }
+        // Stretched far enough to start, the string lights up warm (and stays lit while it waits to glide down).
+        val readyK = when {
+            touch?.pulled == b.id && touch.ready -> smooth(0f, 0.25f, t - touch.readyAt)
+            launchS < 2.5f -> 1f
+            launchS < 2.9f -> 1f - smooth(2.5f, 2.9f, launchS)
+            else -> 0f
+        }
+        val nearly = if (touch?.pulled == b.id) 0.15f * smooth(0.6f * PULL_READY * u, PULL_READY * u, stretch) else 0f
         touch?.hits?.let { hs ->
             // Where the lantern really is: swung by the breeze and the tilt, so a finger finds it wherever it hangs.
             // The string below the arc counts too, so it can be pulled by the string or the lantern.
@@ -309,7 +361,18 @@ internal fun DrawScope.dayArc(
             hs.spots[b.id] = body
         }
         rotate(drawnAngle, pivot = pivot) {
-            drawLine(Color.White.copy(alpha = (0.5f + 0.2f * night) * alpha * liftA), pivot, top - Offset(0f, 1.5f * u), (0.8f - 0.3f * smooth(0f, 90f * u, pull)) * u)
+            val end = top - Offset(0f, 1.5f * u)
+            if (readyK > 0.01f) {
+                drawLine(LanternArt.Warm.copy(alpha = 0.35f * readyK * alpha), pivot, end, 5f * u, cap = StrokeCap.Round)
+                drawLine(lerp(Color.White, LanternArt.WarmCore, readyK).copy(alpha = (0.6f + 0.4f * readyK) * alpha), pivot, end, (0.8f + 1.1f * readyK) * u, cap = StrokeCap.Round)
+                for (k in 0 until 3) {
+                    val q = (t * 0.9f + k / 3f) % 1f
+                    drawCircle(Color(0xFFFFF4D2).copy(alpha = 0.9f * readyK * sin(q * PI.toFloat()) * alpha), 1.6f * u, Offset(pivot.x + (end.x - pivot.x) * q, pivot.y + (end.y - pivot.y) * q))
+                }
+                glow(pivot, 11f * u, LanternArt.WarmCore.copy(alpha = 0.6f * readyK * alpha))
+            } else {
+                drawLine(Color.White.copy(alpha = (0.5f + 0.2f * night) * alpha * liftA), pivot, end, (0.8f - 0.3f * smooth(0f, 90f * u, stretch)) * u)
+            }
             drawCircle(LanternArt.Lacquer.copy(alpha = 0.6f * alpha), 1.3f * u, pivot)
             // The soft, round light of a lit lantern (radial, not a cone).
             if (isNow && level > 0.02f) {
@@ -318,11 +381,9 @@ internal fun DrawScope.dayArc(
             }
             translate(top.x, top.y) {
                 scale(HANG_K, pivot = Offset.Zero) {
-                    // Pulled far enough to start, it warms.
-                    val ready = smooth(30f * u, 70f * u, pull)
                     when (b.kind) {
                         LanternKind.FOCUS -> paperLantern(
-                            b, fw, fh, LanternDay.sessions(b), if (isNow) LanternDay.lit(b, minute) else 0f, maxOf(min(level, 0.75f), 0.6f * ready) * alpha,
+                            b, fw, fh, LanternDay.sessions(b), if (isNow) LanternDay.lit(b, minute) else 0f, maxOf(min(level, 0.75f), 0.7f * readyK + nearly) * alpha,
                             smooth(0.5f, 2.4f, sRel), 0f, alpha * liftA, t, u, night, marks[b.id], null, angle,
                         )
                         LanternKind.NAP -> lotusLantern(b, fw, min(level, 0.8f), t, u, alpha * liftA)
@@ -335,9 +396,9 @@ internal fun DrawScope.dayArc(
     }
 
     // The bulb at now: a small round light on the arc. Round 10: drag it along the day; let go and it springs back.
-    if (minute >= 360f) {
-        touch?.hits?.bulb = now
-        val shownMinute = touch?.draggedMinute(minute, t) ?: minute
+    val shownMinute = touch?.draggedMinute(minute, t) ?: minute
+    if (minute >= 360f) touch?.hits?.bulb = now
+    if (shownMinute >= 360f) {
         val bulb = geo.at(shownMinute)
         val big = if (touch?.scrub != null) 1.35f else 1f
         val pulse = 0.85f + 0.15f * sin(t * 2.2f) * calm

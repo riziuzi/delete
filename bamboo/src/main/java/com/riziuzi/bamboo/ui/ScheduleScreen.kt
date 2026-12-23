@@ -72,6 +72,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -578,7 +579,21 @@ internal fun PlanSheet(existing: PlanItem?, items: List<PlanItem>, onDismiss: ()
                     Text(sessionsLabel(focusMinutes), style = MaterialTheme.typography.bodySmall, color = Bamboo.InkSoft)
                     LengthRuler(focusMinutes) { focusMinutes = it }
                     Spacer(Modifier.height(6.dp))
-                    SubjectChips(tags.map { it.name to tagColor(it.color) }, subject) { subject = it }
+                    SubjectChips(
+                        tags.map { it.name to tagColor(it.color) }, subject, onChoose = { subject = it },
+                        // Round 12 (your close): a new subject right here, from the arc's add and from Schedule.
+                        onNew = { name, color ->
+                            subject = name
+                            scope.launch {
+                                dao.putTag(
+                                    com.riziuzi.bamboo.data.TagRow(
+                                        Ids.new(), name, color, archived = false, sortOrder = (tags.maxOfOrNull { it.sortOrder } ?: 0) + 1,
+                                        createdAtUtc = System.currentTimeMillis(),
+                                    ),
+                                )
+                            }
+                        },
+                    )
                     Spacer(Modifier.height(8.dp))
                     PlantLine(plant, canShuffle = owned.size > 1) {
                         var next = plant
@@ -635,6 +650,7 @@ internal fun PlanSheet(existing: PlanItem?, items: List<PlanItem>, onDismiss: ()
             if (existing != null) {
                 TextButton(
                     onClick = {
+                        DayPlan.keepGoneToday(ctx, existing)
                         scope.launch {
                             dao.dropPlanItem(existing.id)
                             DayPlan.reschedule(ctx)
@@ -651,13 +667,38 @@ internal fun PlanSheet(existing: PlanItem?, items: List<PlanItem>, onDismiss: ()
     }
 }
 
-/** The block's subject: one chip per tag (tap again for none). */
+/**
+ * The block's subject: one chip per tag (tap again for none). Round 12: "+ New" comes first; tapped, a name and a
+ * colour open right here, and ✓ saves the subject everywhere and picks it ([onNew]).
+ */
 @Composable
-private fun SubjectChips(tags: List<Pair<String, Color>>, chosen: String?, onChoose: (String?) -> Unit) {
-    if (tags.isEmpty()) return
+private fun SubjectChips(
+    tags: List<Pair<String, Color>>, chosen: String?, onChoose: (String?) -> Unit,
+    onNew: ((String, Int) -> Unit)? = null, startAdding: Boolean = false,
+) {
+    if (tags.isEmpty() && onNew == null) return
+    var adding by remember { mutableStateOf(startAdding) }
     Text("Subject", style = MaterialTheme.typography.labelLarge, color = Bamboo.InkSoft)
     Spacer(Modifier.height(6.dp))
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (onNew != null) {
+            Box(
+                Modifier.clip(RoundedCornerShape(50))
+                    .background(if (adding) Bamboo.Selected else Color.Transparent)
+                    .drawBehind {
+                        drawRoundRect(
+                            Bamboo.Emerald, cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
+                            ),
+                        )
+                    }
+                    .clickable { adding = !adding }.padding(horizontal = 12.dp, vertical = 7.dp)
+                    .testTag("plan-subject-new"),
+            ) {
+                Text("+ New", style = MaterialTheme.typography.labelLarge, color = Bamboo.Emerald)
+            }
+        }
         tags.forEach { (name, color) ->
             val on = name == chosen
             Row(
@@ -672,6 +713,17 @@ private fun SubjectChips(tags: List<Pair<String, Color>>, chosen: String?, onCho
                 Text(name, style = MaterialTheme.typography.labelLarge, color = Bamboo.Ink)
             }
         }
+    }
+    if (adding && onNew != null) {
+        TagEditor(
+            initialName = "", initialColor = tags.size % TagColors.size, taken = tags.map { it.first.lowercase() },
+            saveLabel = "✓",
+            onSave = { name, color ->
+                onNew(name, color)
+                adding = false
+            },
+            onArchive = null,
+        )
     }
 }
 
@@ -703,7 +755,15 @@ private fun PlantLine(plant: Int, canShuffle: Boolean, onShuffle: () -> Unit) {
 @Composable
 private fun SubjectChipsPreview() {
     Column(Modifier.background(Bamboo.Card).padding(8.dp)) {
-        SubjectChips(listOf("Maths" to Color(0xFF5B8FB9), "Polity" to Color(0xFFE29578)), "Maths") {}
+        SubjectChips(listOf("Maths" to Color(0xFF5B8FB9), "Polity" to Color(0xFFE29578)), "Maths", onChoose = {}, onNew = { _, _ -> })
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(widthDp = 360, heightDp = 200)
+@Composable
+private fun SubjectChipsNewPreview() {
+    Column(Modifier.background(Bamboo.Card).padding(8.dp)) {
+        SubjectChips(listOf("Maths" to Color(0xFF5B8FB9), "Polity" to Color(0xFFE29578)), "Maths", onChoose = {}, onNew = { _, _ -> }, startAdding = true)
     }
 }
 

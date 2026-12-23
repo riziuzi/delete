@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 13 · Everything</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r13.css">
+<style>
+  .answer { margin-top: 14px; }
+  .answer ul { margin: 0; padding-left: 20px; }
+  .answer li { margin: 6px 0; color: var(--soft); }
+  .answer b { color: var(--ink); font-weight: 500; }
+  .group { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .group > p { margin-top: 2px; }
+  .item { margin-top: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 14px 16px; }
+  .item.closed, .item.done { border-color: var(--acc); }
+  .item.closed .shots, .item.done .shots { opacity: .55; }
+  .item h3 { font-size: 18px; font-weight: 500; margin: 2px 0 4px; }
+  .pill { display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: 99px; border: 1px solid; margin: 0 6px 6px 0; }
+  .pill.app { color: var(--acc); border-color: var(--acc); background: var(--accBg); }
+  .pill.pick { color: #2f6fa8; border-color: #8db7dc; background: #eaf3fb; }
+  html[data-theme="night"] .pill.pick { color: #9cc8f0; border-color: #2d4a63; background: #0d1a26; }
+  .pill.later { color: var(--faint); border-color: var(--line); }
+  .what { font-size: 15px; margin: 4px 0; }
+  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  @media (min-width: 700px) { .shots { grid-template-columns: repeat(5, 1fr); } }
+  .shots figure { margin: 0; }
+  .shots img { display: block; width: 100%; border-radius: 12px; border: 1px solid var(--line); cursor: zoom-in; background: var(--bg); }
+  .shots figcaption { font-size: 12px; color: var(--faint); margin-top: 4px; line-height: 1.3; }
+  .go { display: inline-block; margin-top: 10px; font-size: 15px; }
+  .state { font-size: 13.5px; margin-top: 8px; color: var(--faint); }
+  .state.ok { color: var(--acc); }
+  .act { margin-top: 12px; display: grid; gap: 8px; }
+  .act button { margin: 0; justify-self: start; font-size: 15px; padding: 9px 18px; }
+  .act textarea { width: 100%; min-height: 54px; resize: vertical; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 9px 12px; font: 15px/1.4 system-ui, sans-serif; }
+  .lbx { position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 300; display: none; place-items: center; padding: 16px; }
+  .lbx.on { display: grid; }
+  .lbx img { max-width: 100%; max-height: 92vh; border-radius: 18px; }
+</style>
+</head>
+<body><main>
+<a class="back" href="../round-12/index.html">← round 12</a>
+<h1>Everything, round 13</h1>
+<p class="lead">Only what's still open. What you closed in round 12 is built, and gone from here.</p>
+
+<div class="card answer">
+  <ul>
+    <li><b>In APK 64, from your four notes:</b> the string has to stretch further before it lights up, the bubble sinks to half (the controls go with it), you turn the earth like a dial with a faint click, and a lantern you didn't do stays grey.</li>
+    <li><b>Built from your closes:</b> a softer undo, + New subject in the add sheet, and what you did today stays in the sky.</li>
+    <li><b>Option A, explained:</b> how it looks, how it's kept, how big it is, Habit Analytics and the Mountain. Close it and I build it.</li>
+    <li><b>Test tools:</b> closed ✓. Try the alarm and the 1-minute session stay in the side panel's Test group.</li>
+  </ul>
+</div>
+
+<section class="group">
+  <h2>Check on your phone, then close</h2>
+
+  <article class="item" data-page="home.html" data-keys="pull,slide,dial,grey">
+    <span class="pill app">In APK 64</span>
+    <h3>The home, again</h3>
+    <p class="what">A longer pull before the string lights up. The bubble sinks to half when the arc comes close. Turn the earth like a dial. A grey lantern for a block not done.</p>
+    <div class="shots">
+      <figure><img data-t="img/arc-pull-%.webp" alt=""><figcaption>Far enough: lit</figcaption></figure>
+      <figure><img data-t="img/home-zoom-%.webp" alt=""><figcaption>The earth at half</figcaption></figure>
+      <figure><img data-t="img/arc-dial-night-%.webp" alt=""><figcaption>Turned to 9:15 pm</figcaption></figure>
+      <figure><img data-t="img/arc-not-done-%.webp" alt=""><figcaption>Not done: grey</figcaption></figure>
+    </div>
+    <a class="go" href="home.html">Open →</a>
+    <div class="state"></div>
+  </article>
+
+  <article class="item" data-item="clock-look" data-title="The look follows the clock">
+    <span class="pill app">In APK 63</span>
+    <h3>The look follows the clock</h3>
+    <p class="what">Not your phone's dark mode. Night from 7:45 pm to 5:45 am. Settings › Look: clock · day · night.</p>
+    <div class="shots"><figure><img data-t="img/settings-%.webp" alt=""><figcaption>Settings › Look</figcaption></figure></div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Other times, anything…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="sun-drag" data-title="Drag the sun: the sky and the look follow">
+    <span class="pill app">In APK 63</span>
+    <h3>Drag the sun: the sky and the look follow</h3>
+    <div class="shots">
+      <figure><img data-t="img/arc-dusk-%.webp" alt=""><figcaption>To 7:45 pm: dusk</figcaption></figure>
+      <figure><img data-t="img/arc-dragged-night-%.webp" alt=""><figcaption>To 9:30 pm: night</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything about it…"></textarea></div>
+  </article>
+</section>
+
+<section class="group">
+  <h2>Waiting for your pick</h2>
+
+  <article class="item" data-page="plan-a.html" data-keys="one-plan">
+    <span class="pill pick">Explained · close to build</span>
+    <h3>Option A: the home is today, Schedule is every day</h3>
+    <p class="what">Skip a lantern and it asks "Skip Maths today?". Add on the arc and it's for today only, so it never clashes with a block you skipped today. Plus how it's kept, the size of the change, Habit Analytics and the Mountain.</p>
+    <div class="shots"><figure><img data-t="img/home-arc-%.webp" alt=""><figcaption>Four moments of one day</figcaption></figure></div>
+    <a class="go" href="plan-a.html">Open →</a>
+    <div class="state"></div>
+  </article>
+
+  <article class="item" data-page="../round-11/desk.html" data-picks="Desk photos">
+    <span class="pill pick">5 + 5 designs</span>
+    <h3>Desk photos inside Habit Analytics</h3>
+    <p class="what">From round 11: ten ways to show them, none blank. Mark ♡ or ★ on the page.</p>
+    <div class="shots">
+      <figure><img data-t="../round-11/img/desk-d1-%.webp" alt=""><figcaption>1 · A row under Today</figcaption></figure>
+      <figure><img data-t="../round-11/img/desk-d6-%.webp" alt=""><figcaption>6 · Polaroids on a string</figcaption></figure>
+      <figure><img data-t="../round-11/img/desk-d9-%.webp" alt=""><figcaption>9 · Sundial</figcaption></figure>
+    </div>
+    <a class="go" href="../round-11/desk.html">All 10 →</a>
+  </article>
+
+  <article class="item">
+    <span class="pill pick">Redrawing</span>
+    <h3>App logo</h3>
+    <p class="what">You liked 3 (lit from inside) and 5 (bold and simple), and said they feel AI-made. I'll redraw them by hand: flat, few shapes, real paper-lantern proportions. That comes once the home is settled.</p>
+    <div class="shots"><figure><img src="../round-11/img/logo-home-light.webp" alt=""><figcaption>Round 11's ten</figcaption></figure></div>
+  </article>
+</section>
+
+<section class="group">
+  <h2>Built, not closed yet</h2>
+  <p>From round 11, all in the app. Close them here when they're right on your phone.</p>
+
+  <article class="item" data-item="alarm-all" data-title="The alarm, all in one place">
+    <span class="pill app">In the app</span>
+    <h3>The alarm, all in one place</h3>
+    <div class="shots">
+      <figure><img data-t="../round-11/img/alarm-sun-hop-%.webp" alt=""><figcaption>The sun knocks</figcaption></figure>
+      <figure><img data-t="../round-11/img/alarm-face-%.webp" alt=""><figcaption>It sees you</figcaption></figure>
+      <figure><img data-t="../round-11/img/alarm-risen-%.webp" alt=""><figcaption>Done</figcaption></figure>
+    </div>
+    <a class="go" href="../round-11/alarm.html">Every step →</a>
+    <div class="act"><button data-close>✓ Close · the alarm is right</button><textarea data-comment placeholder="Anything about the alarm…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="night-check" data-title="Night check">
+    <span class="pill app">In the app</span>
+    <h3>Night check</h3>
+    <div class="shots">
+      <figure><img data-t="../round-11/img/night-check-%.webp" alt=""><figcaption>The day as a line</figcaption></figure>
+      <figure><img data-t="../round-11/img/night-check-open-%.webp" alt=""><figcaption>A gap opens</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="sounds" data-title="Ten soft focus sounds">
+    <span class="pill app">In the app</span>
+    <h3>Ten soft focus sounds</h3>
+    <div class="shots"><figure><img data-t="../round-11/img/settings-day-%.webp" alt=""><figcaption>Settings › Day</figcaption></figure></div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="A sound you don't like…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="analytics" data-title="Habit Analytics">
+    <span class="pill app">In the app</span>
+    <h3>Habit Analytics</h3>
+    <div class="shots">
+      <figure><img data-t="../round-11/img/analytics-day-%.webp" alt=""><figcaption>Day</figcaption></figure>
+      <figure><img data-t="../round-11/img/analytics-week-%.webp" alt=""><figcaption>Week</figcaption></figure>
+      <figure><img data-t="../round-11/img/analytics-story-%.webp" alt=""><figcaption>Sunday story</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Anything wrong with it…"></textarea></div>
+  </article>
+</section>
+
+<section class="group">
+  <h2>Later</h2>
+  <article class="item" data-item="home-arc" data-title="Home: the sun and the now light on one arc">
+    <span class="pill later">On hold · to discuss</span>
+    <h3>Home: the sun and the now light on one arc</h3>
+    <p class="what">You said we'd talk about it later. Untouched.</p>
+    <div class="act"><button data-close>✓ Close · drop it</button><textarea data-comment placeholder="When you're ready…"></textarea></div>
+  </article>
+  <article class="item" data-item="world" data-title="World: coins inside it, redrawn with people">
+    <span class="pill later">After the rest</span>
+    <h3>World: coins inside the world, redrawn with people</h3>
+    <div class="act"><button data-close>✓ Close · start it now</button><textarea data-comment placeholder="Anything for the World…"></textarea></div>
+  </article>
+</section>
+</main>
+<div class="lbx" id="lbx"><img alt=""></div>
+<script src="kit.js"></script>
+<script>
+function themed() { const t = Kit.theme(); document.querySelectorAll('img[data-t]').forEach(i => { const s = i.dataset.t.replace('%', t); if (i.getAttribute('src') !== s) i.src = s; }); }
+themed(); window.addEventListener('themechange', themed);
+const lbx = document.getElementById('lbx');
+document.querySelectorAll('.shots img').forEach(i => i.addEventListener('click', () => { lbx.querySelector('img').src = i.currentSrc || i.src; lbx.classList.add('on'); }));
+lbx.addEventListener('click', () => lbx.classList.remove('on'));
+// what you closed or wrote on each page, shown here (the close itself lives on that page only)
+document.querySelectorAll('.item[data-page][data-keys]').forEach(async it => {
+  const page = new URL(it.dataset.page, location.href).pathname.replace(/^\//, '');
+  const keys = it.dataset.keys.split(',');
+  try {
+    const r = await fetch('/notes?page=' + encodeURIComponent(page), { cache: 'no-store' }); const n = await r.json(); const items = n.items || {};
+    const closed = keys.filter(k => items[k] && items[k].closed).length, notes = keys.filter(k => items[k] && items[k].comment && !items[k].closed).length;
+    const s = it.querySelector('.state');
+    s.textContent = closed === keys.length ? '✓ All closed' : `${closed} of ${keys.length} closed` + (notes ? ` · ${notes} with your note` : '');
+    s.classList.toggle('ok', closed === keys.length); it.classList.toggle('done', closed === keys.length);
+  } catch (e) {}
+});
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

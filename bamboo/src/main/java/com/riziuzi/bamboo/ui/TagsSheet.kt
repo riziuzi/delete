@@ -326,9 +326,9 @@ private fun TagRowView(t: TagRow, selected: Boolean, onPick: () -> Unit, onEdit:
     }
 }
 
-/** Inline name field, 8 colour dots, and Save (plus Archive when editing an existing tag). */
+/** Inline name field, 8 colour dots, and Save (plus Archive when editing an existing tag). Also the add sheet's + New. */
 @Composable
-private fun TagEditor(
+internal fun TagEditor(
     initialName: String,
     initialColor: Int,
     taken: List<String>,

@@ -200,7 +200,7 @@ object UiSounds {
     private var tickId = 0
 
     /** A very soft click for each mark of a dial (a few ms of filtered noise); the buzz is the view's haptic. */
-    fun tick(ctx: Context) {
+    fun tick(ctx: Context, volume: Float = 1f) {
         if (runCatching { quiet(ctx) }.getOrDefault(true)) return
         val p = pool ?: android.media.SoundPool.Builder().setMaxStreams(2).setAudioAttributes(
             AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
@@ -209,7 +209,7 @@ object UiSounds {
             pool = it
             tickId = it.load(ctx.applicationContext, R.raw.tick_soft, 1)
         }
-        p.play(tickId, 1f, 1f, 1, 0, 1f)
+        p.play(tickId, volume, volume, 1, 0, 1f)
     }
 
     private fun quiet(ctx: Context): Boolean {

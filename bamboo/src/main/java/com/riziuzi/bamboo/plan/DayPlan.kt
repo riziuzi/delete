@@ -159,6 +159,31 @@ object DayPlan {
         return items.filter { p.getBoolean("skip:${it.id}@$day", false) }.map { it.id }.toSet()
     }
 
+    /**
+     * Round 12: [item] is being removed from the plan. Today's copy is kept (for today only), so a lantern already done
+     * today stays in today's sky; what was done is never lost either way (the block and its check-ins are kept).
+     */
+    fun keepGoneToday(ctx: Context, item: PlanItem, zone: ZoneId = ZoneId.systemDefault()) {
+        val day = java.time.LocalDate.now(zone).toString()
+        val p = prefs(ctx)
+        val kept = if (p.getString("goneDay", null) == day) p.getStringSet("gone", emptySet()).orEmpty() else emptySet()
+        val line = listOf(item.id, item.blockType, item.startMinute, item.minutes, item.nap, item.plant, item.subject.orEmpty()).joinToString("|")
+        p.edit().putString("goneDay", day).putStringSet("gone", kept.filterNot { it.startsWith(item.id + "|") }.toSet() + line).apply()
+    }
+
+    /** The plan items removed today (see [keepGoneToday]); empty on any other day. */
+    fun goneToday(ctx: Context, zone: ZoneId = ZoneId.systemDefault()): List<PlanItem> {
+        val p = prefs(ctx)
+        if (p.getString("goneDay", null) != java.time.LocalDate.now(zone).toString()) return emptyList()
+        return p.getStringSet("gone", emptySet()).orEmpty().mapNotNull { line ->
+            val f = line.split("|", limit = 7)
+            if (f.size < 7) return@mapNotNull null
+            runCatching {
+                PlanItem(f[0], f[1], f[2].toInt(), f[3].toInt(), f[4].toBoolean(), 0L, f[6].ifEmpty { null }, f[5].toInt())
+            }.getOrNull()
+        }
+    }
+
     fun title(item: PlanItem): String = when {
         item.blockType == BlockType.FOCUS.name -> item.subject?.trim()?.takeIf { it.isNotEmpty() } ?: "Focus"
         item.nap -> "Nap"

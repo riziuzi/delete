@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 13 · The home, again</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r13.css">
+<style>
+  .play { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 16px; align-items: start; }
+  @media (min-width: 760px) { .play { grid-template-columns: 360px 1fr; } }
+  .scr { width: 100%; max-width: 360px; aspect-ratio: 400 / 700; border-radius: 32px; overflow: hidden; border: 1px solid var(--line); background: #000; }
+  .scr canvas { display: block; width: 100%; height: 100%; }
+  .scr.small { max-width: 300px; }
+  .tilt { display: flex; align-items: center; gap: 10px; margin-top: 12px; max-width: 360px; }
+  .tilt input { flex: 1; accent-color: var(--acc); }
+  .tilt span { font-size: 20px; color: var(--soft); }
+  .try { display: grid; gap: 8px; }
+  .try div { display: flex; gap: 10px; align-items: center; font-size: 15px; color: var(--soft); }
+  .try b { display: inline-grid; place-items: center; min-width: 30px; height: 30px; border-radius: 15px; background: var(--accBg); color: var(--acc); font-weight: 500; flex: none; }
+  .item { margin-top: 26px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 16px; }
+  .item.closed { border-color: var(--acc); }
+  .item h3 { font-size: 19px; font-weight: 500; margin: 4px 0 6px; }
+  .pill { display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: 99px; border: 1px solid; margin: 0 6px 6px 0; }
+  .pill.app { color: var(--acc); border-color: var(--acc); background: var(--accBg); }
+  .you { font-size: 14.5px; color: var(--soft); border-left: 3px solid var(--line); padding-left: 10px; margin: 8px 0; font-style: italic; }
+  .you b { font-style: normal; color: var(--faint); font-weight: 500; }
+  .demos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  @media (min-width: 640px) { .demos { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } }
+  .demos figure { margin: 0; }
+  .demos figcaption { font-size: 13.5px; color: var(--soft); margin-top: 6px; line-height: 1.35; }
+  .demos figcaption b { color: var(--ink); font-weight: 500; }
+  .demos img { width: 100%; max-width: 300px; border-radius: 24px; border: 1px solid var(--line); display: block; cursor: zoom-in; }
+  .demos .wide { grid-column: 1 / -1; }
+  .demos .wide img { max-width: 420px; border-radius: 16px; }
+  .act { margin-top: 14px; display: grid; gap: 8px; }
+  .act button { margin: 0; justify-self: start; font-size: 15px; padding: 9px 18px; }
+  .act textarea { width: 100%; min-height: 54px; resize: vertical; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 9px 12px; font: 15px/1.4 system-ui, sans-serif; }
+  .built { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .built .item { border-color: var(--acc); }
+  .lbx { position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 300; display: none; place-items: center; padding: 16px; }
+  .lbx.on { display: grid; }
+  .lbx img { max-width: 100%; max-height: 92vh; border-radius: 18px; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>The home, again</h1>
+<p class="lead">Your four notes, built into APK 64. The pictures are the real app. The phone at the top is live: pull a lantern, slide the sky.</p>
+
+<div class="play">
+  <div>
+    <div class="scr"><canvas id="live"></canvas></div>
+    <div class="tilt"><span>◢</span><input id="tilt" type="range" min="-1" max="1" step="0.01" value="0" aria-label="Tilt"><span>◣</span></div>
+  </div>
+  <div class="card try">
+    <div><b>↓</b> Pull Revision or Maths, any way. It now has to stretch about twice as far before the string lights up.</div>
+    <div><b>↺</b> Let go before that: back up its string, swinging.</div>
+    <div><b>⇣</b> Slide down on the empty sky: the arc comes close, the bubble sinks to half, the timer and Start go down with it. Slide up: back.</div>
+    <div><b>◐</b> Turning the earth like a dial is only in the app (APK 64), not on this phone.</div>
+    <button id="reset" style="justify-self:start;margin-top:6px">↺ Start again</button>
+  </div>
+</div>
+
+<article class="item" data-item="pull" data-title="Pull it down like a string">
+  <span class="pill app">In APK 64</span>
+  <h3>Pull it down like a string</h3>
+  <p class="you"><b>You:</b> "Can you create more threshold of the length after which that string lights up… it is turning light very quickly after few distance only"</p>
+  <p>It now has to stretch about twice as far before the string lights up (110 instead of 58, in the app and on the phone above). Until then the lantern only warms a little. Pull it any way: the string stays tied to the arc and leans with your finger.</p>
+  <div class="demos">
+    <figure><img data-t="img/arc-pull-early-%.webp" alt=""><figcaption><b>Not far enough:</b> the string stays plain. Let go: back up, swinging.</figcaption></figure>
+    <figure><img data-t="img/arc-pull-%.webp" alt=""><figcaption><b>Far enough:</b> the string lights up warm, a soft tick.</figcaption></figure>
+    <figure><img data-t="img/arc-launched-%.webp" alt=""><figcaption><b>Let go there:</b> it stays, then glides down into focus.</figcaption></figure>
+  </div>
+  <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Further still, or less…"></textarea></div>
+</article>
+
+<article class="item" data-item="slide" data-title="Slide the arc down: the bubble sinks to half">
+  <span class="pill app">In APK 64</span>
+  <h3>Slide the arc down: the bubble sinks to half</h3>
+  <p class="you"><b>You:</b> "the bubble should come down so that it becomes half… and even the focus button below the bubble should go down with it"</p>
+  <p>Slide down on the empty sky: the arc comes close and the bubble sinks until half of it shows, like a planet. The timer, Start and Focus | Sleep go down with it. Slide up and they all come back.</p>
+  <div class="demos">
+    <figure><img data-t="img/home-arc-%.webp" alt=""><figcaption><b>Before the slide.</b></figcaption></figure>
+    <figure><img data-t="img/home-zoom-%.webp" alt=""><figcaption><b>Slid down:</b> the arc close, the earth half, the controls gone below.</figcaption></figure>
+  </div>
+  <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Lower, higher, anything…"></textarea></div>
+</article>
+
+<article class="item" data-item="dial" data-title="Turn the earth like a dial">
+  <span class="pill app">In APK 64</span>
+  <h3>Turn the earth like a dial</h3>
+  <p class="you"><b>You:</b> "I should be able to hold the earth and move it side ways… like a dial… even if the… arc is in its original position… and there should be click sound a very very feebler sound"</p>
+  <p>Slide sideways on the bubble, with the arc close or not. The day turns with it: the sun moves along the arc, and the sky and the app's look follow. Marks turn round the rim under a still warm dot. You hear a very faint click every quarter hour, quieter than the timer's, and feel a light buzz on each hour. Let go and it rests 2 seconds, then turns back to now. Take hold again before that and it turns on from there. A full turn is a whole day.</p>
+  <div class="demos">
+    <figure><img data-t="img/arc-dial-%.webp" alt=""><figcaption><b>Turned to 4:40 pm:</b> the marks on the rim, the sun and its time.</figcaption></figure>
+    <figure><img data-t="img/arc-dial-night-%.webp" alt=""><figcaption><b>The arc close, turned to 9:15 pm:</b> the sky and the look go to night.</figcaption></figure>
+  </div>
+  <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Faster, slower, louder click…"></textarea></div>
+</article>
+
+<article class="item" data-item="grey" data-title="A lantern not done stays, grey">
+  <span class="pill app">In APK 64</span>
+  <h3>A lantern not done stays, grey</h3>
+  <p class="you"><b>You:</b> "where is the lantern I cannot see it at least grey it down but show me some shape there of the original lantern"</p>
+  <p>When a block's time comes and you skipped it, or its time passes and it never started, its lantern stays on its string until midnight. It keeps its own shape, grey and unlit. Tap it and it says "Skipped today" or "Not done". Only what you did rises.</p>
+  <div class="demos">
+    <figure><img data-t="img/arc-skipped-past-%.webp" alt=""><figcaption><b>Skipped:</b> Polity at 11:20, grey on its string.</figcaption></figure>
+    <figure><img data-t="img/arc-not-done-%.webp" alt=""><figcaption><b>Never started:</b> at 1:20 pm Polity stays, grey.</figcaption></figure>
+    <figure><img data-t="img/arc-done-%.webp" alt=""><figcaption><b>Done:</b> the same hour, risen into the sky.</figcaption></figure>
+  </div>
+  <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="Fainter, darker, another look…"></textarea></div>
+</article>
+
+<section class="built">
+  <h2>Built from your closes</h2>
+  <p>You closed these on the round-12 pages, so they're in APK 64. Nothing to do here.</p>
+  <article class="item">
+    <span class="pill app">In APK 64</span>
+    <h3>A softer undo</h3>
+    <p>Thinner lines, a fainter dashed lantern, a smaller curl.</p>
+    <div class="demos"><figure><img data-t="img/arc-skipped-%.webp" alt=""><figcaption><b>Maths skipped:</b> the softer dashed lantern at 8 pm.</figcaption></figure></div>
+  </article>
+  <article class="item">
+    <span class="pill app">In APK 64</span>
+    <h3>+ New subject in the add sheet</h3>
+    <p>From the arc's add and from Schedule. "+ New" comes first: type a name, pick a colour, tap ✓. It's saved as a subject everywhere and picked for this block.</p>
+    <div class="demos"><figure class="wide"><img data-t="img/subject-new-%.webp" alt=""><figcaption><b>Tapped:</b> the name, the eight colours, ✓.</figcaption></figure></div>
+  </article>
+  <article class="item">
+    <span class="pill app">In APK 64</span>
+    <h3>What you did today stays in the sky</h3>
+    <p>Remove a block in Schedule after doing it today, and its finished lantern now stays in today's sky. Your record was always kept; now the sky keeps it too.</p>
+  </article>
+</section>
+</main>
+<div class="lbx" id="lbx"><img alt=""></div>
+<script src="kit.js"></script>
+<script src="arc.js"></script>
+<script>
+const { HomeSim } = Arc12;
+function themed() { const t = Kit.theme(); document.querySelectorAll('img[data-t]').forEach(i => { const s = i.dataset.t.replace('%', t); if (i.getAttribute('src') !== s) i.src = s; }); }
+themed(); window.addEventListener('themechange', themed);
+const live = new HomeSim(document.getElementById('live'), { interactive: true });
+const slider = document.getElementById('tilt');
+slider.addEventListener('input', () => live.tilt = +slider.value);
+window.addEventListener('deviceorientation', e => { if (e.gamma == null) return; const v = Math.max(-1, Math.min(1, e.gamma / 35)); live.tilt = v; slider.value = v; });
+document.getElementById('reset').onclick = () => { live.reset(); slider.value = 0; live.tilt = 0; };
+const lbx = document.getElementById('lbx');
+document.querySelectorAll('.demos img').forEach(i => i.addEventListener('click', () => { lbx.querySelector('img').src = i.currentSrc || i.src; lbx.classList.add('on'); }));
+lbx.addEventListener('click', () => lbx.classList.remove('on'));
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

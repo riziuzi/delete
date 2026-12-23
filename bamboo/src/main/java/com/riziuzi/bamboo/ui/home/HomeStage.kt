@@ -80,9 +80,9 @@ internal class StageGeo(val w: Float, val h: Float, dive: Float, zoom: Float = 0
     /** G3: forest, light, clouds, focus controls. */
     val f = smooth(0.55f, 1f, dive)
 
-    /** Round 10, step 9: while the arc is close the bubble steps back (smaller and a little lower). */
-    val r = min(0.30f * w, 0.165f * h) * (1f - 0.16f * zoom)
-    val idleC = Offset(w / 2f, (0.52f + 0.05f * zoom) * h)
+    val r = min(0.30f * w, 0.165f * h)
+    /** Round 12 (your note): while the arc is close the bubble sinks until about half of it shows, like a planet. */
+    val idleC = Offset(w / 2f, (0.52f + 0.44f * zoom) * h)
     val islandR = 0.62f * r
     private val idleTurf = Offset(w / 2f, idleC.y + 0.33f * r)
     private val focusTurf = Offset(w / 2f, 0.62f * h)
@@ -130,6 +130,8 @@ internal fun HomeStage(
     skipped: Set<String> = emptySet(),
     /** The arc's touch state (kept here; tests and previews may pass one to show a moment). */
     touch: ArcTouch = remember { ArcTouch() },
+    /** Round 12: today's blocks whose time passed undone: they stay on their string, grey and unlit. */
+    notDone: Set<String> = emptySet(),
 ) {
     val time = remember { mutableFloatStateOf(0f) }
     val latestMinuteForLook = rememberUpdatedState(minute)
@@ -142,6 +144,16 @@ internal fun HomeStage(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // Round 12: the feeble click of the earth's dial (each quarter hour; a buzz on the hour) and of a string pulled
+    // far enough to start. Never in tests.
+    val softTick: (Float) -> Unit = remember(ctx) { { v -> if (!Motion.calm) runCatching { com.riziuzi.bamboo.ui.UiSounds.tick(ctx, v) } } }
+    val dialTick: (Boolean) -> Unit = remember(softTick, haptic) {
+        { hour ->
+            softTick(0.3f)
+            if (hour) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+        }
+    }
     val tilt = rememberTilt()
     val arcLive = actions != null && !ring
     // The arc slid close (step 9) settles where the finger left it heading; a block starting takes it back.
@@ -237,6 +249,7 @@ internal fun HomeStage(
                     ArcGeo(size.width, size.height, zoom), touch.shown(blocks), minute, t, night, arcAlpha, geo.idleC, geo.r,
                     arcLabels, marks, releasedAt, litAt, skip = focus?.id?.takeIf { dive > 0.001f },
                     touch = if (arcLive) touch else null, tilt = if (arcLive) tilt.floatValue else 0f, skipped = skipped,
+                    notDone = notDone,
                 )
                 missedOnArc(ArcGeo(size.width, size.height, zoom), missed, arcAlpha)
             }
@@ -279,12 +292,16 @@ internal fun HomeStage(
             Box(
                 Modifier.fillMaxWidth().height(((geo.idleC.y - geo.r * 0.92f) / dp).dp).testTag("arc-touch").arcGestures(
                     touch, geo = { ArcGeo(wPx, hPx, touch.zoom) }, blocks = { latestBlocks }, minute = { latestMinute }, missed = { latestMissed },
-                    time = { time.floatValue }, actions = { latestActions!! }, haptic = haptic,
+                    time = { time.floatValue }, actions = { latestActions!! }, haptic = haptic, tick = { softTick(0.5f) },
                 ),
             )
         }
         if (arcLive && geo.chrome > 0.01f) {
             Canvas(Modifier.fillMaxSize()) {
+                // Round 12: the earth turned like a dial: its marks turn with the day, under the still warm dot.
+                val tt = time.floatValue
+                val turned = touch.draggedMinute(minute, tt) ?: minute
+                dialMarks(geo.idleC, geo.r, (turned - minute) / 1440f * 360f, touch.dialShown(tt) * geo.chrome, geo.u)
                 arcOverlay(
                     touch, ArcGeo(size.width, size.height, zoom), measurer, blocks, minute, time.floatValue, appNight || nightAt(time.floatValue) > 0.5f, geo.chrome,
                     info = { id -> latestActions?.info?.invoke(id) }, bubbleTop = geo.idleC.y - geo.r,
@@ -317,13 +334,22 @@ internal fun HomeStage(
             }
         }
 
-        // Tap the plant to choose the next one (C8): the bubble is the target while idle.
-        if (onPlantTap != null && dive < 0.01f) {
+        // Tap the plant to choose the next one (C8): the bubble is the target while idle. Round 12: slide sideways on
+        // it and the earth turns like a dial, the day with it (the arc's sun, the sky and the app's look).
+        val dialOn = arcLive && dive < 0.01f
+        if ((onPlantTap != null || dialOn) && dive < 0.01f) {
             val d = geo.r * 2f / dp
+            val latestTap by rememberUpdatedState(onPlantTap)
+            val r = geo.r
             Box(
                 Modifier.offset { IntOffset((geo.idleC.x - geo.r).roundToInt(), (geo.idleC.y - geo.r).roundToInt()) }
                     .size(d.dp, d.dp)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onPlantTap)
+                    .then(
+                        if (dialOn) Modifier.earthDial(
+                            touch, radius = { r }, minute = { latestMinute }, time = { time.floatValue },
+                            onTap = { latestTap?.invoke() }, tick = dialTick,
+                        ) else Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { latestTap?.invoke() },
+                    )
                     .testTag("plant-tap"),
             )
         }

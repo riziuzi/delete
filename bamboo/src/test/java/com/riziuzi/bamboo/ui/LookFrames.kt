@@ -20,6 +20,8 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import com.riziuzi.bamboo.core.BlockType
@@ -76,9 +78,9 @@ class LookFrames {
     @Composable
     private fun Arc(
         minute: Float, set: com.riziuzi.bamboo.ui.home.ArcTouch.() -> Unit = {}, skipped: Set<String> = emptySet(),
-        missed: List<Pair<Float, Float>> = emptyList(),
+        missed: List<Pair<Float, Float>> = emptyList(), notDone: Set<String> = emptySet(),
+        touch: com.riziuzi.bamboo.ui.home.ArcTouch = remember { com.riziuzi.bamboo.ui.home.ArcTouch().apply(set) },
     ) {
-        val touch = remember { com.riziuzi.bamboo.ui.home.ArcTouch().apply(set) }
         val actions = remember {
             com.riziuzi.bamboo.ui.home.ArcActions(
                 info = { id ->
@@ -92,8 +94,28 @@ class LookFrames {
         }
         HomeStage(
             minute, LanternDay.sample, false, 0f, 0f, PlantSpecies.of(0), 100f, onPlantTap = {},
-            missed = missed, actions = actions, skipped = skipped, touch = touch,
+            missed = missed, actions = actions, skipped = skipped, touch = touch, notDone = notDone,
         )
+    }
+
+    /** Round 12: the whole home (top bar and the controls under the bubble) with the arc's moves on. */
+    @Composable
+    private fun ArcHome(minute: Float, set: com.riziuzi.bamboo.ui.home.ArcTouch.() -> Unit = {}) {
+        val touch = remember { com.riziuzi.bamboo.ui.home.ArcTouch().apply(set) }
+        var minutes by remember { mutableIntStateOf(25) }
+        var h by remember { mutableIntStateOf(0) }
+        Box(Modifier.fillMaxSize().onSizeChanged { h = it.height }) {
+            Arc(minute, touch = touch)
+            IdleTopBar(
+                "Maths", Color(0xFF5B8FB9), {}, "", {}, 1240, showTag = true,
+                menu = { MenuButton(tint = Color.White) }, badge = {}, modifier = Modifier.align(Alignment.TopCenter),
+            )
+            IdleBottom(
+                BlockType.FOCUS.name, {}, SleepPlan(false, 390, 30), todayAtMs(minute), minutes, { minutes = it }, {}, {}, {}, {},
+                Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = touch.zoom * 0.44f * h }
+                    .navigationBarsPadding().padding(bottom = 14.dp),
+            )
+        }
     }
 
     @Composable
@@ -194,7 +216,8 @@ class LookFrames {
         "arc-depths" to { Arc(1150f) },
         "arc-tap" to { Arc(680f, { info = "s-revision"; infoAt = -1f }) },
         "arc-held" to { Arc(680f, { held = "s-revision"; heldMinute = 975f }) },
-        "arc-pull" to { Arc(680f, { pulled = "s-revision"; pull = 170f }) },
+        "arc-pull" to { Arc(680f, { pulled = "s-revision"; pullAt = androidx.compose.ui.geometry.Offset(90f, 250f); ready = true; readyAt = -1f }) },
+        "arc-pull-early" to { Arc(680f, { pulled = "s-revision"; pullAt = androidx.compose.ui.geometry.Offset(-60f, 120f) }) },
         "arc-skipped" to { Arc(680f, skipped = setOf("s-maths-pm")) },
         "arc-forward" to { Arc(1150f, { forward = "s-polity"; forwardAt = -1.5f }) },
         "arc-red" to { Arc(680f, { red = 500f to 530f }, missed = listOf(500f to 530f)) },
@@ -203,9 +226,19 @@ class LookFrames {
         // The sun dragged into the evening: the sky and (by the clock) the app's look go with it.
         "arc-dusk" to { if (!AppLook.night) AppLook.k = AppLook.lookAt(1185f); Arc(680f, { scrub = 1185f }) },
         "arc-dragged-night" to { if (!AppLook.night) AppLook.k = AppLook.lookAt(1290f); Arc(680f, { scrub = 1290f }) },
-        "arc-launched" to { Arc(680f, { launched = "s-revision"; launchPull = 150f; launchAt = 0f }) },
+        "arc-launched" to { Arc(680f, { launched = "s-revision"; launchOff = androidx.compose.ui.geometry.Offset(90f, 260f); launchAt = 0f }) },
         "arc-fling" to { Arc(680f, { flownAt["s-maths-pm"] = -0.18f; flownFrom["s-maths-pm"] = 70f }, skipped = setOf("s-maths-pm")) },
         "arc-skipped-past" to { Arc(680f, skipped = setOf("s-polity")) },
+        // Round 12: a block not done (Polity, 10 – 12:30) stays on its string, grey, after its time.
+        "arc-not-done" to { Arc(800f, notDone = setOf("s-polity")) },
+        "arc-done" to { Arc(800f) },
+        // Round 12: the arc slid close: the bubble sinks to half, the controls go down with it.
+        "home-arc" to { ArcHome(680f) },
+        "home-zoom" to { ArcHome(680f, { zoom = 1f }) },
+        // Round 12: the earth turned like a dial, to 4:40 pm and to 9:15 pm (the sky and the look go with it).
+        "arc-dial" to { ArcHome(680f, { dialing = true; dialFrom = -1f; scrub = 1000f }) },
+        "arc-dial-night" to { if (!AppLook.night) AppLook.k = AppLook.lookAt(1275f); ArcHome(680f, { zoom = 1f; dialing = true; dialFrom = -1f; scrub = 1275f }) },
+        "subject-new" to { Box(Modifier.fillMaxSize().background(Bamboo.Card)) { Named("ScheduleScreenKt", "SubjectChipsNewPreview") } },
         "alarm-sun" to { SunOpening("6:30", "Wed 23 Dec", AppLook.night, true, null, {}, {}, {}, still = 4.85f) },
         "alarm-sun-hop" to { SunOpening("6:30", "Wed 23 Dec", AppLook.night, true, null, {}, {}, {}, still = 4.45f) },
         "alarm-sun-quiet" to { SunOpening("6:31", "Wed 23 Dec", AppLook.night, true, 0.6f, {}, {}, {}, still = 2f) },
