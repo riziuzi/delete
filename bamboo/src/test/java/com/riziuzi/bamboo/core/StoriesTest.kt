@@ -116,6 +116,23 @@ class StoriesTest {
         assertEquals(Analytics.weekStoryAt(LocalDate.of(2026, 12, 21), noFocus.zone), reel[1].readyAt)
     }
 
+    // ---------------------------------------------------------------- round 17: the first day's welcome
+
+    @Test fun onTheFirstDayTheReelStartsWithTheWelcomeThenTheDaysCardAndTheWeeks() {
+        val fresh = sampleAnalytics(tue, days = 0)
+        val noFocus = Analytics.Input(emptyList(), emptyList(), emptyList(), fresh.plan, fresh.zone, fresh.now)
+        val reel = Stories.reel(noFocus, firstDay = tue.toLocalDate())
+        assertEquals(listOf(Card.Welcome, Card.Coming(Cadence.DAY), Card.Coming(Cadence.WEEK)), reel.flatMap { it.cards })
+        assertEquals(Stories.WELCOME_KEY, reel.first().key)
+    }
+
+    @Test fun theWelcomeIsOnlyForTheFirstDay() {
+        val fresh = sampleAnalytics(tue, days = 0)
+        val noFocus = Analytics.Input(emptyList(), emptyList(), emptyList(), fresh.plan, fresh.zone, fresh.now)
+        assertTrue(Stories.reel(noFocus, firstDay = tue.toLocalDate().minusDays(1)).none { s -> s.cards.any { it == Card.Welcome } })
+        assertTrue(Stories.reel(i).none { s -> s.cards.any { it == Card.Welcome } })
+    }
+
     @Test fun storiesJustComePlayFirstTheBiggestFirst() {
         val newYear = sampleAnalytics(LocalDateTime.of(2027, 1, 1, 10, 0), days = 400, grow = true)
         val reel = Stories.reel(newYear)

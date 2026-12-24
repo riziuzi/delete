@@ -245,12 +245,19 @@ fun TestScreen() {
                     Spacer(Modifier.height(10.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val sample = com.riziuzi.bamboo.ui.analytics.AnalyticsSample.on
-                        Choice("Sample days", sample, "analytics-sample-on") {
+                        val first = com.riziuzi.bamboo.ui.analytics.AnalyticsSample.firstDay
+                        Choice("Sample days", sample && !first, "analytics-sample-on") {
                             com.riziuzi.bamboo.ui.analytics.AnalyticsSample.on = true
+                            com.riziuzi.bamboo.ui.analytics.AnalyticsSample.firstDay = false
                             goTo(Tab.STATS)
                         }
-                        Choice("My days", !sample, "analytics-sample-off") {
+                        Choice("First day", first, "analytics-first-day") {
+                            com.riziuzi.bamboo.ui.analytics.AnalyticsSample.firstDay = true
+                            goTo(Tab.STATS)
+                        }
+                        Choice("My days", !sample && !first, "analytics-sample-off") {
                             com.riziuzi.bamboo.ui.analytics.AnalyticsSample.on = false
+                            com.riziuzi.bamboo.ui.analytics.AnalyticsSample.firstDay = false
                             goTo(Tab.STATS)
                         }
                     }

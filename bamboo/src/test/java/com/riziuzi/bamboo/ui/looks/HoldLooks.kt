@@ -214,7 +214,7 @@ private fun BoxScope.Touch(m: Moment, dx: Int = 0, dy: Int = 0) {
  * (at 79.5 % of its box), and centred.
  */
 @Composable
-private fun BoxScope.Plant(m: Moment, height: Int = 210, swell: Float = 0.06f, y: Int = 0) {
+internal fun BoxScope.Plant(m: Moment, height: Int = 210, swell: Float = 0.06f, y: Int = 0) {
     val box = height / 0.6935f
     Box(Modifier.align(Alignment.Center).offset(y = (box * 0.052f + y).dp).width((box * 0.535f).dp).height(box.dp)) {
         Box(Modifier.fillMaxSize().graphicsLayer { val s = 1.9f * (1f + swell * m.breath); scaleX = s; scaleY = s; transformOrigin = TransformOrigin(0.5f, 0.795f) }) {

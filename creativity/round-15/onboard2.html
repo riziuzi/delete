@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 18 · Onboarding with Pan</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r15.css">
+<style>
+  .shot { position: relative; display: block; width: 100%; max-width: 330px; margin: 0 auto 8px; aspect-ratio: 400 / 860; border-radius: 30px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); cursor: pointer; }
+  .shot video, .shot img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+  .opt.closed .shot { outline: 3px solid var(--acc); outline-offset: 3px; }
+  .bar { position: relative; height: 4px; max-width: 330px; margin: 0 auto 6px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--acc); }
+  .bar b { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bg); }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; max-width: 330px; margin: 0 auto 8px; justify-content: center; }
+  .chips button { margin: 0; font-size: 12.5px; padding: 4px 9px; border-radius: 99px; border: 1px solid var(--line); background: transparent; color: var(--soft); min-width: 0; }
+  .chips button.on { background: var(--accBg); border-color: var(--acc); color: var(--acc); }
+  .script { margin: 6px 0 0; padding-left: 0; list-style: none; display: grid; gap: 7px; }
+  .script li { display: grid; grid-template-columns: 34px 1fr; gap: 8px; font-size: 15px; color: var(--soft); }
+  .script li span { color: var(--faint); font-size: 13px; padding-top: 2px; }
+  .script li b { color: var(--ink); font-weight: 500; }
+  .why { margin: 6px 0 0; padding-left: 20px; font-size: 15px; color: var(--soft); }
+  .why li { margin: 5px 0; }
+  .why a { font-size: 13px; }
+  .yours textarea { min-height: 130px; }
+  .yours { border-color: #E5B84B; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>Onboarding with Pan</h1>
+<p class="lead">One script, ten looks. Each film is the whole first open (52 s), with a finger doing the taps. Tap a step to jump to it.</p>
+
+<div class="card">
+  <h2 style="margin-top:0">The script</h2>
+  <ol class="script">
+    <li><span>0 s</span><div><b>Hi:</b> Pan waves. Tap Pan and it giggles.</div></li>
+    <li><span>5 s</span><div><b>Try:</b> hold to grow your first bamboo. It's yours before any question.</div></li>
+    <li><span>12 s</span><div><b>Your day:</b> wake 6:30 and sleep 11:00 (drag to change). Pan sleeps. Then it asks to ring alarms.</div></li>
+    <li><span>21 s</span><div><b>First block:</b> Maths at 9:00, filled in. Pan thinks.</div></li>
+    <li><span>27 s</span><div><b>Mornings:</b> push-ups to turn the alarm off (drag the number). Pan does them. Then it asks for the camera.</div></li>
+    <li><span>35 s</span><div><b>Let me work:</b> the four phone settings, one tap each.</div></li>
+    <li><span>42 s</span><div><b>Promise:</b> "three days with me?" Hold Pan's paw. Tomorrow appears.</div></li>
+    <li><span>49 s</span><div><b>Done:</b> "see you at 10:30 pm".</div></li>
+  </ol>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Why this order</h2>
+  <ul class="why">
+    <li><b>Something to do first:</b> you grow a bamboo before you're asked anything. Finch hatches your pet before it asks. Duolingo starts a lesson before sign-up. <a href="https://screensdesign.com/articles/finch-app-onboarding-design/">Finch</a> · <a href="https://goodux.appcues.com/blog/duolingo-user-onboarding">Duolingo</a></li>
+    <li><b>Answers filled in:</b> every question already has an answer, so "Next" always works.</li>
+    <li><b>Permissions asked when they make sense:</b> alarms right after your wake time, the camera right after push-ups. Each request is explained first in Bamboo's own card. <a href="https://developer.android.com/training/permissions/requesting?hl=en">Android</a> · <a href="https://www.nngroup.com/articles/permission-requests/">NN/g</a> · <a href="https://www.appcues.com/blog/mobile-permission-priming">Appcues</a></li>
+    <li><b>A small promise:</b> three days, not forever, and a hold to seal it. <a href="https://ixd.prattsi.org/2026/02/design-critique-finch-self-care-pet-ios-app/">Finch critique</a></li>
+    <li><b>Short:</b> eight steps, under a minute, with how far you are always on screen.</li>
+  </ul>
+</div>
+
+<article class="card yours" data-item="ob18-principles" data-title="Onboarding · your principles">
+  <h2 style="margin-top:0">Your principles</h2>
+  <p class="muted">You said you'd write what you've learnt about onboarding. Write it here any time before onboarding closes; I'll check every look against it.</p>
+  <div class="act"><textarea data-comment placeholder="What a good onboarding does…"></textarea></div>
+</article>
+
+<section class="sec">
+  <h2>From apps (1 – 5)</h2>
+  <div class="opts" id="apps"></div>
+</section>
+<section class="sec">
+  <h2>From paintings and theatre (6 – 10)</h2>
+  <div class="opts" id="art"></div>
+</section>
+<p class="muted" style="margin-top:28px">Each film is drawn by the app's own code, 30 frames a second. Pan is your Blender model, frame by frame.</p>
+<nav class="next"><a href="index.html">← Everything</a><a href="hold2.html">Hold to think →</a></nav>
+</main>
+
+<script src="kit.js"></script>
+<script src="r15.js"></script>
+<script>
+(() => {
+  const END = 52.2, AT = [0, 5.3, 12.3, 20.9, 26.9, 34.7, 41.7, 49.0];
+  const STEP = ['Hi', 'Try', 'Your day', 'First block', 'Mornings', 'Let me work', 'Promise', 'Done'];
+  const L = [
+    { name: 'Pan asks', from: 'Duolingo, Finch', take: 'Pan big at the top, the question in a speech bubble, one thing to answer under it. A line of leaves shows how far you are.' },
+    { name: 'A chat with Pan', from: 'Finch, and messaging apps', take: 'The onboarding is a conversation. Pan\'s lines on the left, your answers on the right, the thing to answer with in a tray at the bottom.' },
+    { name: 'Your day draws itself', from: 'Structured', take: 'Your day is a strip of sky at the top. Each answer pins itself on it (wake, Maths, sleep) and Pan walks over to it.' },
+    { name: 'Pan\'s room', from: 'Headspace and Calm scenes', take: 'Pan lives in a small room. Its window shows the hour you pick, and the room fills with what you chose: your bamboo, an alarm clock, books, a mat, a lantern.' },
+    { name: 'Straight in, with a checklist', from: 'Things, Notion, Forest', take: 'You land on your home at once. A sheet with six ticks rises over it, with Pan peeking over the top. At the end your bamboo is planted on the hill.' },
+    { name: 'The paper theatre', from: 'Kamishibai, Japan\'s 1930s street storytellers', take: 'A small wooden stage with its doors open. Each step is a painted card, pulled out sideways to show the next. Pan tells it from the roof.' },
+    { name: 'Lanterns at dusk', from: 'John Singer Sargent, Carnation, Lily, Lily, Rose (1885–86)', take: 'A garden at the blue hour. A paper lantern lights for every answer, twelve by the end.' },
+    { name: 'The bay at every hour', from: 'Hiroshi Yoshida, Sailboats (1926)', take: 'One bay with two boats, and Pan on a rock. The colours change to the hour each question is about.' },
+    { name: 'Cut-paper silhouettes', from: 'Lotte Reiniger, The Adventures of Prince Achmed (1926)', take: 'Black lacy bamboo against a light that changes colour each step. Pan sits on a black hill in the middle.' },
+    { name: 'Ink bamboo', from: 'Zheng Banqiao (18th century)', take: 'Rice paper, and one more bamboo brushed in each step, so the grove is how far you are. A red seal shows the step.' },
+  ];
+  const ticks = AT.slice(1).map(a => `<b style="left:${(100 * a / END).toFixed(1)}%"></b>`).join('');
+  const card = (l, i) => `<article class="opt" data-item="ob18-${i + 1}" data-title="Onboarding with Pan · ${i + 1} · ${R15.esc(l.name)}">
+      <div class="shot"><img data-t="img/ob18-${i + 1}-%.webp" alt=""><video data-t="vid/ob18-${i + 1}-%.webm" muted playsinline loop preload="none"></video></div>
+      <div class="bar"><i></i>${ticks}</div>
+      <div class="chips">${STEP.map((s, k) => `<button data-k="${k}">${k + 1} ${s}</button>`).join('')}</div>
+      <h3>${i + 1} · ${R15.esc(l.name)}</h3>
+      <p class="from">${R15.esc(l.from)}</p>
+      <p class="take">${R15.esc(l.take)}</p>
+      <div class="act"><button data-close>✓ This one</button><textarea data-comment placeholder="Change something…"></textarea></div>
+    </article>`;
+  document.getElementById('apps').innerHTML = L.slice(0, 5).map(card).join('');
+  document.getElementById('art').innerHTML = L.slice(5).map((l, i) => card(l, i + 5)).join('');
+  const themed = () => {
+    const t = Kit.theme();
+    document.querySelectorAll('[data-t]').forEach(el => {
+      const s = el.dataset.t.replace('%', t);
+      if (el.tagName === 'VIDEO') { if (el.dataset.src !== s) { const at = el.currentTime; el.dataset.src = s; if (el.getAttribute('src')) { el.src = s; el.currentTime = at; el.play().catch(() => {}); } } }
+      else if (el.getAttribute('src') !== s) el.src = s;
+    });
+  };
+  themed(); window.addEventListener('themechange', themed);
+  // A film plays only while it is on screen; the bar and the chips show which step it is at.
+  document.querySelectorAll('.opt').forEach(o => {
+    const v = o.querySelector('video'), bar = o.querySelector('.bar i'), chips = [...o.querySelectorAll('.chips button')];
+    const load = () => { if (!v.getAttribute('src')) v.src = v.dataset.src; };
+    v.addEventListener('timeupdate', () => {
+      if (v.duration) bar.style.width = (100 * v.currentTime / v.duration) + '%';
+      let k = 0; while (k < AT.length - 1 && AT[k + 1] <= v.currentTime + 0.05) k++;
+      chips.forEach((c, j) => c.classList.toggle('on', j === k));
+    });
+    new IntersectionObserver(es => {
+      if (es[0].isIntersecting) { load(); v.play().catch(() => {}); } else v.pause();
+    }, { threshold: 0.4 }).observe(o.querySelector('.shot'));
+    o.querySelector('.shot').addEventListener('click', () => { load(); if (v.paused) v.play().catch(() => {}); else v.pause(); });
+    chips.forEach((c, k) => c.addEventListener('click', () => { load(); v.currentTime = AT[k] + 0.01; v.play().catch(() => {}); }));
+  });
+})();
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

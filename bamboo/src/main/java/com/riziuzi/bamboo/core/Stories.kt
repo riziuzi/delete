@@ -54,6 +54,8 @@ object Stories {
         data class ThenNow(val then: Int, val now: Int) : Card
         /** Round 16: a story still to come, and when ([Story.readyAt]): the day's after today, the week's on Sunday. */
         data class Coming(val cadence: Cadence) : Card
+        /** Round 17: the first day's welcome, before the cards still to come. */
+        data object Welcome : Card
     }
 
     class Story(
@@ -202,9 +204,10 @@ object Stories {
      * each story still to come that isn't already in it: the day's (after today), the week's (Sunday, in so many days),
      * and the month's and the year's only when they are [CLOSE_DAYS] away. With nothing done yet the reel starts on
      * "your day's story comes tonight". A story counts as just come for its own time: the day's until the next, the
-     * week's for a week, the month's for 10 days, the year's for January.
+     * week's for a week, the month's for 10 days, the year's for January. Round 17: on [firstDay] (the day Bamboo was
+     * installed) a welcome story plays first.
      */
-    fun reel(i: Analytics.Input, photos: Photos = Photos()): List<Story> {
+    fun reel(i: Analytics.Input, photos: Photos = Photos(), firstDay: LocalDate? = null): List<Story> {
         val shelves = Cadence.entries.associateWith { shelf(i, it, photos) }
         val fresh = mapOf(Cadence.DAY to 2L, Cadence.WEEK to 7L, Cadence.MONTH to 10L, Cadence.YEAR to 31L)
         val ready = listOf(Cadence.YEAR, Cadence.MONTH, Cadence.WEEK, Cadence.DAY).mapNotNull { c ->
@@ -217,8 +220,16 @@ object Stories {
             if ((c == Cadence.MONTH || c == Cadence.YEAR) && days > CLOSE_DAYS) null
             else Story(c, "coming-${n.key}", n.from, n.to, n.readyAt, listOf(Card.Coming(c)))
         }
-        return ready + coming
+        // Round 17 (your note): on the first day the reel starts with one welcome story.
+        val welcome = if (firstDay != null && firstDay == today) listOf(welcome(i, today)) else emptyList()
+        return welcome + ready + coming
     }
+
+    /** The first day's welcome story ([WELCOME_KEY]); it counts as come at the start of that day. */
+    fun welcome(i: Analytics.Input, day: LocalDate) =
+        Story(Cadence.DAY, WELCOME_KEY, day, day, day.atStartOfDay(i.zone).toInstant().toEpochMilli(), listOf(Card.Welcome))
+
+    const val WELCOME_KEY = "welcome"
 
     // ------------------------------------------------------------------ pieces
 

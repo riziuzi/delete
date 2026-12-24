@@ -135,6 +135,19 @@ fun AnalyticsScreen() {
     val goTo = LocalGoTo.current
     // Round 14 (your note: "how will I check it"): Test › Habit Analytics, or the light red flask here, shows three
     // months of sample days so you can see how progress looks. Nothing is saved; your own days stay as they are.
+    // Round 17, test only: Test › Habit Analytics › First day shows a brand-new day: nothing done, the welcome story.
+    if (AnalyticsSample.firstDay) {
+        val fresh = remember {
+            val s = sampleAnalytics(java.time.LocalDateTime.now(), days = 0, zone = ZoneId.systemDefault())
+            Analytics.Input(emptyList(), emptyList(), emptyList(), s.plan, s.zone, s.now)
+        }
+        AnalyticsContent(
+            fresh, sampleColors, menu = { MenuButton(tint = Bamboo.Ink) }, onGo = goTo,
+            sample = true, onSample = { AnalyticsSample.on = false; AnalyticsSample.firstDay = false },
+            firstDay = LocalDate.now(),
+        )
+        return
+    }
     if (AnalyticsSample.on) {
         val sample = remember { sampleAnalytics(java.time.LocalDateTime.now(), days = 95, zone = ZoneId.systemDefault(), grow = true) }
         val photos = remember(sample) { samplePhotos(sample) }
@@ -163,6 +176,11 @@ fun AnalyticsScreen() {
     }
     val colors = remember(tags?.value) { tags?.value?.associate { it.name to tagColor(it.color) } ?: emptyMap() }
     val prefs = remember { ctx.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE) }
+    // Round 17: the day Bamboo was installed, when the stories start with a welcome.
+    val firstDay = remember {
+        runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).firstInstallTime }.getOrNull()
+            ?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+    }
     // Every desk photo, by day (read once each time the page opens; nothing here ever deletes one).
     val photos by produceState(emptyMap<LocalDate, List<DeskPhotos.Photo>>()) {
         value = withContext(Dispatchers.IO) { DeskPhotos.all(ctx).groupBy { Instant.ofEpochMilli(it.timeMs).atZone(zone).toLocalDate() } }
@@ -175,12 +193,15 @@ fun AnalyticsScreen() {
         storySeen = { key -> prefs.getStringSet("storiesSeen", emptySet())!!.contains(key) || prefs.getString("storySeen", null) == key },
         onStorySeen = { key -> prefs.edit().putStringSet("storiesSeen", prefs.getStringSet("storiesSeen", emptySet())!! + key).apply() },
         sample = false, onSample = { AnalyticsSample.on = it },
+        firstDay = firstDay,
     )
 }
 
 /** Test only: Habit Analytics shows sample days instead of yours while this is on (until Bamboo closes). */
 object AnalyticsSample {
     var on by mutableStateOf(false)
+    /** Round 17: a brand-new user's first day instead (nothing done, the welcome story first). */
+    var firstDay by mutableStateOf(false)
 }
 
 /** Test only (light red): the flask that turns the sample days on, and off again. */
@@ -214,6 +235,7 @@ internal fun AnalyticsContent(
     sample: Boolean? = null,
     onSample: (Boolean) -> Unit = {},
     photos: Map<LocalDate, List<DeskPhotos.Photo>> = emptyMap(),
+    firstDay: LocalDate? = null,
     startPhotos: Boolean = false,
     startSheet: LocalDate? = null,
 ) {
@@ -234,9 +256,9 @@ internal fun AnalyticsContent(
     val info = remember(photos, sampleShots) { storyPhotos(photos, zone, sampleShots) }
     val due = remember(input, info) { input?.let { Stories.due(it, info) } }
     // Round 16 (your note): the button plays the cards at once, as one reel.
-    val reel by produceState<List<Stories.Story>?>(null, input, info) {
+    val reel by produceState<List<Stories.Story>?>(null, input, info, firstDay) {
         val i = input ?: return@produceState
-        value = withContext(Dispatchers.Default) { Stories.reel(i, info) }
+        value = withContext(Dispatchers.Default) { Stories.reel(i, info, firstDay) }
     }
     var seenTick by remember { mutableIntStateOf(0) }
     val seen = { key: String -> seenTick.let { storySeen(key) } }
@@ -257,7 +279,7 @@ internal fun AnalyticsContent(
                 Box(Modifier.align(Alignment.CenterStart)) { menu() }
                 val fresh = reel?.any { it.cards.none { c -> c is Stories.Card.Coming } && !seen(it.key) } == true
                 // Tapped before the reel is worked out in the background: work it out now, so a tap is never lost.
-                StoriesButton(fresh, onClick = { (reel ?: input?.let { Stories.reel(it, info) })?.let { playing = it } }, modifier = Modifier.align(Alignment.Center))
+                StoriesButton(fresh, onClick = { (reel ?: input?.let { Stories.reel(it, info, firstDay) })?.let { playing = it } }, modifier = Modifier.align(Alignment.Center))
                 if (sample != null) SampleChip(sample, onSample, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
             }
             Switch3(tab) { tab = it }

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 18 · Schedule: windows you edit</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r15.css">
+<style>
+  .shot { position: relative; display: block; width: 100%; max-width: 330px; margin: 0 auto 8px; aspect-ratio: 400 / 860; border-radius: 30px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); cursor: pointer; }
+  .shot video, .shot img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+  .opt.closed .shot { outline: 3px solid var(--acc); outline-offset: 3px; }
+  .bar { position: relative; height: 4px; max-width: 330px; margin: 0 auto 10px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--acc); }
+  .one { max-width: 720px; margin: 18px auto 0; }
+  .trio { display: grid; grid-auto-flow: column; grid-auto-columns: 72%; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; margin: 14px 0 8px; }
+  @media (min-width: 700px) { .trio { grid-auto-columns: calc((100% - 20px) / 3); overflow: visible; } }
+  .trio figure { margin: 0; scroll-snap-align: start; }
+  .trio img { display: block; width: 100%; aspect-ratio: 400 / 860; border-radius: 24px; border: 1px solid var(--line); background: var(--bg); cursor: zoom-in; }
+  .trio figcaption { text-align: center; font-size: 13px; color: var(--soft); margin-top: 5px; }
+  .did { margin: 8px 0 0; padding-left: 20px; font-size: 15px; color: var(--soft); }
+  .did li { margin: 4px 0; }
+  .lbx { position: fixed; inset: 0; background: rgba(0,0,0,.88); z-index: 300; display: none; place-items: center; padding: 14px; }
+  .lbx.on { display: grid; }
+  .lbx img { max-width: 100%; max-height: 94vh; border-radius: 22px; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>Schedule: windows you edit</h1>
+<p class="lead">Windows, from your note: no fixed morning or afternoon. Every window is a block.</p>
+
+<article class="opt one" data-item="sched18-edit" data-title="Schedule · windows you edit">
+  <div class="shot"><img data-t="img/sched18-edit-%.webp" alt=""><video data-t="vid/sched18-edit-%.webm" muted playsinline loop preload="none"></video></div>
+  <div class="bar"><i></i></div>
+  <ul class="did">
+    <li><b>Each window is one block,</b> showing the sky at its hour. Its height is its length.</li>
+    <li><b>Hold a window</b> to lift it. Drag it up or down to move it, or onto the bin to remove it. The gap closes up.</li>
+    <li><b>Free time is a dashed gap</b> ("+ 4 h free"). Tap it, pick a subject and a length, and a new window opens there.</li>
+  </ul>
+  <div class="trio">
+    <figure><img data-t="img/sched18-empty-%.webp" alt="Empty" loading="lazy"><figcaption>Empty</figcaption></figure>
+    <figure><img data-t="img/sched18-starter-%.webp" alt="Starter plan" loading="lazy"><figcaption>Starter plan</figcaption></figure>
+    <figure><img data-t="img/sched18-full-%.webp" alt="Full day" loading="lazy"><figcaption>Full day</figcaption></figure>
+  </div>
+  <div class="act"><button data-close>✓ This one</button><textarea data-comment placeholder="Change something…"></textarea></div>
+</article>
+
+<nav class="next"><a href="hold2.html">← Hold to think</a><a href="index.html">Everything →</a></nav>
+</main>
+<div class="lbx" id="lbx"><img alt=""></div>
+
+<script src="kit.js"></script>
+<script src="r15.js"></script>
+<script>
+(() => {
+  const themed = () => {
+    const t = Kit.theme();
+    document.querySelectorAll('[data-t]').forEach(el => {
+      const s = el.dataset.t.replace('%', t);
+      if (el.tagName === 'VIDEO') { if (el.dataset.src !== s) { el.dataset.src = s; if (el.getAttribute('src')) { el.src = s; el.play().catch(() => {}); } } }
+      else if (el.getAttribute('src') !== s) el.src = s;
+    });
+  };
+  themed(); window.addEventListener('themechange', themed);
+  const o = document.querySelector('.opt'), v = o.querySelector('video'), bar = o.querySelector('.bar i');
+  v.addEventListener('timeupdate', () => { if (v.duration) bar.style.width = (100 * v.currentTime / v.duration) + '%'; });
+  new IntersectionObserver(es => {
+    if (es[0].isIntersecting) { if (!v.getAttribute('src')) v.src = v.dataset.src; v.play().catch(() => {}); } else v.pause();
+  }, { threshold: 0.4 }).observe(o.querySelector('.shot'));
+  o.querySelector('.shot').addEventListener('click', () => { v.currentTime = 0; v.play().catch(() => {}); });
+  const lbx = document.getElementById('lbx');
+  document.querySelectorAll('.trio img').forEach(i => i.addEventListener('click', () => { lbx.querySelector('img').src = i.currentSrc || i.src; lbx.classList.add('on'); }));
+  lbx.addEventListener('click', () => lbx.classList.remove('on'));
+})();
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

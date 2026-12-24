@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 18 · Hold to think: Petals again</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r15.css">
+<style>
+  .shot { position: relative; display: block; width: 100%; max-width: 330px; margin: 0 auto 8px; aspect-ratio: 400 / 860; border-radius: 30px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); cursor: pointer; }
+  .shot video, .shot img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+  .opt.closed .shot { outline: 3px solid var(--acc); outline-offset: 3px; }
+  .bar { position: relative; height: 4px; max-width: 330px; margin: 0 auto 6px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--acc); }
+  .marks { display: flex; max-width: 330px; margin: 0 auto 10px; font-size: 13px; color: var(--faint); }
+  .marks span { text-align: center; }
+  .one { max-width: 420px; margin: 18px auto 0; }
+  .did { margin: 8px 0 0; padding-left: 20px; font-size: 15px; color: var(--soft); }
+  .did li { margin: 4px 0; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>Hold to think: Petals, again</h1>
+<p class="lead">Your notes on Petals, in one film (27 s).</p>
+
+<article class="opt one" data-item="hold18-clouds" data-title="Hold to think · Petals again · clouds, slide and hold">
+  <div class="shot"><img data-t="img/hold18-clouds-%.webp" alt=""><video data-t="vid/hold18-clouds-%.webm" muted playsinline loop preload="none"></video></div>
+  <div class="bar"><i></i></div>
+  <div class="marks"><span style="width:7%">·</span><span style="width:3%">›</span><span style="width:73%">hold · breathe</span><span style="width:17%">↑ choose</span></div>
+  <ul class="did">
+    <li><b>Clouds:</b> five soft clouds round the plant in your colours, drawn like pencil on paper. Their outlines wobble a little, and each breathes in its own way and at its own time.</li>
+    <li><b>Light green:</b> pale green by day, deep forest green at night. No pure black.</li>
+    <li><b>Slide, then hold:</b> slide the knob right and keep your finger there. The seconds count down on the knob. Let go and you're back at the plant.</li>
+    <li><b>Swipe up:</b> at 0 the page flies up with a little bounce: words first, then the plant, then the buttons. The choice rises from below.</li>
+  </ul>
+  <div class="act"><button data-close>✓ This one</button><textarea data-comment placeholder="Change something…"></textarea></div>
+</article>
+
+<nav class="next"><a href="onboard2.html">← Onboarding</a><a href="schedule4.html">Schedule →</a></nav>
+</main>
+
+<script src="kit.js"></script>
+<script src="r15.js"></script>
+<script>
+(() => {
+  const themed = () => {
+    const t = Kit.theme();
+    document.querySelectorAll('[data-t]').forEach(el => {
+      const s = el.dataset.t.replace('%', t);
+      if (el.tagName === 'VIDEO') { if (el.dataset.src !== s) { el.dataset.src = s; if (el.getAttribute('src')) { el.src = s; el.play().catch(() => {}); } } }
+      else if (el.getAttribute('src') !== s) el.src = s;
+    });
+  };
+  themed(); window.addEventListener('themechange', themed);
+  document.querySelectorAll('.opt').forEach(o => {
+    const v = o.querySelector('video'), bar = o.querySelector('.bar i');
+    v.addEventListener('timeupdate', () => { if (v.duration) bar.style.width = (100 * v.currentTime / v.duration) + '%'; });
+    new IntersectionObserver(es => {
+      if (es[0].isIntersecting) { if (!v.getAttribute('src')) v.src = v.dataset.src; v.play().catch(() => {}); } else v.pause();
+    }, { threshold: 0.4 }).observe(o.querySelector('.shot'));
+    o.querySelector('.shot').addEventListener('click', () => { v.currentTime = 0; v.play().catch(() => {}); });
+  });
+})();
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>
