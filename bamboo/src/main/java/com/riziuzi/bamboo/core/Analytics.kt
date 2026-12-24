@@ -104,9 +104,9 @@ object Analytics {
             .map { Word(it.key, it.value, subj[it.key]?.maxByOrNull { e -> e.value }?.key) }
     }
 
-    /** The night that ended on the morning of [d] (the sleep block that ended that day), if any. */
+    /** The night that ended on the morning of [d]: the longest sleep that ended that day, so an afternoon nap never hides it. */
     fun nightBefore(i: Input, d: LocalDate): Night? =
-        i.sleeps.filter { i.dayOf(it.endedAtUtc!!) == d }.maxByOrNull { it.endedAtUtc!! }?.let { night(i, it, d) }
+        i.sleeps.filter { i.dayOf(it.endedAtUtc!!) == d }.maxByOrNull { it.endedAtUtc!! - it.startedAtUtc }?.let { night(i, it, d) }
 
     private fun night(i: Input, b: BlockRow, morning: LocalDate): Night {
         val base = i.startOf(morning) - 24 * 3_600_000L

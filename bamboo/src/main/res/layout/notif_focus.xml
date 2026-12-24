@@ -1,76 +1,89 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The focus notification (round 3): symbols only. ⏱ time left · mic · camera with its dot, and a thin bar. -->
+<!-- The focus notification, folded: the time left to the next check-in, the mic, the camera with its dot, a thin bar, and Pan at the right. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingTop="4dp"
-    android:paddingBottom="6dp">
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
 
     <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_weight="1"
+        android:orientation="vertical">
 
-        <ImageView
-            android:id="@+id/n_lead"
-            android:layout_width="18dp"
-            android:layout_height="18dp"
-            android:src="@drawable/ic_n_timer"
-            android:importantForAccessibility="no" />
-
-        <Chronometer
-            android:id="@+id/n_time"
-            style="@style/TextAppearance.Compat.Notification.Title"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:textSize="16sp" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/n_still"
-            style="@style/TextAppearance.Compat.Notification.Title"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:textSize="16sp"
-            android:visibility="gone" />
+            <ImageView
+                android:id="@+id/n_lead"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_marginEnd="6dp"
+                android:src="@drawable/ic_n_timer"
+                android:importantForAccessibility="no" />
 
-        <ImageView
-            android:id="@+id/n_mic"
-            android:layout_width="18dp"
-            android:layout_height="18dp"
-            android:layout_marginStart="18dp"
-            android:src="@drawable/ic_n_mic"
-            android:contentDescription="Voice check on" />
+            <Chronometer
+                android:id="@+id/n_time"
+                style="@style/TextAppearance.Compat.Notification.Title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="19sp" />
 
-        <ImageView
-            android:id="@+id/n_cam"
-            android:layout_width="18dp"
-            android:layout_height="18dp"
-            android:layout_marginStart="14dp"
-            android:src="@drawable/ic_n_camera"
-            android:contentDescription="Desk camera on" />
+            <TextView
+                android:id="@+id/n_still"
+                style="@style/TextAppearance.Compat.Notification.Title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:textSize="19sp"
+                android:visibility="gone" />
 
-        <ImageView
-            android:id="@+id/n_dot"
-            android:layout_width="6dp"
-            android:layout_height="6dp"
-            android:layout_marginStart="3dp"
-            android:layout_gravity="top"
-            android:layout_marginTop="2dp"
-            android:src="@drawable/n_dot_green"
-            android:importantForAccessibility="no" />
+            <ImageView
+                android:id="@+id/n_mic"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="14dp"
+                android:src="@drawable/ic_n_mic"
+                android:contentDescription="Voice check on" />
+
+            <ImageView
+                android:id="@+id/n_cam"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="12dp"
+                android:src="@drawable/ic_n_camera"
+                android:contentDescription="Desk camera on" />
+
+            <ImageView
+                android:id="@+id/n_dot"
+                android:layout_width="6dp"
+                android:layout_height="6dp"
+                android:layout_marginStart="3dp"
+                android:layout_gravity="top"
+                android:layout_marginTop="2dp"
+                android:src="@drawable/n_dot_green"
+                android:importantForAccessibility="no" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/n_bar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="5dp"
+            android:layout_marginTop="7dp"
+            android:max="1000"
+            android:progressTint="#2F9E73"
+            android:progressBackgroundTint="#8A9792" />
     </LinearLayout>
 
-    <ProgressBar
-        android:id="@+id/n_bar"
-        style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="match_parent"
-        android:layout_height="4dp"
-        android:layout_marginTop="8dp"
-        android:max="1000"
-        android:progressTint="#2F9E73"
-        android:progressBackgroundTint="#8A9792" />
+    <ImageView
+        android:id="@+id/n_pal"
+        android:layout_width="46dp"
+        android:layout_height="46dp"
+        android:layout_marginStart="14dp"
+        android:importantForAccessibility="no" />
 </LinearLayout>

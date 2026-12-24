@@ -136,13 +136,14 @@ class MainActivity : ComponentActivity() {
         }
         AppLook.start(this)
         Backdrop.start(this)
-        setContent { FollowLook(); BambooTheme { BambooRoot() } }
+        setContent { FollowLook(); BambooTheme { AppRoot() } }
     }
 
     private var toldStop = 0L
 
     override fun onStart() {
         super.onStart()
+        shown = true
         // Round 16: was Bamboo force-stopped while an alarm rang? (Settings › Morning then shows the fix.)
         com.riziuzi.bamboo.sleep.AlarmGuard.checkLastExit(this)
         com.riziuzi.bamboo.sleep.AlarmGuard.forceStoppedAt(this).takeIf { it > 0L && it != toldStop }?.let {
@@ -160,6 +161,7 @@ class MainActivity : ComponentActivity() {
      */
     override fun onStop() {
         super.onStop()
+        shown = false
         AppIcon.match(this, Backdrop.woven)
         com.riziuzi.bamboo.sleep.AlarmGuard.leave(this)
     }
@@ -171,6 +173,9 @@ class MainActivity : ComponentActivity() {
         intent.getStringExtra("open")?.let { OpenRequest.tab.value = it }
     }
 }
+
+/** Whether Bamboo itself is on the screen (then a block's end is shown there, not in a notification). */
+@Volatile internal var shown = false
 
 /** A screen asked for while Bamboo is open (by name of its [Tab]). */
 object OpenRequest {

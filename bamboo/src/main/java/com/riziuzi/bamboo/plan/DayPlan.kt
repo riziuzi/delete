@@ -285,48 +285,9 @@ object DayPlan {
 
     // ---------------- when the alarms fire ----------------
 
-    private fun ensureChannel(ctx: Context) {
-        if (Build.VERSION.SDK_INT < 26) return
-        ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Planned blocks", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "A quiet note five minutes before a planned block starts by itself."
-                setSound(null, null)
-                enableVibration(true)
-            },
-        )
-    }
-
-    private fun note(ctx: Context, title: String, text: String) {
-        // Round 3: planned-block notes are gone; the lanterns on the arc show what was planned, skipped or done.
-        if (!NOTES) return
-        ensureChannel(ctx)
-        val open = PendingIntent.getActivity(
-            ctx, NOTE_ID, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val n = NotificationCompat.Builder(ctx, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_bamboo)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .build()
-        runCatching { ctx.getSystemService(NotificationManager::class.java).notify(NOTE_ID, n) }
-    }
-
-    private const val NOTES = false
-
     suspend fun onRemind(ctx: Context, itemId: String?, startUtc: Long) {
         val item = itemId?.let { BambooDb.get(ctx).dao().planItem(it) } ?: return
-        val at = label(item.startMinute)
-        val text = if (item.blockType == BlockType.FOCUS.name) {
-            "Starts by itself in $REMIND_MINUTES minutes · ${lengthText(item.minutes)}, a check-in every 30 minutes."
-        } else {
-            "The wind-down starts by itself in $REMIND_MINUTES minutes · wake at ${label(endMinute(item))} with ${com.riziuzi.bamboo.sleep.pushupsLabel(com.riziuzi.bamboo.sleep.WakePushups.now(ctx))}."
-        }
-        note(ctx, "${title(item)} at $at", text)
+        com.riziuzi.bamboo.notify.Notes.soon(ctx, title(item), item.blockType != BlockType.FOCUS.name, startUtc)
     }
 
     /**
@@ -369,7 +330,7 @@ object DayPlan {
             val running = dao.runningBlock()
             if (running != null) {
                 recordSkipped(ctx, item, queueId, startUtc, now)
-                note(ctx, "Planned ${title(item).lowercase()} skipped", "${title(item)} at ${label(item.startMinute)} didn't start: another block was still running.")
+                com.riziuzi.bamboo.notify.Notes.skipped(ctx, title(item))
                 return
             }
             VoiceLog.add("plan:start:${item.blockType}")

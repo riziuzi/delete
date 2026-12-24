@@ -1,0 +1,117 @@
+package com.riziuzi.bamboo.web
+
+import com.riziuzi.bamboo.core.Analytics
+import com.riziuzi.bamboo.data.BlockRow
+import com.riziuzi.bamboo.data.PlanItem
+import com.riziuzi.bamboo.data.SessionRow
+import com.riziuzi.bamboo.data.TagRow
+import com.riziuzi.bamboo.focus.Attendance
+import com.riziuzi.bamboo.phone.AppGuard
+import com.riziuzi.bamboo.phone.Touches
+import com.riziuzi.bamboo.world.DayClimate
+import com.riziuzi.bamboo.world.DayScores
+import com.riziuzi.bamboo.world.Stress
+import com.riziuzi.bamboo.world.Weather
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** What the screens are told, from the phone's own rows. */
+class WebStateTest {
+    private val zone: ZoneId = ZoneId.of("UTC")
+    private val today: LocalDate = LocalDate.of(2026, 12, 24)
+    private fun at(d: LocalDate, minute: Int) = d.atStartOfDay(zone).toInstant().toEpochMilli() + minute * 60_000L
+    private val tags = listOf(TagRow("1", "Polity", 1, false, 0, 0L), TagRow("2", "Maths", 4, false, 1, 0L))
+
+    private fun item(id: String, a: Int, min: Int, type: String = "FOCUS", nap: Boolean = false, subject: String? = null) = PlanItem(id, type, a, min, nap, 0L, subject = subject)
+
+    private fun block(id: String, d: LocalDate, a: Int, min: Int, done: Int, status: String = "COMPLETED", ref: String? = null, end: Long? = at(d, a + min)) = BlockRow(
+        clientEventId = id, queueId = ref, blockType = "FOCUS", habitDay = d.toString(), slotBucket = "MORNING", plannedMinutes = min, targetSessions = (min + 29) / 30, completedSessions = done,
+        status = status, endReason = null, startedAtUtc = at(d, a), endedAtUtc = end, timezone = "UTC", sessionMs = 1_800_000L, schemaVersion = 1, ruleVersion = 2, planRef = ref,
+    )
+
+    private fun session(b: BlockRow, i: Int, tag: String?) = SessionRow(
+        blockId = b.clientEventId, sessionIndex = i, subjectTag = tag, heardText = "x", responseLatencyMs = 1, cameraVerified = false, mood = null, subjectConfirmed = true, coinsAwarded = 10,
+        completedAtUtc = b.startedAtUtc + (i + 1) * 1_800_000L, schemaVersion = 1, ruleVersion = 2,
+    )
+
+    private fun input(days: Int): Analytics.Input {
+        val blocks = (0 until days).map { block("b$it", today.minusDays(it.toLong()), 540, 60, 2) }
+        return Analytics.Input(blocks, blocks.flatMap { b -> listOf(session(b, 0, "Polity"), session(b, 1, "Polity")) }, emptyList(), emptyList(), zone, at(today, 1200))
+    }
+
+    @Test fun jsonIsSafeInsideAScript() {
+        assertEquals("""{"a":1,"b":[1.5,null,"x\"y\\"],"c":0}""", Json.of(mapOf("a" to true, "b" to listOf(1.5, null, "x\"y\\"), "c" to false)))
+        assertEquals("\"\\u003c/script>\"", Json.of("</script>"))
+        assertEquals("0", Json.of(Double.NaN))
+    }
+
+    @Test fun theDayOnTheString() {
+        val items = listOf(item("s", 1380, 450, "SLEEP_WAKE"), item("p", 540, 90, subject = "Polity"), item("n", 840, 30, "SLEEP_WAKE", nap = true))
+        val run = block("r", today, 555, 90, 3, ref = "p@$today")
+        val l = WebState.plan(items, emptyList(), mapOf("p" to run), setOf("n"), tags) { ((it - at(today, 0)) / 60_000L).toInt() }
+        assertEquals(listOf("p", "n", "s"), l.map { it["id"] })
+        assertEquals(listOf("focus", "nap", "sleep"), l.map { it["k"] })
+        // A finished block hangs where it really ran.
+        assertEquals(555, l[0]["ra"]); assertEquals(645, l[0]["rb"]); assertEquals(true, l[0]["done"])
+        assertEquals(true, l[1]["skip"])
+        assertEquals("sky", l[0]["art"])
+        assertEquals(1830, l[2]["b"])
+    }
+
+    @Test fun aRemovedBlockStaysOnlyWhenItWasDone() {
+        val gone = listOf(item("p", 540, 60, subject = "Polity"), item("q", 700, 60))
+        val l = WebState.plan(emptyList(), gone, mapOf("p" to block("r", today, 540, 60, 2, ref = "p@$today")), emptySet(), tags) { 0 }
+        assertEquals(listOf("p"), l.map { it["id"] })
+        assertEquals(1, l[0]["gone"])
+    }
+
+    @Test fun redMarksOnlyForTodayAndNotTheOnesAnsweredYes() {
+        val l = listOf(
+            Attendance.Miss("a", 0, at(today, 600), at(today, 630), null), Attendance.Miss("b", 0, at(today, 700), at(today, 730), "yes"),
+            Attendance.Miss("c", 0, at(today.minusDays(1), 700), at(today.minusDays(1), 730), null), Attendance.Miss("d", 1, at(today, 800), at(today, 830), "no"),
+        )
+        val g = WebState.gaps(l, { "Polity" }, at(today, 0))
+        assertEquals(listOf(600, 800), g.map { it["a"] })
+        assertEquals(listOf(false, true), g.map { it["no"] })
+    }
+
+    @Test fun nothingDoneMeansNothingMadeUp() {
+        assertNull(WebState.analytics(input(0), tags, { "x" }, 5))
+        val c = Coaches.all(input(0), emptyList(), 0L, emptyMap(), emptyList())
+        assertEquals(setOf("pan", "kon", "fuku", "toki", "yuzu", "kuro", "poko"), c.keys)
+        c.values.forEach { assertEquals(0, (it as Map<*, *>)["ok"]) }
+    }
+
+    @Test fun theWeekAddsUp() {
+        val a = WebState.analytics(input(3), tags, { "Polity" }, 5)!!
+        assertEquals(3, a["today"]) // a Thursday
+        assertEquals(listOf(0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0), a["wk"])
+        assertEquals("December", a["mname"])
+        assertEquals(31, a["dim"])
+        val day = a["day"] as Map<*, *>
+        assertEquals(60, (day["hr"] as List<*>)[3])
+        assertEquals(1, (Coaches.all(input(3), emptyList(), 0L, emptyMap(), emptyList())["pan"] as Map<*, *>)["ok"])
+    }
+
+    @Test fun theIslandGrowsWithEveryDayAndRemembersTheStorms() {
+        val bad = DayClimate(today.toString(), DayScores(), Stress(0, 2, 0), Weather.FROST, Weather.FAMINE, Weather.FROST)
+        val w = WebState.world(today.minusDays(2), today, listOf(block("b", today.minusDays(2), 540, 60, 2)), listOf(bad), 40)
+        assertEquals(3, w["day"]); assertEquals(2, w["dry"]); assertEquals(3, (w["plots"] as List<*>).size)
+        assertTrue((w["log"] as List<*>).any { (it as List<*>)[1].toString().contains("temple") })
+        assertEquals(0, WebState.world(today, today, emptyList(), emptyList(), 0)["day"])
+    }
+
+    @Test fun pickUps() {
+        val l = listOf(Touches.Touch(1_000, 5_000), Touches.Touch(9_000, 0))
+        assertEquals(l, Touches.decode(Touches.encode(l)))
+        assertEquals(1, Touches.between(l, 0, 6_000).size)
+        assertEquals(4_000L + 1_000L, Touches.held(l, 0, 10_000))
+        assertEquals(mapOf("Instagram" to 3), AppGuard.decode("Instagram\t3\nbroken"))
+        assertFalse(Touches.decode("").isNotEmpty())
+    }
+}

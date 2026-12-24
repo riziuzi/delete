@@ -47,6 +47,8 @@ sealed interface Heard {
     ) : Heard
     /** Nothing was said before the listening window closed. */
     data object Silence : Heard
+    /** An honest "no": this half hour was not done. It is not counted, and the block goes on. */
+    data object No : Heard
     /** The phone could not listen (no microphone access, no speech engine). Not the student's fault. */
     data class Failed(val why: String) : Heard
 }
@@ -248,11 +250,13 @@ object FocusEngine {
         }
 
         val now = System.currentTimeMillis()
+        if (heard is Heard.No) return onNo(ctx, block, active, now)
         val answer = heard as? Heard.Words
         val words = answer?.text
         val subject = Rules.cleanSubject(answer?.subject)
         val done = block.completedSessions + 1
-        val complete = done >= block.targetSessions
+        // The last session is over: with an honest "no" before it, the block ends here too, just not in full.
+        val complete = done >= block.targetSessions || index + 1 >= block.targetSessions
         val sessionMinutes = Math.round(
             Rules.sessionLengthMs(block.plannedMinutes, index, block.sessionMs).toDouble() * Rules.SESSION_MINUTES / block.sessionMs.coerceAtLeast(1L),
         ).toInt()
@@ -260,7 +264,7 @@ object FocusEngine {
         val coins = if (test) 0 else Rules.coinsForSession(minutes = sessionMinutes)
         val updated = block.copy(
             completedSessions = done,
-            status = if (complete) BlockStatus.COMPLETED.name else BlockStatus.IN_PROGRESS.name,
+            status = if (complete) Rules.finalStatus(done, block.targetSessions).name else BlockStatus.IN_PROGRESS.name,
             endReason = if (complete) EndReason.ALL_SESSIONS_DONE.name else null,
             endedAtUtc = if (complete) now else null,
         )
@@ -307,6 +311,19 @@ object FocusEngine {
             Alarms.scheduleBoundary(ctx, nextEnd, blockId, index + 1)
         }
         return Outcome(updated, subject, coins)
+    }
+
+    /** "No": the half hour gets its red mark at once (nobody asks about it again), and the next one begins. */
+    private suspend fun onNo(ctx: Context, block: BlockRow, active: ActiveRow, now: Long): Outcome? {
+        val dao = BambooDb.get(ctx).dao()
+        val index = active.sessionIndex
+        val len = Rules.sessionLengthMs(block.plannedMinutes, index, block.sessionMs)
+        if (!isTest(ctx, block.clientEventId)) Attendance.saidNo(ctx, block.clientEventId, index, active.sessionEndsAtUtc - len, active.sessionEndsAtUtc)
+        if (index + 1 >= block.targetSessions) return Outcome(end(ctx, block.clientEventId, EndReason.ALL_SESSIONS_DONE) ?: return null, null, 0)
+        val nextEnd = active.sessionEndsAtUtc + Rules.sessionLengthMs(block.plannedMinutes, index + 1, block.sessionMs)
+        dao.setActive(ActiveRow(blockId = block.clientEventId, sessionIndex = index + 1, sessionEndsAtUtc = nextEnd, awaitingVoiceReply = false))
+        Alarms.scheduleBoundary(ctx, maxOf(nextEnd, now + 1_000L), block.clientEventId, index + 1)
+        return Outcome(block, null, 0)
     }
 
     /**

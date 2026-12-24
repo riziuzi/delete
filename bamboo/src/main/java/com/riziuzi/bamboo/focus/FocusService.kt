@@ -28,12 +28,16 @@ class FocusService : Service() {
     private val scope = MainScope()
     private var checkIn: Job? = null
     private var autoResume: Job? = null
+    private var guard: Job? = null
+    @Volatile private var blockId: String? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         Notifications.ensureChannels(this)
+        // The closed apps and the pick-ups, for as long as the block runs.
+        guard = com.riziuzi.bamboo.phone.AppGuard.watch(this, scope, sleep = false, block = { blockId }, paused = { FocusEngine.pauseState(this).value != null || blockId == null })
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -114,8 +118,12 @@ class FocusService : Service() {
     private suspend fun refresh(listening: Boolean = false) {
         val dao = BambooDb.get(this).dao()
         val block = dao.runningBlockOf("FOCUS") ?: return
+        blockId = block.clientEventId
         val pause = FocusEngine.pauseState(this).value?.takeIf { it.blockId == block.clientEventId }
-        Notifications.update(this, Notifications.focus(this, block, dao.active(), listening, pause))
+        val item = com.riziuzi.bamboo.web.WebState.itemOf(block) { getSharedPreferences("ui", Context.MODE_PRIVATE).getString("slot:$it", null) }?.let { dao.planItem(it) }
+        val name = item?.let(com.riziuzi.bamboo.web.WebState::name) ?: block.title?.takeIf { it.isNotBlank() } ?: com.riziuzi.bamboo.text.Subjects.chosen(this)
+        Notifications.update(this, Notifications.focus(this, block, dao.active(), listening, pause, name))
+        com.riziuzi.bamboo.notify.Notes.hideSoon(this)
     }
 
     /**
@@ -157,6 +165,8 @@ class FocusService : Service() {
     }
 
     private fun finishService() {
+        blockId = null
+        guard?.cancel()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

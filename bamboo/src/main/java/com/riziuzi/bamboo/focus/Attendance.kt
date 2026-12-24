@@ -92,6 +92,12 @@ object Attendance {
         schedule(ctx)
     }
 
+    /** "No" at the check-in itself: the mark is there, already answered. */
+    fun saidNo(ctx: Context, blockId: String, index: Int, fromMs: Long, toMs: Long) = synchronized(this) {
+        val list = all(ctx)
+        if (list.none { it.blockId == blockId && it.index == index }) write(ctx, list + Miss(blockId, index, fromMs, toMs, "no", asked = true))
+    }
+
     /** A block ended at [atMs] (any way): the night question waits until half an hour after the last one. */
     fun blockEnded(ctx: Context, atMs: Long) {
         prefs(ctx).edit().putLong("lastEnd", atMs).apply()
@@ -153,6 +159,8 @@ object Attendance {
             write(ctx, list.map { if (it.key in keys) it.copy(asked = true) else it })
             due.sortedBy { it.fromMs }
         }
+        // The evening question switched off in Settings: the red marks wait in Today instead.
+        if (!com.riziuzi.bamboo.web.Choices.on(ctx, "nday")) return schedule(ctx)
         val keys = due.joinToString(",") { it.key }
         fun act(action: String, code: Int) = PendingIntent.getBroadcast(
             ctx, NOTE_ID + code,
@@ -160,20 +168,25 @@ object Attendance {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val open = PendingIntent.getActivity(ctx, NOTE_ID + 3, openNight(ctx), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val n = NotificationCompat.Builder(ctx, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_bamboo)
-            .setContentTitle("☾  " + "●".repeat(due.size.coerceAtMost(8)))
-            .setContentText(due.joinToString("  ·  ") { span(it) })
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .addAction(0, "✓", act(ACTION_YES, 1))
-            .addAction(0, "✕", act(ACTION_NO, 2))
-            .addAction(0, "☾", open)
+        val n = note(ctx, due.joinToString("  ·  ") { span(it) }).setContentIntent(open)
+            .addAction(0, "Yes, I was", act(ACTION_YES, 1))
+            .addAction(0, "No", act(ACTION_NO, 2))
+            .addAction(0, "Look", open)
             .build()
         runCatching { ctx.getSystemService(NotificationManager::class.java).notify(NOTE_ID, n) }
         schedule(ctx)
+    }
+
+    private fun note(ctx: Context, spans: String) = with(com.riziuzi.bamboo.notify.Notes) {
+        NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat_bamboo).setColor(0xFF2BA379.toInt())
+            .setContentTitle("Were you working then?").setContentText(spans).dressed(ctx, com.riziuzi.bamboo.ui.Pal.PAN_THINK, R.drawable.n_ask, spans)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setCategory(NotificationCompat.CATEGORY_REMINDER).setAutoCancel(true)
+    }
+
+    /** The night question as it looks, for Test › All notifications. */
+    fun sample(ctx: Context): android.app.Notification {
+        ensureChannel(ctx)
+        return note(ctx, "3:00 – 3:30 pm  ·  5:30 – 6:00 pm").setContentIntent(PendingIntent.getActivity(ctx, NOTE_ID + 4, openNight(ctx), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build()
     }
 
     /** The night notification's ✓ or ✕: the same answer for every miss it showed. */

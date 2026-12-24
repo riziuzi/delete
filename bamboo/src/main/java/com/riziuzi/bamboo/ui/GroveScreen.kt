@@ -156,7 +156,7 @@ enum class Look { IDLE, NIGHT, FOCUS, SLEEP }
  * so it never flashes the idle grove over a running block (handbook Ch 18.8).
  */
 fun savedLook(ctx: Context): Look =
-    runCatching { Look.valueOf(uiPrefs(ctx).getString("look", null) ?: Look.IDLE.name) }.getOrDefault(Look.IDLE)
+    runCatching { Look.valueOf(uiPrefs(ctx).getString("homeLook", null) ?: Look.IDLE.name) }.getOrDefault(Look.IDLE)
 
 /** What the lower half of the grove shows. WAIT = nothing yet (only before the very first read). */
 private enum class Part { WAIT, IDLE, FOCUS, SLEEP }
@@ -246,7 +246,7 @@ fun GroveScreen(
         mode == BlockType.SLEEP_WAKE.name -> Look.NIGHT
         else -> Look.IDLE
     }
-    LaunchedEffect(look, loaded) { if (loaded) prefs.edit().putString("look", look.name).apply() }
+    LaunchedEffect(look, loaded) { if (loaded) prefs.edit().putString("homeLook", look.name).apply() }
     val running = look == Look.FOCUS || look == Look.SLEEP
     val night = look == Look.NIGHT || look == Look.SLEEP
     LaunchedEffect(running) {
@@ -1101,13 +1101,11 @@ private fun SleepResultCard(block: BlockRow, onDone: () -> Unit) {
             Modifier.fillMaxWidth(0.86f).clip(RoundedCornerShape(24.dp)).background(Bamboo.Card).padding(24.dp).testTag("result"),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.size(120.dp)) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val r = size.minDimension / 2
-                    with(GroveArt) {
-                        moon(Offset(r, r * 0.7f), r * 0.32f, 1f)
-                    }
+            Box(Modifier.size(150.dp, 130.dp)) {
+                Canvas(Modifier.size(56.dp).align(Alignment.TopEnd)) {
+                    with(GroveArt) { moon(center, size.minDimension * 0.32f, 1f) }
                 }
+                Friend(if (block.status == BlockStatus.COMPLETED.name) Pal.FUKU_TEA else Pal.FUKU_SLEEP, Modifier.size(124.dp).align(Alignment.BottomCenter))
             }
             Spacer(Modifier.height(12.dp))
             Text(title, style = MaterialTheme.typography.titleLarge, color = Bamboo.Ink, textAlign = TextAlign.Center)
@@ -1275,6 +1273,7 @@ private fun BoxScope.SleepNight(block: BlockRow, tick: Long, onEnd: () -> Unit) 
             DragToShorten(s.windDownEndsAtUtc - now, "wind-down", onCommit = { left -> shortenSleep(ctx, left) }) { shown, _ ->
                 Text(clock(shown), style = TabularDigits.copy(fontSize = 58.sp, fontWeight = FontWeight.Light), color = Color.White)
             }
+            Friend(Pal.FUKU_SLEEP, Modifier.size(120.dp))
             com.riziuzi.bamboo.ui.home.PhoneDownGlyph(46.dp)
             if (block.lockBreachCount > 0) PickUps(block.lockBreachCount)
             Spacer(Modifier.height(8.dp))

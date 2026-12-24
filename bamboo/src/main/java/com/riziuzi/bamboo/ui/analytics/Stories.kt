@@ -288,10 +288,30 @@ internal fun StoryPlayer(
             )
             Spacer(Modifier.weight(0.6f))
             Column(Modifier.fillMaxWidth().testTag("story-card-${card.javaClass.simpleName}")) { CardBody(card, story, photos, color, onSchedule, now, zone) }
-            Spacer(Modifier.weight(1f))
+            // A friend under the card, in whatever room it leaves.
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val room = minOf(maxHeight - 12.dp, 150.dp)
+                val pal = friendOf(card)
+                if (pal != null && room >= 90.dp) com.riziuzi.bamboo.ui.Friend(pal, Modifier.align(Alignment.BottomEnd).size(room))
+            }
             Text("⌄", fontSize = 22.sp, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 14.dp))
         }
     }
+}
+
+/** Who stands under a card: the one whose work it is. The welcome has Pan in it already. */
+private fun friendOf(card: Card): com.riziuzi.bamboo.ui.Pal? = when (card) {
+    Card.Welcome -> null
+    is Card.Best, is Card.BestWeek, is Card.BestMonth -> com.riziuzi.bamboo.ui.Pal.KON_LEAD
+    is Card.Mornings -> com.riziuzi.bamboo.ui.Pal.TOKI_JOYFUL
+    is Card.Words, is Card.FirstLast -> com.riziuzi.bamboo.ui.Pal.PAN_READ
+    is Card.Change -> com.riziuzi.bamboo.ui.Pal.PAN_THINK
+    is Card.Subjects -> com.riziuzi.bamboo.ui.Pal.YUZU_TEA
+    is Card.Photos, is Card.EveryDay -> com.riziuzi.bamboo.ui.Pal.PAN_LOVE
+    is Card.Coming -> com.riziuzi.bamboo.ui.Pal.PAN_TEA
+    is Card.Tonight -> if (card.minutes > 0) com.riziuzi.bamboo.ui.Pal.PAN_CHEER else com.riziuzi.bamboo.ui.Pal.PAN_LOOK
+    is Card.Grew, is Card.ThenNow -> com.riziuzi.bamboo.ui.Pal.PAN_LOVE
+    is Card.WeekTotal, is Card.MonthTotal, is Card.YearTotal, is Card.Came -> com.riziuzi.bamboo.ui.Pal.PAN_CHEER
 }
 
 private const val STORY_CARD_MS = 5000
@@ -335,7 +355,7 @@ private fun ColumnScope.CardBody(
         is Card.Best -> {
             Label("your best hours")
             Big("${hourWord(card.best)} – ${hourWord(card.best + 2)}")
-            card.deskShare?.let { Small("at the desk ${(it * 100).toInt()}%") }
+            card.deskShare?.takeIf { it > 0f }?.let { Small("at the desk ${(it * 100).toInt()}%") }
             card.weakest?.let { Spacer(Modifier.height(18.dp)); Small("weakest: ${hourWord(it)} – ${hourWord(it + 1)}") }
         }
         is Card.Words -> {
@@ -691,6 +711,8 @@ private fun ColumnScope.WelcomeBody(now: Long, zone: ZoneId) {
             }
         }
     }
+    Spacer(Modifier.height(26.dp))
+    com.riziuzi.bamboo.ui.Friend(com.riziuzi.bamboo.ui.Pal.PAN_WAVE, Modifier.size(170.dp).align(Alignment.End))
 }
 
 // ------------------------------------------------------------------ previews and frames

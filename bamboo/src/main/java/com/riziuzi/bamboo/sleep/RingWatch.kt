@@ -130,6 +130,7 @@ internal object AwayNote {
                 .setSmallIcon(R.drawable.ic_stat_bamboo)
                 .setContentTitle(title)
                 .setContentText(stopLine(ctx, test))
+                .let { b -> com.riziuzi.bamboo.notify.Notes.face(ctx, if (backAt != null) com.riziuzi.bamboo.ui.Pal.TOKI_STRICT else com.riziuzi.bamboo.ui.Pal.TOKI_WHISTLE)?.let(b::setLargeIcon) ?: b }
                 .setOnlyAlertOnce(!pop)
                 .apply {
                     // The countdown to its return, ticking in the note's corner.

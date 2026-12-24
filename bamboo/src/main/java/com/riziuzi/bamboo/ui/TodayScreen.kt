@@ -274,13 +274,14 @@ internal fun TodayContent(
 ) {
     val settled = remember { mutableStateListOf<String>() }
     val gaps = day.gaps.filter { it.key !in settled }
+    val gapsAtStart = settled.size
     var picked by remember { mutableStateOf<String?>(null) }
     val current = gaps.firstOrNull { it.key == picked } ?: gaps.firstOrNull()
     var lastYes by remember { mutableStateOf(true) }
     var viewer by remember { mutableStateOf(if (startViewer) current?.photo else null) }
     val scroll = rememberScrollState()
     val density = LocalDensity.current
-    val fromH = (listOfNotNull(day.blocks.minOfOrNull { it.from / 60 }, day.now / 60 - 1).min()).coerceIn(5, 9)
+    val fromH = (listOfNotNull(day.blocks.minOfOrNull { it.from / 60 }, day.now / 60 - 1).min()).coerceIn(0, 9)
     val toH = (listOfNotNull(day.blocks.maxOfOrNull { (it.to + 59) / 60 }, day.now / 60 + 2).max()).coerceIn(21, 24)
     // Open on the part of the day that matters: an hour before now (or before the half hour to settle, today).
     LaunchedEffect(Unit) {
@@ -315,6 +316,10 @@ internal fun TodayContent(
                     }
                 }
             }
+        }
+        // Nothing waits: Pan rests in the corner instead of an empty foot of the page.
+        AnimatedVisibility(current == null, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(bottom = 14.dp), enter = fadeIn(tween(500)), exit = fadeOut(tween(200))) {
+            FriendSays(Pal.PAN_TEA, if (gapsAtStart > 0) "All settled. Thank you." else "Nothing to settle.")
         }
         // The sheet: the half hour to settle now. ✓ sends it right, ✕ left, and the next comes in.
         AnimatedVisibility(
@@ -490,14 +495,18 @@ private fun EmptyDay(fromH: Int, now: Int, onPlan: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     val faint = TD.Faint
     Box(
-        Modifier.padding(start = 52.dp).offset(y = HOUR * ((at - fromH * 60) / 60f)).fillMaxWidth().height(HOUR - 2.dp).clip(shape)
+        Modifier.padding(start = 52.dp).offset(y = HOUR * ((at - fromH * 60) / 60f)).fillMaxWidth().height((HOUR - 2.dp).coerceAtLeast(80.dp)).clip(shape)
             .clickable(onClick = onPlan).testTag("today-plan"),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.matchParentSize()) {
             drawRoundRect(faint, cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()), style = Stroke(1.2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))))
         }
-        Icon(Icons.Rounded.Add, contentDescription = "Plan a block", tint = faint, modifier = Modifier.size(22.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Friend(Pal.PAN_TEA, Modifier.size(72.dp))
+            Spacer(Modifier.width(10.dp))
+            Icon(Icons.Rounded.Add, contentDescription = "Plan a block", tint = faint, modifier = Modifier.size(22.dp))
+        }
     }
 }
 
@@ -515,6 +524,8 @@ private fun SettleSheet(
             Box(Modifier.size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(TD.Line))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Friend(Pal.PAN_THINK, Modifier.size(64.dp))
+            Spacer(Modifier.width(8.dp))
             Text("${index + 1} of $count to settle", fontSize = 12.5.sp, color = Bamboo.InkSoft, modifier = Modifier.weight(1f).testTag("today-sheet-count"))
             if (count in 2..12) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 repeat(count) { i -> Box(Modifier.size(6.dp).clip(CircleShape).background(if (i == index) TD.Red else TD.Line)) }

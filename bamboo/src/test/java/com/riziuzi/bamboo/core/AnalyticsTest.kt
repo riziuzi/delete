@@ -101,6 +101,12 @@ class AnalyticsTest {
         assertEquals(4, n.wakeMinutes)
     }
 
+    @Test fun anAfternoonNapDoesNotHideTheNight() {
+        val night = sleep("n", at(tue.minusDays(1), 23), at(tue, 6, 30), 60)
+        val nap = sleep("p", at(tue, 14), at(tue, 14, 30), null)
+        assertEquals(23f, Analytics.nightBefore(input(listOf(night, nap), emptyList(), at(tue, 18)), tue)!!.bed, 0.01f)
+    }
+
     @Test fun theWeekRunsMondayToSundayAndComparesWithTheWeekBefore() {
         val mon = LocalDate.of(2026, 12, 21)
         val sun = LocalDate.of(2026, 12, 27)

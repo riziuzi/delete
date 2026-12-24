@@ -103,7 +103,7 @@ enum class GatePurpose { FOCUS, FOCUS_DESK, SLEEP, REVIEW }
 /** One thing Bamboo needs from Android. */
 private enum class Need(val title: String, val why: String, val icon: ImageVector, val tag: String) {
     MIC("Microphone", "Hears which subject you studied at each 30-minute check-in. Nothing is recorded or uploaded.", Icons.Rounded.Mic, "need-mic"),
-    CAMERA("Camera", "Counts your 10 wake-up push-ups, and checks for your face at the desk. Desk photos stay on this phone for a week; nothing is uploaded.", Icons.Rounded.PhotoCamera, "need-camera"),
+    CAMERA("Camera", "Counts your wake-up push-ups, and checks for your face at the desk. Desk photos stay on this phone for a week; nothing is uploaded.", Icons.Rounded.PhotoCamera, "need-camera"),
     NOTIFICATIONS("Notifications", "Shows the block timer, the check-in and the note before a planned block.", Icons.Rounded.Notifications, "need-notifications"),
     LOCK_SCREEN("Open over the lock screen", "Lets the check-in and the wake-up alarm open by themselves on a locked phone.", Icons.Rounded.Lock, "need-lock-screen"),
     POP_UP("Open by itself", "Lets the check-in open on its own, also over the lock screen. On OnePlus this is 'Display over other apps'.", Icons.Rounded.Layers, "need-pop-up"),
@@ -130,24 +130,28 @@ private fun required(purpose: GatePurpose): Set<Need> = when (purpose) {
 /** True when a block of this kind can start without opening the gate. */
 fun gateReady(ctx: Context, purpose: GatePurpose): Boolean = required(purpose).all { has(ctx, it) }
 
+/** How many of the permissions are still off. */
+fun gateMissing(ctx: Context): Int = Need.entries.count { !has(ctx, it) }
+
 private object GateTone {
-    val HeaderTop = Color(0xFF1F6A57)
-    val HeaderBottom = Color(0xFF2A8268)
-    val Glow = Color(0xFF389B7C)
-    val Body = Color(0xFFF7FAF8)
-    val CardLine = Color(0xFFE6ECE8)
-    val Title = Color(0xFF1E2623)
-    val Text = Color(0xFF5A6661)
-    val CardTitle = Color(0xFF1F2724)
-    val CardText = Color(0xFF6D7974)
+    val HeaderTop get() = dayNight(Color(0xFF1F6A57), Color(0xFF0E2A24))
+    val HeaderBottom get() = dayNight(Color(0xFF2A8268), Color(0xFF123A30))
+    val Glow get() = dayNight(Color(0xFF389B7C), Color(0xFF1F5A48))
+    val Body get() = dayNight(Color(0xFFF7FAF8), Color(0xFF000000))
+    val Card get() = dayNight(Color.White, Color(0xFF101614))
+    val CardLine get() = dayNight(Color(0xFFE6ECE8), Color(0xFF1E2A26))
+    val Title get() = dayNight(Color(0xFF1E2623), Color(0xFFEDF3F0))
+    val Text get() = dayNight(Color(0xFF5A6661), Color(0xFF9DABA5))
+    val CardTitle get() = dayNight(Color(0xFF1F2724), Color(0xFFE4ECE8))
+    val CardText get() = dayNight(Color(0xFF6D7974), Color(0xFF8E9C96))
     val On = Color(0xFF34B082)
-    val Off = Color(0xFFD4DBD7)
+    val Off get() = dayNight(Color(0xFFD4DBD7), Color(0xFF2E3935))
     val Satellite = Color(0xFF3F8E75)
     val SatelliteRing = Color(0xFF8CC7B0)
     val Close = Color(0xFF133D32).copy(alpha = 0.65f)
-    val ModalText = Color(0xFF4A534F)
+    val ModalText get() = dayNight(Color(0xFF4A534F), Color(0xFFD5DDD9))
     val Quit = Color(0xFF72BD39)
-    val Cancel = Color(0xFFE3E6E5)
+    val Cancel get() = dayNight(Color(0xFFE3E6E5), Color(0xFF26302C))
 }
 
 private fun appSettings(ctx: Context) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
@@ -242,6 +246,7 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
     BackHandler(enabled = !askedLeave) { leave() }
 
     val firstMissing = Need.entries.firstOrNull { it in needs && it !in granted } ?: Need.entries.firstOrNull { it !in granted }
+    val friends = remember { com.riziuzi.bamboo.web.Choices.friends(ctx) }
     val shown = if (Build.VERSION.SDK_INT >= 34) Need.entries else Need.entries - Need.LOCK_SCREEN
 
     BoxWithConstraints(Modifier.fillMaxSize().background(GateTone.Body).testTag("gate")) {
@@ -260,7 +265,9 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
                     )
                 }
                 Box(Modifier.statusBarsPadding().padding(top = 18.dp), contentAlignment = Alignment.Center) {
-                    Crossfade(ready, animationSpec = tween(300), label = "medallion") { done -> Medallion(done) }
+                    Crossfade(ready, animationSpec = tween(300), label = "medallion") { done ->
+                        if (friends) Friend(if (done) Pal.PAN_CHEER else Pal.PAN_LOOK, Modifier.size(150.dp)) else Medallion(done)
+                    }
                     Satellite(Icons.Rounded.Mic, -86f, -34f, 3200)
                     Satellite(Icons.Rounded.PhotoCamera, 84f, -36f, 3600)
                     Satellite(Icons.Rounded.Notifications, 112f, 10f, 4000)
@@ -330,7 +337,7 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
                             }.testTag("gate-without-desk"),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("Start without the desk camera", color = GateTone.HeaderTop, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+                        Text("Start without the desk camera", color = GateTone.On, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }
@@ -348,7 +355,7 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
                 AnimatedVisibility(askedLeave, enter = scaleIn(initialScale = 0.92f) + fadeIn(tween(200)), exit = scaleOut(targetScale = 0.94f) + fadeOut(tween(150))) {
                     Column(
                         Modifier.fillMaxWidth(0.82f).widthIn(max = 320.dp).shadow(12.dp, RoundedCornerShape(16.dp))
-                            .clip(RoundedCornerShape(16.dp)).background(Color.White)
+                            .clip(RoundedCornerShape(16.dp)).background(GateTone.Card)
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                             .padding(horizontal = 20.dp, vertical = 24.dp).testTag("gate-leave"),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -391,7 +398,7 @@ private fun NeedCard(n: Need, on: Boolean, needed: Boolean, next: Boolean, onCli
     Row(
         Modifier.fillMaxWidth().heightIn(min = 72.dp).wrapContentHeight()
             .shadow(3.dp, RoundedCornerShape(12.dp), ambientColor = Color.Black.copy(alpha = 0.05f), spotColor = Color.Black.copy(alpha = 0.05f))
-            .clip(RoundedCornerShape(12.dp)).background(Color.White)
+            .clip(RoundedCornerShape(12.dp)).background(GateTone.Card)
             .border(if (next) 1.5.dp else 1.dp, if (next) GateTone.On else GateTone.CardLine, RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) {

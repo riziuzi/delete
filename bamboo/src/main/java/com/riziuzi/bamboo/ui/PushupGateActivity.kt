@@ -114,7 +114,7 @@ import java.util.concurrent.Executors
  */
 class PushupGateActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
@@ -136,11 +136,11 @@ class PushupGateActivity : ComponentActivity() {
             FollowLook()
             BambooTheme {
                 Box(Modifier.fillMaxSize()) {
-                    GateScreen(test = test, onClose = { if (test) finish() else finishAndOpenApp() })
+                    GateScreen(test = test, onClose = ::finishAndOpenApp)
                     // Round 15: a test only, hold the mark to end it early (in case the camera can't see you).
                     if (test) TestMark(
                         Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 14.dp, end = 16.dp)
-                            .pointerInput(Unit) { detectTapGestures(onLongPress = { TestAlarm.stop(this@PushupGateActivity); finish() }) },
+                            .pointerInput(Unit) { detectTapGestures(onLongPress = { TestAlarm.stop(this@PushupGateActivity); finishAndOpenApp() }) },
                     )
                 }
             }
@@ -533,6 +533,11 @@ private fun BoxScope.GateOverlay(
         Spacer(Modifier.height(44.dp))
         Spacer(Modifier.height(64.dp))
     }
+    // Toki, in the corner: whistles until you come, does them with you, and jumps when you are through.
+    Friend(
+        when { done -> Pal.TOKI_JOYFUL; count > 0 || joints.isNotEmpty() -> Pal.TOKI_PUSH; else -> Pal.TOKI_WHISTLE },
+        Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 14.dp, bottom = 16.dp).size(116.dp),
+    )
 }
 
 /** A joint as drawn: where it is shown now and how visible (it fades in and out instead of blinking). */

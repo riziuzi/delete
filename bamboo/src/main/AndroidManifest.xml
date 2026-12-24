@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
@@ -18,6 +19,9 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
+    <!-- To see which app is in front while a block runs, so a closed app can be covered. The student allows it in the phone's settings. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
@@ -28,6 +32,11 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- The list of apps the student can close during a block. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
 
@@ -123,6 +132,7 @@
         <!-- Utho's check-in pop-up: opens by itself (also over the lock screen) when a 30-minute session ends. -->
         <activity
             android:name=".ui.CheckInActivity"
+            android:theme="@style/Theme.Bamboo.Dark"
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleTop"
@@ -131,9 +141,25 @@
             android:turnScreenOn="true"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Covers a closed app during a block: your plant, a 20-second hold, then a choice. -->
+        <activity
+            android:name=".phone.HoldActivity"
+            android:theme="@style/Theme.Bamboo.Dark"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.riziuzi.bamboo.hold"
+            android:screenOrientation="portrait" />
+
+        <!-- The day's quiet notes: the village at six, the story at nine. -->
+        <receiver
+            android:name=".notify.NotesReceiver"
+            android:exported="false" />
+
         <!-- The push-up screen opens over the lock screen when the wake-up alarm rings. -->
         <activity
             android:name=".ui.PushupGateActivity"
+            android:theme="@style/Theme.Bamboo.Dark"
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleTask"

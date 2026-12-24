@@ -165,25 +165,27 @@ object Bamboo {
     val Terracotta: Color get() = terracotta.now
 }
 
-val Roboto = FontFamily(
-    Font(R.font.roboto_300, FontWeight.Light),
-    Font(R.font.roboto_400, FontWeight.Normal),
-    Font(R.font.roboto_500, FontWeight.Medium),
-    Font(R.font.roboto_700, FontWeight.Bold),
+/** One hand for the whole app: the same round letters as in the drawn screens. */
+val AppFont = FontFamily(
+    Font(R.font.nunito_300, FontWeight.Light),
+    Font(R.font.nunito_500, FontWeight.Normal),
+    Font(R.font.nunito_700, FontWeight.Medium),
+    Font(R.font.nunito_800, FontWeight.SemiBold),
+    Font(R.font.nunito_800, FontWeight.Bold),
 )
 
 /** Digits that all have the same width, so a running clock never jitters (Ch 17, step 13). */
-val TabularDigits = TextStyle(fontFamily = Roboto, fontFeatureSettings = "tnum")
+val TabularDigits = TextStyle(fontFamily = AppFont, fontFeatureSettings = "tnum")
 
 private val type = Typography(
-    displayLarge = TextStyle(fontFamily = Roboto, fontWeight = FontWeight.Light, fontSize = 46.sp, fontFeatureSettings = "tnum"),
-    headlineMedium = TextStyle(fontFamily = Roboto, fontWeight = FontWeight.Medium, fontSize = 24.sp),
-    titleLarge = TextStyle(fontFamily = Roboto, fontWeight = FontWeight.Medium, fontSize = 20.sp),
-    titleMedium = TextStyle(fontFamily = Roboto, fontWeight = FontWeight.Medium, fontSize = 16.sp),
-    bodyLarge = TextStyle(fontFamily = Roboto, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 22.sp),
-    bodyMedium = TextStyle(fontFamily = Roboto, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp),
-    labelLarge = TextStyle(fontFamily = Roboto, fontWeight = FontWeight.Medium, fontSize = 15.sp),
-    labelMedium = TextStyle(fontFamily = Roboto, fontWeight = FontWeight.Medium, fontSize = 12.sp),
+    displayLarge = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Light, fontSize = 46.sp, fontFeatureSettings = "tnum"),
+    headlineMedium = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Medium, fontSize = 24.sp),
+    titleLarge = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Medium, fontSize = 20.sp),
+    titleMedium = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Medium, fontSize = 16.sp),
+    bodyLarge = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 22.sp),
+    bodyMedium = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp),
+    labelLarge = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Medium, fontSize = 15.sp),
+    labelMedium = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Medium, fontSize = 12.sp),
 )
 
 @Composable
@@ -219,6 +221,8 @@ fun BambooTheme(content: @Composable () -> Unit) {
             onSurface = Bamboo.Ink,
             onBackground = Bamboo.Ink,
             secondaryContainer = Bamboo.Selected,
+            surfaceContainerHighest = Color(0xFFE1E8E4),
+            outline = Color(0xFF93A39C),
         )
     }
     MaterialTheme(

@@ -64,6 +64,8 @@ class SleepService : Service() {
         ensureChannel(this)
         sounds = Sounds(this)
         ringWatch = RingWatch(this, test = false)
+        // The closed apps stay closed in the night too (its own switch in Settings), but not once the alarm rings.
+        com.riziuzi.bamboo.phone.AppGuard.watch(this, scope, sleep = true, block = { SleepEngine.state(this)?.blockId }, paused = { SleepEngine.state(this)?.ringing != false })
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -295,11 +297,9 @@ class SleepService : Service() {
                 val quiet = s?.quiet(System.currentTimeMillis()) == true
                 return NotificationCompat.Builder(ctx, CH_WAKE)
                     .setSmallIcon(R.drawable.ic_stat_bamboo)
-                    .setContentTitle(if (quiet) "Quiet minute" else "Good morning")
-                    .setContentText(
-                        if (quiet) "Get into position. The alarm rings again in a minute unless the push-ups start."
-                        else AwayNote.stopLine(ctx, test = false),
-                    )
+                    .setContentTitle(if (quiet) "One quiet minute" else "Good morning!")
+                    .setContentText(if (quiet) "Then I ring again, unless you start." else AwayNote.stopLine(ctx, test = false))
+                    .let { b -> with(com.riziuzi.bamboo.notify.Notes) { b.setColor(0xFFF2994A.toInt()).dressed(ctx, if (quiet) com.riziuzi.bamboo.ui.Pal.TOKI_STRICT else com.riziuzi.bamboo.ui.Pal.TOKI_WHISTLE, R.drawable.n_morning, if (quiet) "Then I ring again, unless you start." else AwayNote.stopLine(ctx, test = false)) } }
                     .setCategory(NotificationCompat.CATEGORY_ALARM)
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setOngoing(true)
@@ -309,10 +309,11 @@ class SleepService : Service() {
                     .build()
             }
             val now = System.currentTimeMillis()
+            val winding = s?.windingDown(now) == true
             val text = when {
                 s == null -> "Getting ready…"
-                s.windingDown(now) -> "Wind down, then put the phone face-down. Wake at ${timeText(s.wakeAtUtc)}"
-                else -> "Phone face-down until ${timeText(s.wakeAtUtc)}"
+                winding -> "Slowly down. Then lay me face down."
+                else -> "Leave me face down. I wake you."
             }
             val stop = PendingIntent.getService(
                 ctx, 5, Intent(ctx, SleepService::class.java).setAction(ACTION_STOP),
@@ -320,8 +321,9 @@ class SleepService : Service() {
             )
             return NotificationCompat.Builder(ctx, CH_SLEEP)
                 .setSmallIcon(R.drawable.ic_stat_bamboo)
-                .setContentTitle(if (s?.nap == true) "Nap" else "Sleep")
+                .setContentTitle(if (s == null) "Sleep" else (if (s.nap) "Nap until " else "Asleep until ") + timeText(s.wakeAtUtc))
                 .setContentText(text)
+                .let { b -> with(com.riziuzi.bamboo.notify.Notes) { b.setColor(0xFF6A6AE0.toInt()).dressed(ctx, if (winding) com.riziuzi.bamboo.ui.Pal.FUKU_TEA else com.riziuzi.bamboo.ui.Pal.FUKU_SLEEP, R.drawable.n_sleep, text) } }
                 .setOngoing(true)
                 .setSilent(true)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

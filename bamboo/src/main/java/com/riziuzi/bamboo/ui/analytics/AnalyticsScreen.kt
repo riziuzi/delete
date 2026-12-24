@@ -106,7 +106,7 @@ import com.riziuzi.bamboo.ui.AppLook
 import com.riziuzi.bamboo.ui.Bamboo
 import com.riziuzi.bamboo.ui.LocalGoTo
 import com.riziuzi.bamboo.ui.MenuButton
-import com.riziuzi.bamboo.ui.Roboto
+import com.riziuzi.bamboo.ui.AppFont
 import com.riziuzi.bamboo.ui.Tab
 import com.riziuzi.bamboo.ui.TabularDigits
 import com.riziuzi.bamboo.ui.dayNight
@@ -130,7 +130,7 @@ import java.util.Locale
  * the days over to their photos, and a half hour on the Day strip opens its photos.
  */
 @Composable
-fun AnalyticsScreen() {
+fun AnalyticsScreen(startTab: Int = 0, startStory: Boolean = false, startPhotos: Boolean = false, onStoryEnd: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val goTo = LocalGoTo.current
     // Round 14 (your note: "how will I check it"): Test › Habit Analytics, or the light red flask here, shows three
@@ -193,7 +193,7 @@ fun AnalyticsScreen() {
         storySeen = { key -> prefs.getStringSet("storiesSeen", emptySet())!!.contains(key) || prefs.getString("storySeen", null) == key },
         onStorySeen = { key -> prefs.edit().putStringSet("storiesSeen", prefs.getStringSet("storiesSeen", emptySet())!! + key).apply() },
         sample = false, onSample = { AnalyticsSample.on = it },
-        firstDay = firstDay,
+        firstDay = firstDay, startTab = startTab, startStory = startStory, startPhotos = startPhotos, onStoryEnd = onStoryEnd,
     )
 }
 
@@ -238,6 +238,7 @@ internal fun AnalyticsContent(
     firstDay: LocalDate? = null,
     startPhotos: Boolean = false,
     startSheet: LocalDate? = null,
+    onStoryEnd: (() -> Unit)? = null,
 ) {
     val today = input?.let { Instant.ofEpochMilli(it.now).atZone(it.zone).toLocalDate() } ?: LocalDate.now()
     val zone = input?.zone ?: ZoneId.systemDefault()
@@ -264,17 +265,21 @@ internal fun AnalyticsContent(
     val seen = { key: String -> seenTick.let { storySeen(key) } }
     var playing by remember {
         mutableStateOf(
-            if (startStory) (due ?: input?.let { Stories.shelf(it, Stories.Cadence.WEEK, info).ready })?.let { listOf(it) } else null,
+            if (startStory && onStoryEnd == null) (due ?: input?.let { Stories.shelf(it, Stories.Cadence.WEEK, info).ready })?.let { listOf(it) } else null,
         )
     }
     LaunchedEffect(due?.key) {
         val d = due ?: return@LaunchedEffect
+        if (onStoryEnd != null) return@LaunchedEffect
         if (!storySeen(d.key)) playing = listOf(d)
     }
+    // Opened only for the stories: the whole reel plays, and its end goes back to where it was opened from.
+    LaunchedEffect(reel) { if (startStory && onStoryEnd != null && playing == null) reel?.let { if (it.isEmpty()) onStoryEnd() else playing = it } }
+    val endStory = { playing = null; onStoryEnd?.invoke(); Unit }
     val subjectColor = { name: String? -> name?.let { colors[it] } ?: fallback(name) }
 
     Box(Modifier.fillMaxSize().backdrop().testTag("stats")) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        if (onStoryEnd == null) Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp)) {
                 Box(Modifier.align(Alignment.CenterStart)) { menu() }
                 val fresh = reel?.any { it.cards.none { c -> c is Stories.Card.Coming } && !seen(it.key) } == true
@@ -326,14 +331,14 @@ internal fun AnalyticsContent(
         AnimatedVisibility(playing != null, enter = fadeIn(tween(250)), exit = fadeOut(tween(250))) {
             val r = lastPlayed
             if (r != null && r.isNotEmpty()) {
-                val done = { playing = null }
+                val done = endStory
                 StoryPlayer(
                     r, photos, subjectColor, now = input?.now ?: System.currentTimeMillis(), zone = zone, still = storyStill,
                     onSeen = { markSeen(it) }, onSchedule = { done(); onGo(Tab.SCHEDULE) },
                 ) { done() }
             }
         }
-        if (playing != null) BackHandler { playing = null }
+        if (playing != null) BackHandler { endStory() }
     }
 }
 
@@ -562,7 +567,7 @@ internal fun Words(words: List<Analytics.Word>, color: (String?) -> Color, onDar
         words.forEach { w ->
             val k = if (max <= 1) 0.5f else (w.count - 1f) / (max - 1f)
             Text(
-                w.word, fontSize = (12 + 10 * k).sp, fontFamily = Roboto,
+                w.word, fontSize = (12 + 10 * k).sp, fontFamily = AppFont,
                 color = if (onDark) Color.White.copy(alpha = 0.7f + 0.3f * k) else if (w.subject != null) color(w.subject) else Bamboo.InkSoft,
             )
         }

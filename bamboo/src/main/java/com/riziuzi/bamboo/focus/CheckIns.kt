@@ -41,6 +41,9 @@ object CheckIns {
     /** "blockId#index" of the check-in whose pop-up is on screen; from then on the pop-up decides. */
     @Volatile var shownKey: String? = null
 
+    /** When a check-in last woke the phone (that is not a pick-up). */
+    @Volatile var openedAt = 0L
+
     fun key(blockId: String, index: Int) = "$blockId#$index"
 
     private fun ensureChannel(ctx: Context) {
@@ -81,6 +84,7 @@ object CheckIns {
      * notification; while the phone is in use Android shows a banner, and the pop-up opens directly where allowed.
      */
     fun open(ctx: Context, blockId: String, index: Int, sessions: Int) {
+        openedAt = System.currentTimeMillis()
         ensureChannel(ctx)
         VoiceLog.add("checkin:open ${state(ctx)}")
         wakeScreen(ctx)
@@ -88,10 +92,7 @@ object CheckIns {
         val pi = PendingIntent.getActivity(
             ctx, NOTIF_ID, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val n = NotificationCompat.Builder(ctx, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_bamboo)
-            .setContentTitle("Check-in · ${index + 1} of $sessions")
-            .setContentText("What did you work on?")
+        val n = note(ctx)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -102,6 +103,15 @@ object CheckIns {
         runCatching { ctx.getSystemService(NotificationManager::class.java).notify(NOTIF_ID, n) }
         runCatching { ctx.startActivity(intent) }.onFailure { VoiceLog.add("checkin:direct-open-failed:${it.javaClass.simpleName}") }
     }
+
+    private fun note(ctx: Context) = with(com.riziuzi.bamboo.notify.Notes) {
+        NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat_bamboo).setColor(0xFF2BA379.toInt())
+            .setContentTitle("What did you do?").setContentText("Say it. I am listening.")
+            .dressed(ctx, com.riziuzi.bamboo.ui.Pal.PAN_LOOK, null, "Say it. I am listening.")
+    }
+
+    /** The check-in's note as it looks, for Test › All notifications. */
+    fun sample(ctx: Context): Notification { ensureChannel(ctx); return note(ctx).setAutoCancel(true).build() }
 
     fun cancel(ctx: Context) {
         runCatching { ctx.getSystemService(NotificationManager::class.java).cancel(NOTIF_ID) }

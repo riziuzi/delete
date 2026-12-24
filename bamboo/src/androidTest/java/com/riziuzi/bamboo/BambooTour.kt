@@ -49,6 +49,7 @@ import com.riziuzi.bamboo.sleep.SleepTiming
 import com.riziuzi.bamboo.data.SessionRow
 import com.riziuzi.bamboo.data.WorldRow
 import com.riziuzi.bamboo.ui.MainActivity
+import com.riziuzi.bamboo.ui.OldHome
 import com.riziuzi.bamboo.island.IslandDecor
 import com.riziuzi.bamboo.island.IslandFrame
 import com.riziuzi.bamboo.island.IslandGen
@@ -89,6 +90,13 @@ import java.io.FileOutputStream
  */
 @RunWith(AndroidJUnit4::class)
 class BambooTour {
+
+    /** The tour walks the phone's own screens (the ones from before stay under Test › More tools); [FrontTour] walks the new ones. */
+    @get:Rule(order = -1)
+    val screens = object : org.junit.rules.ExternalResource() {
+        override fun before() { OldHome.only = true }
+        override fun after() { OldHome.only = false }
+    }
 
     @get:Rule
     val permissions: GrantPermissionRule = if (Build.VERSION.SDK_INT >= 33) {

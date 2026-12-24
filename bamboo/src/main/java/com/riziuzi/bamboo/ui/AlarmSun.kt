@@ -1,5 +1,6 @@
 package com.riziuzi.bamboo.ui
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -410,7 +411,7 @@ internal fun SunOpening(
                 val dy = -up * 30f * g.v
                 val big = measurer.measure(time, TabularDigits.copy(fontSize = (104f * g.u).toSp(), fontWeight = FontWeight.Light, color = p.ink))
                 drawText(big, topLeft = Offset(g.cx - big.size.width / 2f, 262f * g.v + dy - big.firstBaseline), alpha = clockA)
-                val small = measurer.measure(date, TextStyle(fontFamily = Roboto, fontSize = (17f * g.u).toSp(), color = p.ink2))
+                val small = measurer.measure(date, TextStyle(fontFamily = AppFont, fontSize = (17f * g.u).toSp(), color = p.ink2))
                 drawText(small, topLeft = Offset(g.cx - small.size.width / 2f, 300f * g.v + dy - small.firstBaseline), alpha = clockA)
             }
 
@@ -439,6 +440,14 @@ internal fun SunOpening(
                 drawCircle(p.glow.a(0.25f * (1f - k)), rad + 6f * g.u, holeAt, style = Stroke(22f * (1f - k) * g.u + 2f))
                 drawCircle(p.glow.a(0.85f * (1f - k)), rad, holeAt, style = Stroke(6f * (1f - k) * g.u + 1.5f))
             }
+        }
+        // Toki whistles on the shore, in the same corner as over the camera, and leaves for the quiet minute.
+        if (quietK < 0.99f) {
+            Friend(
+                Pal.TOKI_WHISTLE,
+                Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 14.dp, bottom = 16.dp).size(116.dp)
+                    .graphicsLayer { alpha = 1f - quietK },
+            )
         }
         if (waking) {
             ZzChip(

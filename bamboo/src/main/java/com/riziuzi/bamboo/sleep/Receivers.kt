@@ -38,6 +38,7 @@ class BootReceiver : BroadcastReceiver() {
                 FocusEngine.recover(context)
                 com.riziuzi.bamboo.plan.DayPlan.reschedule(context)
                 com.riziuzi.bamboo.focus.Attendance.schedule(context)
+                com.riziuzi.bamboo.notify.Notes.daily(context)
                 com.riziuzi.bamboo.rest.RestWidget.refresh(context)
             } finally {
                 pending.finish()

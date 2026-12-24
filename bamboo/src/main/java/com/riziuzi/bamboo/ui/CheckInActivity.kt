@@ -81,6 +81,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -130,7 +131,7 @@ class CheckInActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
@@ -151,7 +152,7 @@ class CheckInActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize()) {
                     CheckInScreen(test, blockId, index) { finish() }
                     // Try the check-in is only for testing: a light red "test" mark at the top.
-                    if (test) TestMark(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 10.dp))
+                    if (test && !intent.getBooleanExtra(EXTRA_FIRST, false)) TestMark(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 10.dp))
                 }
             }
         }
@@ -165,6 +166,9 @@ class CheckInActivity : ComponentActivity() {
         const val EXTRA_INDEX = "index"
         const val EXTRA_TEST = "test"
 
+        /** The first one, in the first minutes of the app: it is the real thing to the student, not a test. */
+        const val EXTRA_FIRST = "first"
+
         /** The check-in for session [index] of [blockId]. */
         fun timed(ctx: Context, blockId: String, index: Int): Intent = Intent(ctx, CheckInActivity::class.java)
             .putExtra(EXTRA_BLOCK, blockId).putExtra(EXTRA_INDEX, index)
@@ -177,6 +181,9 @@ class CheckInActivity : ComponentActivity() {
 }
 
 private enum class Stage { CHECKING, LISTENING, TYPING, RESULT, COUNTED, STOPPED }
+
+/** What Pan does: asks, listens, writes it down, is glad, or takes an honest no. */
+internal enum class Ear(val pal: Pal) { ASKING(Pal.PAN_WAVE), LISTENING(Pal.PAN_LOOK), WRITING(Pal.PAN_READ), GLAD(Pal.PAN_CHEER), NO(Pal.PAN_LOVE), GONE(Pal.PAN_TEA) }
 
 private fun problemText(p: VoiceRecognizer.Problem): String = when (p) {
     VoiceRecognizer.Problem.NO_RECOGNIZER -> "This phone has no speech recogniser. Install or update the Google app, then try again."
@@ -227,6 +234,12 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
     var touched by remember { mutableStateOf(false) }
     var fixing by remember { mutableStateOf<String?>(null) }
     var endedText by remember { mutableStateOf("") }
+    // Pan asks aloud before the mic opens: what is asked, and whether the honest answer was no.
+    var about by remember { mutableStateOf(chosenTag ?: "work") }
+    var asking by remember { mutableStateOf(false) }
+    var saidNo by remember { mutableStateOf(false) }
+    val asker = remember { com.riziuzi.bamboo.voice.Asker(app) }
+    DisposableEffect(Unit) { onDispose { asker.stop() } }
 
     var micOk by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
@@ -250,6 +263,8 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
             return@LaunchedEffect
         }
         sessions = b.targetSessions
+        val item = com.riziuzi.bamboo.web.WebState.itemOf(b) { app.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE).getString("slot:$it", null) }?.let { dao.planItem(it) }
+        about = item?.let(com.riziuzi.bamboo.web.WebState::name)?.takeIf { it != "Focus" } ?: b.title?.takeIf { it.isNotBlank() && !FocusEngine.isTest(app, b.clientEventId) } ?: chosenTag ?: "work"
         CheckIns.shownKey = key
         askedAt = System.currentTimeMillis()
         stage = Stage.LISTENING
@@ -271,6 +286,10 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
         command = if (test || !VoiceSettings.now(ctx).commands) null else VoiceCommands.parse("$original $written", subjects).takeIf { it == VoiceCommands.StopForToday }
         guessed = found
         topic = found
+        val plain = com.riziuzi.bamboo.text.YesNo.of(original) ?: com.riziuzi.bamboo.text.YesNo.of(written)
+        saidNo = plain == com.riziuzi.bamboo.text.YesNo.Said.NO && command == null
+        // A plain yes is about what was planned.
+        if (plain == com.riziuzi.bamboo.text.YesNo.Said.YES) text = about
         mood = Moods.detect(written) ?: Moods.detect(original)
         closeIn = 3
         // The done moment (2 s), then the fade (0.9 s), then it saves and closes.
@@ -294,8 +313,9 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
             confirmed = touched || topic != guessed,
         )
         val stopNow = command == VoiceCommands.StopForToday
+        val heard = if (saidNo) Heard.No else answer
         CheckIns.scope.launch {
-            FocusEngine.onCheckIn(app, blockId, index, answer)
+            FocusEngine.onCheckIn(app, blockId, index, heard)
             if (stopNow) BambooDb.get(app).dao().block(blockId)?.takeIf { it.status == BlockStatus.IN_PROGRESS.name }?.let {
                 FocusEngine.end(app, blockId, EndReason.STOPPED_BY_STUDENT)
             }
@@ -470,6 +490,15 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
             }
             return@LaunchedEffect
         }
+        // The question first, out loud, and only then the mic (so it never hears itself).
+        if (round == 0) {
+            asking = true
+            val said = asker.say(com.riziuzi.bamboo.voice.Asker.question(about, VoiceSettings.now(ctx).lang == com.riziuzi.bamboo.voice.VoiceLang.HINDI))
+            // Not said aloud: the question still stands on the screen for a moment.
+            if (!said && !Motion.calm) delay(1_400)
+            asking = false
+            if (stage != Stage.LISTENING) return@LaunchedEffect
+        }
         recognizer.sessionMs = (listenSeconds + 10) * 1000L
         recognizer.start()
         val readyBy = System.currentTimeMillis() + 5000
@@ -522,14 +551,23 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
     }
     CheckInSky(
         stage = stage,
+        ear = when {
+            stage == Stage.RESULT -> if (saidNo) Ear.NO else Ear.GLAD
+            stage == Stage.STOPPED || stage == Stage.COUNTED -> Ear.GONE
+            asking -> Ear.ASKING
+            live.isNotBlank() -> Ear.WRITING
+            else -> Ear.LISTENING
+        },
+        question = if (asking && stage == Stage.LISTENING) com.riziuzi.bamboo.voice.Asker.shown(about) else null,
         words = shown,
         level = if (stage == Stage.LISTENING && ready) level else 0f,
         doneAt = if (stage == Stage.RESULT) closeAt - DONE_MS - FADE_MS else 0L,
         typed = typed,
         onTyped = { typed = it },
         note = when (stage) {
-            Stage.STOPPED -> if (test) "nothing heard" else "nothing heard · the block stopped"
-            Stage.COUNTED -> "the phone couldn't listen · it still counts"
+            Stage.STOPPED -> if (test) "I heard nothing." else "I heard nothing, so I stopped."
+            Stage.COUNTED -> "The phone could not listen. It still counts."
+            Stage.RESULT -> if (saidNo) "Thank you for telling me." else null
             Stage.TYPING -> typeHint
             Stage.LISTENING -> problem
             else -> null
@@ -545,7 +583,8 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
         onNext = { if (typed.isNotBlank()) analyse(typed, VoiceSettings.note(ctx, listOf(typed))) },
         onCross = {
             when (stage) {
-                Stage.LISTENING -> stopListening()
+                // While Pan still asks, the cross only skips the question.
+                Stage.LISTENING -> if (asking) asker.hush() else stopListening()
                 Stage.TYPING -> if (test) onDone() else noAnswer()
                 Stage.RESULT -> { touched = true; save() }
                 else -> onDone()
@@ -566,6 +605,8 @@ private val Cormorant = androidx.compose.ui.text.font.FontFamily(
 @Composable
 private fun CheckInSky(
     stage: Stage,
+    ear: Ear,
+    question: String?,
     words: String,
     level: Float,
     doneAt: Long,
@@ -581,6 +622,7 @@ private fun CheckInSky(
     val ss = remember { com.riziuzi.bamboo.ui.checkin.SkyState() }
     var frame by remember { mutableLongStateOf(0L) }
     val lvNow by androidx.compose.runtime.rememberUpdatedState(level)
+    val earNow by androidx.compose.runtime.rememberUpdatedState(ear)
     val stageNow by androidx.compose.runtime.rememberUpdatedState(stage)
     val doneNow by androidx.compose.runtime.rememberUpdatedState(doneAt)
     // Rising out of black (the pop-up often opens over a dark lock screen).
@@ -605,6 +647,8 @@ private fun CheckInSky(
                 if (stageNow == Stage.RESULT && doneNow > 0L) {
                     val since = (System.currentTimeMillis() - doneNow) / 1000f
                     ss.done = com.riziuzi.bamboo.ui.checkin.StarrySky.easeOutK(since / 1.2f)
+                    // An honest no gets no star.
+                    if (earNow == Ear.NO) { ss.step(dt); frame = n; return@withFrameNanos }
                     val b = ss.born ?: com.riziuzi.bamboo.ui.checkin.BornStar(
                         com.riziuzi.bamboo.ui.checkin.StarrySky.BORN_X, com.riziuzi.bamboo.ui.checkin.StarrySky.BORN_Y, 0f,
                     ).also { ss.born = it }
@@ -637,12 +681,18 @@ private fun CheckInSky(
                 sky.draw(this, ss)
             }
         }
-        // "I worked on …" and the words, each rising softly into place.
+        // "I worked on …" and the words, each rising softly into place. While the keyboard is up they move above it.
+        val wordsTop = ((394 - 14.5f - lift) * u).dp.let { if (stage == Stage.TYPING) minOf(it, (maxHeight - (200 * u).dp).coerceAtLeast(40.dp)) else it }
         Column(
-            Modifier.fillMaxWidth().padding(top = ((394 - 14.5f - lift) * u).dp).graphicsLayer { alpha = rise.value },
+            Modifier.fillMaxWidth().padding(top = wordsTop).graphicsLayer { alpha = rise.value },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (stage != Stage.CHECKING) {
+            if (question != null) {
+                Text(
+                    question, fontFamily = Cormorant, fontSize = usp(25f), lineHeight = usp(30f), color = Color(0xFFF4EDDB), textAlign = TextAlign.Center,
+                    style = androidx.compose.ui.text.TextStyle(shadow = shade), modifier = Modifier.width((250 * u).dp).testTag("checkin-question"),
+                )
+            } else if (stage != Stage.CHECKING && ear != Ear.NO && stage != Stage.STOPPED && stage != Stage.COUNTED) {
                 Text(
                     if (words.isNotBlank()) "I worked on" else "I worked on …",
                     fontSize = usp(14.5f), fontWeight = FontWeight.Light, color = Color(0xFFB0C0DE).copy(alpha = 0.85f),
@@ -656,6 +706,8 @@ private fun CheckInSky(
                     value = typed, onValueChange = onTyped,
                     textStyle = androidx.compose.ui.text.TextStyle(fontFamily = Cormorant, fontSize = usp(25f), color = Color(0xFFF4EDDB), textAlign = TextAlign.Center, lineHeight = usp(30f)),
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFFF4EDDB)),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onNext() }),
                     modifier = Modifier.width((238 * u).dp).focusRequester(focus).testTag("checkin-type"),
                 )
                 LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -682,6 +734,17 @@ private fun CheckInSky(
                 Spacer(Modifier.height((14 * u).dp))
                 Text(it, fontFamily = Cormorant, fontSize = usp(16f), color = Bamboo.Moon.copy(alpha = 0.85f), textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp).testTag("checkin-note"))
             }
+        }
+        // Pan sits on the dark hill and listens with you (behind the keyboard while you type).
+        if (stage != Stage.CHECKING && stage != Stage.TYPING) {
+            Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height((92 * u).dp).graphicsLayer { alpha = rise.value }) {
+                val p = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(0f, size.height); lineTo(0f, size.height * 0.62f)
+                    cubicTo(size.width * 0.28f, size.height * 0.08f, size.width * 0.72f, size.height * 0.08f, size.width, size.height * 0.62f); lineTo(size.width, size.height); close()
+                }
+                drawPath(p, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF0C1D33), Color(0xFF050B16))))
+            }
+            Friend(ear.pal, Modifier.align(Alignment.BottomCenter).padding(bottom = (62 * u).dp).size((104 * u).dp).graphicsLayer { alpha = rise.value; translationY = (1f - rise.value) * 60f * density.density }.testTag("checkin-friend"))
         }
         // Only a keyboard (or the mic, while typing) at the left, the voice as three gold dots, and a cross.
         Row(
@@ -712,6 +775,12 @@ private fun CheckInSky(
         // Back to the lock screen: the sky fades to black.
         if (fadeOut > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = fadeOut)))
     }
+}
+
+@Preview(widthDp = 390, heightDp = 860)
+@Composable
+private fun CheckInSkyPreview() {
+    BambooTheme { CheckInSky(Stage.LISTENING, Ear.ASKING, "Did you do your Polity?", "", 0f, 0L, "", {}, null, {}, {}, {}, {}) }
 }
 
 /** Three gold dots that swell with the voice. */

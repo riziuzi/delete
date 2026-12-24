@@ -14,13 +14,12 @@ import com.riziuzi.bamboo.core.Rules
 import com.riziuzi.bamboo.data.ActiveRow
 import com.riziuzi.bamboo.data.BlockRow
 import com.riziuzi.bamboo.ui.MainActivity
+import com.riziuzi.bamboo.ui.Pal
 
 /** The calm, ongoing focus notification and the short result note when a block ends. */
 object Notifications {
     const val FOCUS_ID = 41
-    private const val RESULT_ID = 42
     private const val CH_FOCUS = "focus"
-    private const val CH_RESULT = "results"
 
     fun ensureChannels(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
@@ -31,11 +30,7 @@ object Notifications {
                 setShowBadge(false)
             }
         )
-        nm.createNotificationChannel(
-            NotificationChannel(CH_RESULT, "Block results", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "How a focus block ended."
-            }
-        )
+        runCatching { nm.deleteNotificationChannel("results") }
     }
 
     private fun openApp(ctx: Context): PendingIntent = PendingIntent.getActivity(
@@ -44,14 +39,16 @@ object Notifications {
     )
 
     /**
-     * Round 3: the focus notification is symbols only. ⏱ and the time left (a countdown chronometer), the mic,
-     * the camera with a green or red dot for what it last saw, and a thin bar for the sessions done. No buttons:
-     * the block is ended from the app.
+     * The focus notification. Folded: the time left to the next check-in, the mic, the camera with a green or red dot
+     * for what it last saw, a thin bar for the sessions done, and Pan reading beside it. Opened: the same, bigger, with
+     * the block's name and one line. The block is ended from the app; only a pause has a button ("Go on").
      */
-    fun focus(ctx: Context, block: BlockRow?, active: ActiveRow?, listening: Boolean, paused: FocusEngine.Pause? = null): Notification {
+    fun focus(ctx: Context, block: BlockRow?, active: ActiveRow?, listening: Boolean, paused: FocusEngine.Pause? = null, name: String? = null): Notification {
         ensureChannels(ctx)
         val b = NotificationCompat.Builder(ctx, CH_FOCUS)
+            .setGroup("focus")
             .setSmallIcon(R.drawable.ic_stat_bamboo)
+            .setColor(0xFF2BA379.toInt())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -60,50 +57,51 @@ object Notifications {
             .setContentIntent(openApp(ctx))
             .setShowWhen(false)
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-        val v = android.widget.RemoteViews(ctx.packageName, R.layout.notif_focus)
+        val small = android.widget.RemoteViews(ctx.packageName, R.layout.notif_focus)
+        val big = android.widget.RemoteViews(ctx.packageName, R.layout.notif_focus_big)
+        val both = listOf(small, big)
+        fun view(id: Int, on: Boolean, v: android.widget.RemoteViews) = v.setViewVisibility(id, if (on) android.view.View.VISIBLE else android.view.View.GONE)
+        fun still(t: String) = both.forEach { view(R.id.n_time, false, it); view(R.id.n_still, true, it); it.setTextViewText(R.id.n_still, t) }
+        val pal = if (listening) Pal.PAN_LOOK else if (paused != null) Pal.PAN_TEA else Pal.PAN_READ
+        val face = com.riziuzi.bamboo.notify.Notes.face(ctx, pal)
+        both.forEach { view(R.id.n_pal, face != null, it); if (face != null) it.setImageViewBitmap(R.id.n_pal, face) }
         val camOn = block != null && com.riziuzi.bamboo.desk.DeskCheck.blockId(ctx) == block.clientEventId
-        v.setViewVisibility(R.id.n_cam, if (camOn) android.view.View.VISIBLE else android.view.View.GONE)
+        view(R.id.n_cam, camOn, small)
         val last = if (camOn) com.riziuzi.bamboo.desk.DeskCheck.log(ctx).lastOrNull()?.result else null
-        v.setViewVisibility(R.id.n_dot, if (last == null) android.view.View.GONE else android.view.View.VISIBLE)
-        v.setImageViewResource(R.id.n_dot, if (last == "yes") R.drawable.n_dot_green else R.drawable.n_dot_red)
+        view(R.id.n_dot, last != null, small)
+        small.setImageViewResource(R.id.n_dot, if (last == "yes") R.drawable.n_dot_green else R.drawable.n_dot_red)
+        big.setTextViewText(R.id.n_name, name ?: block?.title?.takeIf { it.isNotBlank() } ?: "Focus")
+        big.setTextViewText(R.id.n_line, when { listening -> "Say what you did."; paused != null -> "It goes on by itself in 10 minutes."; else -> "Then I ask you. No need to touch me." })
         if (block == null || active == null) {
-            v.setViewVisibility(R.id.n_time, android.view.View.GONE)
-            v.setViewVisibility(R.id.n_still, android.view.View.VISIBLE)
-            v.setTextViewText(R.id.n_still, "···")
-            v.setProgressBar(R.id.n_bar, 1000, 0, false)
-            return b.setCustomContentView(v).build()
+            still("···")
+            both.forEach { it.setProgressBar(R.id.n_bar, 1000, 0, false) }
+            return b.setCustomContentView(small).setCustomBigContentView(big).build()
         }
         val done = (1000L * active.sessionIndex / block.targetSessions.coerceAtLeast(1)).toInt()
-        v.setProgressBar(R.id.n_bar, 1000, done, false)
+        both.forEach { it.setProgressBar(R.id.n_bar, 1000, done, false) }
         if (listening) {
             val pop = PendingIntent.getActivity(
                 ctx, 6, com.riziuzi.bamboo.ui.CheckInActivity.timed(ctx, block.clientEventId, active.sessionIndex),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            v.setImageViewResource(R.id.n_lead, R.drawable.ic_n_mic)
-            v.setViewVisibility(R.id.n_time, android.view.View.GONE)
-            v.setViewVisibility(R.id.n_still, android.view.View.VISIBLE)
-            v.setTextViewText(R.id.n_still, "···")
+            small.setImageViewResource(R.id.n_lead, R.drawable.ic_n_mic)
+            still("···")
             b.setContentIntent(pop)
         } else if (paused != null) {
-            v.setImageViewResource(R.id.n_lead, R.drawable.ic_n_pause)
-            v.setViewVisibility(R.id.n_time, android.view.View.GONE)
-            v.setViewVisibility(R.id.n_still, android.view.View.VISIBLE)
+            small.setImageViewResource(R.id.n_lead, R.drawable.ic_n_pause)
             val left = (paused.leftMs.coerceAtLeast(0) / 1000).toInt()
-            v.setTextViewText(R.id.n_still, "%d:%02d".format(left / 60, left % 60))
+            still("%d:%02d".format(left / 60, left % 60))
+            b.addAction(0, "Go on", PendingIntent.getService(ctx, 7, Intent(ctx, FocusService::class.java).setAction(FocusService.ACTION_RESUME), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         } else {
             val base = android.os.SystemClock.elapsedRealtime() + (active.sessionEndsAtUtc - System.currentTimeMillis())
-            v.setChronometer(R.id.n_time, base, null, true)
-            if (Build.VERSION.SDK_INT >= 24) v.setChronometerCountDown(R.id.n_time, true)
+            both.forEach { it.setChronometer(R.id.n_time, base, null, true); it.setChronometerCountDown(R.id.n_time, true) }
         }
-        return b.setCustomContentView(v).build()
+        return b.setCustomContentView(small).setCustomBigContentView(big).build()
     }
 
     fun update(ctx: Context, n: Notification) {
         ctx.getSystemService(NotificationManager::class.java).notify(FOCUS_ID, n)
     }
-
-    private const val RESULTS_AS_NOTIFICATIONS = false
 
     fun resultText(block: BlockRow): Pair<String, String> {
         if (block.blockType == "SLEEP_WAKE") {
@@ -140,23 +138,6 @@ object Notifications {
         else -> "${seconds / 3600} h ${(seconds % 3600) / 60} min"
     }
 
-    /**
-     * Round 3: block results are no longer notifications (only the focus one, the check-in and the night check
-     * are). The result shows in the app instead, as the lantern lit, dim or red on the arc.
-     */
-    @Suppress("UNUSED_PARAMETER")
-    fun showResult(ctx: Context, block: BlockRow) {
-        if (!RESULTS_AS_NOTIFICATIONS) return
-        ensureChannels(ctx)
-        val (title, text) = resultText(block)
-        val n = NotificationCompat.Builder(ctx, CH_RESULT)
-            .setSmallIcon(R.drawable.ic_stat_bamboo)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setAutoCancel(true)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setContentIntent(openApp(ctx))
-            .build()
-        runCatching { ctx.getSystemService(NotificationManager::class.java).notify(RESULT_ID, n) }
-    }
+    /** A block or a sleep is over: the friends' note says how ([com.riziuzi.bamboo.notify.Notes]). */
+    fun showResult(ctx: Context, block: BlockRow) = com.riziuzi.bamboo.notify.Notes.ended(ctx, block)
 }

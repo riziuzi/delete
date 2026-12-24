@@ -223,6 +223,7 @@ private fun VoiceContent(
             Text("Voice", style = MaterialTheme.typography.titleLarge, color = V.Ink)
         }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            com.riziuzi.bamboo.ui.FriendSays(com.riziuzi.bamboo.ui.Pal.PAN_LOOK, if (testing) "I am listening." else "I ask, you just speak.")
             Lbl("Language")
             Row(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(CircleShape).background(V.Seg).padding(3.dp)) {
                 listOf(VoiceLang.ENGLISH to "English (India)", VoiceLang.MIX to "Hinglish", VoiceLang.HINDI to "हिंदी").forEach { (l, t) ->
