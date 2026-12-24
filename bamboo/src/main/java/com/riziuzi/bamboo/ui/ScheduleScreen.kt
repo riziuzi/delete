@@ -5,6 +5,18 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -73,6 +85,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -107,6 +120,7 @@ private enum class DayMode { LINE, CAL, DIAL }
 fun ScheduleScreen() {
     val ctx = LocalContext.current
     val dao = remember { BambooDb.get(ctx).dao() }
+    val scope = rememberCoroutineScope()
     val itemsL = rememberLocal("plan", eager = true) { dao.planFlow() }
     val items = itemsL?.value ?: emptyList()
     val tags = rememberLocal("tags", eager = true) { dao.tagsFlow() }?.value ?: emptyList()
@@ -136,6 +150,17 @@ fun ScheduleScreen() {
                         next = DayPlan.upcoming(ctx, items, now)?.let { n -> n.item to "${clockTime(n.startUtc)} ${DayPlan.dayWord(n.startUtc, now)}".trim() },
                         onEdit = { editing = it },
                         onAdd = { at -> addAt = at; adding = true },
+                        // Round 19 (your note): a block held and moved to a new time; refused if it would overlap one.
+                        onMove = { item, m ->
+                            val moved = item.copy(startMinute = m)
+                            if (DayPlan.overlap(items, moved) != null) false else {
+                                scope.launch {
+                                    dao.putPlanItem(moved)
+                                    DayPlan.reschedule(ctx)
+                                }
+                                true
+                            }
+                        },
                     )
                 }
                 // Add a block: one round + at the bottom right.
@@ -200,6 +225,7 @@ private fun DayPlanView(
     onAdd: (Int?) -> Unit,
     startMode: DayMode = DayMode.LINE,
     startOpen: String? = null,
+    onMove: (PlanItem, Int) -> Boolean = { _, _ -> false },
 ) {
     val haptic = LocalHapticFeedback.current
     var mode by remember { mutableStateOf(startMode) }
@@ -241,6 +267,7 @@ private fun DayPlanView(
                         if (mode == DayMode.CAL || open == item.id) onEdit(item) else open = item.id
                     },
                     onDoubleTap = toggleAll,
+                    onMove = onMove,
                 )
             }
         }
@@ -263,30 +290,231 @@ private fun DayLine(
     open: String?,
     onTap: (PlanItem) -> Unit,
     onDoubleTap: () -> Unit,
+    onMove: (PlanItem, Int) -> Boolean = { _, _ -> false },
 ) {
-    val nowAfter = items.indexOfLast { it.startMinute <= nowMinute } // -1: now is before the first block
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 20.dp, top = 8.dp, bottom = 96.dp)
-            .testTag("schedule-line"),
+    val scroll = rememberScrollState()
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val padTop = with(density) { 8.dp.toPx() }
+    val cardH = with(density) { STOP.toPx() }
+    val pad = with(density) { 6.dp.toPx() }
+    val minGap = cardH + 2f * pad + with(density) { 20.dp.toPx() }
+    val maxGap = with(density) { 230.dp.toPx() }
+    val perMin = with(density) { 0.5.dp.toPx() }
+    val padBottom = with(density) { 96.dp.toPx() }
+    // Each stop's top and bottom down the list, for finding the one under a finger and starting a move from there.
+    val lineAt = remember { HashMap<String, Pair<Float, Float>>() }
+    var moving by remember { mutableStateOf<Moving?>(null) }
+    // A move just let go: shown at its new time until the plan has it (or for 3 s).
+    var landed by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    LaunchedEffect(landed) { if (landed != null) { kotlinx.coroutines.delay(3000L); landed = null } }
+    val shown = landed?.let { (id, m) ->
+        if (items.any { it.id == id && it.startMinute == m }) items
+        else items.map { if (it.id == id) it.copy(startMinute = m) else it }.sortedBy { it.startMinute }
+    } ?: items
+    val shownNow by rememberUpdatedState(shown)
+    val moveNow by rememberUpdatedState(onMove)
+
+    Box(
+        Modifier.fillMaxSize().holdToMove(
+            hit = { y ->
+                val cy = y + scroll.value - padTop
+                if (moving != null) null else lineAt.entries.firstOrNull { (id, r) -> cy in r.first..r.second && shownNow.any { it.id == id } }?.key
+            },
+            onLift = { id, y, h ->
+                val item = shownNow.firstOrNull { it.id == id }
+                if (item != null) {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    val others = shownNow.filter { it.id != id }
+                    val layout = dragLayout(others, cardH) { free -> (free * perMin).coerceIn(minGap, maxGap) }
+                    val drag = ScheduleDrag(item.startMinute, item.minutes, layout, cardH, pad, spillOf(others))
+                    val cy = y + scroll.value - padTop
+                    val lineTop = lineAt[id]?.first ?: cy
+                    // The day spreads out around the held card, which stays under the finger: the moving page is
+                    // scrolled (with room added above or below if it needs it) so its card is where the finger holds it.
+                    val onScreen = lineTop + padTop - scroll.value
+                    val inset = (onScreen - padTop - drag.top).coerceAtLeast(0f)
+                    val to = (inset + padTop + drag.top - onScreen).roundToInt().coerceAtLeast(0)
+                    val tall = inset + padTop + layout.bottom + padBottom
+                    val extra = (to + h - tall).coerceAtLeast(0f)
+                    val d = to - scroll.value - inset
+                    drag.grab(lineTop + d)
+                    moving = Moving(
+                        item, drag, grab = cy - lineTop, from = lineAt.mapValues { it.value.first + d }, fromTop = lineTop + d,
+                        scroll = androidx.compose.foundation.ScrollState(to), inset = inset, extra = extra,
+                    )
+                }
+            },
+            onDrag = { y, h ->
+                moving?.let { m ->
+                    // Near the top or bottom, the list scrolls on by itself.
+                    val edge = with(density) { 64.dp.toPx() }
+                    val speed = with(density) { 9.dp.toPx() }
+                    val d = when {
+                        y < edge -> -speed * (1f - y / edge).coerceIn(0f, 1f)
+                        y > h - edge -> speed * ((y - (h - edge)) / edge).coerceIn(0f, 1f)
+                        else -> 0f
+                    }
+                    if (d != 0f) m.scroll.dispatchRawDelta(d)
+                    val before = m.drag.crossings
+                    m.drag.move(y + m.scroll.value - padTop - m.inset - m.grab)
+                    m.read()
+                    if (m.drag.crossings != before) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+            },
+            onDrop = {
+                moving?.let { m ->
+                    moving = null
+                    val to = m.drag.minute
+                    if (m.drag.fits && to != m.item.startMinute && moveNow(m.item, to)) {
+                        landed = m.item.id to to
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                }
+            },
+        ),
     ) {
-        if (nowAfter == -1) NowMark()
-        items.forEachIndexed { i, item ->
-            val isOpen = all || open == item.id
-            val tone = toneOf(item, colors)
-            val end = item.startMinute + item.minutes
-            val live = nowMinute in item.startMinute until end || nowMinute + 24 * 60 in item.startMinute until end
-            Stop(item, tone, isOpen, live, onTap = { onTap(item) }, onDoubleTap = onDoubleTap)
-            if (i == nowAfter && !live) NowMark()
-            if (i < items.lastIndex) {
-                // The gap to the next block: to scale in the calendar, one step on the line.
-                val gapMin = (items[i + 1].startMinute - end).coerceAtLeast(0)
-                val gap by animateDpAsState(
-                    if (all) (gapMin * 0.45f).dp.coerceIn(10.dp, 120.dp) else 10.dp,
-                    tween(420), label = "gap",
-                )
-                LineSegment(gap)
+        val m = moving
+        if (m != null) {
+            MovingDay(m, shown, colors, nowMinute)
+        } else {
+            val nowAfter = shown.indexOfLast { it.startMinute <= nowMinute } // -1: now is before the first block
+            Column(
+                Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 20.dp, top = 8.dp, bottom = 96.dp)
+                    .testTag("schedule-line"),
+            ) {
+                if (nowAfter == -1) NowMark()
+                shown.forEachIndexed { i, item ->
+                    val isOpen = all || open == item.id
+                    val tone = toneOf(item, colors)
+                    val end = item.startMinute + item.minutes
+                    val live = nowMinute in item.startMinute until end || nowMinute + 24 * 60 in item.startMinute until end
+                    Stop(
+                        item, tone, isOpen, live, onTap = { onTap(item) }, onDoubleTap = onDoubleTap,
+                        modifier = Modifier.onGloballyPositioned { lc ->
+                            val y = lc.positionInParent().y
+                            lineAt[item.id] = y to y + lc.size.height
+                        },
+                    )
+                    if (i == nowAfter && !live) NowMark()
+                    if (i < shown.lastIndex) {
+                        // The gap to the next block: to scale in the calendar, one step on the line.
+                        val gapMin = (shown[i + 1].startMinute - end).coerceAtLeast(0)
+                        val gap by animateDpAsState(
+                            if (all) (gapMin * 0.45f).dp.coerceIn(10.dp, 120.dp) else 10.dp,
+                            tween(420), label = "gap",
+                        )
+                        LineSegment(gap)
+                    }
+                }
             }
         }
+    }
+}
+
+/** A block being moved (round 19): the move itself, the finger's hold on the card, and where things were before. */
+private class Moving(
+    val item: PlanItem,
+    val drag: ScheduleDrag,
+    val grab: Float,
+    val from: Map<String, Float>,
+    val fromTop: Float,
+    val scroll: androidx.compose.foundation.ScrollState,
+    val inset: Float,
+    val extra: Float,
+) {
+    var top by mutableFloatStateOf(drag.top)
+    var minute by mutableIntStateOf(item.startMinute)
+    var fits by mutableStateOf(true)
+    var pressing by mutableStateOf<String?>(null)
+    var press by mutableFloatStateOf(0f)
+    var crossings by mutableIntStateOf(0)
+
+    fun read() {
+        top = drag.top
+        minute = drag.minute
+        fits = drag.fits
+        pressing = drag.pressing
+        press = drag.press
+        crossings = drag.crossings
+    }
+}
+
+/**
+ * The day while a block is moved (round 19): the others spread out with their free time between them, and the held
+ * card on top, a little bigger, following the finger with a spring (so a crossing is a quick jump that wobbles). The
+ * block it's pushed against squashes a little; the one it crosses gets a kick and jiggles back.
+ */
+@Composable
+private fun MovingDay(m: Moving, items: List<PlanItem>, colors: Map<String, Color>, nowMinute: Int) {
+    val density = LocalDensity.current
+    val layout = m.drag.layout
+    val cardH = with(density) { STOP.toPx() }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(m.scroll).padding(start = 16.dp, end = 20.dp, top = 8.dp, bottom = 96.dp)
+            .testTag("schedule-moving"),
+    ) {
+        Spacer(Modifier.height(with(density) { m.inset.toDp() }))
+        Box(Modifier.fillMaxWidth().height(with(density) { layout.bottom.toDp() })) {
+            Box(Modifier.padding(start = 77.dp).width(2.dp).fillMaxHeight().background(Bamboo.Track))
+            // The free time, said quietly in each gap.
+            layout.gaps.forEach { (t, b, free) ->
+                if (free >= 15) {
+                    Text(
+                        "${lengthLabel(free)} free", style = MaterialTheme.typography.labelSmall, color = Bamboo.InkSoft.copy(alpha = 0.7f),
+                        modifier = Modifier.offset { IntOffset(with(density) { 96.dp.roundToPx() }, ((t + b) / 2f - with(density) { 8.dp.toPx() }).roundToInt()) },
+                    )
+                }
+            }
+            layout.cards.forEach { c ->
+                val item = items.firstOrNull { it.id == c.id } ?: return@forEach
+                androidx.compose.runtime.key(c.id) {
+                    val y = remember { Animatable(m.from[c.id] ?: c.top) }
+                    LaunchedEffect(Unit) { y.animateTo(c.top, spring(dampingRatio = 0.8f, stiffness = 380f)) }
+                    val pressed by animateFloatAsState(if (m.pressing == c.id) m.press else 0f, spring(dampingRatio = 0.6f, stiffness = 900f), label = "press")
+                    val jig = remember { Animatable(0f) }
+                    LaunchedEffect(m.crossings) {
+                        if (m.crossings > 0 && m.drag.crossed == c.id) {
+                            jig.snapTo((if (m.drag.crossedDown) -0.24f else 0.24f) * cardH)
+                            jig.animateTo(0f, spring(dampingRatio = 0.28f, stiffness = 520f))
+                        }
+                    }
+                    val end = item.startMinute + item.minutes
+                    val live = nowMinute in item.startMinute until end || nowMinute + 24 * 60 in item.startMinute until end
+                    Box(
+                        Modifier.offset { IntOffset(0, y.value.roundToInt()) }.graphicsLayer {
+                            translationY = pressed * 0.4f + jig.value
+                            scaleY = 1f - kotlin.math.abs(pressed) / cardH * 0.22f
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, if (pressed > 0f) 1f else 0f)
+                        },
+                    ) { Stop(item, toneOf(item, colors), false, live, onTap = {}, onDoubleTap = {}) }
+                }
+            }
+            // The held block, on top.
+            val y = remember { Animatable(m.fromTop) }
+            LaunchedEffect(m.top) { y.animateTo(m.top, spring(dampingRatio = 0.55f, stiffness = 1100f)) }
+            val lift by animateFloatAsState(1f, spring(dampingRatio = 0.5f, stiffness = 600f), label = "lift")
+            Box(
+                Modifier.offset { IntOffset(0, y.value.roundToInt()) }.graphicsLayer {
+                    scaleX = 1f + 0.035f * lift
+                    scaleY = 1f + 0.035f * lift
+                    alpha = if (m.fits) 1f else 0.55f
+                }
+                    // Picked up: a solid card with a shadow, so it floats over the block it is pushed against.
+                    .shadow(10.dp, RoundedCornerShape(18.dp), ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.3f))
+                    .background(blockFill(toneOf(m.item, colors), 0.10f), RoundedCornerShape(18.dp))
+                    .testTag("schedule-moving-card"),
+            ) {
+                Stop(m.item.copy(startMinute = m.minute), toneOf(m.item, colors), false, false, onTap = {}, onDoubleTap = {})
+                if (!m.fits) {
+                    Text(
+                        "no room", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB84A42),
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 14.dp),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(with(density) { m.extra.toDp() }))
     }
 }
 
@@ -316,7 +544,7 @@ private val NowTone = Color(0xFFFF7468)
  * as the block is long, like a piece of the calendar, with its check-ins and plant.
  */
 @Composable
-private fun Stop(item: PlanItem, tone: Color, isOpen: Boolean, live: Boolean, onTap: () -> Unit, onDoubleTap: () -> Unit) {
+private fun Stop(item: PlanItem, tone: Color, isOpen: Boolean, live: Boolean, onTap: () -> Unit, onDoubleTap: () -> Unit, modifier: Modifier = Modifier) {
     val focus = item.blockType == BlockType.FOCUS.name
     val openH = (item.minutes * OPEN_DP_PER_MIN).dp.coerceIn(OPEN_MIN, OPEN_MAX)
     val h by animateDpAsState(if (isOpen) openH else STOP, tween(420), label = "stop")
@@ -325,7 +553,7 @@ private fun Stop(item: PlanItem, tone: Color, isOpen: Boolean, live: Boolean, on
     val tapNow by androidx.compose.runtime.rememberUpdatedState(onTap)
     val doubleNow by androidx.compose.runtime.rememberUpdatedState(onDoubleTap)
     Row(
-        Modifier.fillMaxWidth().height(h)
+        modifier.fillMaxWidth().height(h)
             .pointerInput(item.id) { instantTaps({ openNow }, { tapNow() }, { doubleNow() }) }
             .testTag("plan-${item.id}"),
     ) {
@@ -767,4 +995,25 @@ private fun TimeRuler(value: Int, onChange: (Int) -> Unit) {
         { m -> java.time.LocalTime.of(m / 60, m % 60).format(java.time.format.DateTimeFormatter.ofPattern("h:mm", java.util.Locale.ENGLISH)) + if (m < 720) "a" else "p" },
         onChange, minorTicks = 0,
     )
+}
+
+/** A block held and pushed against History: the day spread out with its free time, Maths on top. */
+@androidx.compose.ui.tooling.preview.Preview(widthDp = 390, heightDp = 844)
+@Composable
+private fun MovingDayPreview() {
+    val day = listOf(
+        PlanItem("polity", BlockType.FOCUS.name, 540, 120, false, 0L, subject = "Polity"),
+        PlanItem("maths", BlockType.FOCUS.name, 690, 90, false, 0L, subject = "Maths"),
+        PlanItem("history", BlockType.FOCUS.name, 900, 90, false, 0L, subject = "History"),
+        PlanItem("sleep", BlockType.SLEEP_WAKE.name, 1380, 450, false, 0L),
+    )
+    val density = LocalDensity.current
+    val cardH = with(density) { STOP.toPx() }
+    val pad = with(density) { 6.dp.toPx() }
+    val others = day.filter { it.id != "maths" }
+    val layout = dragLayout(others, cardH) { free -> (free * with(density) { 0.5.dp.toPx() }).coerceIn(cardH + 2 * pad + 40f, 460f) }
+    val drag = ScheduleDrag(690, 90, layout, cardH, pad, spillOf(others)).also { it.grab(it.top); it.move(it.top + 200f) }
+    val m = Moving(day[1], drag, 0f, layout.cards.associate { it.id to it.top }, drag.top, androidx.compose.foundation.ScrollState(0), 0f, 0f)
+    m.read()
+    BambooTheme { Box(Modifier.fillMaxSize().background(Bamboo.Paper)) { MovingDay(m, day, emptyMap(), 600) } }
 }

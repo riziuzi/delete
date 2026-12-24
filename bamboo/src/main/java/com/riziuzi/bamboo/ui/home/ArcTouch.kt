@@ -151,6 +151,12 @@ internal class ArcTouch {
      */
     var turning by mutableStateOf(false)
     var turnByArc by mutableStateOf(false)
+    /**
+     * Round 19: let go with a flick, the arc carries on turning from [coastFrom] to [backFrom] over [coastDur] s,
+     * slowing, before it rests and turns back.
+     */
+    var coastFrom by mutableFloatStateOf(0f)
+    var coastDur by mutableFloatStateOf(0f)
 
     /**
      * The time the now light points at while it is dragged (or the dial turned), or going back after; null once it is
@@ -158,9 +164,17 @@ internal class ArcTouch {
      */
     fun draggedMinute(minute: Float, t: Float): Float? {
         scrub?.let { return it }
-        val back = smooth(backHold, backHold + backDur, t - backAt)
+        val since = t - backAt
+        if (coastDur > 0f && since in 0f..coastDur) {
+            val k = 1f - (1f - since / coastDur).let { it * it * it }
+            return coastFrom + (backFrom - coastFrom) * k
+        }
+        val back = smooth(coastDur + backHold, coastDur + backHold + backDur, since)
         return if (back < 1f) backFrom + (minute - backFrom) * back else null
     }
+
+    /** Still turning (held, carrying on, or resting before it goes back): the time chip shows. */
+    fun turnShown(t: Float): Boolean = scrub != null || t - backAt < coastDur + backHold
 
     /**
      * How far the day on the arc is turned, in minutes, when the arc was turned (not the sun dragged): everything on
@@ -214,6 +228,9 @@ internal fun rememberTilt(): MutableFloatState {
     return tilt
 }
 
+/** Round 19: turning faster than this (minutes of the day a second) when let go, the arc carries on. */
+internal const val TURN_FLING = 400f
+
 /** How far (px of string past its resting length, ×u) a lantern is pulled before it can start (round 12: longer). */
 internal const val PULL_READY = 110f
 
@@ -228,7 +245,8 @@ internal fun ArcGeo.minuteAtX(x: Float): Float {
         if (atS(mid).x < x) lo = mid else hi = mid
     }
     val s = (lo + hi) / 2f
-    return (360f + (s - 0.04f) / 0.92f * 1080f + shift).coerceIn(360f, 1440f)
+    val m = 360f + (s - 0.04f) / 0.92f * 1080f + shift
+    return if (shift == 0f) m.coerceIn(360f, 1440f) else m
 }
 
 /** Where a fling ends up: see [Motion.projected]. */
@@ -308,12 +326,15 @@ private suspend fun PointerInputScope.arcLoop(
         val g = geo()
         val u = g.u
         val hits = touch.hits
-        val hang = hits.hanging.lastOrNull { it.second.inflate(10f * u).contains(p) }?.first
-        val sky = hits.risen.lastOrNull { it.second.inflate(8f * u).contains(p) }?.first
-        val ghost = hits.ghosts.lastOrNull { it.second.inflate(10f * u).contains(p) }?.first
-        val onBulb = hits.bulb != Offset.Unspecified && (p - hits.bulb).getDistance() < 24f * u
         val day = blocks()
         val now = minute()
+        // Round 19: while the arc is turned (held, carrying on or resting), what's on it is another hour or another day,
+        // so lanterns and the empty arc only take a turn (or a look): no pulls, moves, skips or new blocks until it's back.
+        val turned = touch.draggedMinute(now, time()) != null
+        val hang = hits.hanging.lastOrNull { it.second.inflate(10f * u).contains(p) }?.first?.takeIf { !turned }
+        val sky = hits.risen.lastOrNull { it.second.inflate(8f * u).contains(p) }?.first?.takeIf { !turned }
+        val ghost = hits.ghosts.lastOrNull { it.second.inflate(10f * u).contains(p) }?.first?.takeIf { !turned }
+        val onBulb = hits.bulb != Offset.Unspecified && (p - hits.bulb).getDistance() < 24f * u
         val block = hang?.let { id -> day.firstOrNull { it.id == id } }
         val later = block != null && LanternDay.phase(block, now, day).let { it == LanternPhase.LATER || it == LanternPhase.NEXT }
         // Round 14 (your note): a grey lantern (its time passed, never done) can still be pulled down to do it late.
@@ -371,7 +392,7 @@ private suspend fun PointerInputScope.arcLoop(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             touch.red = red
                         }
-                        onLine && m > now && !onBulb -> {
+                        onLine && m > now && !onBulb && !turned -> {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             actions().onAdd(snap15(m))
                         }
@@ -382,31 +403,45 @@ private suspend fun PointerInputScope.arcLoop(
             return@awaitEachGesture
         }
 
-        // Slide on the empty sky (step 9): down brings the arc close, up takes it back; a flick carries on.
-        if (hang == null && ghost == null && sky == null && moved != null && abs(moved.y) > abs(moved.x)) {
+        // Round 19 (your note: "I am not able to drag"): a slide that began on a lantern used to do nothing (a lit, finished
+        // or risen one) or tug its string sideways. Now only a lantern that can be pulled (later, or grey to do late)
+        // takes a pull; a sideways slide anywhere on the arc turns it, and up or down anywhere else slides it close.
+        val actionable = block != null && (later || revive)
+        val sideways = moved != null && abs(moved.x) > abs(moved.y) * (if (actionable) 1.5f else 1f)
+
+        // Slide on the sky (step 9): down brings the arc close, up takes it back; a flick carries on.
+        if (moved != null && !sideways && !actionable) {
             slideZoom(touch, down.id, p, down.uptimeMillis, u, haptic, movedChange)
             return@awaitEachGesture
         }
 
-        // Round 14 (your note): hold the arc (anywhere but a lantern) and slide sideways: the day turns along under
-        // the sun, which stays still and points at the time turned to; the sky and the look follow, with a feeble
-        // click every quarter hour. Let go and it rests a moment, then turns back to now.
-        if (hang == null && ghost == null && sky == null && moved != null) {
+        // Round 14 (your note): hold the arc and slide sideways: the day turns along under the sun, which stays still
+        // and points at the time turned to; the sky and the look follow, with a feeble click every quarter hour. Round 19
+        // (your note: it didn't turn fully): it turns round the whole clock, on past midnight into tomorrow and back past
+        // 6 am, and a flick carries it on, slowing. Let go and it rests a moment, then turns back to now.
+        if (moved != null && sideways) {
             down.consume()
             val perPx = 1080f / (0.92f * (g.p2.x - g.p0.x))
-            var m0 = (touch.draggedMinute(now, time()) ?: now).coerceIn(360f, 1440f)
-            var x0 = p.x
+            val m0 = touch.draggedMinute(now, time()) ?: now
+            val x0 = p.x
             var q = kotlin.math.floor(m0 / 15f).toInt()
+            val fl = com.riziuzi.bamboo.ui.Flick()
+            fl.add(down.uptimeMillis, p)
+            movedChange?.let { fl.add(it) }
             touch.turnByArc = true
             touch.turning = true
+            touch.coastDur = 0f
             touch.scrub = m0
             while (true) {
                 val e = awaitPointerEvent()
                 val c = e.changes.firstOrNull { it.id == down.id } ?: break
-                if (!c.pressed) break
+                if (!c.pressed) {
+                    fl.add(c.uptimeMillis, c.previousPosition)
+                    break
+                }
                 c.consume()
-                val m = (m0 + (x0 - c.position.x) * perPx).coerceIn(360f, 1440f)
-                if (m == 360f || m == 1440f) { m0 = m; x0 = c.position.x }
+                fl.add(c)
+                val m = m0 + (x0 - c.position.x) * perPx
                 touch.scrub = m
                 val nq = kotlin.math.floor(m / 15f).toInt()
                 if (nq != q) {
@@ -414,9 +449,16 @@ private suspend fun PointerInputScope.arcLoop(
                     q = nq
                 }
             }
-            touch.backFrom = touch.scrub ?: now
+            val from = touch.scrub ?: now
+            // Minutes a second it was turning when let go: quick, and it carries on (at most half a day more).
+            val speed = -fl.velocity().x * perPx
+            val to = if (abs(speed) > TURN_FLING) from + projected(speed).coerceIn(-720f, 720f) else from
+            touch.coastFrom = from
+            touch.backFrom = to
+            touch.coastDur = if (to != from) (0.35f + abs(to - from) / 720f * 0.65f).coerceAtMost(1f) else 0f
             touch.backHold = 1.6f
-            touch.backDur = 1.1f
+            // Going back takes longer from further away (a whole day round in about 2 s).
+            touch.backDur = (0.9f + abs(to - now) / 1440f * 1.3f).coerceIn(0.9f, 2.4f)
             touch.backAt = time()
             touch.turning = false
             touch.scrub = null
@@ -687,8 +729,10 @@ internal fun DrawScope.arcOverlay(
         softChip(measurer, LanternDay.label(touch.heldMinute.roundToInt()), outFromArc(geo, touch.heldMinute, 46f * u), night, alpha, u)
     }
     // The now light, dragged (or the arc turned, and resting a moment after): the time it points at.
-    touch.draggedMinute(minute, t)?.takeIf { touch.scrub != null || t - touch.backAt < touch.backHold }?.let { m ->
-        softChip(measurer, LanternDay.label(m.roundToInt()), outFromArc(geo, m, 40f * u), night, alpha, u)
+    touch.draggedMinute(minute, t)?.takeIf { touch.turnShown(t) }?.let { m ->
+        // Round 19: turned round past midnight (or back past it), the chip says which day.
+        val day = when { m >= 1440f -> " · tomorrow"; m < 0f -> " · yesterday"; else -> "" }
+        softChip(measurer, LanternDay.label(m.roundToInt()) + day, outFromArc(geo, m, 40f * u), night, alpha, u)
     }
     // After a move: where it went, and that Schedule has it.
     touch.note?.let { n ->

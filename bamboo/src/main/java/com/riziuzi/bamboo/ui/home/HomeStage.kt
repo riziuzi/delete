@@ -191,7 +191,7 @@ internal fun HomeStage(
     val latestMissed by rememberUpdatedState(missed)
     val latestActions by rememberUpdatedState(actions)
     val arcLabels = remember(measurer, density) {
-        ArcHours.map { measurer.measure(LanternDay.label(it).replace(" ", " "), TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp)) }
+        ArcLabelHours.map { measurer.measure(LanternDay.label(it).replace(" ", " "), TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp)) }
     }
     val ringLabels = remember(measurer, density) {
         RingHours.map { measurer.measure(LanternDay.label(it).replace(" ", " "), TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Medium)) }
@@ -254,13 +254,16 @@ internal fun HomeStage(
             if (ring) {
                 saturnRing(RingGeo(geo.idleC, geo.r, geo.u, minute), blocks, minute, t, arcAlpha, front = false, ringLabels, night, missed)
             } else {
+                // Round 19: turned, the day goes round, so tomorrow's (or last night's) blocks come onto the arc.
+                val shift = shiftAt(t)
+                val (day, otherDay) = turnedDay(touch.shown(blocks), shift)
                 spot = dayArc(
-                    ArcGeo(size.width, size.height, zoom, shiftAt(t)), touch.shown(blocks), minute, t, night, arcAlpha, geo.idleC, geo.r,
+                    ArcGeo(size.width, size.height, zoom, shift), day, minute, t, night, arcAlpha, geo.idleC, geo.r,
                     arcLabels, marks, releasedAt, litAt, skip = focus?.id?.takeIf { dive > 0.001f },
-                    touch = if (arcLive) touch else null, tilt = if (arcLive) tilt.floatValue else 0f, skipped = skipped,
-                    notDone = notDone,
+                    touch = if (arcLive) touch else null, tilt = if (arcLive) tilt.floatValue else 0f, skipped = skipped - otherDay,
+                    notDone = notDone - otherDay,
                 )
-                missedOnArc(ArcGeo(size.width, size.height, zoom, shiftAt(t)), missed, arcAlpha)
+                missedOnArc(ArcGeo(size.width, size.height, zoom, shift), missed, arcAlpha)
             }
 
             with(GroveArt) { bubble(geo.bubbleC, geo.r * geo.bubbleScale, geo.bubbleAlpha) }
@@ -300,10 +303,11 @@ internal fun HomeStage(
         if (arcLive && dive < 0.01f) {
             Box(Modifier.fillMaxSize().testTag("home-slide").emptySlide(touch, u = { geo.u }, haptic = haptic))
         }
-        // Round 10: the arc's moves, over the sky down to the bubble; and what they show, over everything.
+        // Round 10: the arc's moves, over the sky; and what they show, over everything. Round 19: down to the middle
+        // of the bubble, so the arc's low ends beside it can be held too (the bubble itself, on top, keeps its own touch).
         if (arcLive && dive < 0.01f) {
             Box(
-                Modifier.fillMaxWidth().height(((geo.idleC.y - geo.r * 0.92f) / dp).dp).testTag("arc-touch").arcGestures(
+                Modifier.fillMaxWidth().height((geo.idleC.y / dp).dp).testTag("arc-touch").arcGestures(
                     touch, geo = { ArcGeo(wPx, hPx, touch.zoom, if (arcLive) touch.arcShift(latestMinute, time.floatValue) else 0f) }, blocks = { latestBlocks }, minute = { latestMinute }, missed = { latestMissed },
                     time = { time.floatValue }, actions = { latestActions!! }, haptic = haptic, tick = { softTick(0.5f) }, turnTick = dialTick,
                 ),

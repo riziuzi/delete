@@ -808,11 +808,16 @@ abstract class BambooDb : RoomDatabase() {
             test = null
         }
 
-        /** Tests only: forgets both databases, so the next test opens its own (Robolectric closes them between tests). */
+        /**
+         * Tests only: forgets both databases, so the next test opens its own (Robolectric closes them between tests).
+         * [close] false leaves them open, for when reads started by an earlier test may still be finishing.
+         */
         @androidx.annotation.VisibleForTesting
-        internal fun forgetAll() = synchronized(this) {
-            runCatching { instance?.close() }
-            runCatching { test?.close() }
+        internal fun forgetAll(close: Boolean = true) = synchronized(this) {
+            if (close) {
+                runCatching { instance?.close() }
+                runCatching { test?.close() }
+            }
             instance = null
             test = null
         }

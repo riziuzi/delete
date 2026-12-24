@@ -45,6 +45,34 @@ private val NotDoneGrey = Color(0xFFA9ADAB)
 /** The hours written on the arc (6 am to midnight) and on the ring (four of them). */
 internal val ArcHours = listOf(360, 540, 720, 900, 1080, 1260, 1440)
 internal val RingHours = listOf(360, 720, 1080, 1440)
+/** The arc's labels: [ArcHours], then 3 am, which only shows when the arc is turned past midnight. */
+internal val ArcLabelHours = ArcHours + 180
+
+/** Which of [ArcLabelHours] names the hour [m] (any day, a multiple of 3 hours). */
+internal fun turnedHourLabel(m: Int): Int = when (val d = ((m % 1440) + 1440) % 1440 / 180) {
+    0 -> 6
+    1 -> 7
+    else -> d - 2
+}
+
+/**
+ * Round 19: the day as a turned arc shows it. Each block is drawn on the day nearest the middle of what the arc shows,
+ * so turned past midnight tomorrow's blocks come round (not lit, not done), and turned back past 6 am last night's.
+ * Returns the blocks and the ids drawn on another day than today.
+ */
+internal fun turnedDay(blocks: List<LanternBlock>, shift: Float): Pair<List<LanternBlock>, Set<String>> {
+    if (shift == 0f) return blocks to emptySet()
+    val middle = 900f + shift
+    val moved = HashSet<String>()
+    val out = blocks.map { b ->
+        val k = kotlin.math.round((middle - b.start) / 1440f).toInt()
+        if (k == 0) b else {
+            moved += b.id
+            b.copy(start = b.start + 1440 * k, end = b.end + 1440 * k)
+        }
+    }
+    return out to moved
+}
 
 /** Lanterns on the home arc are this share of the Lantern sky's (round 3) size. */
 private const val HANG_K = 0.58f
@@ -78,8 +106,14 @@ internal class ArcGeo(val w: Float, val h: Float, val zoom: Float = 0f, val shif
     val p1 = near(0.5f * w, 0.13f * h)
     val p2 = near(1.02f * w, 0.31f * h)
 
-    /** Round 14: [shift] minutes turned (the arc held and turned): everything is drawn that much earlier on it. */
-    fun s(minute: Float): Float = 0.04f + (minute.coerceIn(360f, 1440f) - shift - 360f) / 1080f * 0.92f
+    /**
+     * Round 14: [shift] minutes turned (the arc held and turned): everything is drawn that much earlier on it. Round 19
+     * (your note: it didn't turn fully): turned, the day has no ends, so the arc turns on past midnight into tomorrow and
+     * back past 6 am into last night; unturned it still runs 6 am to midnight.
+     */
+    fun s(minute: Float): Float = 0.04f + ((if (shift == 0f) minute.coerceIn(360f, 1440f) else minute) - shift - 360f) / 1080f * 0.92f
+    /** The time (minutes from today's midnight, any day) at [s] along the arc. */
+    fun minuteAtS(s: Float): Float = 360f + (s - 0.04f) / 0.92f * 1080f + shift
     fun at(minute: Float): Offset = LanternArt.curve(p0, p1, p2, s(minute)).first
     fun atS(s: Float): Offset = LanternArt.curve(p0, p1, p2, s).first
     /** The arc's height at screen x (for the done lanterns and labels). */
@@ -141,7 +175,8 @@ internal fun DrawScope.dayArc(
     for (i in 1..n) {
         val s = i / n.toFloat()
         val p = geo.atS(s)
-        val done = s <= nowS && minute >= 360f
+        // The part of today already lived (turned, last night and tomorrow are not).
+        val done = minute >= 360f && if (geo.shift == 0f) s <= nowS else geo.minuteAtS(s).let { it in 0f..minute }
         val color = if (done) lerp(Color.White, LanternArt.Warm, 0.55f) else Color.White
         drawLine(Color(0xFF0C3A2D).copy(alpha = 0.10f * alpha), prev + Offset(0f, 1.4f * u), p + Offset(0f, 1.4f * u), 2.6f * u, cap = StrokeCap.Round)
         drawLine(color.copy(alpha = (if (done) 0.75f else 0.42f) * alpha), prev, p, (if (done) 1.7f else 1.3f) * u, cap = StrokeCap.Round)
@@ -149,14 +184,23 @@ internal fun DrawScope.dayArc(
     }
     // The hours, written on the arc (sitting on the line, so the threads below never cross them); a label makes
     // room for the bulb as now passes it.
-    ArcHours.forEachIndexed { i, m ->
-        val l = labels.getOrNull(i) ?: return@forEachIndexed
+    // Where the sun is (it stays still while the arc turns): the labels make room for it.
+    val sunX = geo.at(touch?.draggedMinute(minute, t) ?: minute).x
+    // Turned, the hours go on round the clock: every three hours across what the arc shows, any day.
+    val hours: List<Pair<Int, Int>> = if (geo.shift == 0f) ArcHours.mapIndexed { i, m -> i to m } else {
+        val from = kotlin.math.floor((geo.minuteAtS(0f) - 90f) / 180f).toInt() * 180
+        val to = geo.minuteAtS(1f) + 90f
+        generateSequence(from) { it + 180 }.takeWhile { it <= to }.map { turnedHourLabel(it) to it }.toList()
+    }
+    hours.forEach { (i, m) ->
+        val l = labels.getOrNull(i) ?: return@forEach
         val half = l.size.width / 2f
         val trueX = geo.at(m.toFloat()).x
-        if (trueX < -half || trueX > size.width + half) return@forEachIndexed
-        val x = trueX.coerceIn(half + 4f * u, size.width - half - 4f * u)
+        if (trueX < -half || trueX > size.width + half) return@forEach
+        // Unturned, the end hours stay on the screen; turned, they slide off it as the day goes round.
+        val x = if (geo.shift == 0f) trueX.coerceIn(half + 4f * u, size.width - half - 4f * u) else trueX
         val y = geo.yAtX(x)
-        val near = if (minute >= 360f) smooth(5f * u, 20f * u, abs(now.x - x)) else 1f
+        val near = if (minute >= 360f) smooth(5f * u, 20f * u, abs(sunX - x)) else 1f
         drawText(l, color = Color.White.copy(alpha = 0.8f * alpha * (0.2f + 0.8f * near)), topLeft = Offset(x - half, y - l.size.height - 2.5f * u))
     }
 
@@ -441,7 +485,7 @@ internal fun DrawScope.dayArc(
     // The bulb at now: a small round light on the arc. Round 10: drag it along the day; let go and it springs back.
     val shownMinute = touch?.draggedMinute(minute, t) ?: minute
     if (minute >= 360f) touch?.hits?.bulb = now
-    if (shownMinute >= 360f) {
+    if (shownMinute >= 360f || (geo.shift != 0f && minute >= 360f)) {
         val bulb = geo.at(shownMinute)
         val big = if (touch?.scrub != null) 1.35f else 1f
         val pulse = 0.85f + 0.15f * sin(t * 2.2f) * calm

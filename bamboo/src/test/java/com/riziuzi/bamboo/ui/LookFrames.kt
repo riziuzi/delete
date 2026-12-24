@@ -281,6 +281,11 @@ class LookFrames {
         "arc-turn-small" to { ArcHome(680f, { turnByArc = true; turning = true; scrub = 770f }) },
         "arc-turn" to { ArcHome(680f, { turnByArc = true; turning = true; scrub = 1000f }) },
         "arc-turn-night" to { if (!AppLook.night) AppLook.k = AppLook.lookAt(1275f); ArcHome(680f, { zoom = 1f; turnByArc = true; turning = true; scrub = 1275f }) },
+        // Round 19 (your note: it didn't turn fully): turned round past midnight to 2:30 am and on to 9 am tomorrow, and
+        // back to 3 am last night.
+        "arc-turn-tomorrow" to { ArcHome(1200f, { turnByArc = true; turning = true; scrub = 1590f }) },
+        "arc-turn-tomorrow-am" to { ArcHome(1200f, { turnByArc = true; turning = true; scrub = 1980f }) },
+        "arc-turn-last-night" to { ArcHome(480f, { turnByArc = true; turning = true; scrub = 180f }) },
         "arc-grey-now" to { Arc(640f, notDone = setOf("s-polity")) },
         // Round 14: the grey one pulled down to do it late: it lights up as the string goes tight.
         "arc-grey-pull" to { Arc(640f, { pulled = "s-polity"; pullAt = androidx.compose.ui.geometry.Offset(-40f, 150f) }, notDone = setOf("s-polity")) },

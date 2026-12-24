@@ -91,7 +91,98 @@ class ArcTouchTest {
         rule.onNodeWithTag("arc-touch").performTouchInput { up() }
         rule.mainClock.advanceTimeBy(50L)
         assertNull(touch.scrub)
-        assertEquals(m, touch.backFrom, 0.01f)
+        assertEquals(m, touch.coastFrom, 0.01f)
+        assertTrue("it rests where it was let go, or further on", touch.backFrom >= m - 0.01f)
+    }
+
+    /** Round 19 (your note: it didn't turn fully): slid a long way, it turns on past midnight, as far as it's turned. */
+    @Test
+    fun itTurnsOnPastMidnightIntoTomorrow() {
+        show(minute = 1200f)
+        rule.onNodeWithTag("arc-touch").performTouchInput {
+            down(emptySky(width.toFloat(), height.toFloat()))
+            repeat(40) { moveBy(Offset(-18f, 0f), delayMillis = 40L) }
+        }
+        rule.mainClock.advanceTimeBy(50L)
+        val m = touch.scrub ?: error("not turning")
+        assertTrue("past midnight: $m", m > 1500f)
+        // Tomorrow's lanterns are on the arc, and it still draws.
+        draw()
+        assertTrue(touch.hits.hanging.any { it.first == "s-maths-am" })
+        rule.onNodeWithTag("arc-touch").performTouchInput { up() }
+    }
+
+    @Test
+    fun andBackPastSixIntoLastNight() {
+        show(minute = 420f)
+        rule.onNodeWithTag("arc-touch").performTouchInput {
+            down(emptySky(width.toFloat(), height.toFloat()))
+            repeat(30) { moveBy(Offset(18f, 0f), delayMillis = 40L) }
+        }
+        rule.mainClock.advanceTimeBy(50L)
+        assertTrue("before 6 am: ${touch.scrub}", (touch.scrub ?: 9999f) < 300f)
+        draw()
+        rule.onNodeWithTag("arc-touch").performTouchInput { up() }
+    }
+
+    /** Round 19 (your note: "I am not able to drag"): a slide that starts on a lit lantern turns the arc (it did nothing). */
+    @Test
+    fun aSlideFromALitLanternTurnsTheArc() {
+        // 10:40, Polity (10:00 – 12:30) is lit.
+        show(minute = 640f)
+        val r = touch.hits.hanging.first { it.first == "s-polity" }.second
+        rule.onNodeWithTag("arc-touch").performTouchInput {
+            down(r.center)
+            repeat(10) { moveBy(Offset(-14f, 0f)) }
+        }
+        rule.mainClock.advanceTimeBy(50L)
+        assertTrue("turning", touch.turning && (touch.scrub ?: 0f) > 660f)
+        rule.onNodeWithTag("arc-touch").performTouchInput { up() }
+        assertTrue(pulled.isEmpty() && skipped.isEmpty())
+    }
+
+    @Test
+    fun aSlideFromAFinishedLanternInTheSkyTurnsTheArc() {
+        // 4 pm: the morning's lanterns have risen into the sky.
+        show(minute = 960f)
+        rule.mainClock.advanceTimeBy(8000L)
+        draw()
+        val r = touch.hits.risen.firstOrNull()?.second ?: error("no risen lantern: ${touch.hits.risen}")
+        rule.onNodeWithTag("arc-touch").performTouchInput {
+            down(r.center)
+            repeat(10) { moveBy(Offset(14f, 0f)) }
+        }
+        rule.mainClock.advanceTimeBy(50L)
+        assertTrue("turning", touch.turning && (touch.scrub ?: 9999f) < 940f)
+        rule.onNodeWithTag("arc-touch").performTouchInput { up() }
+    }
+
+    @Test
+    fun aSidewaysSlideOnALaterLanternTurnsTheArcInsteadOfTuggingIt() {
+        show()
+        val r = touch.hits.hanging.first { it.first == "s-revision" }.second
+        rule.onNodeWithTag("arc-touch").performTouchInput {
+            down(r.center)
+            repeat(10) { moveBy(Offset(-14f, 1f)) }
+        }
+        rule.mainClock.advanceTimeBy(50L)
+        assertTrue(touch.turning)
+        assertNull("not pulled", touch.pulled)
+        rule.onNodeWithTag("arc-touch").performTouchInput { up() }
+    }
+
+    @Test
+    fun aFlickCarriesTheArcOn() {
+        show()
+        rule.onNodeWithTag("arc-touch").performTouchInput {
+            down(emptySky(width.toFloat(), height.toFloat()))
+            moveBy(Offset(-40f, 0f), delayMillis = 16L)
+            moveBy(Offset(-40f, 0f), delayMillis = 16L)
+            moveBy(Offset(-40f, 0f), delayMillis = 16L)
+            up()
+        }
+        rule.mainClock.advanceTimeBy(30L)
+        assertTrue("it carries on: ${touch.coastFrom} → ${touch.backFrom}", touch.coastDur > 0f && touch.backFrom > touch.coastFrom + 60f)
     }
 
     @Test
