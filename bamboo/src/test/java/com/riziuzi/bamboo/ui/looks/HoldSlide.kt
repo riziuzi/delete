@@ -215,31 +215,28 @@ private fun YesSlider(m: Slide, ink: Color, accent: Color) {
 }
 
 /**
- * Five clouds around the plant, drawn like a pencil sketch: each a few round puffs run together (bumpy on top, flatter
- * below), a soft fill, an outline, and a second fainter outline a little off. Each breathes in its own way: a
- * different swell, a little late after another, drifting its own way. Their outlines boil eight times a second.
+ * Round 19 (your note: "from the earlier circles which were symmetrical, growing out from each other, coming close to
+ * one another, but with clouds … round from all the places, but still random, like the cloud of a thought"): six
+ * thought clouds set like the first Petals. Breathing in, they grow out from the middle and turn a little; breathing
+ * out, they fold back in over one another. Each is drawn like a pencil sketch: a soft fill, an outline that boils
+ * eight times a second, and a fainter second line a little off.
  */
 private fun DrawScope.clouds(m: Slide, settle: Boolean = false) {
     val d = size.minDimension
     val c = center
     val boil = floor(m.t * 8f)
-    val spec = listOf(
-        // x, y (of d), size (of d), swell, lag (s), drift x, drift y, flip
-        floatArrayOf(-0.16f, 0.13f, 0.30f, 0.34f, 0.0f, -0.07f, 0.03f, 0f),
-        floatArrayOf(0.22f, -0.17f, 0.24f, 0.50f, 0.45f, 0.06f, -0.06f, 1f),
-        floatArrayOf(0.31f, 0.17f, 0.18f, 0.42f, 0.8f, 0.07f, 0.04f, 0f),
-        floatArrayOf(-0.27f, -0.22f, 0.17f, 0.56f, 0.25f, -0.06f, -0.04f, 1f),
-        floatArrayOf(0.0f, -0.37f, 0.13f, 0.40f, 0.6f, 0.01f, -0.07f, 0f),
-    )
-    spec.forEachIndexed { i, s ->
-        val b = if (settle) 0.15f else breathAt(m.t - s[4])
-        val col = lerp(CloudA, CloudB, i / 4f)
-        val r = d * s[2] * (0.80f + s[3] * b)
-        val o = c + Offset(d * (s[5] * b + s[0]), d * (s[6] * b + s[1]))
-        val shape = cloud(o, r, i, boil, s[7] > 0.5f)
-        drawPath(shape, col.copy(alpha = 0.30f))
-        drawPath(shape, col.copy(alpha = 0.66f), style = Stroke(1.6.dp.toPx()))
-        drawPath(cloud(o + Offset(1.8.dp.toPx(), -1.4.dp.toPx()), r * 1.015f, i + 7, boil + 3f, s[7] > 0.5f), col.copy(alpha = 0.28f), style = Stroke(1.dp.toPx()))
+    val b = if (settle) 0.15f else breathAt(m.t)
+    val open = 0.18f + 0.82f * b
+    val r = d * (0.16f + 0.075f * b)
+    val spin = 60f * b
+    for (k in 0 until 6) {
+        val a = Math.toRadians((k * 60f + spin - 90f).toDouble())
+        val o = c + Offset(cos(a).toFloat(), sin(a).toFloat()) * (r * 1.2f * open)
+        val col = lerp(CloudA, CloudB, k / 5f)
+        val shape = thought(o, r, k, boil)
+        drawPath(shape, col.copy(alpha = 0.32f))
+        drawPath(shape, col.copy(alpha = 0.62f), style = Stroke(1.4.dp.toPx()))
+        drawPath(thought(o + Offset(1.6.dp.toPx(), -1.2.dp.toPx()), r * 1.012f, k, boil + 3f), col.copy(alpha = 0.24f), style = Stroke(0.9.dp.toPx()))
     }
 }
 
@@ -251,35 +248,37 @@ private fun breathAt(t: Float): Float {
     return if (c < 4f) obEase(c / 4f) else obEase(1f - (c - 4f) / 6f)
 }
 
-/** Puffs of a cloud, as (x, y, radius) of its size: a big one in the middle, smaller to the sides, a flat base. */
-private val PUFFS = listOf(
-    floatArrayOf(-0.62f, 0.18f, 0.34f), floatArrayOf(-0.28f, -0.12f, 0.46f), floatArrayOf(0.16f, -0.22f, 0.52f),
-    floatArrayOf(0.56f, 0.04f, 0.38f), floatArrayOf(0.0f, 0.24f, 0.4f), floatArrayOf(0.78f, 0.26f, 0.22f),
-)
+/**
+ * A thought cloud [r] across: a round middle with seven to nine puffs all the way round it, each its own size and a
+ * little off its place (the same for a [seed] every frame), so it is round on every side yet never quite even.
+ */
+private fun thought(c: Offset, r: Float, seed: Int, boil: Float): Path {
+    val rnd = java.util.Random(seed * 7919L + 13L)
+    var out = puff(c, r * 0.64f, boil, seed, 99)
+    val n = 7 + rnd.nextInt(3)
+    val a0 = rnd.nextFloat() * 2f * PI.toFloat()
+    for (k in 0 until n) {
+        val a = a0 + k * 2f * PI.toFloat() / n + (rnd.nextFloat() - 0.5f) * 0.45f
+        val dist = r * (0.54f + rnd.nextFloat() * 0.12f)
+        val pr = r * (0.28f + rnd.nextFloat() * 0.16f)
+        val p = puff(c + Offset(cos(a) * dist, sin(a) * dist), pr, boil, seed, k)
+        out = Path().apply { op(out, p, PathOperation.Union) }
+    }
+    return out
+}
 
-/** One cloud: its puffs run together, each a slightly wobbly circle that changes a little with every [boil]. */
-private fun cloud(c: Offset, r: Float, seed: Int, boil: Float, flip: Boolean): Path {
-    var out = Path()
-    PUFFS.forEachIndexed { k, pf ->
-        val j = sin(boil * 1.7f + k * 2.3f + seed * 1.1f) * 0.035f
-        val x = c.x + (if (flip) -pf[0] else pf[0]) * r
-        val y = c.y + pf[1] * r
-        val rr = pf[2] * r * (1f + j)
-        val puff = Path()
-        val n = 36
-        for (q in 0..n) {
-            val a = q / n.toFloat() * 2f * PI.toFloat()
-            val w = 1f + 0.025f * sin(3f * a + boil * 0.9f + k) + 0.018f * sin(5f * a - boil * 1.3f + seed)
-            val px = x + cos(a) * rr * w
-            val py = y + sin(a) * rr * w
-            if (q == 0) puff.moveTo(px, py) else puff.lineTo(px, py)
-        }
-        puff.close()
-        out = if (k == 0) puff else Path().apply { op(out, puff, PathOperation.Union) }
+/** One puff: a slightly wobbly circle that changes a little with every [boil], as a hand-drawn line does. */
+private fun puff(c: Offset, r: Float, boil: Float, seed: Int, k: Int): Path {
+    val rr = r * (1f + sin(boil * 1.7f + k * 2.3f + seed * 1.1f) * 0.035f)
+    val path = Path()
+    val n = 36
+    for (q in 0..n) {
+        val a = q / n.toFloat() * 2f * PI.toFloat()
+        val w = 1f + 0.025f * sin(3f * a + boil * 0.9f + k) + 0.018f * sin(5f * a - boil * 1.3f + seed)
+        val px = c.x + cos(a) * rr * w
+        val py = c.y + sin(a) * rr * w
+        if (q == 0) path.moveTo(px, py) else path.lineTo(px, py)
     }
-    // A flat-ish base, as clouds have.
-    val base = Path().apply {
-        addRoundRect(androidx.compose.ui.geometry.RoundRect(c.x - r * 0.72f, c.y + r * 0.05f, c.x + r * 0.9f, c.y + r * 0.5f, r * 0.22f, r * 0.22f))
-    }
-    return Path().apply { op(out, base, PathOperation.Union) }
+    path.close()
+    return path
 }
