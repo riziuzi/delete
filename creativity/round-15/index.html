@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bamboo · round 18 · Everything</title>
+<title>Bamboo · round 19 · Everything</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="r15.css">
 <style>
@@ -44,22 +44,83 @@
 </head>
 <body><main>
 <a class="back" href="../round-14/index.html">← round 14</a>
-<h1>Everything, round 18</h1>
-<p class="lead">Only what's still open. APK 74.</p>
+<h1>Everything, round 19</h1>
+<p class="lead">Only what's still open. APK 75.</p>
 
 <div class="card answer">
   <ul>
-    <li><b>Onboarding with Pan:</b> one script, ten looks, each a 52 s film of the whole first open. Tap a step to jump to it.</li>
-    <li><b>Your principles:</b> write them on the onboarding page (the yellow box) any time before onboarding closes. I'll check every look against them.</li>
-    <li><b>Petals, again:</b> breathing clouds, a light green page, slide and hold 20 s, then the page flies up.</li>
-    <li><b>Schedule:</b> the windows are your blocks. Hold one to move or remove it, tap a free gap to add one.</li>
-    <li><b>Stories (APK 74):</b> one line of bars for every story. On the first day a welcome story comes first.</li>
-    <li><b>Mascots:</b> Pan leads; Take, Fuku and Chōchin are kept for later.</li>
+    <li><b>Why the arc didn't turn fully:</b> a turn was stopped at 6 am and at midnight, so from 10 am it could only go 4 hours back. Now it turns round the whole clock: on past midnight into tomorrow's lanterns, and back past 6 am into last night.</li>
+    <li><b>Why you couldn't drag it:</b> a slide only turned the arc if it started on empty sky. Lanterns hang all along the arc, and the low ends were outside the touch area. Now a sideways slide anywhere on the arc turns it, lanterns included, and a flick carries on.</li>
+    <li><b>Why Schedule blocks wouldn't move:</b> holding a block only opened it; dragging was never built. Now hold a block, drag it, and let go.</li>
+    <li><b>Notifications:</b> every kind (on, off, new), and eleven looks.</li>
+    <li><b>Schedule and Today:</b> ten grounds for when Woven is off.</li>
+    <li><b>Onboarding:</b> ready for your strategy and the new page. Write your principles in the yellow box on the onboarding page before it closes.</li>
   </ul>
 </div>
 
 <section class="group">
-  <h2>New in round 18: pick</h2>
+  <h2>Built in APK 75: check, then close</h2>
+
+  <article class="item" data-item="drag75" data-title="Schedule: hold a block and drag it">
+    <span class="pill app">In APK 75</span>
+    <h3>Schedule: hold a block and drag it</h3>
+    <p class="what">Hold a block until it lifts. The day spreads out with its free time showing, and the time changes as you move. Pushed against another block it only gives a little; pushed past half of it, it hops over with a jiggle and the other block bounces. Let go and it's at its new time.</p>
+    <div class="shots">
+      <figure><video data-t="vid/sched19-drag-%.webm" muted loop playsinline autoplay style="display:block;width:100%;border-radius:12px;border:1px solid var(--line)"></video><figcaption>The real Schedule, 6 s</figcaption></figure>
+      <figure><img data-t="img/sched19-drag-%.webp" alt=""><figcaption>Hopping over History</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="How the drag feels…"></textarea></div>
+  </article>
+
+  <article class="item" data-item="arc75" data-title="The arc turns round the whole clock">
+    <span class="pill app">In APK 75</span>
+    <h3>The arc turns round the whole clock</h3>
+    <p class="what">Slide sideways anywhere on the arc. Past midnight, tomorrow's lanterns come round; back past 6 am, last night's. The hours carry on and the chip says "tomorrow" or "yesterday". A flick carries it on, then it comes back to now.</p>
+    <div class="shots">
+      <figure><img data-t="img/arc19-tomorrow-%.webp" alt=""><figcaption>Past midnight</figcaption></figure>
+      <figure><img data-t="img/arc19-tomorrow-am-%.webp" alt=""><figcaption>Tomorrow morning</figcaption></figure>
+      <figure><img data-t="img/arc19-last-night-%.webp" alt=""><figcaption>Back into last night</figcaption></figure>
+    </div>
+    <div class="act"><button data-close>✓ Close</button><textarea data-comment placeholder="How the turn feels…"></textarea></div>
+  </article>
+</section>
+
+<section class="group">
+  <h2>New in round 19: pick</h2>
+
+  <article class="item" data-page="notify.html" data-prefix="notify19-">
+    <span class="pill pick">Pick</span>
+    <h3>Notifications</h3>
+    <p class="what">All the kinds (keep or drop each), then eleven looks: by day the shade, by night the lock screen.</p>
+    <div class="shots">
+      <figure><img data-t="img/notify19-glyphs-%.webp" alt=""><figcaption>1 · Glyphs</figcaption></figure>
+      <figure><img data-t="img/notify19-live-%.webp" alt=""><figcaption>2 · Live Update</figcaption></figure>
+      <figure><img data-t="img/notify19-strip-%.webp" alt=""><figcaption>3 · Lantern strip</figcaption></figure>
+      <figure><img data-t="img/notify19-hiroshige-%.webp" alt=""><figcaption>6 · A woodblock print</figcaption></figure>
+      <figure><img data-t="img/notify19-akari-%.webp" alt=""><figcaption>10 · Paper lantern</figcaption></figure>
+    </div>
+    <a class="go" href="notify.html">All the kinds and all eleven →</a>
+    <p class="state"></p>
+  </article>
+
+  <article class="item" data-page="grounds.html" data-prefix="ground19-">
+    <span class="pill pick">Pick</span>
+    <h3>Schedule and Today: grounds</h3>
+    <p class="what">Ten grounds for when Woven is off, on the real screens.</p>
+    <div class="shots">
+      <figure><img data-t="img/ground19-grouped-schedule-%.webp" alt=""><figcaption>1 · Cards on a ground</figcaption></figure>
+      <figure><img data-t="img/ground19-mesh-schedule-%.webp" alt=""><figcaption>4 · Soft glows</figcaption></figure>
+      <figure><img data-t="img/ground19-washi-today-%.webp" alt=""><figcaption>6 · Handmade paper</figcaption></figure>
+      <figure><img data-t="img/ground19-rothko-schedule-%.webp" alt=""><figcaption>9 · Three fields</figcaption></figure>
+      <figure><img data-t="img/ground19-komorebi-schedule-%.webp" alt=""><figcaption>10 · Light through bamboo</figcaption></figure>
+    </div>
+    <a class="go" href="grounds.html">All ten →</a>
+    <p class="state"></p>
+  </article>
+</section>
+
+<section class="group">
+  <h2>Still open from round 18</h2>
 
   <article class="item" data-page="onboard2.html" data-prefix="ob18-">
     <span class="pill pick">Pick one</span>
@@ -79,6 +140,7 @@
   <article class="item" data-page="hold2.html" data-prefix="hold18-">
     <span class="pill pick">Check</span>
     <h3>Hold to think: Petals, again</h3>
+    <p class="what"><b>Your note:</b> clouds that grow out of each other like the first circles did, round on every side like a thought cloud. Redoing it next.</p>
     <p class="what">Clouds drawn like pencil, a light green page, slide right and hold, then the page flies up to the choice.</p>
     <div class="shots">
       <figure><img data-t="img/hold18-clouds-%.webp" alt=""><figcaption>Holding, breathing in</figcaption></figure>
@@ -90,6 +152,7 @@
   <article class="item" data-page="schedule4.html" data-prefix="sched18-">
     <span class="pill pick">Check</span>
     <h3>Schedule: windows you edit</h3>
+    <p class="what"><b>Your note:</b> too simple; minimal shouldn't look old. 10 + 5 new ideas come next.</p>
     <p class="what">No fixed parts of the day. Each window is a block: hold to move or remove, tap a free gap to add.</p>
     <div class="shots">
       <figure><img data-t="img/sched18-edit-%.webp" alt=""><figcaption>Adding Physics</figcaption></figure>
@@ -216,7 +279,7 @@
 <div class="lbx" id="lbx"><img alt=""></div>
 <script src="kit.js"></script>
 <script>
-function themed() { const t = Kit.theme(); document.querySelectorAll('img[data-t]').forEach(i => { const s = i.dataset.t.replace('%', t); if (i.getAttribute('src') !== s) i.src = s; }); }
+function themed() { const t = Kit.theme(); document.querySelectorAll('img[data-t],video[data-t]').forEach(i => { const s = i.dataset.t.replace('%', t); if (i.getAttribute('src') !== s) { i.src = s; if (i.tagName === 'VIDEO') i.play().catch(() => {}); } }); }
 themed(); window.addEventListener('themechange', themed);
 const lbx = document.getElementById('lbx');
 document.querySelectorAll('.shots img').forEach(i => i.addEventListener('click', () => { lbx.querySelector('img').src = i.currentSrc || i.src; lbx.classList.add('on'); }));

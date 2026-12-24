@@ -23,6 +23,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.CacheDrawScope
 import androidx.compose.ui.draw.DrawResult
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -63,6 +64,14 @@ object Backdrop {
     internal var fixedMinute by mutableStateOf<Float?>(null)
 
     val woven: Boolean get() = kind == Kind.WOVEN
+
+    /**
+     * Design rounds only (round 19's grounds for Schedule and Today): a page drawn in place of paper, and the card
+     * that closed stops sit on. Null in the app.
+     */
+    internal var trial by mutableStateOf<Trial?>(null)
+
+    internal class Trial(val card: Color?, val cardNight: Color?, val draw: DrawScope.(night: Boolean) -> Unit)
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
 
@@ -113,6 +122,10 @@ object AppIcon {
 
 /** The page of a section: plain paper ([plain]), or the weave when Woven is chosen. */
 fun Modifier.backdrop(plain: Color? = null): Modifier = composed {
+    Backdrop.trial?.let { t ->
+        val night = AppLook.night
+        return@composed drawBehind { t.draw(this, night) }
+    }
     if (!Backdrop.woven) return@composed background(plain ?: Bamboo.Paper)
     val minute by produceState(Backdrop.minute(), Backdrop.fixedMinute) {
         value = Backdrop.minute()
@@ -195,7 +208,7 @@ fun blockFill(tone: Color, alpha: Float): Color =
     if (Backdrop.woven) tone.copy(alpha = (alpha * 2f).coerceAtMost(1f)).compositeOver(Bamboo.Card) else tone.copy(alpha = alpha).compositeOver(Bamboo.Paper)
 
 /** Behind a thing drawn only as an outline or text (a planned block, a closed stop): nothing on Paper, a card on Woven. */
-fun restFill(): Color = if (Backdrop.woven) Bamboo.Card.copy(alpha = 0.9f) else Color.Transparent
+fun restFill(): Color = Backdrop.trial?.let { t -> (if (AppLook.night) t.cardNight else t.card) } ?: if (Backdrop.woven) Bamboo.Card.copy(alpha = 0.9f) else Color.Transparent
 
 // ------------------------------------------------------------------ texture, shared with the empty Schedule
 

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 19 · Schedule and Today: grounds</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r15.css">
+<style>
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 520px; margin: 0 auto 8px; }
+  .pair figure { margin: 0; }
+  .pair img { display: block; width: 100%; aspect-ratio: 400 / 860; border-radius: 20px; border: 1px solid var(--line); background: var(--bg); cursor: zoom-in; }
+  .pair figcaption { text-align: center; font-size: 12.5px; color: var(--faint); margin-top: 4px; }
+  .opt.closed .pair img { outline: 3px solid var(--acc); outline-offset: 2px; }
+  .lbx { position: fixed; inset: 0; background: rgba(0,0,0,.88); z-index: 300; display: none; place-items: center; padding: 14px; }
+  .lbx.on { display: grid; }
+  .lbx img { max-width: 100%; max-height: 94vh; border-radius: 22px; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>Schedule and Today: grounds</h1>
+<p class="lead">From your note: Woven looks great, plain white looks dull. Ten grounds for when Woven is off, each on the real Schedule and Today.</p>
+
+<section class="sec">
+  <h2>As now</h2>
+  <div class="opts" id="now"></div>
+</section>
+<section class="sec">
+  <h2>From apps (1 – 5)</h2>
+  <div class="opts" id="apps"></div>
+</section>
+<section class="sec">
+  <h2>From art (6 – 10)</h2>
+  <div class="opts" id="art"></div>
+</section>
+<p class="muted" style="margin-top:28px">Drawn by the app's own screens; only the ground and the card under each block change.</p>
+<nav class="next"><a href="notify.html">← Notifications</a><a href="index.html">Everything →</a></nav>
+</main>
+<div class="lbx" id="lbx"><img alt=""></div>
+
+<script src="kit.js"></script>
+<script src="r15.js"></script>
+<script>
+(() => {
+  const L = [
+    ['paper', 'Paper', 'The app today', 'Plain paper. By night, black.'],
+    ['woven', 'Woven', 'The app today, after Anni Albers', 'The weave you liked, for comparison.'],
+    ['grouped', 'Cards on a ground', 'iOS Settings, Things 3', 'A soft grey-green ground with every block on its own white card. By night, black with dark cards.'],
+    ['daysky', 'The day\'s sky', 'Structured, weather apps', 'The page tinted by the day: dawn peach at the top, evening blue at the bottom, with see-through cards.'],
+    ['dots', 'Dotted page', 'Planner notebooks, Goodnotes', 'Dotted paper, like a planner page.'],
+    ['mesh', 'Soft glows', 'Apple\'s and Arc\'s mesh gradients', 'Three soft glows (mint, peach, lilac) behind frosted cards.'],
+    ['tonal', 'A green band', 'Material You tonal surfaces', 'A mint band behind the title fades into the page; white cards.'],
+    ['washi', 'Handmade paper', 'Japanese kōzo paper; by night aizome indigo', 'Warm paper with its fibres showing. By night, indigo-dyed.'],
+    ['martin', 'Pale bands', 'Agnes Martin\'s banded paintings', 'Rows of the palest colours, ruled in pencil, like a page you could write on.'],
+    ['bokashi', 'Blue from above', 'Hiroshige\'s bokashi skies', 'Blue printed down from the top into the paper, and water rising faintly at the bottom.'],
+    ['rothko', 'Three fields', 'Mark Rothko\'s soft-edged fields', 'Three soft fields down the page: morning yellow, afternoon rose, evening blue.'],
+    ['komorebi', 'Light through bamboo', 'Komorebi, sunlight through leaves', 'Sun through a bamboo grove: soft leaf shadows fall across the page from the top right. By night, the moon\'s.'],
+  ];
+  const card = ([k, name, from, take], i) => `<article class="opt" data-item="ground19-${k}" data-title="Grounds · ${i ? i + ' · ' : ''}${R15.esc(name)}">
+      <div class="pair">
+        <figure><img data-t="img/ground19-${k}-schedule-%.webp" alt="" loading="lazy"><figcaption>Schedule</figcaption></figure>
+        <figure><img data-t="img/ground19-${k}-today-%.webp" alt="" loading="lazy"><figcaption>Today</figcaption></figure>
+      </div>
+      <h3>${i ? i + ' · ' : ''}${R15.esc(name)}</h3>
+      <p class="from">${R15.esc(from)}</p>
+      <p class="take">${R15.esc(take)}</p>
+      <div class="act"><button data-close>✓ This one</button><textarea data-comment placeholder="Change something…"></textarea></div>
+    </article>`;
+  document.getElementById('now').innerHTML = L.slice(0, 2).map(l => card(l, 0)).join('');
+  document.getElementById('apps').innerHTML = L.slice(2, 7).map((l, i) => card(l, i + 1)).join('');
+  document.getElementById('art').innerHTML = L.slice(7).map((l, i) => card(l, i + 6)).join('');
+  const themed = () => {
+    const t = Kit.theme();
+    document.querySelectorAll('[data-t]').forEach(el => { const s = el.dataset.t.replace('%', t); if (el.getAttribute('src') !== s) el.src = s; });
+  };
+  themed(); window.addEventListener('themechange', themed);
+  const lbx = document.getElementById('lbx');
+  document.querySelectorAll('.pair img').forEach(i => i.addEventListener('click', () => { lbx.querySelector('img').src = i.currentSrc || i.src; lbx.classList.add('on'); }));
+  lbx.addEventListener('click', () => lbx.classList.remove('on'));
+})();
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

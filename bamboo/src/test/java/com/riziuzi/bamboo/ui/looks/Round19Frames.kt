@@ -146,4 +146,87 @@ class Round19Frames {
         AppLook.k = 0f
         Backdrop.fixedMinute = null
     }
+
+    /** The Schedule and Today on each ground ([Grounds]), and on Woven: ground-<name>-<schedule|today>-<day|night>.png. */
+    @Test
+    fun grounds() {
+        val dir = System.getenv("PLANT_FRAMES")
+        assumeTrue(!dir.isNullOrBlank())
+        val only = System.getenv("LOOK_ONLY")?.split(',')?.map { it.trim() }
+        if (only != null && "grounds" !in only) return
+        val root = File(dir!!, "r19").apply { mkdirs() }
+        runBlocking {
+            val dao = BambooDb.get(rule.activity).dao()
+            val now = System.currentTimeMillis()
+            listOf("Polity" to 0, "Maths" to 1, "History" to 2, "DSA" to 3).forEachIndexed { i, (name, c) ->
+                runCatching { dao.putTag(com.riziuzi.bamboo.data.TagRow("t$i", name, c, false, i, now)) }
+            }
+            listOf(
+                PlanItem("p1", BlockType.FOCUS.name, 540, 90, false, now, "Polity", 0),
+                PlanItem("p2", BlockType.FOCUS.name, 660, 90, false, now, "Maths", 1),
+                PlanItem("p3", BlockType.SLEEP_WAKE.name, 840, 30, true, now),
+                PlanItem("p4", BlockType.FOCUS.name, 900, 90, false, now, "History", 3),
+                PlanItem("p5", BlockType.FOCUS.name, 1080, 60, false, now, "DSA", 2),
+                PlanItem("p6", BlockType.SLEEP_WAKE.name, 1380, 450, false, now),
+            ).forEach { dao.putPlanItem(it) }
+        }
+        var screen by mutableIntStateOf(0)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            key(n) {
+                BambooTheme {
+                    if (screen == 0) ScheduleScreen()
+                    else {
+                        val m = androidx.compose.runtime.remember {
+                            Class.forName("com.riziuzi.bamboo.ui.TodayScreenKt").declaredMethods.first { it.name == "TodayContentPreview" }.apply { isAccessible = true }
+                        }
+                        m.invoke(null, androidx.compose.runtime.currentComposer, 0)
+                    }
+                }
+            }
+        }
+        val all = Grounds.ALL + ("woven" to null)
+        all.forEach { (name, trial) ->
+            for (s in 0..1) for (k in listOf(0f, 1f)) {
+                Backdrop.trial = trial
+                Backdrop.kind = if (name == "woven") Backdrop.Kind.WOVEN else Backdrop.Kind.PAPER
+                Backdrop.fixedMinute = if (k > 0.5f) 1320f else 750f
+                AppLook.k = k
+                screen = s
+                n++
+                Snapshot.sendApplyNotifications()
+                rule.mainClock.advanceTimeBy(1500L)
+                shot(File(root, "ground-$name-${if (s == 0) "schedule" else "today"}-${if (k > 0.5f) "night" else "day"}.png"))
+            }
+        }
+        Backdrop.trial = null
+        Backdrop.kind = Backdrop.Kind.PAPER
+        Backdrop.fixedMinute = null
+        AppLook.k = 0f
+    }
+
+    private var look by mutableIntStateOf(0)
+    private var night by mutableStateOf(false)
+
+    /** The notification looks ([NotifyPhone]): notify-<name>-<day|night>.png, the shade by day, the lock screen by night. */
+    @Test
+    fun notes() {
+        val dir = System.getenv("PLANT_FRAMES")
+        assumeTrue(!dir.isNullOrBlank())
+        val only = System.getenv("LOOK_ONLY")?.split(',')?.map { it.trim() }
+        if (only != null && "notify" !in only) return
+        val root = File(dir!!, "r19").apply { mkdirs() }
+        rule.mainClock.autoAdvance = false
+        rule.setContent { key(n) { BambooTheme { NotifyPhone(look, night) } } }
+        Nt.NAMES.forEachIndexed { i, name ->
+            for (k in listOf(false, true)) {
+                look = i
+                night = k
+                n++
+                Snapshot.sendApplyNotifications()
+                rule.mainClock.advanceTimeBy(600L)
+                shot(File(root, "notify-$name-${if (k) "night" else "day"}.png"))
+            }
+        }
+    }
 }

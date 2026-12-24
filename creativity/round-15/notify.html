@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bamboo · round 19 · Notifications</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="r15.css">
+<style>
+  .kinds { display: grid; gap: 8px; margin-top: 10px; }
+  .kind { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+  .kind .sym { font-size: 20px; line-height: 28px; text-align: center; }
+  .kind h4 { margin: 0; font-size: 15.5px; font-weight: 500; }
+  .kind p { margin: 2px 0 0; font-size: 14px; color: var(--soft); }
+  .kind .st { font-size: 11.5px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--faint); white-space: nowrap; margin-left: 6px; vertical-align: 1px; }
+  .kind .st.on { color: var(--acc); border-color: var(--acc); background: var(--accBg); }
+  .kind .st.new { color: #2f6fa8; border-color: #8db7dc; background: #eaf3fb; }
+  html[data-theme="night"] .kind .st.new { color: #9cc8f0; border-color: #2d4a63; background: #0d1a26; }
+  .kind .vote { display: flex; gap: 6px; }
+  .kind .vote button { margin: 0; min-width: 0; padding: 5px 10px; font-size: 14px; border-radius: 99px; border: 1px solid var(--line); background: transparent; color: var(--soft); }
+  .kind .vote button.on[data-vote="like"] { background: var(--accBg); border-color: var(--acc); color: var(--acc); }
+  .kind .vote button.on[data-vote="dislike"] { background: #fbeceb; border-color: #e3a29b; color: #b3392e; }
+  html[data-theme="night"] .kind .vote button.on[data-vote="dislike"] { background: #2a1210; border-color: #6b2e28; color: #f0a59c; }
+  .kind[data-voted="dislike"] h4, .kind[data-voted="dislike"] p { opacity: .45; }
+  .grp { margin: 22px 0 0; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+  .shot { display: block; width: 100%; max-width: 330px; margin: 0 auto 8px; aspect-ratio: 400 / 860; border-radius: 30px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); cursor: zoom-in; }
+  .shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .opt.closed .shot { outline: 3px solid var(--acc); outline-offset: 3px; }
+  .lbx { position: fixed; inset: 0; background: rgba(0,0,0,.88); z-index: 300; display: none; place-items: center; padding: 14px; }
+  .lbx.on { display: grid; }
+  .lbx img { max-width: 100%; max-height: 94vh; border-radius: 22px; }
+</style>
+</head>
+<body><main>
+<a class="back" href="index.html">← Everything</a>
+<h1>Notifications</h1>
+<p class="lead">Every notification Bamboo sends, or could. Then eleven looks for them. Day shows the shade at 2:55 pm; night shows the lock screen at 10:42 pm.</p>
+
+<section class="sec">
+  <h2>All the kinds</h2>
+  <p class="muted">👍 keep it, 👎 drop it. "On" ones are in the app now; "off" ones were turned off in round 3; "new" ones are ideas.</p>
+  <div id="kinds"></div>
+  <article class="card" data-item="notify19-kinds" data-title="Notifications · the kinds" style="margin-top:14px">
+    <div class="act"><textarea data-comment placeholder="A kind I missed, or one to change…"></textarea></div>
+  </article>
+</section>
+
+<section class="sec">
+  <h2>From apps (1 – 5)</h2>
+  <div class="opts" id="apps"></div>
+</section>
+<section class="sec">
+  <h2>From art (6 – 10)</h2>
+  <div class="opts" id="art"></div>
+</section>
+<section class="sec">
+  <h2>As now</h2>
+  <div class="opts" id="now"></div>
+</section>
+<p class="muted" style="margin-top:28px">Drawn by the app's own code. Everything in them fits an Android notification: Bamboo's header on top, then pictures, text, a countdown and a bar. Look 2's status-bar chip needs Android 16.</p>
+<nav class="next"><a href="index.html">← Everything</a><a href="grounds.html">Schedule and Today grounds →</a></nav>
+</main>
+<div class="lbx" id="lbx"><img alt=""></div>
+
+<script src="kit.js"></script>
+<script src="r15.js"></script>
+<script>
+(() => {
+  const K = [
+    ['Focus', [
+      ['⏱', 'Focus block running', 'All through a block: time left, mic, camera with its dot, the sessions.', 'on'],
+      ['🎙', 'Check-in', 'Every 30 minutes: "what did you work on?" Opens full screen on the lock screen.', 'on'],
+      ['⏸', 'Paused', 'A call paused the block: the time you have to come back.', 'on'],
+      ['☕', 'Break over', 'The next session starts in a minute.', 'new'],
+      ['🌱', 'Block done', 'Sessions done, coins, your bamboo grew. Now only on the arc.', 'off'],
+      ['⚠', 'Block stopped', 'No answer at a check-in, or the phone stopped Bamboo.', 'off'],
+    ]],
+    ['Plan', [
+      ['⏰', 'Starts soon', '5 minutes before a planned block.', 'off'],
+      ['▶', 'Starting now', 'A planned block started by itself.', 'new'],
+      ['↷', 'Skipped', 'A planned block couldn\'t start (another was running).', 'off'],
+      ['📝', 'Plan tomorrow', 'In the evening, if tomorrow has nothing planned.', 'new'],
+    ]],
+    ['Night and morning', [
+      ['🌙', 'Wind down', '20 minutes before sleep: put the phone face-down.', 'new'],
+      ['😴', 'Sleeping', 'All night: wake time, push-ups, End sleep.', 'on'],
+      ['📵', 'Picked up at night', 'A quiet "back to sleep" with the time left.', 'new'],
+      ['☀', 'Wake-up alarm', 'Full screen: the sun and the push-ups.', 'on'],
+      ['↩', 'Alarm cleared', '"Back in 15 s" when the alarm is swiped away.', 'on'],
+      ['🌅', 'Good morning', 'Up 40 s after the alarm, the phone stayed down all night.', 'off'],
+      ['☾', 'Night check', 'Half hours still to settle: ✓ or ✕ from the lock screen.', 'on'],
+    ]],
+    ['Desk camera', [
+      ['📷', 'Desk camera on', 'A quiet note while it checks the desk.', 'on'],
+      ['🙂', 'Desk check', 'Seen at the desk, or not.', 'on'],
+    ]],
+    ['Growth and stories', [
+      ['🎋', 'Your bamboo grew', 'A new node, or a new plant in your world.', 'new'],
+      ['🔥', 'Days in a row', '3 days in a row, or one at risk tonight.', 'new'],
+      ['📖', 'Today\'s story', 'Your day\'s story is ready.', 'new'],
+      ['📅', 'Your week', 'On Sunday: the week\'s story.', 'new'],
+    ]],
+    ['Apps', [
+      ['🚫', 'App resting', 'You opened a blocked app: it rests until 6 pm.', 'new'],
+      ['✅', 'Apps free', 'The block ended, your apps are free.', 'new'],
+    ]],
+    ['First days and care', [
+      ['👋', 'Pan, days 1 to 3', 'Pan\'s short nudges in the first three days ("see you at 10:30 pm").', 'new'],
+      ['🛠', 'Bamboo was stopped', 'The phone stopped Bamboo: one tap to fix it in Settings › Morning.', 'new'],
+      ['🧪', 'Test alarm', 'For the Test screen only.', 'on'],
+    ]],
+  ];
+  const ST = { on: 'on', off: 'off', new: 'new' };
+  let n = 0;
+  document.getElementById('kinds').innerHTML = K.map(([g, list]) => `<h3 class="grp">${g}</h3><div class="kinds">${list.map(([s, name, what, st]) =>
+    `<div class="kind" data-item="notify19-k${++n}" data-title="Notification kind · ${R15.esc(name)}">
+       <div class="sym">${s}</div>
+       <div><h4>${R15.esc(name)}<span class="st ${st}">${ST[st]}</span></h4><p>${R15.esc(what)}</p></div>
+       <div class="vote"><button data-vote="like">👍</button><button data-vote="dislike">👎</button></div>
+     </div>`).join('')}</div>`).join('');
+
+  const L = [
+    ['now', 'As now', 'The app today', 'Symbols for the block (round 3); plain words for the rest. The 5-minutes-before note is off, so the shade has two.'],
+    ['glyphs', 'Glyphs', 'Material You chips, Google Clock', 'Every fact is a symbol in its own bubble: ⏱ time, mic, camera with its dot, four small bars for the sessions. No sentences.'],
+    ['live', 'Live Update', 'Android 16 Live Updates, like Google Maps and ride apps', 'Android\'s own new style. The time left sits in the status bar as a chip. The bar is cut into sessions with a dot at each check-in, and a sprout rides along it.'],
+    ['strip', 'Lantern strip', 'Bamboo\'s own lantern arc', 'A tiny copy of the home\'s arc: today\'s lanterns on their string. The one burning now glows, done ones are warm, the next one is dashed.'],
+    ['number', 'One number', 'Live Activities, big-type timers', 'One big thin number says it: 24′, 2/4, 5′, 6:30, 3. Everything else is small.'],
+    ['plant', 'Growing plant', 'Forest', 'Your bamboo in a small tile grows a node each session. A block not started yet is a seed; at night it sleeps under the moon.'],
+    ['hiroshige', 'A woodblock print', 'Utagawa Hiroshige, One Hundred Famous Views of Edo (1856–59)', 'Each notification is a small print: the sky printed from deep blue into nothing (bokashi), hills, water, a culm of bamboo. The red title box holds the time, and a boat crosses the water as the block runs.'],
+    ['martin', 'Pencil and pale bands', 'Agnes Martin, The Islands (1961)', 'Pale bands ruled in pencil. The block is one graphite line drawn across; the only words are small spaced capitals.'],
+    ['enso', 'Ensō', 'Zen ink circles, Hakuin Ekaku (18th c.)', 'A brush circle that closes as the block runs, heavy where the brush lands and dry where it lifts. The check-in is a red seal.'],
+    ['klee', 'Small squares', 'Paul Klee, Ad Parnassum (1932)', 'The day as a mosaic, one column for every half hour: warm where lived, pale ahead, now outlined.'],
+    ['akari', 'Paper lantern', 'Isamu Noguchi, Akari lamps (1951 on)', 'A paper lantern on its wire stand fills with light from the bottom as the block runs. At night it glows faintly on the black lock screen.'],
+  ];
+  const card = ([k, name, from, take], i) => `<article class="opt" data-item="notify19-${k}" data-title="Notifications · ${i ? i + ' · ' : ''}${R15.esc(name)}">
+      <div class="shot"><img data-t="img/notify19-${k}-%.webp" alt="" loading="lazy"></div>
+      <h3>${i ? i + ' · ' : ''}${R15.esc(name)}</h3>
+      <p class="from">${R15.esc(from)}</p>
+      <p class="take">${R15.esc(take)}</p>
+      <div class="act"><button data-close>✓ This one</button><textarea data-comment placeholder="Change something…"></textarea></div>
+    </article>`;
+  document.getElementById('apps').innerHTML = L.slice(1, 6).map((l, i) => card(l, i + 1)).join('');
+  document.getElementById('art').innerHTML = L.slice(6).map((l, i) => card(l, i + 6)).join('');
+  document.getElementById('now').innerHTML = card(L[0], 0);
+  const themed = () => {
+    const t = Kit.theme();
+    document.querySelectorAll('[data-t]').forEach(el => { const s = el.dataset.t.replace('%', t); if (el.getAttribute('src') !== s) el.src = s; });
+  };
+  themed(); window.addEventListener('themechange', themed);
+  const lbx = document.getElementById('lbx');
+  document.querySelectorAll('.shot img').forEach(i => i.addEventListener('click', () => { lbx.querySelector('img').src = i.currentSrc || i.src; lbx.classList.add('on'); }));
+  lbx.addEventListener('click', () => lbx.classList.remove('on'));
+})();
+</script>
+<script src="../notes.js"></script>
+</body>
+</html>

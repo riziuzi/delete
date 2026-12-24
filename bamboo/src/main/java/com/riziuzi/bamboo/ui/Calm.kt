@@ -105,6 +105,16 @@ object LocalFirst {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
 
+    /**
+     * Tests only: the next reads start afresh, and the old ones are left alone, not cancelled (cancelling them makes
+     * Room touch a database the test before already closed).
+     */
+    @androidx.annotation.VisibleForTesting
+    internal fun forget() {
+        flows.clear()
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    }
+
     @Suppress("UNCHECKED_CAST")
     fun <T> state(key: String, eager: Boolean, read: () -> Flow<T>): StateFlow<Loaded<T>?> =
         flows.getOrPut(key) {

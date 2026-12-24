@@ -36,9 +36,16 @@ class ScheduleMoveTouchTest {
 
     private val dao by lazy { BambooDb.get(rule.activity).dao() }
 
-    @Before @After fun fresh() {
-        com.riziuzi.bamboo.ui.LocalFirst.reset()
+    @Before fun fresh() {
+        com.riziuzi.bamboo.ui.LocalFirst.forget()
         BambooDb.forgetAll(close = false)
+    }
+
+    /** Room finishes its own work from the move (it refreshes after writes) before Robolectric closes the database. */
+    @After fun settle() {
+        rule.waitForIdle()
+        Thread.sleep(600)
+        fresh()
     }
 
     private fun open() {
