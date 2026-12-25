@@ -4,10 +4,13 @@ import pathlib, shutil, sys
 
 src = pathlib.Path(sys.argv[1]).resolve()
 out = pathlib.Path(__file__).resolve().parent.parent / "src/main/assets/web"
-for d in ("js", "css", "art", "font", "sfx", "film/play"):
+own = out.parent.parent.parent.parent / "private/assets/web"  # licensed for the app only: never in git
+for d in ("js", "css", "art", "font"):
     (out / d).mkdir(parents=True, exist_ok=True)
-for f in out.rglob("*"):
-    if f.is_file():
+for d in ("sfx", "film/play"):
+    (own / d).mkdir(parents=True, exist_ok=True)
+for f in [*out.rglob("*"), *own.rglob("*")]:
+    if f.is_file() and out / "film" not in f.parents:
         f.unlink()
 JS = "bridge sfx playfilm cast friends plants page three.min home skins woven schedule analytics world3d coach settings shop ob app".split()
 for f in JS:
@@ -17,11 +20,11 @@ shutil.copy(src / "css/look.css", out / "css/look.css")
 shutil.copy(src / "shell.html", out / "index.html")
 for f in (src / "font").glob("nunito*.woff2"):
     shutil.copy(f, out / "font" / f.name)
-for f in (src / "sfx").glob("*.ogg"):
-    shutil.copy(f, out / "sfx" / f.name)
+for n in ("pack.ogg", "pack.json"):
+    shutil.copy(src / "sfx" / n, own / "sfx" / n)
 for f in (src / "film/play").iterdir():
     if f.suffix in (".mp4", ".ogg", ".json"):
-        shutil.copy(f, out / "film/play" / f.name)
+        shutil.copy(f, own / "film/play" / f.name)
 for f in (src / "art").glob("*.webp"):
     shutil.copy(f, out / "art" / f.name)
 print(sum(f.stat().st_size for f in out.rglob("*") if f.is_file()) // 1024, "KB")

@@ -32,6 +32,13 @@ android {
         }
     }
 
+    // The sounds and the film with them are licensed for the app only, so they are not in the public repository
+    // (see web/sfx.py). A build on a PC that has the folder private/ gets them; any other build is silent.
+    sourceSets {
+        getByName("debug").assets.srcDir("private/assets")
+        getByName("release").assets.srcDir("private/assets")
+    }
+
     buildTypes {
         debug {
             signingConfig = signingConfigs.getByName("sideload")

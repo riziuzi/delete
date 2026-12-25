@@ -9,10 +9,11 @@ import android.media.MediaPlayer
 import android.media.SoundPool
 import android.os.SystemClock
 import com.riziuzi.bamboo.voice.VoiceLog
+import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The small sounds of the screens (assets/web/sfx, made by web/sfx.py). The screens ask for one by its name; the phone
+ * The small sounds of the screens (one packed file, made by web/sfx.py; a build without it is silent). The screens ask for one by its name; the phone
  * plays it, because it answers at once and knows the silent switch. Nothing sounds on silent, in Do not disturb, or
  * with "Sounds of the app" off in Settings.
  */
@@ -41,8 +42,16 @@ internal class Sfx(ctx: Context) {
         Thread({ FIRST.forEach(::load) }, "sfx").start()
     }
 
-    private fun file(k: String): AssetFileDescriptor? =
-        if (k.isEmpty() || !k.all { it in 'a'..'z' || it == '_' }) null else runCatching { app.assets.openFd("web/sfx/$k.ogg") }.getOrNull()
+    /** Where each sound begins in the packed file, and how long it is. */
+    private val places: JSONObject by lazy {
+        runCatching { JSONObject(app.assets.open("web/sfx/pack.json").bufferedReader().use { it.readText() }) }.getOrDefault(JSONObject())
+    }
+
+    private fun file(k: String): AssetFileDescriptor? {
+        val at = places.optJSONArray(k) ?: return null
+        val pack = runCatching { app.assets.openFd("web/sfx/pack.ogg") }.getOrNull() ?: return null
+        return AssetFileDescriptor(pack.parcelFileDescriptor, pack.startOffset + at.getLong(0), at.getLong(1))
+    }
 
     private fun load(k: String): Int = ids[k] ?: synchronized(ids) {
         ids[k] ?: (file(k)?.use { pool.load(it, 1) } ?: 0).also { ids[k] = it }

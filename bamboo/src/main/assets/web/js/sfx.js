@@ -3,7 +3,7 @@
 const SFX = (() => {
   const N = window.Droid && window.Droid.sfx ? window.Droid : null, last = {}, buf = {}; let ac = null, any = 0, touch = -9e9, sea = null, seaOn = 0;
   const on = () => !(typeof BB !== 'undefined' && BB.live && BB.s && BB.s.set && BB.s.set.sfx === 0), now = () => performance.now();
-  const get = k => buf[k] || (buf[k] = fetch(`sfx/${k}.ogg`).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).catch(() => null));
+  let pack = null; const get = k => buf[k] || (buf[k] = (pack = pack || Promise.all([fetch('sfx/pack.json').then(r => r.json()), fetch('sfx/pack.ogg').then(r => r.arrayBuffer())])).then(([at, b]) => ac.decodeAudioData(b.slice(at[k][0], at[k][0] + at[k][1]))).catch(() => null));
   const A = { log: [] };
   // k: which sound; v: how loud (1 is its own level); r: how fast, which is also how high; gap: not again within so many ms
   A.play = (k, o = {}) => { const t = now(); if (!on() || document.hidden || t - (last[k] || -9e9) < (o.gap == null ? 28 : o.gap)) return; last[k] = any = t; A.log.push(k); if (A.log.length > 60) A.log.shift(); const v = o.v == null ? 1 : o.v, r = o.r || 1; if (N) { N.sfx(k, v, r); return; } if (!ac) return; get(k).then(b => { if (!b) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = r; g.gain.value = v; s.connect(g).connect(ac.destination); s.start(); }); };
