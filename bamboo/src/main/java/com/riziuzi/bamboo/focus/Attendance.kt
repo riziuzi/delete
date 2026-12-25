@@ -179,7 +179,7 @@ object Attendance {
 
     private fun note(ctx: Context, spans: String) = with(com.riziuzi.bamboo.notify.Notes) {
         NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat_bamboo).setColor(0xFF2BA379.toInt())
-            .setContentTitle("Were you working then?").setContentText(spans).dressed(ctx, com.riziuzi.bamboo.ui.Pal.PAN_THINK, R.drawable.n_ask, spans)
+            .setContentTitle("Were you working then?").setContentText(spans).dressed(ctx, com.riziuzi.bamboo.ui.Pal.KON_THINK, R.drawable.n_ask, spans)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setCategory(NotificationCompat.CATEGORY_REMINDER).setAutoCancel(true)
     }
 

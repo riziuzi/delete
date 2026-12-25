@@ -129,15 +129,18 @@ object Notes {
     // ------------------------------------------------------------------ what each one says
 
     private fun soonNote(ctx: Context, name: String, sleep: Boolean, at: Long): Notification {
-        val text = if (sleep) "Lay me face down. I wake you." else "Put me on the table. I start by myself."
-        return base(ctx, PLAN, if (sleep) "Bed in ${DayPlan.REMIND_MINUTES} minutes" else "$name in ${DayPlan.REMIND_MINUTES} minutes", text, null, SOON_ID)
-            .dressed(ctx, if (sleep) Pal.FUKU_TEA else Pal.PAN_WAVE, if (sleep) R.drawable.n_sleep else R.drawable.n_soon, text)
+        // Something is still off that the block needs: say it now, while there is time to turn it on.
+        val ready = com.riziuzi.bamboo.ui.gateReady(ctx, if (sleep) com.riziuzi.bamboo.ui.GatePurpose.SLEEP else com.riziuzi.bamboo.ui.GatePurpose.PLANNED)
+        val text = if (!ready) (if (sleep) "I can not wake you yet. Tap me, one switch is missing." else "I can not ask you by myself yet. Tap me, one switch is missing.")
+        else if (sleep) "Lay me face down. I wake you." else "Put me on the table. I start by myself."
+        return base(ctx, PLAN, if (sleep) "Bed in ${DayPlan.REMIND_MINUTES} minutes" else "$name in ${DayPlan.REMIND_MINUTES} minutes", text, if (ready) null else if (sleep) "gate_sleep" else "gate_plan", SOON_ID)
+            .dressed(ctx, if (sleep) Pal.FUKU_TEA else Pal.KON_WAVE, if (sleep) R.drawable.n_sleep else R.drawable.n_soon, text)
             .setWhen(at).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).setTimeoutAfter((at - System.currentTimeMillis()).coerceIn(1_000L, 600_000L)).build()
     }
 
     private fun skippedNote(ctx: Context, name: String): Notification {
         val text = "Another block was still running. Pull its lantern when you want it."
-        return base(ctx, PLAN, "$name did not start", text, "home", SOON_ID).dressed(ctx, Pal.PAN_SHRUG, null, text).build()
+        return base(ctx, PLAN, "$name did not start", text, "home", SOON_ID).dressed(ctx, Pal.KON_SHRUG, null, text).build()
     }
 
     /** How a block ended. Null: nothing worth a note (stopped by hand, or in its first seconds). */
@@ -149,7 +152,7 @@ object Notes {
     }
 
     private fun endNote(ctx: Context, words: Pair<String, String>, complete: Boolean): Notification =
-        base(ctx, END, words.first, words.second, "home", END_ID).dressed(ctx, if (complete) Pal.PAN_CHEER else Pal.PAN_TEA, if (complete) R.drawable.n_end else R.drawable.n_early, words.second).build()
+        base(ctx, END, words.first, words.second, "home", END_ID).dressed(ctx, if (complete) Pal.KON_CHEER else Pal.KON_TEA, if (complete) R.drawable.n_end else R.drawable.n_early, words.second).build()
 
     private fun passNote(ctx: Context, app: String, until: Long): Notification = base(ctx, APPS, "$app is open", "Then I lie on it again.", null, PASS_ID)
         .dressed(ctx, Pal.KURO_LIE, R.drawable.n_kuro, "Then I lie on it again.").setOngoing(true).setAutoCancel(false).setOnlyAlertOnce(true)

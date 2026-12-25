@@ -9,7 +9,7 @@ for d in ("js", "css", "art", "font", "sfx", "film/play"):
 for f in out.rglob("*"):
     if f.is_file():
         f.unlink()
-JS = "bridge sfx playfilm cast friends page three.min home skins woven schedule analytics world3d coach settings shop ob app".split()
+JS = "bridge sfx playfilm cast friends plants page three.min home skins woven schedule analytics world3d coach settings shop ob app".split()
 for f in JS:
     shutil.copy(src / f"js/{f}.js", out / f"js/{f}.js")
 shutil.copy(src.parent / "round-15/kit.js", out / "js/kit.js")

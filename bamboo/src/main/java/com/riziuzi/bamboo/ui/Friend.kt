@@ -33,7 +33,9 @@ enum class Pal(@DrawableRes val sheet: Int, val jumps: Boolean = false) {
     PAN_TEA(R.drawable.f_pan_tea), PAN_SHRUG(R.drawable.f_pan_shrug), PAN_THINK(R.drawable.f_pan_think), PAN_LOVE(R.drawable.f_pan_love),
     TOKI_WHISTLE(R.drawable.f_toki_whistle), TOKI_JOYFUL(R.drawable.f_toki_joyful, true), TOKI_STRICT(R.drawable.f_toki_strict), TOKI_PUSH(R.drawable.f_toki_push, true),
     FUKU_SLEEP(R.drawable.f_fuku_sleep), FUKU_TEA(R.drawable.f_fuku_tea), KURO_LIE(R.drawable.f_kuro_lie), KURO_SHOCK(R.drawable.f_kuro_shock),
-    KON_LEAD(R.drawable.f_kon_lead), POKO_LOOK(R.drawable.f_poko_look), YUZU_TEA(R.drawable.f_yuzu_tea);
+    KON_LEAD(R.drawable.f_kon_lead), KON_LOOK(R.drawable.f_kon_look), KON_READ(R.drawable.f_kon_read), KON_WAVE(R.drawable.f_kon_wave),
+    KON_CHEER(R.drawable.f_kon_cheer, true), KON_TEA(R.drawable.f_kon_tea), KON_SHRUG(R.drawable.f_kon_shrug), KON_THINK(R.drawable.f_kon_think),
+    POKO_LOOK(R.drawable.f_poko_look), YUZU_TEA(R.drawable.f_yuzu_tea);
 
     companion object {
         const val FRAMES = 16

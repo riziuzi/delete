@@ -88,7 +88,7 @@ internal class WebActs(
             "time" -> dao.planItem(a.getString("id"))?.let { put(WebState.moved(it, a.getInt("a"), a.getInt("b"))) }
             "skip" -> dao.planItem(a.getString("id"))?.let { DayPlan.skipToday(ctx, it); DayPlan.reschedule(ctx) }
             "unskip" -> dao.planItem(a.getString("id"))?.let { DayPlan.unskip(ctx, it); DayPlan.reschedule(ctx) }
-            "add" -> add(a.getInt("a"), a.getInt("b"), a.optString("tag"), a.optString("kind", "focus"))
+            "add" -> { add(a.getInt("a"), a.getInt("b"), a.optString("tag"), a.optString("kind", "focus")); ready(asked = true) }
             "remove" -> remove(a.getString("id"))
             "restore" -> restore()
             "gap" -> Attendance.answer(ctx, a.getString("key"), a.optInt("ok") == 1)
@@ -201,6 +201,24 @@ internal class WebActs(
         return true
     }
 
+    /**
+     * A planned block starts from an alarm, when nobody is there to ask. So what it needs is asked before: when a block
+     * is added, and when Bamboo is opened with one planned (then once a day at most, [asked] is false).
+     */
+    suspend fun ready(asked: Boolean) {
+        if (!Choices.flag(ctx, "onboarded") || dao.runningBlock() != null) return
+        val plan = dao.plan()
+        val need = when {
+            plan.any { it.blockType == BlockType.FOCUS.name } && !gateReady(ctx, GatePurpose.PLANNED) -> GatePurpose.PLANNED
+            plan.any { WebState.kind(it) == "sleep" } && !gateReady(ctx, GatePurpose.SLEEP) -> GatePurpose.SLEEP
+            else -> return
+        }
+        val today = LocalDate.now().toString()
+        if (!asked && Choices.text(ctx, "gateday") == today) return
+        Choices.setText(ctx, "gateday", today)
+        over(Over.Gate(need, Over.Then.Look))
+    }
+
     private suspend fun add(a: Int, b: Int, tag: String, kind: String = "focus") {
         val at = Math.floorMod(a, 1440)
         val now = System.currentTimeMillis()
@@ -297,6 +315,8 @@ internal class WebActs(
             "tags" -> over(Over.Tags)
             "block" -> over(Over.Plan(id))
             "gate" -> over(Over.Gate(GatePurpose.FOCUS, Over.Then.Onboarding))
+            "gate_plan" -> over(Over.Gate(GatePurpose.PLANNED, Over.Then.Look))
+            "gate_sleep" -> over(Over.Gate(GatePurpose.SLEEP, Over.Then.Look))
             "perms" -> over(Over.Gate(GatePurpose.REVIEW, Over.Then.Look))
             "overlay" -> com.riziuzi.bamboo.ui.FloatHelper.go(ctx, com.riziuzi.bamboo.ui.Trip.POP_UP)
             "usage" -> AppGuard.ask(ctx)

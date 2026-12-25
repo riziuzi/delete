@@ -40,7 +40,7 @@ object Notifications {
 
     /**
      * The focus notification. Folded: the time left to the next check-in, the mic, the camera with a green or red dot
-     * for what it last saw, a thin bar for the sessions done, and Pan reading beside it. Opened: the same, bigger, with
+     * for what it last saw, a thin bar for the sessions done, and Kon, the lantern friend of focus, reading beside it. Opened: the same, bigger, with
      * the block's name and one line. The block is ended from the app; only a pause has a button ("Go on").
      */
     fun focus(ctx: Context, block: BlockRow?, active: ActiveRow?, listening: Boolean, paused: FocusEngine.Pause? = null, name: String? = null): Notification {
@@ -62,7 +62,7 @@ object Notifications {
         val both = listOf(small, big)
         fun view(id: Int, on: Boolean, v: android.widget.RemoteViews) = v.setViewVisibility(id, if (on) android.view.View.VISIBLE else android.view.View.GONE)
         fun still(t: String) = both.forEach { view(R.id.n_time, false, it); view(R.id.n_still, true, it); it.setTextViewText(R.id.n_still, t) }
-        val pal = if (listening) Pal.PAN_LOOK else if (paused != null) Pal.PAN_TEA else Pal.PAN_READ
+        val pal = if (listening) Pal.KON_LOOK else if (paused != null) Pal.KON_TEA else Pal.KON_READ
         val face = com.riziuzi.bamboo.notify.Notes.face(ctx, pal)
         both.forEach { view(R.id.n_pal, face != null, it); if (face != null) it.setImageViewBitmap(R.id.n_pal, face) }
         val camOn = block != null && com.riziuzi.bamboo.desk.DeskCheck.blockId(ctx) == block.clientEventId
@@ -71,7 +71,7 @@ object Notifications {
         view(R.id.n_dot, last != null, small)
         small.setImageViewResource(R.id.n_dot, if (last == "yes") R.drawable.n_dot_green else R.drawable.n_dot_red)
         big.setTextViewText(R.id.n_name, name ?: block?.title?.takeIf { it.isNotBlank() } ?: "Focus")
-        big.setTextViewText(R.id.n_line, when { listening -> "Say what you did."; paused != null -> "It goes on by itself in 10 minutes."; else -> "Then I ask you. No need to touch me." })
+        big.setTextViewText(R.id.n_line, when { listening -> "Tap me, then say what you did."; paused != null -> "It goes on by itself in 10 minutes."; else -> "Then I ask you. No need to touch me." })
         if (block == null || active == null) {
             still("···")
             both.forEach { it.setProgressBar(R.id.n_bar, 1000, 0, false) }

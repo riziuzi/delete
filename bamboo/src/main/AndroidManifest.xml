@@ -122,6 +122,11 @@
             android:name=".focus.BoundaryReceiver"
             android:exported="false" />
 
+        <!-- "Write" on the check-in's notification. -->
+        <receiver
+            android:name=".focus.CheckInReply"
+            android:exported="false" />
+
         <!-- The evening "did you really study?" question and its Yes / No buttons. -->
         <receiver
             android:name=".focus.AttendanceReceiver"

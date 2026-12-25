@@ -17,6 +17,7 @@ import com.riziuzi.bamboo.voice.VoiceLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Utho's check-in, used for Bamboo's 30-minute voice check: when a session ends, a pop-up opens by itself (also
@@ -26,6 +27,12 @@ import kotlinx.coroutines.SupervisorJob
 object CheckIns {
     /** Extra time for the screen to wake and the pop-up to open before an unseen check-in counts as unanswered. */
     const val GRACE_MS = 90_000L
+
+    /** The phone did not let the pop-up open: then there is only its notification to tap, and that takes longer. */
+    const val TAP_GRACE_MS = 5 * 60_000L
+
+    /** After this long without the pop-up, the notification is given a sound of its own. */
+    const val NUDGE_MS = 5_000L
     private const val NOTIF_ID = 43
 
     /**
@@ -34,6 +41,9 @@ object CheckIns {
      */
     private const val CHANNEL = "checkin_lock"
     private const val OLD_CHANNEL = "checkin"
+
+    /** The same note, but heard and felt: used only when the pop-up could not open by itself. */
+    private const val TAP_CHANNEL = "checkin_tap"
 
     /** Writes that must finish even when the pop-up closes right after. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -59,16 +69,13 @@ object CheckIns {
                 setBypassDnd(true)
             },
         )
-    }
-
-    /** Turns the screen on for a few seconds, so the pop-up opens over the lock screen instead of a dark banner. */
-    @Suppress("DEPRECATION")
-    private fun wakeScreen(ctx: Context) {
-        runCatching {
-            ctx.getSystemService(PowerManager::class.java)
-                .newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "bamboo:checkin")
-                .apply { setReferenceCounted(false); acquire(10_000) }
-        }.onFailure { VoiceLog.add("checkin:wake-failed:${it.javaClass.simpleName}") }
+        nm.createNotificationChannel(
+            NotificationChannel(TAP_CHANNEL, "Check-in, when it can't open by itself", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Sounds once when the phone did not let the check-in open, so that you can tap it in time."
+                enableVibration(true)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            },
+        )
     }
 
     /** What the phone allows right now, for the voice log: locked, full-screen allowed, may open over other apps. */
@@ -80,34 +87,86 @@ object CheckIns {
     }
 
     /**
-     * Shows the pop-up. Over the lock screen (or with the screen off) Android opens it from the full-screen
-     * notification; while the phone is in use Android shows a banner, and the pop-up opens directly where allowed.
+     * Can the pop-up open without a tap right now? Over a locked or dark phone the full-screen notification opens it;
+     * while the phone is in use only "Display over other apps" lets it (or Bamboo itself being on the screen).
+     */
+    fun opensItself(ctx: Context): Boolean {
+        if (com.riziuzi.bamboo.ui.shown || Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(ctx)) return true
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val dark = ctx.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true || ctx.getSystemService(PowerManager::class.java)?.isInteractive == false
+        return dark && nm.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent())
+    }
+
+    /**
+     * Shows the pop-up, the way the wake-up alarm does ([com.riziuzi.bamboo.sleep.ScreenPop]): the screen is lit, a
+     * one-pixel window goes up first (Android 15 and later ask for one on the screen), then it opens, also over the
+     * lock screen. The full-screen notification stands behind it for phones without that permission.
      */
     fun open(ctx: Context, blockId: String, index: Int, sessions: Int) {
         openedAt = System.currentTimeMillis()
         ensureChannel(ctx)
         VoiceLog.add("checkin:open ${state(ctx)}")
-        wakeScreen(ctx)
-        val intent = CheckInActivity.timed(ctx, blockId, index)
+        post(ctx, blockId, index, CHANNEL)
+        com.riziuzi.bamboo.sleep.ScreenPop.open(ctx, CheckInActivity.timed(ctx, blockId, index))
+    }
+
+    /** The pop-up is still not there: once more, and the note is heard this time. */
+    fun nudge(ctx: Context, blockId: String, index: Int) {
+        VoiceLog.add("checkin:$index:not-open ${state(ctx)}")
+        cancel(ctx)
+        post(ctx, blockId, index, TAP_CHANNEL)
+        com.riziuzi.bamboo.sleep.ScreenPop.open(ctx, CheckInActivity.timed(ctx, blockId, index))
+    }
+
+    private fun post(ctx: Context, blockId: String, index: Int, channel: String) {
         val pi = PendingIntent.getActivity(
-            ctx, NOTIF_ID, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            ctx, NOTIF_ID, CheckInActivity.timed(ctx, blockId, index), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val n = note(ctx)
+        val write = PendingIntent.getBroadcast(
+            ctx, NOTIF_ID, Intent(ctx, CheckInReply::class.java).putExtra(CheckInActivity.EXTRA_BLOCK, blockId).putExtra(CheckInActivity.EXTRA_INDEX, index),
+            PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0,
+        )
+        val n = note(ctx, channel)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setFullScreenIntent(pi, true)
             .setContentIntent(pi)
             .setAutoCancel(true)
+            .addAction(0, "Speak", pi)
+            .addAction(NotificationCompat.Action.Builder(0, "Write", write).addRemoteInput(androidx.core.app.RemoteInput.Builder(CheckInReply.WORDS).setLabel("I worked on …").build()).build())
             .build()
         runCatching { ctx.getSystemService(NotificationManager::class.java).notify(NOTIF_ID, n) }
-        runCatching { ctx.startActivity(intent) }.onFailure { VoiceLog.add("checkin:direct-open-failed:${it.javaClass.simpleName}") }
     }
 
-    private fun note(ctx: Context) = with(com.riziuzi.bamboo.notify.Notes) {
-        NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat_bamboo).setColor(0xFF2BA379.toInt())
-            .setContentTitle("What did you do?").setContentText("Say it. I am listening.")
-            .dressed(ctx, com.riziuzi.bamboo.ui.Pal.PAN_LOOK, null, "Say it. I am listening.")
+    /** It never says that it listens: only the open page does, and that page takes this note away. */
+    private fun note(ctx: Context, channel: String = CHANNEL) = with(com.riziuzi.bamboo.notify.Notes) {
+        NotificationCompat.Builder(ctx, channel).setSmallIcon(R.drawable.ic_stat_bamboo).setColor(0xFF2BA379.toInt())
+            .setContentTitle("What did you do?").setContentText("Tap me, then say it.")
+            .dressed(ctx, com.riziuzi.bamboo.ui.Pal.KON_LOOK, null, "Tap me, then say it.")
+    }
+
+    /** An answer written into the notification itself: understood like a typed one on the page. */
+    suspend fun written(ctx: Context, blockId: String, index: Int, said: String) {
+        if (said.isBlank()) return
+        val words = com.riziuzi.bamboo.voice.VoiceSettings.note(ctx, listOf(said))
+        val heard = if ((com.riziuzi.bamboo.text.YesNo.of(said) ?: com.riziuzi.bamboo.text.YesNo.of(words)) == com.riziuzi.bamboo.text.YesNo.Said.NO) Heard.No else {
+            val subjects = com.riziuzi.bamboo.text.Subjects.list(ctx)
+            val tag = com.riziuzi.bamboo.text.Subjects.classifier(ctx).classify("$said $words").best ?: com.riziuzi.bamboo.text.Subjects.chosen(ctx)?.takeIf { it in subjects }
+            Heard.Words(words, (System.currentTimeMillis() - openedAt).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(), tag, com.riziuzi.bamboo.text.Moods.detect(words) ?: com.riziuzi.bamboo.text.Moods.detect(said))
+        }
+        VoiceLog.add("checkin:$index:written")
+        FocusEngine.onCheckIn(ctx, blockId, index, heard)
+        // Android keeps a note that was answered in place until it is updated: it says what was understood, and leaves.
+        kotlinx.coroutines.delay(700)
+        ensureChannel(ctx)
+        val no = heard == Heard.No
+        val thanks = with(com.riziuzi.bamboo.notify.Notes) {
+            NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat_bamboo).setColor(0xFF2BA379.toInt())
+                .setContentTitle(if (no) "Thank you for telling me." else "I wrote it down.").setContentText(words)
+                .dressed(ctx, if (no) com.riziuzi.bamboo.ui.Pal.KON_TEA else com.riziuzi.bamboo.ui.Pal.KON_CHEER, null, words)
+        }.setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setOnlyAlertOnce(true).setTimeoutAfter(4000).build()
+        runCatching { ctx.getSystemService(NotificationManager::class.java).notify(NOTIF_ID, thanks) }
     }
 
     /** The check-in's note as it looks, for Test › All notifications. */
@@ -121,4 +180,17 @@ object CheckIns {
     fun reopen(ctx: Context, blockId: String, index: Int) {
         runCatching { ctx.startActivity(CheckInActivity.timed(ctx, blockId, index)) }
     }
+}
+
+/** "Write" on the check-in's notification. */
+class CheckInReply : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val said = androidx.core.app.RemoteInput.getResultsFromIntent(intent)?.getCharSequence(WORDS)?.toString().orEmpty()
+        val block = intent.getStringExtra(CheckInActivity.EXTRA_BLOCK) ?: return
+        val index = intent.getIntExtra(CheckInActivity.EXTRA_INDEX, -1)
+        val done = goAsync()
+        CheckIns.scope.launch { try { CheckIns.written(context.applicationContext, block, index, said) } finally { done.finish() } }
+    }
+
+    companion object { const val WORDS = "words" }
 }

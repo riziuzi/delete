@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 
 /**
@@ -18,6 +19,9 @@ import kotlin.math.sin
  * bamboo. A sheathed shoot pops out of the ground and shoots up; fans of long drooping leaves spring open at the
  * joints as the stalk passes them, and a crown of leaves bursts open at the top. Young stalks are lime and ripen
  * to jade. In the wind the tall stalks bend slowly and every leaf flutters.
+ *
+ * While it grows (25 Dec 2026) a stalk ends in a point and carries small leaves from the start, with few joints while it
+ * is short; before, a half-grown stalk was a bare pole with a cut top. Grown, it is the same picture as ever.
  */
 object JadeBamboo : Species() {
     override val key = "jade-bamboo"
@@ -42,11 +46,15 @@ object JadeBamboo : Species() {
 
     private val p = Parts()
     private val heights = IntArray(culms.size) { k -> p.add(Grow(curve = { heightAt(culms[k], it) }, pop = Pop.SMALL, smooth = spring(0.72f, 45f), jiggle = 0f)) }
-    private val ripe = IntArray(culms.size) { k -> p.add(Grow.step(culms[k].unlock + 25f)) }
+    private val ripe = IntArray(culms.size) { k -> p.add(Grow.step(culms[k].unlock + 34f)) }
     private val sprays: List<IntArray> = culms.map { c ->
-        IntArray(c.sprays.size) { j -> p.add(Grow(unlock = max(c.unlock + 1f, reach(c, c.sprays[j] / c.nodes.toFloat()) + 2f), from = 0.5f, span = 22f, pop = Pop.BRANCH, jiggle = 2f)) }
+        IntArray(c.sprays.size) { j -> 
+            val full = max(c.unlock + 1f, reach(c, c.sprays[j] / c.nodes.toFloat()) + 2f) + 22f
+            val first = c.unlock + 7f + j * 5.5f
+            p.add(Grow(unlock = first, from = 0.3f, span = full - first, pop = Pop.BRANCH, jiggle = 2f))
+         }
     }
-    private val plumes = IntArray(culms.size) { k -> p.add(Grow(unlock = reach(culms[k], 0.7f), from = 0.5f, span = 18f, pop = Pop.PUFF, burst = true, jiggle = 2.4f)) }
+    private val plumes = IntArray(culms.size) { k -> p.add(Grow(unlock = culms[k].unlock + 4f, from = 0.34f, span = reach(culms[k], 0.7f) + 14f - culms[k].unlock, pop = Pop.PUFF, burst = true, jiggle = 2.4f)) }
     private val shoots = IntArray(shootSpecs.size) { i -> p.add(Grow(unlock = shootSpecs[i][1], from = 1f, span = 0.001f, pop = Pop.SMALL, delayMs = if (i == 0) 350L else 0L, jiggle = 2f)) }
     private val grassParts = p.many(blades.size) { Grow(from = 1f, pop = Pop.SMALL, delayMs = 25L * it, jiggle = 0f) }
     private val dew = p.many(10) { Grow(unlock = 72f + it * 2.4f, from = 1f, span = 0.001f, pop = Pop.SMALL, jiggle = 0f) }
@@ -112,7 +120,9 @@ object JadeBamboo : Species() {
                 return d / d.getDistance().coerceAtLeast(1e-3f)
             }
             val thin = min(1f, 0.45f + hf)
-            fun hw(u: Float) = c.width / 2f * (1f - 0.3f * u) * thin
+            // Young, it ends in a point like a shoot; grown, in the round end it always had.
+            val soft = clamp01(1.15f - 1.25f * hf)
+            fun hw(u: Float) = c.width / 2f * (1f - 0.3f * u) * thin * mix(1f, clamp01((1f - u) / 0.42f).pow(0.7f), soft)
             val n = 18
             val pts = (0..n).map { at(it / n.toFloat()) }
             val body = lerpC(K.culmYoung, K.culm, mature)
@@ -126,12 +136,16 @@ object JadeBamboo : Species() {
             for (j in 1 until c.nodes) {
                 val u = j / c.nodes.toFloat()
                 if (len * u < 8f) continue
+                // A short stalk shows few joints; the ones between come as it stretches.
+                val gap = len / c.nodes
+                val see = if (j % 4 == 2) 1f else if (j % 2 == 0) clamp01((gap - 6f) / 6f) else clamp01((gap - 13f) / 8f)
+                if (see < 0.02f) continue
                 val pt = at(u)
                 val d = dir(u)
                 val nrm = Offset(-d.y, d.x)
                 val w = hw(u)
-                drawLine(K.nodeDark.copy(alpha = mix(0.5f, 1f, mature)), pt - nrm * (w * 1.15f), pt + nrm * (w * 1.15f), strokeWidth = 2.6f, cap = StrokeCap.Round)
-                drawLine(K.nodeLight.copy(alpha = 0.7f), pt - nrm * (w * 0.85f) - d * 2f, pt + nrm * (w * 0.85f) - d * 2f, strokeWidth = 1.3f, cap = StrokeCap.Round)
+                drawLine(K.nodeDark.copy(alpha = mix(0.5f, 1f, mature) * see), pt - nrm * (w * 1.15f), pt + nrm * (w * 1.15f), strokeWidth = 2.6f * mix(1f, min(1f, 0.5f + w / 9f), soft), cap = StrokeCap.Round)
+                drawLine(K.nodeLight.copy(alpha = 0.7f * see), pt - nrm * (w * 0.85f) - d * 2f, pt + nrm * (w * 0.85f) - d * 2f, strokeWidth = 1.3f, cap = StrokeCap.Round)
             }
             // The papery sheath at the foot of a young stalk.
             if (mature < 0.99f && len > 20f) {
@@ -166,8 +180,9 @@ object JadeBamboo : Species() {
                 plumeCenters += top
                 g.foliage(top)
                 val jig = g.vel(plumes[k]).coerceIn(-6f, 6f) * 3f
+                val open = 0.45f + 0.55f * smooth01((hf - 0.2f) / 0.6f)
                 for (l in 0 until 7) {
-                    val a = -158f + l * 22f + g.wind(0.25f + 0.05f * l) * 8f + sin(t * 2.9f + l * 1.3f + k) * 3f + shake * 14f + jig * (l - 3) / 3f
+                    val a = -92f + (-66f + l * 22f) * open + g.wind(0.25f + 0.05f * l) * 8f + sin(t * 2.9f + l * 1.3f + k) * 3f + shake * 14f + jig * (l - 3) / 3f
                     val ll = (50f + 12f * ((l * 5 + k) % 3)) * pv * (0.6f + 0.4f * hf)
                     leaf(top, a, ll, 10f * pv, mature)
                 }

@@ -135,6 +135,8 @@ fun AppRoot() {
     fun follow(w: String) {
         when {
             w == "NIGHT_CHECK" || w == "CHECK_TODAY" || w == "today" -> page = PageOf.TODAY
+            w == "gate_plan" -> { page = null; over = Over.Gate(GatePurpose.PLANNED, Over.Then.Look) }
+            w == "gate_sleep" -> { page = null; over = Over.Gate(GatePurpose.SLEEP, Over.Then.Look) }
             w == "stories" || w == "STATS" -> page = PageOf.STORIES
             w == "SCHEDULE" -> { page = null; web.js("APP.go('schedule')") }
             w.contains('/') -> { page = null; web.js("APP.go('${w.substringBefore('/')}','${w.substringAfter('/')}')") }
@@ -172,7 +174,7 @@ fun AppRoot() {
     // Shown and hidden with the app: hidden, the screens rest (no drawing, no timers).
     val visible = rememberStarted()
     LaunchedEffect(visible, web) {
-        if (visible) { web.view.onResume(); web.shown() } else { web.hidden(); web.view.onPause() }
+        if (visible) { web.view.onResume(); web.shown(); if (over == null && page == null) web.acts.ready(asked = false) } else { web.hidden(); web.view.onPause() }
     }
     val covered = page != null || asleep
     LaunchedEffect(covered, web) {

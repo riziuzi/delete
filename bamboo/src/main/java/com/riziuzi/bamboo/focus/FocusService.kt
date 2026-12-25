@@ -138,7 +138,9 @@ class FocusService : Service() {
         CheckIns.open(this, blockId, index, sessions)
         val key = CheckIns.key(blockId, index)
         val began = System.currentTimeMillis()
-        val unseenBy = began + FocusTiming.listenMs(this) + CheckIns.GRACE_MS
+        // Not allowed to open by itself: the student has to find the notification first, and gets the time for it.
+        var unseenBy = began + FocusTiming.listenMs(this) + if (CheckIns.opensItself(this)) CheckIns.GRACE_MS else CheckIns.TAP_GRACE_MS
+        var nudged = false
         val hardStop = began + FocusTiming.listenMs(this) + 8 * 60_000L
         while (true) {
             delay(500)
@@ -148,6 +150,12 @@ class FocusService : Service() {
                 a == null || a.blockId != blockId || a.sessionIndex != index
             if (decided) break
             val now = System.currentTimeMillis()
+            if (!nudged && CheckIns.shownKey != key && now > began + CheckIns.NUDGE_MS) {
+                nudged = true
+                // It should have opened and did not (the PIN pad was up, for example): also then it has to be found first.
+                unseenBy = began + FocusTiming.listenMs(this) + CheckIns.TAP_GRACE_MS
+                CheckIns.nudge(this, blockId, index)
+            }
             if ((CheckIns.shownKey != key && now > unseenBy) || now > hardStop) {
                 VoiceLog.add("checkin:$index:unanswered")
                 FocusEngine.onCheckIn(this, blockId, index, Heard.Silence)

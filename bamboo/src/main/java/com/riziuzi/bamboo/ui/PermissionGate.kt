@@ -97,8 +97,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.delay
 
-/** Why the gate is open: before a focus block, before a sleep block, or to look at the settings (side panel). */
-enum class GatePurpose { FOCUS, FOCUS_DESK, SLEEP, REVIEW }
+/** Why the gate is open: before a focus block, before a sleep block, to look at the settings (side panel),
+ * or for the blocks that start by themselves (asked before the first one comes, not at it). */
+enum class GatePurpose { FOCUS, FOCUS_DESK, SLEEP, REVIEW, PLANNED }
 
 /** One thing Bamboo needs from Android. */
 private enum class Need(val title: String, val why: String, val icon: ImageVector, val tag: String) {
@@ -121,7 +122,7 @@ private fun has(ctx: Context, n: Need): Boolean = when (n) {
 
 /** What must be on before each kind of block can start. The battery card is recommended, never required. */
 private fun required(purpose: GatePurpose): Set<Need> = when (purpose) {
-    GatePurpose.FOCUS -> setOf(Need.MIC, Need.NOTIFICATIONS, Need.LOCK_SCREEN, Need.POP_UP)
+    GatePurpose.FOCUS, GatePurpose.PLANNED -> setOf(Need.MIC, Need.NOTIFICATIONS, Need.LOCK_SCREEN, Need.POP_UP)
     GatePurpose.FOCUS_DESK -> setOf(Need.MIC, Need.CAMERA, Need.NOTIFICATIONS, Need.LOCK_SCREEN, Need.POP_UP)
     GatePurpose.SLEEP -> setOf(Need.CAMERA, Need.NOTIFICATIONS, Need.LOCK_SCREEN)
     GatePurpose.REVIEW -> emptySet()
@@ -245,7 +246,9 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
 
     val firstMissing = Need.entries.firstOrNull { it in needs && it !in granted } ?: Need.entries.firstOrNull { it !in granted }
     val friends = remember { com.riziuzi.bamboo.web.Choices.friends(ctx) }
-    val shown = if (Build.VERSION.SDK_INT >= 34) Need.entries else Need.entries - Need.LOCK_SCREEN
+    // What is asked for comes first, so that nobody has to look for it; the order stays while the page is open.
+    val first = remember { if (purpose == GatePurpose.PLANNED) (needs - granted).toSet() else emptySet() }
+    val shown = (if (Build.VERSION.SDK_INT >= 34) Need.entries else Need.entries - Need.LOCK_SCREEN).sortedByDescending { it in first }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(GateTone.Body).testTag("gate")) {
         val headerHeight = maxHeight * 0.30f
@@ -287,6 +290,7 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
                         ready -> "All set"
                         purpose == GatePurpose.FOCUS || purpose == GatePurpose.FOCUS_DESK -> "Before your focus block"
                         purpose == GatePurpose.SLEEP -> "Before you sleep"
+                        purpose == GatePurpose.PLANNED -> "Before your planned blocks"
                         else -> "Set up Bamboo"
                     },
                     fontSize = 22.sp, fontWeight = FontWeight.Bold, color = GateTone.Title,
@@ -296,6 +300,7 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
                     when (purpose) {
                         GatePurpose.FOCUS -> "Bamboo runs your block by itself, also on a locked phone. Turn these on once; tap a card to open its setting."
                         GatePurpose.FOCUS_DESK -> "Bamboo runs your block by itself, and the desk camera needs the camera. Turn these on once; tap a card to open its setting."
+                        GatePurpose.PLANNED -> "Your blocks start by themselves. For the check-in to open and listen by itself too, turn these on once; tap a card to open its setting."
                         GatePurpose.SLEEP -> "Bamboo watches your sleep and wakes you with push-ups. Turn these on once; tap a card to open its setting."
                         GatePurpose.REVIEW -> "What Bamboo can use on this phone. Tap a card that is off to turn it on."
                     },
@@ -319,7 +324,7 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
                 ) { Text("Done", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
             } else {
                 Text(
-                    if (ready) "Starting…" else "${missing.size} left before the block can start",
+                    if (ready) (if (purpose == GatePurpose.PLANNED) "Everything is on." else "Starting…") else if (purpose == GatePurpose.PLANNED) "${missing.size} left" else "${missing.size} left before the block can start",
                     fontSize = 13.5.sp, color = GateTone.Text, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().testTag("gate-left"),
                 )
@@ -360,7 +365,8 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
                     ) {
                         val names = missing.joinToString(" and ") { it.title.lowercase() }
                         Text(
-                            "Leave without $names? The block won't start, and the rest of Bamboo still works.",
+                            if (purpose == GatePurpose.PLANNED) "Leave with ${missing.joinToString(" and ") { "\"${it.title}\"" }} still off? Your blocks still start, but the check-in can't open by itself. You would have to tap its notification in time."
+                            else "Leave without $names? The block won't start, and the rest of Bamboo still works.",
                             fontSize = 14.sp, lineHeight = 20.sp, color = GateTone.ModalText, textAlign = TextAlign.Center,
                         )
                         Spacer(Modifier.height(20.dp))
