@@ -196,7 +196,7 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
     // Coming back from Android's settings: flip the switches at once (step 27).
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
-        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) refresh() }
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) { FloatHelper.close(); refresh() } }
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
@@ -223,15 +223,13 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
             val activity = ctx as? android.app.Activity
             val canAsk = !askedBefore || activity?.shouldShowRequestPermissionRationale(runtime) == true
             prefs.edit().putBoolean(runtime, true).apply()
-            if (canAsk) ask.launch(runtime) else open(ctx, appSettings(ctx))
+            if (canAsk) ask.launch(runtime) else FloatHelper.go(ctx, when (n) { Need.MIC -> Trip.MIC; Need.CAMERA -> Trip.CAMERA; else -> Trip.NOTIFICATIONS })
             return
         }
         when (n) {
-            Need.NOTIFICATIONS -> open(ctx, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
-            Need.LOCK_SCREEN -> if (Build.VERSION.SDK_INT >= 34) {
-                open(ctx, Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.fromParts("package", ctx.packageName, null)))
-            }
-            Need.POP_UP -> open(ctx, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", ctx.packageName, null)))
+            Need.NOTIFICATIONS -> FloatHelper.go(ctx, Trip.NOTIFICATIONS)
+            Need.LOCK_SCREEN -> FloatHelper.go(ctx, Trip.LOCK_SCREEN)
+            Need.POP_UP -> FloatHelper.go(ctx, Trip.POP_UP)
             Need.BATTERY -> open(ctx, Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", ctx.packageName, null)))
             else -> {}
         }

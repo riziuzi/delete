@@ -162,4 +162,18 @@ class WebStateTest {
         assertEquals(mapOf("Instagram" to 3), AppGuard.decode("Instagram\t3\nbroken"))
         assertFalse(Touches.decode("").isNotEmpty())
     }
+
+    @Test
+    fun aBlockIsMovedAndPulledAtItsEdges() {
+        val block = item("p", 720, 75)
+        assertEquals(660 to 75, WebState.moved(block, 660, 735).let { it.startMinute to it.minutes })
+        assertEquals(690 to 105, WebState.moved(block, 690, 795).let { it.startMinute to it.minutes })
+        // Never longer than its sessions can run, never shorter than a quarter of an hour.
+        assertEquals(240, WebState.moved(block, 720, 1200).minutes)
+        assertEquals(15, WebState.moved(block, 720, 725).minutes)
+        // An old plan that is longer keeps its length when it is only moved.
+        assertEquals(600 to 360, WebState.moved(item("long", 720, 360), 600, 960).let { it.startMinute to it.minutes })
+        // The night: from 10:15 pm to the same morning.
+        assertEquals(1335 to 495, WebState.moved(item("n", 1380, 450, "SLEEP_WAKE"), 1335, 1830).let { it.startMinute to it.minutes })
+    }
 }

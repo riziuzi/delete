@@ -84,6 +84,8 @@ internal class WebActs(
                 val m = if (b > i.startMinute) b - i.startMinute else b + 1440 - i.startMinute
                 put(i.copy(minutes = m.coerceIn(if (i.blockType == BlockType.FOCUS.name) 15 else 10, 14 * 60)))
             }
+            // Moved, or pulled at one of its edges: begin and end together, so that the phone never sees half a change.
+            "time" -> dao.planItem(a.getString("id"))?.let { put(WebState.moved(it, a.getInt("a"), a.getInt("b"))) }
             "skip" -> dao.planItem(a.getString("id"))?.let { DayPlan.skipToday(ctx, it); DayPlan.reschedule(ctx) }
             "unskip" -> dao.planItem(a.getString("id"))?.let { DayPlan.unskip(ctx, it); DayPlan.reschedule(ctx) }
             "add" -> add(a.getInt("a"), a.getInt("b"), a.optString("tag"), a.optString("kind", "focus"))
@@ -296,7 +298,7 @@ internal class WebActs(
             "block" -> over(Over.Plan(id))
             "gate" -> over(Over.Gate(GatePurpose.FOCUS, Over.Then.Onboarding))
             "perms" -> over(Over.Gate(GatePurpose.REVIEW, Over.Then.Look))
-            "overlay" -> runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", ctx.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            "overlay" -> com.riziuzi.bamboo.ui.FloatHelper.go(ctx, com.riziuzi.bamboo.ui.Trip.POP_UP)
             "usage" -> AppGuard.ask(ctx)
             "checkin" -> ctx.startActivity(CheckInActivity.test(ctx).putExtra(CheckInActivity.EXTRA_FIRST, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             else -> go(w)

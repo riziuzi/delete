@@ -55,6 +55,17 @@
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Floats over the phone's settings as a small window and shows which switch to turn on (ui/FloatHelper.kt). -->
+        <activity
+            android:name=".ui.FloatHelper"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.riziuzi.bamboo.helper"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation" />
+
         <!-- Round 15: the launcher icon follows Settings > Background. Logo 1 (cut paper) with Paper, the default;
              logo 2 (drawn on 24 squares) with Woven. One alias is on at a time (ui/Backdrop.kt, AppIcon). -->
         <activity-alias

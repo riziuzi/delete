@@ -72,6 +72,17 @@ internal object WebState {
 
     fun kind(i: PlanItem) = if (i.blockType == BlockType.FOCUS.name) "focus" else if (i.nap) "nap" else "sleep"
 
+    /** [i] at its new time. A new length stays within what that kind can really run: a focus block ends by itself after its last session. */
+    fun moved(i: PlanItem, a: Int, b: Int): PlanItem {
+        val wanted = b - a
+        val minutes = if (wanted == i.minutes) wanted else when (kind(i)) {
+            "focus" -> wanted.coerceIn(15, Rules.MAX_FOCUS_MINUTES)
+            "nap" -> wanted.coerceIn(10, 180)
+            else -> wanted.coerceIn(60, 14 * 60)
+        }
+        return i.copy(startMinute = Math.floorMod(a, 1440), minutes = minutes)
+    }
+
     fun name(i: PlanItem) = if (kind(i) == "sleep") "Sleep" else DayPlan.title(i)
 
     fun look(i: PlanItem, tags: List<TagRow>): Pair<String, String> = when (kind(i)) {

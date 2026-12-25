@@ -70,11 +70,7 @@ object AppGuard {
         m == AppOpsManager.MODE_ALLOWED
     }.getOrDefault(false)
 
-    fun ask(ctx: Context) {
-        val page = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { ctx.startActivity(Intent(page).setData(Uri.fromParts("package", ctx.packageName, null))) }
-            .onFailure { runCatching { ctx.startActivity(page) } }
-    }
+    fun ask(ctx: Context) = com.riziuzi.bamboo.ui.FloatHelper.go(ctx, com.riziuzi.bamboo.ui.Trip.USAGE)
 
     // ---------------------------------------------------------------- the way out
 

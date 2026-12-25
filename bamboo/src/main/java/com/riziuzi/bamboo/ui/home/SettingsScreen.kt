@@ -158,14 +158,7 @@ fun SettingsScreen() {
         morningPhoto = com.riziuzi.bamboo.sleep.morningPhoto(),
         onMorningPhoto = { com.riziuzi.bamboo.sleep.MorningPhoto.set(ctx, it) },
         overOthers = overOthers,
-        onOverOthers = {
-            runCatching {
-                ctx.startActivity(
-                    android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.fromParts("package", ctx.packageName, null))
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
-            }
-        },
+        onOverOthers = { com.riziuzi.bamboo.ui.FloatHelper.go(ctx, com.riziuzi.bamboo.ui.Trip.POP_UP) },
         // Round 14 (your note): a sound being tried stops when the Day card closes (or the focus sound is switched off).
         onDayClosed = { Ambience.endTaste() },
         batteryFree = batteryFree,
