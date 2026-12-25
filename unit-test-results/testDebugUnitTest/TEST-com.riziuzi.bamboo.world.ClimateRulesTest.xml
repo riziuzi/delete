@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.world.ClimateRulesTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-25T07:50:25.820Z" hostname="runnervmdxvd2" time="0.005">
+  <properties/>
+  <testcase name="habitsMakeTheWeekWeather" classname="com.riziuzi.bamboo.world.ClimateRulesTest" time="0.001"/>
+  <testcase name="scoresForOneRecord" classname="com.riziuzi.bamboo.world.ClimateRulesTest" time="0.0"/>
+  <testcase name="disastersGrowAndEaseOneStepADay" classname="com.riziuzi.bamboo.world.ClimateRulesTest" time="0.0"/>
+  <testcase name="catchUpIsTheSameHoweverOftenTheAppOpened" classname="com.riziuzi.bamboo.world.ClimateRulesTest" time="0.001"/>
+  <testcase name="aPlannedBlockDoneLateCountsAsDone" classname="com.riziuzi.bamboo.world.ClimateRulesTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

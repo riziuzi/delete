@@ -1,0 +1,25 @@
+07:54:06
+device
+Mem:           15983        4357         366          50       11655       11626
+MemTotal:        2534552 kB
+MemFree:          171272 kB
+MemAvailable:     943632 kB
+
+07:55:06
+device
+Mem:           15983        4797         293          50       11288       11185
+MemTotal:        2534552 kB
+MemFree:          152520 kB
+MemAvailable:     873616 kB
+
+07:56:06
+device
+Mem:           15983        4921         252          50       11204       11061
+MemTotal:        2534552 kB
+MemFree:          180288 kB
+MemAvailable:     879800 kB
+
+07:57:06
+device
+Mem:           15983        5279         232         346       11164       10704
+

@@ -1,0 +1,304 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :bamboo:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :bamboo:preBuild UP-TO-DATE
+> Task :bamboo:preDebugBuild UP-TO-DATE
+> Task :bamboo:checkDebugAarMetadata
+> Task :bamboo:processDebugNavigationResources
+> Task :bamboo:generateDebugResValues
+> Task :bamboo:compileDebugNavigationResources
+> Task :bamboo:mapDebugSourceSetPaths
+> Task :bamboo:generateDebugResources
+> Task :bamboo:packageDebugResources
+> Task :bamboo:mergeDebugResources
+> Task :bamboo:createDebugCompatibleScreenManifests
+> Task :bamboo:extractDeepLinksDebug
+> Task :bamboo:parseDebugLocalResources
+> Task :bamboo:processDebugMainManifest
+> Task :bamboo:processDebugManifest
+> Task :bamboo:processDebugManifestForPackage
+> Task :bamboo:javaPreCompileDebug
+> Task :bamboo:preDebugUnitTestBuild UP-TO-DATE
+> Task :bamboo:javaPreCompileDebugUnitTest
+> Task :bamboo:mergeDebugShaders
+> Task :bamboo:compileDebugShaders NO-SOURCE
+> Task :bamboo:generateDebugAssets UP-TO-DATE
+> Task :bamboo:mergeDebugAssets
+> Task :bamboo:processDebugUnitTestManifest
+> Task :bamboo:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :bamboo:desugarDebugFileDependencies
+> Task :bamboo:mergeDebugJniLibFolders
+> Task :bamboo:checkDebugDuplicateClasses
+> Task :bamboo:compressDebugAssets
+> Task :bamboo:mergeDebugNativeLibs
+> Task :bamboo:mergeLibDexDebug
+> Task :bamboo:processDebugResources
+
+> Task :bamboo:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libface_detector_v2_jni.so, libimage_processing_util_jni.so, libsurface_util_jni.so, libxeno_native.so. Run with --info option to learn more.
+
+> Task :bamboo:packageDebugUnitTestForUnitTest
+> Task :bamboo:generateDebugUnitTestConfig
+> Task :bamboo:validateSigningDebug
+> Task :bamboo:writeDebugAppMetadata
+> Task :bamboo:writeDebugSigningConfigVersions
+> Task :bamboo:preDebugAndroidTestBuild SKIPPED
+> Task :bamboo:checkDebugAndroidTestAarMetadata
+> Task :bamboo:processDebugAndroidTestNavigationResources
+> Task :bamboo:compileDebugAndroidTestNavigationResources
+> Task :bamboo:generateDebugAndroidTestResValues
+> Task :bamboo:mapDebugAndroidTestSourceSetPaths
+> Task :bamboo:generateDebugAndroidTestResources
+> Task :bamboo:processDebugAndroidTestManifest
+> Task :bamboo:javaPreCompileDebugAndroidTest
+> Task :bamboo:mergeDebugAndroidTestShaders
+> Task :bamboo:compileDebugAndroidTestShaders NO-SOURCE
+> Task :bamboo:generateDebugAndroidTestAssets UP-TO-DATE
+> Task :bamboo:mergeDebugAndroidTestAssets
+> Task :bamboo:compressDebugAndroidTestAssets
+> Task :bamboo:mergeDebugAndroidTestResources
+> Task :bamboo:desugarDebugAndroidTestFileDependencies
+> Task :bamboo:checkDebugAndroidTestDuplicateClasses
+> Task :bamboo:processDebugAndroidTestResources
+> Task :bamboo:mergeLibDexDebugAndroidTest
+> Task :bamboo:mergeExtDexDebugAndroidTest
+> Task :bamboo:mergeDebugAndroidTestJniLibFolders
+> Task :bamboo:mergeDebugAndroidTestNativeLibs NO-SOURCE
+> Task :bamboo:stripDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :bamboo:validateSigningDebugAndroidTest
+> Task :bamboo:writeDebugAndroidTestSigningConfigVersions
+> Task :bamboo:preReleaseBuild UP-TO-DATE
+> Task :bamboo:mergeReleaseJniLibFolders
+> Task :bamboo:buildKotlinToolingMetadata
+> Task :bamboo:checkReleaseDuplicateClasses
+> Task :bamboo:checkReleaseAarMetadata
+> Task :bamboo:processReleaseNavigationResources
+> Task :bamboo:compileReleaseNavigationResources
+> Task :bamboo:generateReleaseResValues
+> Task :bamboo:mapReleaseSourceSetPaths
+> Task :bamboo:generateReleaseResources
+> Task :bamboo:mergeReleaseNativeLibs
+
+> Task :bamboo:stripReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libface_detector_v2_jni.so, libimage_processing_util_jni.so, libsurface_util_jni.so, libxeno_native.so. Run with --info option to learn more.
+
+> Task :bamboo:extractReleaseNativeSymbolTables
+> Task :bamboo:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :bamboo:packageReleaseResources
+> Task :bamboo:parseReleaseLocalResources
+> Task :bamboo:createReleaseCompatibleScreenManifests
+> Task :bamboo:extractDeepLinksRelease
+> Task :bamboo:processReleaseMainManifest
+> Task :bamboo:processReleaseManifest
+> Task :bamboo:mergeReleaseResources
+> Task :bamboo:javaPreCompileRelease
+> Task :bamboo:processReleaseManifestForPackage
+> Task :bamboo:mergeReleaseArtProfile
+> Task :bamboo:extractProguardFiles
+> Task :bamboo:mergeReleaseStartupProfile
+> Task :bamboo:mergeReleaseShaders
+> Task :bamboo:compileReleaseShaders NO-SOURCE
+> Task :bamboo:generateReleaseAssets UP-TO-DATE
+> Task :bamboo:mergeReleaseAssets
+> Task :bamboo:processReleaseResources
+> Task :bamboo:compressReleaseAssets
+> Task :bamboo:extractReleaseVersionControlInfo
+> Task :bamboo:collectReleaseDependencies
+> Task :bamboo:sdkReleaseDependencyData
+> Task :bamboo:validateSigningRelease
+> Task :bamboo:writeReleaseAppMetadata
+> Task :bamboo:writeReleaseSigningConfigVersions
+> Task :bamboo:mergeExtDexDebug
+> Task :bamboo:kspDebugKotlin
+> Task :bamboo:kspReleaseKotlin
+> Task :bamboo:compileDebugKotlin
+> Task :bamboo:compileReleaseKotlin
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/phone/HoldActivity.kt:161:139 Redundant call of conversion method.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/Calm.kt:205:17 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/CheckInActivity.kt:468:17 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/FloatHelper.kt:132:48 The corresponding parameter in the supertype 'ComponentActivity' is named 'isInPictureInPictureMode'. This may cause problems when calling this function with named arguments.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/Friend.kt:31:16 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/GroveScreen.kt:244:28 Unnecessary safe call on a non-null receiver of type 'BlockRow'.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/GroveScreen.kt:427:81 Unnecessary non-null assertion (!!) on a non-null receiver of type 'BlockRow'.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/GroveScreen.kt:642:49 Unnecessary safe call on a non-null receiver of type 'FocusEngine.Pause'.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/GroveScreen.kt:650:90 Unnecessary safe call on a non-null receiver of type 'FocusEngine.Pause'.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/PermissionGate.kt:198:17 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/PushupGateActivity.kt:846:17 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/home/DayArc.kt:412:42 Unnecessary safe call on a non-null receiver of type 'ArcTouch'.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/voice/Asker.kt:63:31 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/voice/Asker.kt:63:55 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/voice/VoiceInput.kt:524:21 'when' is exhaustive so 'else' is redundant here.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/web/WebState.kt:112:65 Condition is always 'true'.
+
+> Task :bamboo:compileDebugKotlin
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/phone/HoldActivity.kt:161:139 Redundant call of conversion method.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/Calm.kt:205:17 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/CheckInActivity.kt:468:17 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/FloatHelper.kt:132:48 The corresponding parameter in the supertype 'ComponentActivity' is named 'isInPictureInPictureMode'. This may cause problems when calling this function with named arguments.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/Friend.kt:31:16 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/GroveScreen.kt:244:28 Unnecessary safe call on a non-null receiver of type 'BlockRow'.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/GroveScreen.kt:427:81 Unnecessary non-null assertion (!!) on a non-null receiver of type 'BlockRow'.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/GroveScreen.kt:642:49 Unnecessary safe call on a non-null receiver of type 'FocusEngine.Pause'.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/GroveScreen.kt:650:90 Unnecessary safe call on a non-null receiver of type 'FocusEngine.Pause'.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/PermissionGate.kt:198:17 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/PushupGateActivity.kt:846:17 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/ui/home/DayArc.kt:412:42 Unnecessary safe call on a non-null receiver of type 'ArcTouch'.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/voice/Asker.kt:63:31 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/voice/Asker.kt:63:55 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/voice/VoiceInput.kt:524:21 'when' is exhaustive so 'else' is redundant here.
+w: file:///home/runner/work/delete/delete/bamboo/src/main/java/com/riziuzi/bamboo/web/WebState.kt:112:65 Condition is always 'true'.
+
+> Task :bamboo:compileReleaseJavaWithJavac NO-SOURCE
+> Task :bamboo:compileDebugJavaWithJavac NO-SOURCE
+> Task :bamboo:processDebugJavaRes
+> Task :bamboo:bundleDebugClassesToRuntimeJar
+> Task :bamboo:bundleDebugClassesToCompileJar
+> Task :bamboo:expandReleaseArtProfileWildcards
+> Task :bamboo:dexBuilderDebug
+> Task :bamboo:mergeDebugGlobalSynthetics
+> Task :bamboo:mergeProjectDexDebug
+> Task :bamboo:mergeReleaseGeneratedProguardFiles
+> Task :bamboo:processReleaseJavaRes
+> Task :bamboo:kspDebugUnitTestKotlin
+> Task :bamboo:kspDebugAndroidTestKotlin
+> Task :bamboo:mergeDebugJavaResource
+> Task :bamboo:mergeReleaseJavaResource
+> Task :bamboo:packageDebug
+> Task :bamboo:createDebugApkListingFileRedirect
+> Task :bamboo:assembleDebug
+> Task :bamboo:compileDebugAndroidTestKotlin
+> Task :bamboo:compileDebugAndroidTestJavaWithJavac NO-SOURCE
+> Task :bamboo:dexBuilderDebugAndroidTest
+> Task :bamboo:mergeDebugAndroidTestGlobalSynthetics
+> Task :bamboo:processDebugAndroidTestJavaRes
+> Task :bamboo:mergeDebugAndroidTestJavaResource
+> Task :bamboo:mergeProjectDexDebugAndroidTest
+> Task :bamboo:packageDebugAndroidTest
+> Task :bamboo:createDebugAndroidTestApkListingFileRedirect
+> Task :bamboo:assembleDebugAndroidTest
+
+> Task :bamboo:minifyReleaseWithR8
+WARNING: /home/runner/work/delete/delete/bamboo/build/intermediates/merged_java_res/release/mergeReleaseJavaResource/base.jar: R8: Unexpected reference to missing service class: META-INF/services/io.grpc.LoadBalancerProvider.
+WARNING: /home/runner/work/delete/delete/bamboo/build/intermediates/merged_java_res/release/mergeReleaseJavaResource/base.jar: R8: Unexpected reference to missing service class: META-INF/services/io.grpc.NameResolverProvider.
+
+> Task :bamboo:produceReleaseComposeMapping
+> Task :bamboo:reportReleaseComposeMappingErrors
+
+> Task :bamboo:minifyReleaseWithR8
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+WARNING: R8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+
+> Task :bamboo:compileDebugUnitTestKotlin
+w: file:///home/runner/work/delete/delete/bamboo/src/test/java/com/riziuzi/bamboo/sleep/AlarmKillTest.kt:68:21 'field operation: PendingIntent?' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/delete/delete/bamboo/src/test/java/com/riziuzi/bamboo/sleep/AlarmKillTest.kt:78:44 'field triggerAtTime: Long' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/delete/delete/bamboo/src/test/java/com/riziuzi/bamboo/sleep/AlarmKillTest.kt:86:50 'field operation: PendingIntent?' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/delete/delete/bamboo/src/test/java/com/riziuzi/bamboo/sleep/AlarmKillTest.kt:115:59 'field triggerAtTime: Long' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/delete/delete/bamboo/src/test/java/com/riziuzi/bamboo/ui/looks/ObKit.kt:273:34 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Ob.Press'.
+w: file:///home/runner/work/delete/delete/bamboo/src/test/java/com/riziuzi/bamboo/ui/looks/ObKit.kt:278:30 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Ob.Press'.
+
+> Task :bamboo:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :bamboo:processDebugUnitTestJavaRes
+> Task :bamboo:testDebugUnitTest
+> Task :bamboo:mergeReleaseComposeMapping
+> Task :bamboo:compileReleaseArtProfile
+> Task :bamboo:convertShrunkResourcesToBinaryRelease
+> Task :bamboo:optimizeReleaseResources
+> Task :bamboo:packageRelease
+> Task :bamboo:createReleaseApkListingFileRedirect
+> Task :bamboo:assembleRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1798184854409.json
+
+BUILD SUCCESSFUL in 4m 22s
+126 actionable tasks: 126 executed

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.pose.PushUpCounterTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-25T07:50:25.320Z" hostname="runnervmdxvd2" time="0.048">
+  <properties/>
+  <testcase name="aHalfDipIsNotAPushUp" classname="com.riziuzi.bamboo.pose.PushUpCounterTest" time="0.018"/>
+  <testcase name="veryQuickOnesAtFifteenFramesASecondCount" classname="com.riziuzi.bamboo.pose.PushUpCounterTest" time="0.0"/>
+  <testcase name="slowFullPushUpsCount" classname="com.riziuzi.bamboo.pose.PushUpCounterTest" time="0.011"/>
+  <testcase name="aRepCountsAsSoonAsItIsBackUpNotAtFullLockOut" classname="com.riziuzi.bamboo.pose.PushUpCounterTest" time="0.0"/>
+  <testcase name="aWobbleNeverCounts" classname="com.riziuzi.bamboo.pose.PushUpCounterTest" time="0.003"/>
+  <testcase name="quickPushUpsThatNeverLockOutStillCount" classname="com.riziuzi.bamboo.pose.PushUpCounterTest" time="0.012"/>
+  <testcase name="standingNeverCounts" classname="com.riziuzi.bamboo.pose.PushUpCounterTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

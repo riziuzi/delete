@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.ui.home.TurnedDayTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-25T07:50:25.613Z" hostname="runnervmdxvd2" time="0.097">
+  <properties/>
+  <testcase name="aFlickOfTheArcCarriesOnThenComesBack" classname="com.riziuzi.bamboo.ui.home.TurnedDayTest" time="0.077"/>
+  <testcase name="aTurnOfAWholeDayLooksLikeNoTurn" classname="com.riziuzi.bamboo.ui.home.TurnedDayTest" time="0.01"/>
+  <testcase name="turnedBackPastSixLastNightComesRound" classname="com.riziuzi.bamboo.ui.home.TurnedDayTest" time="0.0"/>
+  <testcase name="turnedPastMidnightTheArcGoesOnIntoTomorrow" classname="com.riziuzi.bamboo.ui.home.TurnedDayTest" time="0.0"/>
+  <testcase name="unturnedTheArcStillRunsSixToMidnight" classname="com.riziuzi.bamboo.ui.home.TurnedDayTest" time="0.0"/>
+  <testcase name="theHoursGoOnRoundTheClock" classname="com.riziuzi.bamboo.ui.home.TurnedDayTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

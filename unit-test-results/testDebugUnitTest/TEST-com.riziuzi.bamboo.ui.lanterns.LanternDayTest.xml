@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.ui.lanterns.LanternDayTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-25T07:50:25.716Z" hostname="runnervmdxvd2" time="0.008">
+  <properties/>
+  <testcase name="labels" classname="com.riziuzi.bamboo.ui.lanterns.LanternDayTest" time="0.002"/>
+  <testcase name="plantGrowsWithTheDay" classname="com.riziuzi.bamboo.ui.lanterns.LanternDayTest" time="0.0"/>
+  <testcase name="nearerBlocksHangLower" classname="com.riziuzi.bamboo.ui.lanterns.LanternDayTest" time="0.0"/>
+  <testcase name="lineSaysTheBlockOrTheNext" classname="com.riziuzi.bamboo.ui.lanterns.LanternDayTest" time="0.005"/>
+  <testcase name="litCountsSessionsIncludingThePartOne" classname="com.riziuzi.bamboo.ui.lanterns.LanternDayTest" time="0.0"/>
+  <testcase name="nightComesAtDusk" classname="com.riziuzi.bamboo.ui.lanterns.LanternDayTest" time="0.0"/>
+  <testcase name="planBecomesLanterns" classname="com.riziuzi.bamboo.ui.lanterns.LanternDayTest" time="0.001"/>
+  <testcase name="phasesAtElevenTwenty" classname="com.riziuzi.bamboo.ui.lanterns.LanternDayTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

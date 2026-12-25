@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.web.WebStateTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-12-25T07:50:25.748Z" hostname="runnervmdxvd2" time="0.067">
+  <properties/>
+  <testcase name="theDaysNobodyLooked" classname="com.riziuzi.bamboo.web.WebStateTest" time="0.03"/>
+  <testcase name="nothingDoneMeansNothingMadeUp" classname="com.riziuzi.bamboo.web.WebStateTest" time="0.001"/>
+  <testcase name="redMarksOnlyForTodayAndNotTheOnesAnsweredYes" classname="com.riziuzi.bamboo.web.WebStateTest" time="0.001"/>
+  <testcase name="theDayOnTheString" classname="com.riziuzi.bamboo.web.WebStateTest" time="0.002"/>
+  <testcase name="pickUps" classname="com.riziuzi.bamboo.web.WebStateTest" time="0.006"/>
+  <testcase name="jsonIsSafeInsideAScript" classname="com.riziuzi.bamboo.web.WebStateTest" time="0.0"/>
+  <testcase name="theWeekAddsUp" classname="com.riziuzi.bamboo.web.WebStateTest" time="0.012"/>
+  <testcase name="aBlockIsMovedAndPulledAtItsEdges" classname="com.riziuzi.bamboo.web.WebStateTest" time="0.0"/>
+  <testcase name="whatWasKeptOfABlock" classname="com.riziuzi.bamboo.web.WebStateTest" time="0.001"/>
+  <testcase name="anEarlierDayWeekOrMonthEndsOnItsLastDay" classname="com.riziuzi.bamboo.web.WebStateTest" time="0.0"/>
+  <testcase name="theIslandGrowsWithEveryDayAndRemembersTheStorms" classname="com.riziuzi.bamboo.web.WebStateTest" time="0.0"/>
+  <testcase name="aRemovedBlockStaysOnlyWhenItWasDone" classname="com.riziuzi.bamboo.web.WebStateTest" time="0.006"/>
+  <testcase name="theWeekBeforeIsToldAsItWas" classname="com.riziuzi.bamboo.web.WebStateTest" time="0.003"/>
+  <testcase name="theDayInHalfHoursAndTheMonthInWeeks" classname="com.riziuzi.bamboo.web.WebStateTest" time="0.001"/>
+  <testcase name="theNightInTheMorning" classname="com.riziuzi.bamboo.web.WebStateTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

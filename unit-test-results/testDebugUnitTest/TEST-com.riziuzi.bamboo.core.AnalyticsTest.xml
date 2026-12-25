@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.core.AnalyticsTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-25T07:50:06.123Z" hostname="runnervmdxvd2" time="0.24">
+  <properties/>
+  <testcase name="theMonthMarksDaysToComeAndCountsWeeks" classname="com.riziuzi.bamboo.core.AnalyticsTest" time="0.165"/>
+  <testcase name="theWeekRunsMondayToSundayAndComparesWithTheWeekBefore" classname="com.riziuzi.bamboo.core.AnalyticsTest" time="0.014"/>
+  <testcase name="highlightsComeOnSundayEveningAndOnTheFirst" classname="com.riziuzi.bamboo.core.AnalyticsTest" time="0.001"/>
+  <testcase name="aDayCountsMinutesSubjectsAndTheStrip" classname="com.riziuzi.bamboo.core.AnalyticsTest" time="0.007"/>
+  <testcase name="theWeakestHourIsAPlannedOneThatIsNotTheBest" classname="com.riziuzi.bamboo.core.AnalyticsTest" time="0.021"/>
+  <testcase name="aSessionEndingAtMidnightBelongsToTheDayItRanIn" classname="com.riziuzi.bamboo.core.AnalyticsTest" time="0.0"/>
+  <testcase name="missesShowRedAndPlannedTimeLaterShowsAsPlanned" classname="com.riziuzi.bamboo.core.AnalyticsTest" time="0.0"/>
+  <testcase name="plannedTimeThatPassedUnstudiedIsGrey" classname="com.riziuzi.bamboo.core.AnalyticsTest" time="0.001"/>
+  <testcase name="lastNightIsTheSleepThatEndedThatMorning" classname="com.riziuzi.bamboo.core.AnalyticsTest" time="0.0"/>
+  <testcase name="anAfternoonNapDoesNotHideTheNight" classname="com.riziuzi.bamboo.core.AnalyticsTest" time="0.0"/>
+  <testcase name="highlightsCoverTheWeekOrTheMonthGone" classname="com.riziuzi.bamboo.core.AnalyticsTest" time="0.008"/>
+  <testcase name="anEmptyDayIsEmptyNotBroken" classname="com.riziuzi.bamboo.core.AnalyticsTest" time="0.0"/>
+  <testcase name="wordsLeaveOutCommonOnesAndRememberTheirSubject" classname="com.riziuzi.bamboo.core.AnalyticsTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

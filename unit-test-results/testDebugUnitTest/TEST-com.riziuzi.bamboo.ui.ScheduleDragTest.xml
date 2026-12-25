@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.ui.ScheduleDragTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-25T07:50:25.488Z" hostname="runnervmdxvd2" time="0.027">
+  <properties/>
+  <testcase name="theNightSleepsEndKeepsTheMorningClear" classname="com.riziuzi.bamboo.ui.ScheduleDragTest" time="0.005"/>
+  <testcase name="pushedAgainstABlockItOnlyGivesALittle" classname="com.riziuzi.bamboo.ui.ScheduleDragTest" time="0.001"/>
+  <testcase name="pushedPastHalfItCrossesOverAndLandsJustAfter" classname="com.riziuzi.bamboo.ui.ScheduleDragTest" time="0.0"/>
+  <testcase name="itStartsAtItsOwnTimeInItsOwnGap" classname="com.riziuzi.bamboo.ui.ScheduleDragTest" time="0.0"/>
+  <testcase name="comingBackTakesTheSamePushAgain" classname="com.riziuzi.bamboo.ui.ScheduleDragTest" time="0.01"/>
+  <testcase name="heldFarFromWhereItIsDrawnItStillCrosses" classname="com.riziuzi.bamboo.ui.ScheduleDragTest" time="0.008"/>
+  <testcase name="aBlockTooLongForAGapSaysNoRoom" classname="com.riziuzi.bamboo.ui.ScheduleDragTest" time="0.0"/>
+  <testcase name="throughFreeTimeItFollowsAndItsPlaceIsItsTime" classname="com.riziuzi.bamboo.ui.ScheduleDragTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

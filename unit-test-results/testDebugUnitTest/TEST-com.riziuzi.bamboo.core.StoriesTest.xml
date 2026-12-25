@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.core.StoriesTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-25T07:50:06.481Z" hostname="runnervmdxvd2" time="2.483">
+  <properties/>
+  <testcase name="onTheFirstDayTheReelStartsWithTheWelcomeThenTheDaysCardAndTheWeeks" classname="com.riziuzi.bamboo.core.StoriesTest" time="0.189"/>
+  <testcase name="eachStoryComesAtItsTime" classname="com.riziuzi.bamboo.core.StoriesTest" time="0.753"/>
+  <testcase name="storiesJustComePlayFirstTheBiggestFirst" classname="com.riziuzi.bamboo.core.StoriesTest" time="0.353"/>
+  <testcase name="onATuesdayTheWeekAndTheDayPlayAndNothingOld" classname="com.riziuzi.bamboo.core.StoriesTest" time="0.359"/>
+  <testcase name="theMonthAndTheYearStillToComeShowWhenClose" classname="com.riziuzi.bamboo.core.StoriesTest" time="0.171"/>
+  <testcase name="theDayIsOneCardTonight" classname="com.riziuzi.bamboo.core.StoriesTest" time="0.018"/>
+  <testcase name="whatPlaysByItself" classname="com.riziuzi.bamboo.core.StoriesTest" time="0.111"/>
+  <testcase name="theYearHasItsMonthsEveryDayBestRunAndThenAndNow" classname="com.riziuzi.bamboo.core.StoriesTest" time="0.066"/>
+  <testcase name="noMorningPhotosNoMorningsCard" classname="com.riziuzi.bamboo.core.StoriesTest" time="0.048"/>
+  <testcase name="theWeekPlaysAllSevenCards" classname="com.riziuzi.bamboo.core.StoriesTest" time="0.012"/>
+  <testcase name="aNewUserHasNothingYetAndIsToldWhen" classname="com.riziuzi.bamboo.core.StoriesTest" time="0.007"/>
+  <testcase name="withNothingDoneTheReelStartsOnTheDaysCardThenTheWeeks" classname="com.riziuzi.bamboo.core.StoriesTest" time="0.011"/>
+  <testcase name="theWelcomeIsOnlyForTheFirstDay" classname="com.riziuzi.bamboo.core.StoriesTest" time="0.297"/>
+  <testcase name="theMonthHasItsCalendarBestWeekBambooMorningsAndPhotos" classname="com.riziuzi.bamboo.core.StoriesTest" time="0.075"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

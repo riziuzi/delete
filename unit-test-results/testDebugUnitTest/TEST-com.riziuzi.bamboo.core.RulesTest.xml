@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.core.RulesTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-25T07:50:06.378Z" hostname="runnervmdxvd2" time="0.094">
+  <properties/>
+  <testcase name="boundariesAreAnchoredToTheBlockStart" classname="com.riziuzi.bamboo.core.RulesTest" time="0.0"/>
+  <testcase name="blocksSplitIntoThirtyMinuteSessions" classname="com.riziuzi.bamboo.core.RulesTest" time="0.0"/>
+  <testcase name="coinsStayWithinTheHandbookMultiplier" classname="com.riziuzi.bamboo.core.RulesTest" time="0.001"/>
+  <testcase name="habitDayIsTheLocalDateWhenTheBlockStarted" classname="com.riziuzi.bamboo.core.RulesTest" time="0.0"/>
+  <testcase name="slotBuckets" classname="com.riziuzi.bamboo.core.RulesTest" time="0.0"/>
+  <testcase name="finalStatusFollowsSessionsDone" classname="com.riziuzi.bamboo.core.RulesTest" time="0.0"/>
+  <testcase name="lengthsSnapToTheTimersSteps" classname="com.riziuzi.bamboo.core.RulesTest" time="0.001"/>
+  <testcase name="spokenSubjectsAreTidied" classname="com.riziuzi.bamboo.core.RulesTest" time="0.001"/>
+  <testcase name="theLastSessionIsOnlyTheMinutesLeft" classname="com.riziuzi.bamboo.core.RulesTest" time="0.0"/>
+  <testcase name="thePlantGrowsOverTheBlockOrHalfAnHourOfStopwatch" classname="com.riziuzi.bamboo.core.RulesTest" time="0.0"/>
+  <testcase name="idsAreUniqueAndUuidShaped" classname="com.riziuzi.bamboo.core.RulesTest" time="0.086"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

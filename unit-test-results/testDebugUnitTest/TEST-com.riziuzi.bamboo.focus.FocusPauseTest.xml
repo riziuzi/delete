@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.focus.FocusPauseTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-25T07:50:22.928Z" hostname="runnervmdxvd2" time="0.012">
+  <properties/>
+  <testcase name="aStopwatchCountsUp" classname="com.riziuzi.bamboo.focus.FocusPauseTest" time="0.011"/>
+  <testcase name="theTimerCountsDownTheWholeBlock" classname="com.riziuzi.bamboo.focus.FocusPauseTest" time="0.001"/>
+  <testcase name="aPauseFreezesTheTimerAndThePlant" classname="com.riziuzi.bamboo.focus.FocusPauseTest" time="0.0"/>
+  <testcase name="aPauseEndsByItselfAfterTenMinutes" classname="com.riziuzi.bamboo.focus.FocusPauseTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

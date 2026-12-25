@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.focus.GraceTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-25T07:50:22.945Z" hostname="runnervmdxvd2" time="0.0">
+  <properties/>
+  <testcase name="showsNineRightAfterTheStart" classname="com.riziuzi.bamboo.focus.GraceTest" time="0.0"/>
+  <testcase name="overAfterNineSeconds" classname="com.riziuzi.bamboo.focus.GraceTest" time="0.0"/>
+  <testcase name="countsDownAndNeverShowsZeroWhileStillFree" classname="com.riziuzi.bamboo.focus.GraceTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
