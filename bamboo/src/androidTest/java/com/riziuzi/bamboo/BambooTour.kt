@@ -334,8 +334,10 @@ class BambooTour {
         assertEquals(EndReason.STOPPED_BY_STUDENT.name, ended.endReason)
         assertEquals(1, ended.completedSessions)
         assertEquals(coinsBefore + 10, runBlocking { dao.coinBalance().first() })
-        val kinds = runBlocking { dao.outbox() }.filter { it.clientEventId.startsWith(ended.clientEventId) }.map { it.kind }
-        assertEquals(listOf(Letters.BLOCK_STARTED, Letters.SESSION_COMPLETED, Letters.BLOCK_ENDED), kinds)
+        // The block is saved as ended a moment before its letter is written.
+        fun kinds() = runBlocking { dao.outbox() }.filter { it.clientEventId.startsWith(ended.clientEventId) }.map { it.kind }
+        waitFor("the letter about the end") { Letters.BLOCK_ENDED in kinds() }
+        assertEquals(listOf(Letters.BLOCK_STARTED, Letters.SESSION_COMPLETED, Letters.BLOCK_ENDED), kinds())
         shot("08-result", 1200)
 
         // No bottom menu: everything else is in the side panel behind the top-left button.

@@ -77,6 +77,8 @@ jobs:
 
       - name: Screen tour on an emulator
         id: tour
+        # The tour takes 6 to 10 minutes; after it the emulator sometimes never shuts down (run 78 hung for an hour).
+        timeout-minutes: 50
         if: steps.build.outcome == 'success'
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
