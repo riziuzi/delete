@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.utho.core.TopicClassifierTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-25T01:00:10.784Z" hostname="ip-10-0-136-148" time="0.197">
+  <properties/>
+  <testcase name="nothingMatches" classname="com.riziuzi.utho.core.TopicClassifierTest" time="0.012"/>
+  <testcase name="learnsFromCorrections" classname="com.riziuzi.utho.core.TopicClassifierTest" time="0.012"/>
+  <testcase name="saysTopicName" classname="com.riziuzi.utho.core.TopicClassifierTest" time="0.011"/>
+  <testcase name="customTopicByName" classname="com.riziuzi.utho.core.TopicClassifierTest" time="0.012"/>
+  <testcase name="englishPolity" classname="com.riziuzi.utho.core.TopicClassifierTest" time="0.011"/>
+  <testcase name="hinglishMaths" classname="com.riziuzi.utho.core.TopicClassifierTest" time="0.008"/>
+  <testcase name="hindiEssay" classname="com.riziuzi.utho.core.TopicClassifierTest" time="0.015"/>
+  <testcase name="scienceTechTopicMapsToScience" classname="com.riziuzi.utho.core.TopicClassifierTest" time="0.013"/>
+  <testcase name="hindiPolity" classname="com.riziuzi.utho.core.TopicClassifierTest" time="0.011"/>
+  <testcase name="geography" classname="com.riziuzi.utho.core.TopicClassifierTest" time="0.037"/>
+  <testcase name="hindiHistory" classname="com.riziuzi.utho.core.TopicClassifierTest" time="0.012"/>
+  <testcase name="economics" classname="com.riziuzi.utho.core.TopicClassifierTest" time="0.009"/>
+  <testcase name="hindiTopicNamesUseBuiltInWords" classname="com.riziuzi.utho.core.TopicClassifierTest" time="0.014"/>
+  <testcase name="confidentWhenClear" classname="com.riziuzi.utho.core.TopicClassifierTest" time="0.011"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

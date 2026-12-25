@@ -1,0 +1,12 @@
+     0 ms  guard:mute
+    15 ms  guard:hold
+    15 ms  voice:start
+   134 ms  engine:FAKE
+   288 ms  mic:open
+   306 ms  earcon:open
+  5658 ms  fake:read=170496
+  5658 ms  mic:close
+  5664 ms  voice:end
+  5664 ms  guard:release
+  5664 ms  earcon:close
+other sounds: []

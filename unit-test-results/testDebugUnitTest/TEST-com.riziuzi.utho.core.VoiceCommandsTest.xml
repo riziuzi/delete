@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.utho.core.VoiceCommandsTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-25T01:00:10.986Z" hostname="ip-10-0-136-148" time="0.02">
+  <properties/>
+  <testcase name="breakEvenIsStudyNotABreak" classname="com.riziuzi.utho.core.VoiceCommandsTest" time="0.001"/>
+  <testcase name="breaks" classname="com.riziuzi.utho.core.VoiceCommandsTest" time="0.017"/>
+  <testcase name="stopForToday" classname="com.riziuzi.utho.core.VoiceCommandsTest" time="0.0"/>
+  <testcase name="plainNotesAreNotCommands" classname="com.riziuzi.utho.core.VoiceCommandsTest" time="0.0"/>
+  <testcase name="switchSubject" classname="com.riziuzi.utho.core.VoiceCommandsTest" time="0.001"/>
+  <testcase name="back" classname="com.riziuzi.utho.core.VoiceCommandsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
