@@ -10,6 +10,7 @@ import com.riziuzi.bamboo.data.BambooDb
 import com.riziuzi.bamboo.data.PlanItem
 import com.riziuzi.bamboo.desk.DeskCheck
 import com.riziuzi.bamboo.focus.Attendance
+import com.riziuzi.bamboo.focus.CheckIns
 import com.riziuzi.bamboo.focus.FocusEngine
 import com.riziuzi.bamboo.focus.FocusService
 import com.riziuzi.bamboo.notify.Notes
@@ -33,7 +34,9 @@ import com.riziuzi.bamboo.ui.home.Ambience
 import com.riziuzi.bamboo.ui.home.HomeSettings
 import com.riziuzi.bamboo.ui.plants.PlantShop
 import com.riziuzi.bamboo.voice.VoiceLog
+import com.riziuzi.bamboo.world.ClimateSeen
 import org.json.JSONObject
+import java.time.LocalDate
 
 /** A page of the phone's own that the screens can ask for, drawn over them. */
 sealed interface Over {
@@ -58,6 +61,9 @@ internal class WebActs(
     private val go: (String) -> Unit,
     /** Runs a line in the screens (for example APP.go). */
     private val js: (String) -> Unit,
+    /** Sends the true state again, also when it did not change (the screens had moved something that was refused). */
+    private val truth: () -> Unit = {},
+    private val sounds: Sfx? = null,
 ) {
     private val dao get() = BambooDb.get(ctx).dao()
     private val ui = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
@@ -80,10 +86,15 @@ internal class WebActs(
             }
             "skip" -> dao.planItem(a.getString("id"))?.let { DayPlan.skipToday(ctx, it); DayPlan.reschedule(ctx) }
             "unskip" -> dao.planItem(a.getString("id"))?.let { DayPlan.unskip(ctx, it); DayPlan.reschedule(ctx) }
-            "add" -> add(a.getInt("a"), a.getInt("b"), a.optString("tag"))
+            "add" -> add(a.getInt("a"), a.getInt("b"), a.optString("tag"), a.optString("kind", "focus"))
             "remove" -> remove(a.getString("id"))
             "restore" -> restore()
             "gap" -> Attendance.answer(ctx, a.getString("key"), a.optInt("ok") == 1)
+            "answer" -> dao.active()?.takeIf { it.awaitingVoiceReply }?.let { CheckIns.reopen(ctx, it.blockId, it.sessionIndex) }
+            "past" -> reply("APP.S.analytics&&APP.S.analytics.D.past", WebState.past(ctx, a.getString("v"), a.optInt("off")))
+            "plot" -> reply("APP.S.world&&APP.S.world.D.plot", WebState.plot(ctx, a.getInt("i")))
+            "worldseen" -> ClimateSeen.markSeen(ctx, LocalDate.now())
+            "sort" -> PlantShop.Sort.entries.firstOrNull { it.name == a.optString("v") }?.let { PlantShop.setSort(ctx, it) }
             "buy" -> PlantShop.buy(ctx, a.getInt("i"))
             "plant" -> PlantShop.choose(ctx, a.getInt("i"))
             "tag" -> Subjects.choose(ctx, a.optString("n").ifBlank { null })
@@ -171,21 +182,39 @@ internal class WebActs(
 
     // ---------------------------------------------------------------- the plan
 
-    /** Saves a changed block, unless it would lie on another one. */
+    /** Hands an answer to one of the screens. */
+    private fun reply(to: String, v: Any?) = js("$to(${Json.of(v)})")
+
+    private fun say(words: String) = js("APP.toast(${Json.of(words)},1)")
+
+    /** Saves a changed block. One that would lie on another is refused: the screens say which, and show the day as it is. */
     private suspend fun put(i: PlanItem): Boolean {
-        if (DayPlan.overlap(dao.plan(), i) != null) return false
+        DayPlan.overlap(dao.plan(), i)?.let { o ->
+            say("${WebState.name(o)} is there, from ${DayPlan.label(o.startMinute).lowercase()}")
+            truth()
+            return false
+        }
         dao.putPlanItem(i)
         DayPlan.reschedule(ctx)
         return true
     }
 
-    private suspend fun add(a: Int, b: Int, tag: String) {
-        val owned = PlantShop.now(ctx).ownedAt.keys
-        val item = PlanItem(
-            Ids.new(), BlockType.FOCUS.name, Math.floorMod(a, 1440), (b - a).coerceIn(15, 12 * 60), false, System.currentTimeMillis(),
-            subject = tag.takeIf { it.isNotBlank() && it != "Focus" }, plant = PlantShop.randomOwned(owned, System.nanoTime()),
+    private suspend fun add(a: Int, b: Int, tag: String, kind: String = "focus") {
+        val at = Math.floorMod(a, 1440)
+        val now = System.currentTimeMillis()
+        put(
+            when (kind) {
+                "nap" -> PlanItem(Ids.new(), BlockType.SLEEP_WAKE.name, at, (b - a).coerceIn(10, 180), true, now)
+                "sleep" -> {
+                    if (dao.plan().any { WebState.kind(it) == "sleep" }) { say("The night is already there"); truth(); return }
+                    PlanItem(Ids.new(), BlockType.SLEEP_WAKE.name, at, (b - a).coerceIn(60, 14 * 60), false, now)
+                }
+                else -> PlanItem(
+                    Ids.new(), BlockType.FOCUS.name, at, (b - a).coerceIn(15, 12 * 60), false, now,
+                    subject = tag.takeIf { it.isNotBlank() && it != "Focus" }, plant = PlantShop.randomOwned(PlantShop.now(ctx).ownedAt.keys, System.nanoTime()),
+                )
+            },
         )
-        put(item)
     }
 
     private var removed: PlanItem? = null
@@ -253,6 +282,8 @@ internal class WebActs(
                 val len = Math.floorMod(wake - bed, 1440)
                 if (len in 60..14 * 60) put(i.copy(startMinute = bed, minutes = len))
             }
+            "home" -> HomeSettings.DayView.entries.firstOrNull { it.name == v }?.let { HomeSettings.setDayView(ctx, it) }
+            "sfx" -> { Choices.set(ctx, k, on); sounds?.asked() }
             "aloud", "block", "blocksleep", "nplan", "nend", "nworld", "nday", "pan" -> { Choices.set(ctx, k, on); if (k == "nworld" || k == "nday") Notes.daily(ctx) }
         }
     }

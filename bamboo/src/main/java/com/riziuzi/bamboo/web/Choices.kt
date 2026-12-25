@@ -6,7 +6,7 @@ import android.content.Context
 object Choices {
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("choices", Context.MODE_PRIVATE)
 
-    /** On or off, by name: aloud, block, blocksleep, nplan, nend, nworld, nday, pan. All start on. */
+    /** On or off, by name: aloud, block, blocksleep, nplan, nend, nworld, nday, pan, sfx. All start on. */
     fun on(ctx: Context, key: String): Boolean = prefs(ctx).getBoolean(key, true)
     fun set(ctx: Context, key: String, on: Boolean) = prefs(ctx).edit().putBoolean(key, on).apply()
 

@@ -308,5 +308,5 @@ const Cast = (() => {
   ['pointermove', 'pointerdown'].forEach(t => window.addEventListener(t, e => all.forEach(({ a, cv }) => { if (!cv.isConnected) return; const r = cv.getBoundingClientRect(); if (r.width) lookAt(a, e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height * .42)); }), { passive: true }));
   const scan = () => document.querySelectorAll('canvas[data-cast]').forEach(cv => { if (!cv.actor) mount(cv, cv.dataset.cast, cv.dataset.act || 'idle', { flip: cv.dataset.flip ? -1 : 1, scale: +cv.dataset.scale || 0 }); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scan); else setTimeout(scan, 0);
-  return { Actor, mount, scan, lookAt, who: Object.keys(X), X, acts: Object.keys(ACT), blob, pear, shade, leaf, oval, tri, limb, props, rr, bit };
+  return { Actor, mount, scan, lookAt, who: Object.keys(X), X, acts: Object.keys(ACT), blob, pear, shade, leaf, oval, tri, limb, props, rr, bit, ACT };
 })();

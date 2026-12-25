@@ -75,5 +75,7 @@ const R20 = (() => {
   // ------------------------------------------------------------ the page around the phone
   function states(host, S, list, start) { const box = document.createElement('div'); box.className = 'states'; host.before(box); const set = k => { [...box.children].forEach(b => b.classList.toggle('on', b.dataset.k === k)); S.D.state(k); }; list.forEach(([k, t]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = t; b.onclick = () => set(k); box.appendChild(b); }); S.show = k => [...box.children].forEach(b => b.classList.toggle('on', b.dataset.k === k)); set(new URLSearchParams(location.search).get('state') || start || list[0][0]); return set; }
   const shots = () => document.querySelectorAll('img[data-now]').forEach(i => { i.src = `now/${i.dataset.now}-${Kit.theme()}.webp`; }); window.addEventListener('themechange', shots); if (document.readyState !== 'loading') shots(); else document.addEventListener('DOMContentLoaded', shots);
-  return { tilt, C, L, ease, out, back, mix, rgba, clock, span, hash, icon, img, pic, lan, stage, stages, grad, cloud, stars, moon, hill, glow, coinRain, states };
+  // sounds, where they are loaded: a screen on a design page stays quiet
+  const sfx = (k, o) => { if (k && typeof SFX !== 'undefined') SFX.play(k, o); }, voice = (w, o) => { if (typeof SFX !== 'undefined') SFX.voice(w, o); };
+  return { sfx, voice, tilt, C, L, ease, out, back, mix, rgba, clock, span, hash, icon, img, pic, lan, stage, stages, grad, cloud, stars, moon, hill, glow, coinRain, states };
 })();

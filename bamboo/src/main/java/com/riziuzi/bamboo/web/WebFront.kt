@@ -13,6 +13,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
 import com.riziuzi.bamboo.data.BambooDb
 import com.riziuzi.bamboo.focus.FocusEngine
@@ -45,7 +47,8 @@ import org.json.JSONObject
 internal class WebFront(private val ctx: Context, private val scope: CoroutineScope, over: (Over) -> Unit, go: (String) -> Unit) {
     companion object { const val HOST = "appassets.androidplatform.net" }
 
-    val acts = WebActs(ctx, over, go, ::js)
+    private val sounds = Sfx(ctx)
+    val acts = WebActs(ctx, over, go, ::js, truth = { last = null; push() }, sounds = sounds)
 
     /** The status bar's height in dp: the screens keep their buttons below it. */
     @Volatile var top = 24
@@ -71,6 +74,10 @@ internal class WebFront(private val ctx: Context, private val scope: CoroutineSc
                 push()
             }
         }
+
+        @JavascriptInterface fun sfx(k: String, v: Float, r: Float) = sounds.play(k, v, r)
+
+        @JavascriptInterface fun sea(on: Int) = sounds.sea(on == 1)
     }
 
     private suspend fun text(): String = withContext(Dispatchers.Default) { Json.of(WebState.read(ctx) + ("top" to top)) }
@@ -104,6 +111,7 @@ internal class WebFront(private val ctx: Context, private val scope: CoroutineSc
 
             override fun onPageFinished(v: WebView, url: String?) {
                 ready = true
+                statusBar()
                 onReady()
                 push()
             }
@@ -154,10 +162,21 @@ internal class WebFront(private val ctx: Context, private val scope: CoroutineSc
         }
     }
 
-    fun shown() { push(); js("window.BB&&BB.shown()") }
+    fun shown() { push(); statusBar(); js("window.BB&&BB.shown()") }
+
+    /** The height of the status bar (or the camera hole), so that nothing to tap lies under it: the film's Skip, the short words. */
+    private fun statusBar() = view.post {
+        val top = ViewCompat.getRootWindowInsets(view)
+            ?.getInsets(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout())?.top ?: return@post
+        js("document.documentElement.style.setProperty('--sb','${top / view.resources.displayMetrics.density}px')")
+    }
+
+    /** The app went away, or a page of the phone's own lies on top: the sea stops. */
+    fun hidden() = sounds.sea(false)
 
     fun destroy() {
         ready = false
+        sounds.release()
         (view.parent as? ViewGroup)?.removeView(view)
         view.destroy()
     }

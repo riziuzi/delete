@@ -172,12 +172,12 @@ fun AppRoot() {
     // Shown and hidden with the app: hidden, the screens rest (no drawing, no timers).
     val visible = rememberStarted()
     LaunchedEffect(visible, web) {
-        if (visible) { web.view.onResume(); web.shown() } else web.view.onPause()
+        if (visible) { web.view.onResume(); web.shown() } else { web.hidden(); web.view.onPause() }
     }
     val covered = page != null || asleep
     LaunchedEffect(covered, web) {
         web.view.importantForAccessibility = if (covered) android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-        if (!covered) web.shown()
+        if (!covered) web.shown() else web.hidden()
     }
 
     // The bars: light signs over the green, dark ones over the phone's light pages.

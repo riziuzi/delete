@@ -32,6 +32,7 @@ import com.riziuzi.bamboo.voice.VoiceLang
 import com.riziuzi.bamboo.voice.VoiceSettings
 import com.riziuzi.bamboo.world.Climate
 import com.riziuzi.bamboo.world.ClimateEngine
+import com.riziuzi.bamboo.world.ClimateSeen
 import com.riziuzi.bamboo.world.DayClimate
 import com.riziuzi.bamboo.world.Weather
 import com.riziuzi.bamboo.world.WorldEngine
@@ -45,6 +46,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -97,6 +99,11 @@ internal object WebState {
                 put("art", art); put("tone", tone); put("plant", i.plant); put("done", done); put("skip", i.id in skipped)
                 // What the string shows is what happened: a finished block hangs at the time it really ran.
                 if (done && kind(i) == "focus" && ra != null && run != null) { put("ra", ra); put("rb", maxOf(ra + 1, run.endedAtUtc?.let(minuteOf) ?: (ra + i.minutes))) }
+                // A tap on a lantern shows its half hours: how many were kept, of how many, and how long it really ran.
+                if (kind(i) == "focus") {
+                    put("of", (run?.targetSessions ?: Rules.sessionsFor(i.minutes)).coerceAtLeast(1)); put("got", run?.completedSessions ?: 0)
+                    if (run?.endedAtUtc != null) put("ran", ((run.endedAtUtc - run.startedAtUtc) / 60_000L).toInt())
+                }
                 // Planned after its own time had gone by today: it was not missed, it begins tomorrow.
                 put("fresh", if (minuteOf(i.createdAtUtc) >= i.startMinute + i.minutes) 1 else 0)
                 if (removed) put("gone", 1)
@@ -114,12 +121,14 @@ internal object WebState {
 
     private fun h1(min: Int) = min / 60.0
 
-    fun analytics(i: Analytics.Input, tags: List<TagRow>, titleOf: (BlockRow) -> String, pushups: Int): Map<String, Any?>? {
+    /** [ref]: the last day of what is looked at. Today, or the end of an earlier day, week or month. */
+    fun analytics(i: Analytics.Input, tags: List<TagRow>, titleOf: (BlockRow) -> String, pushups: Int, ref: LocalDate = i.dayOf(i.now)): Map<String, Any?>? {
         if (i.sessions.isEmpty()) return null
-        val today = i.dayOf(i.now)
+        val now = i.dayOf(i.now)
+        val today = if (ref.isAfter(now)) now else ref
         val week = Analytics.week(i, today)
         val month = Analytics.month(i, YearMonth.from(today))
-        val dates = month.days.indices.map { month.month.atDay(it + 1) }.filter { !it.isAfter(today) }
+        val dates = month.days.indices.map { month.month.atDay(it + 1) }.filter { !it.isAfter(now) }
         val names = (Analytics.subjects(i, dates.flatMap { i.sessionsOn(it) } + week.days.flatMap { i.sessionsOn(it) }).map { it.first }).distinct().take(5)
         fun sum(days: List<LocalDate>) = days.flatMap { i.sessionsOn(it) }
         fun part(days: List<LocalDate>, nightDays: List<LocalDate>): Map<String, Any?> {
@@ -138,7 +147,7 @@ internal object WebState {
             val good = nights.filterNotNull()
             val ups = days.count { d -> i.sleeps.any { b -> b.endReason == "PUSHUPS_DONE" && i.dayOf(b.endedAtUtc!!) == d } }
             val push = when {
-                days.size == 1 -> good.lastOrNull()?.takeIf { ups > 0 }?.let { "done at ${clock(it.upMs, i.zone)}" } ?: ""
+                days.size == 1 -> good.lastOrNull()?.takeIf { ups > 0 }?.let { "done at ${clock(it.upMs, i.zone)}" + (it.wakeMinutes?.let { m -> if (m < 1) ", at once" else ", $m min after the ring" } ?: "") } ?: ""
                 ups == 0 -> ""
                 else -> "$ups morning${if (ups == 1) "" else "s"}, ${ups * pushups} push-ups"
             }
@@ -146,9 +155,13 @@ internal object WebState {
                 "sb" to names.map { h1(by[it] ?: 0) }, "hr" to hr.toList(), "kept" to listOf(yes.yes + yes.unsure, yes.total),
                 "sleep" to if (good.isEmpty()) 0 else good.map { (it.up - it.bed) * 60 }.average().roundToInt(),
                 "night" to nights.takeLast(if (days.size == 1) 1 else 7).map { n -> n?.let { listOf((it.bed * 60).roundToInt(), (it.up * 60).roundToInt()) } }, "push" to push,
+                // What was said at the check-ins, how they were answered, and how often the desk camera saw a face.
+                "ans" to listOf(yes.yes, yes.unsure, yes.missed), "words" to Analytics.words(ss, 10).map { w -> listOf(w.word, w.count, w.subject?.let { n -> tone(n, tags).second }) },
+                "desk" to if (ss.none { it.cameraVerified }) null else (ss.count { it.cameraVerified } * 100f / ss.size).roundToInt(),
             )
         }
-        val soFar = week.days.filter { !it.isAfter(today) }
+        val soFar = week.days.filter { !it.isAfter(now) }
+        val one = Analytics.day(i, today)
         val mine = i.focus.filter { i.dayOf(it.startedAtUtc) == today && it.completedSessions > 0 }.sortedBy { it.startedAtUtc }
         fun min(ms: Long) = ((ms - i.startOf(today)) / 60_000L).toInt()
         return mapOf(
@@ -156,13 +169,24 @@ internal object WebState {
             "dow1" to today.withDayOfMonth(1).dayOfWeek.value - 1, "dim" to today.lengthOfMonth(),
             "subj" to names.map { n -> listOf(n, tone(n, tags).second) },
             "wk" to week.minutes.map(::h1), "lw" to week.lastMinutes.map(::h1), "mo" to month.days.map { h1(it.coerceAtLeast(0)) },
-            "day" to part(listOf(today), listOf(today)) + ("longest" to (mine.maxOfOrNull { it.completedSessions * (it.sessionMs / 60_000L).toInt() } ?: 0)),
-            "week" to part(soFar, soFar), "blocks" to mine.map { b ->
+            "day" to part(listOf(today), listOf(today)) + mapOf(
+                "longest" to (mine.maxOfOrNull { it.completedSessions * (it.sessionMs / 60_000L).toInt() } ?: 0),
+                // Every half hour from 6 am to midnight: 0 free, 1 planned, 2 not done, 3 worked, 4 no answer.
+                "strip" to one.strip.map { it.ordinal }, "wake" to one.lastNight?.wakeMinutes,
+            ),
+            "week" to part(soFar, soFar) + mapOf("best" to week.best, "weak" to week.weakest),
+            // The month's weeks, each as an ordinary day of it, so that a cut week can be compared with a whole one.
+            "weeks" to month.weekSpans.mapIndexed { k, (a, b) ->
+                mapOf(
+                    "l" to if (a == b) "${a.dayOfMonth}" else "${a.dayOfMonth} to ${b.dayOfMonth}", "h" to (month.weeks.getOrNull(k)?.second ?: 0f),
+                    "s" to names.map { n -> month.subjectsByWeek.getOrNull(k)?.get(n) ?: 0 }, "bed" to month.bedByWeek.getOrNull(k)?.let { (it * 60).roundToInt() },
+                )
+            },
+            "morn" to month.mornings, "date" to today.toString(), "blocks" to mine.map { b ->
                 val t = titleOf(b)
                 val (art, tone) = tone(t, tags)
                 mapOf("n" to t, "a" to min(b.startedAtUtc), "b" to maxOf(min(b.startedAtUtc) + 1, min(b.endedAtUtc ?: i.now)), "art" to art, "tone" to tone)
             },
-            
         )
     }
 
@@ -185,6 +209,23 @@ internal object WebState {
         Weather.HEATWAVE -> "Fires on the hill. Everybody carries water."
         Weather.SEVERE_HEAT -> "The heat took some of the old ones."
         else -> w.label
+    }
+
+    /** A day's weather in a word or two, and which of the three it was about ("cold", "dry", "heat", or "good"). */
+    fun weather(d: DayClimate): Pair<String, String> = worst(d)?.let { w -> w.label to WORRY[w.habit].orEmpty().ifEmpty { "good" } }
+        ?: (d.all.filter { it != Weather.CALM }.joinToString(", ") { it.label }.ifEmpty { "A quiet day" } to "good")
+
+    private val WORRY = mapOf(com.riziuzi.bamboo.world.Habit.SUN to "cold", com.riziuzi.bamboo.world.Habit.RAIN to "dry", com.riziuzi.bamboo.world.Habit.COOL to "heat")
+
+    /** The days since the island was last looked at (two or more; one day away needs no telling), oldest first. */
+    fun away(sky: List<DayClimate>, seen: String?, today: LocalDate, halves: (LocalDate) -> Int): List<List<Any?>> {
+        if (seen.isNullOrEmpty()) return emptyList()
+        val l = sky.filter { it.day > seen && it.day < today.toString() }
+        return if (l.size < 2) emptyList() else l.takeLast(7).map { d ->
+            val day = LocalDate.parse(d.day)
+            val (t, k) = weather(d)
+            listOf(dayWord(day, today), t, k, halves(day) * 30)
+        }
     }
 
     fun dayWord(d: LocalDate, today: LocalDate): String = when (d) {
@@ -238,7 +279,18 @@ internal object WebState {
         "el" to FocusEngine.focusedMs(b, active, pause, now), "at" to now, "graceEnd" to if (b.queueId == null && now < b.startedAtUtc + graceMs) b.startedAtUtc + graceMs else 0,
         "paused" to (pause?.takeIf { it.blockId == b.clientEventId }?.pausedAtUtc ?: 0), "plant" to b.plant, "sess" to b.completedSessions, "of" to if (b.plannedMinutes <= 0) 1 else b.targetSessions,
         "desk" to desk, "dot" to dot, "title" to (b.title ?: ""), "coins" to sessions.sumOf { it.coinsAwarded },
+        // The half hour is over and nobody has answered yet.
+        "ask" to (active != null && active.blockId == b.clientEventId && active.awaitingVoiceReply),
     )
+
+    /** The morning after (or the end of a nap): when it was, how fast the student got up, and the phone in the night. */
+    fun slept(b: BlockRow, push: Int, minuteOf: (Long) -> Int): Map<String, Any?> {
+        val end = b.endedAtUtc ?: b.startedAtUtc
+        return mapOf(
+            "id" to b.clientEventId, "end" to (b.endReason ?: ""), "ok" to (b.endReason == "PUSHUPS_DONE"), "min" to ((end - b.startedAtUtc) / 60_000L).toInt(),
+            "bed" to minuteOf(b.startedAtUtc), "up" to minuteOf(end), "late" to (b.wakeDelaySeconds ?: 0), "picks" to b.lockBreachCount, "push" to push,
+        )
+    }
 
     fun result(b: BlockRow, sessions: List<SessionRow>, id: String?, name: String, look: Pair<String, String>, touches: Int): Map<String, Any?> {
         val ran = (((b.endedAtUtc ?: b.startedAtUtc) - b.startedAtUtc) / 60_000L).toInt().coerceAtLeast(if (b.completedSessions > 0) 1 else 0)
@@ -254,12 +306,59 @@ internal object WebState {
 
     private fun ui(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
 
-    suspend fun input(ctx: Context, now: Long = System.currentTimeMillis()): Analytics.Input {
+    suspend fun input(ctx: Context, now: Long = System.currentTimeMillis(), since: LocalDate = LocalDate.now().minusMonths(2).withDayOfMonth(1).minusDays(8)): Analytics.Input {
         val dao = BambooDb.get(ctx).dao()
-        val from = LocalDate.now().minusMonths(2).withDayOfMonth(1).minusDays(8).toString()
+        val from = since.toString()
         return Analytics.Input(
             dao.blocksSince(from).first(), dao.sessionsSince(from).first(),
             Attendance.all(ctx).map { Analytics.Miss(it.fromMs, it.toMs, it.answer == "yes") }, dao.plan(), ZoneId.systemDefault(), now,
+        )
+    }
+
+    /** What a run is called: its planned block's name, or the subject heard most in it, or its title. */
+    private fun titleOf(b: BlockRow, byId: Map<String, PlanItem>, sessions: List<SessionRow>, slot: (String) -> String?): String =
+        itemOf(b, slot)?.let { byId[it] }?.let(::name)
+            ?: sessions.filter { it.blockId == b.clientEventId && !it.subjectTag.isNullOrBlank() }.groupingBy { it.subjectTag!! }.eachCount().maxByOrNull { it.value }?.key
+            ?: b.title?.takeIf { it.isNotBlank() } ?: "Focus"
+
+    /** An earlier day, week or month of Habit Analytics: [off] of them back. */
+    suspend fun past(ctx: Context, view: String, off: Int): Map<String, Any?> = withContext(Dispatchers.Default) {
+        val today = LocalDate.now()
+        val ref = lastDay(view, off, today)
+        val i = input(ctx, since = minOf(Analytics.mondayOf(ref).minusWeeks(1), ref.withDayOfMonth(1)).minusDays(8))
+        val byId = i.plan.associateBy { it.id }
+        val slot = { id: String -> ui(ctx).getString("slot:$id", null) }
+        mapOf("v" to view, "off" to off, "an" to analytics(i, BambooDb.get(ctx).dao().activeTags(), { titleOf(it, byId, i.sessions, slot) }, WakePushups.now(ctx), ref))
+    }
+
+    /** The last day of the day, week or month that lies [off] back (today at the latest). */
+    fun lastDay(view: String, off: Int, today: LocalDate): LocalDate {
+        val n = off.coerceAtLeast(0).toLong()
+        val d = when (view) {
+            "week" -> Analytics.mondayOf(today).minusWeeks(n).plusDays(6)
+            "month" -> YearMonth.from(today).minusMonths(n).atEndOfMonth()
+            else -> today.minusDays(n)
+        }
+        return if (d.isAfter(today)) today else d
+    }
+
+    /** One plot of the island: whose work grew there, and the weather of its day. */
+    suspend fun plot(ctx: Context, index: Int): Map<String, Any?> = withContext(Dispatchers.Default) {
+        val dao = BambooDb.get(ctx).dao()
+        val today = LocalDate.now()
+        val d = LocalDate.parse(WorldEngine.ensure(ctx).firstDay).plusDays(index.toLong())
+        val blocks = dao.blocksBetween(d.toString(), d.toString()).filter { it.blockType == BlockType.FOCUS.name && it.completedSessions > 0 }.sortedBy { it.startedAtUtc }
+        val said = blocks.flatMap { dao.sessionsOf(it.clientEventId) }
+        val tags = dao.activeTags()
+        val byId = dao.plan().associateBy { it.id }
+        val slot = { id: String -> ui(ctx).getString("slot:$id", null) }
+        val w = climate?.days?.firstOrNull { it.day == d.toString() }?.let(::weather)
+        mapOf(
+            "i" to index, "d" to dayWord(d, today), "l" to blocks.map { b ->
+                val n = titleOf(b, byId, said, slot)
+                listOf(n, b.completedSessions * (b.sessionMs / 60_000L).toInt(), PlantSpecies.of(b.plant).name, tone(n, tags).second, b.plant)
+            },
+            "wx" to w?.first, "k" to w?.second,
         )
     }
 
@@ -280,10 +379,7 @@ internal object WebState {
         val pause = FocusEngine.pauseState(ctx).value
         val slot = { id: String -> prefs.getString("slot:$id", null) }
         val byId = items.associateBy { it.id }
-        fun titleOf(b: BlockRow): String {
-            val s = itemOf(b, slot)?.let { byId[it] }
-            return s?.let(::name) ?: inp.sessions.filter { it.blockId == b.clientEventId && !it.subjectTag.isNullOrBlank() }.groupingBy { it.subjectTag!! }.eachCount().maxByOrNull { it.value }?.key ?: b.title?.takeIf { it.isNotBlank() } ?: "Focus"
-        }
+        fun titleOf(b: BlockRow): String = titleOf(b, byId, inp.sessions, slot)
         fun minuteOf(ms: Long) = ((ms - dayStart) / 60_000L).toInt()
         val todays = inp.blocks.filter { it.habitDay == today.toString() }
         val runs = HashMap<String, BlockRow>()
@@ -314,6 +410,10 @@ internal object WebState {
             val n = shownName(b)
             result(b, dao.sessionsOf(b.clientEventId), itemOf(b, slot)?.takeIf { it in byId }, n, if (itemOf(b, slot) in byId) lookOf(b, n) else tone(chosen, tags), Touches.between(touches, b.startedAtUtc, b.endedAtUtc ?: now).size)
         }
+        val slept = latest?.takeIf {
+            it.status != BlockStatus.IN_PROGRESS.name && it.blockType == BlockType.SLEEP_WAKE.name && it.endReason != "BLOCK_RUNNING" &&
+                it.clientEventId != prefs.getString("dismissedResult", null) && (it.endedAtUtc ?: 0L) > now - 5 * 3_600_000L
+        }
         val focusToday = todays.filter { it.blockType == BlockType.FOCUS.name && it.endReason != "BLOCK_RUNNING" }
         val free = focusToday.sumOf { b -> val e = b.endedAtUtc ?: now; (e - b.startedAtUtc - Touches.held(touches, b.startedAtUtc, e)).coerceAtLeast(0L) } / 60_000L
         val w = WorldEngine.ensure(ctx)
@@ -330,12 +430,12 @@ internal object WebState {
             put("tags", tags.map { t -> val (art, c) = paper(t.color); mapOf("n" to t.name, "c" to c, "art" to art) })
             put("tag", chosen); put("title", prefs.getString("title", "") ?: ""); put("min", prefs.getInt("minutes", 60)); put("voice", 1); put("desk", DeskCheck.wanted(ctx))
             put("snd", mapOf("on" to hs.soundOn, "key" to hs.sound.name, "list" to HomeSettings.Sound.entries.map { listOf(it.name, it.label) }))
-            put("own", shelf.ownedAt.keys.sorted()); put("plant", shelf.chosen)
+            put("own", shelf.owned); put("plant", shelf.chosen); put("sort", shelf.sort.name); put("sorts", PlantShop.Sort.entries.map { listOf(it.name, it.label) })
             put("wake", wake); put("bed", night?.startMinute ?: 1380); put("push", WakePushups.now(ctx)); put("nap", prefs.getBoolean("nap", false)); put("napm", prefs.getInt("napMinutes", 30))
-            put("run", run); put("result", if (run == null) result else null)
+            put("run", run); put("result", if (run == null) result else null); put("sleep", if (run == null) slept?.let { slept(it, WakePushups.now(ctx), ::minuteOf) } else null)
             put("touch", mapOf("free" to free, "today" to focusToday.sumOf { b -> Touches.between(touches, b.startedAtUtc, b.endedAtUtc ?: now).size }))
-            put("world", world(first, today, dao.blocksBetween(w.firstDay, today.toString()), sky, coins))
-            put("an", analytics(inp, tags, ::titleOf, WakePushups.now(ctx)))
+            put("world", world(first, today, dao.blocksBetween(w.firstDay, today.toString()), sky, coins) + ("away" to away(sky, ClimateSeen.seenThrough(ctx), today) { d -> inp.sessionsOn(d).size }))
+            put("an", analytics(inp, tags, ::titleOf, WakePushups.now(ctx))); put("age", ChronoUnit.DAYS.between(first, today).toInt())
             put("coach", Coaches.all(inp, touches, Touches.since(ctx), AppGuard.reached(ctx), sky))
             put("panel", mapOf(
                 "today" to if (minutesToday > 0) Coaches.span(minutesToday) else "", "wait" to Attendance.open(ctx).size, "week" to Analytics.week(inp, today).total.let { if (it > 0) Coaches.span(it) else "" },
@@ -354,7 +454,7 @@ internal object WebState {
             "snd" to if (hs.soundOn) hs.sound.label else "Off", "voicelang" to when (VoiceSettings.now(ctx).lang) { VoiceLang.ENGLISH -> "English"; VoiceLang.HINDI -> "Hindi"; VoiceLang.MIX -> "Hindi and English" },
             "aloud" to on("aloud"), "cam" to DeskCheck.wanted(ctx), "block" to on("block"), "blocksleep" to on("blocksleep"), "apps" to AppGuard.label(ctx), "usage" to AppGuard.allowed(ctx),
             "nplan" to on("nplan"), "nend" to on("nend"), "nworld" to on("nworld"), "nday" to on("nday"),
-            "look" to AppLook.mode.name.lowercase(), "bg" to Backdrop.kind.name, "weave" to Choices.text(ctx, "weave", "tapestry"), "pan" to on("pan"), "perms" to gateMissing(ctx), "bed" to bed, "wake" to wake,
+            "home" to hs.dayView.name, "sfx" to on("sfx"), "look" to AppLook.mode.name.lowercase(), "bg" to Backdrop.kind.name, "weave" to Choices.text(ctx, "weave", "tapestry"), "pan" to on("pan"), "perms" to gateMissing(ctx), "bed" to bed, "wake" to wake,
         )
     }
 }

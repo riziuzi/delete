@@ -140,5 +140,6 @@
     c.save(); c.scale(flip, 1); c.translate(V.x, y1); c.rotate(V.r * .35); const lk = V.lx, yw = F.yw; V.lx *= flip; if (flip < 0) F.yw = -F.yw; F.sp = flip < 0 ? -spin : spin; if (spin) { let t = (F.yw + spin) % TAU; if (t > PI) t -= TAU; if (t < -PI) t += TAU; F.yw = t; } const k = F.yw; if (Math.abs(k) > PI / 2) { F.back = 1; } G[this.who](); F.back = 0; F.yw = yw; V.lx = lk; c.restore();
     this.parts.forEach(p => { const q = p.t / p.L; c.save(); c.globalAlpha *= C(Math.min(q * 6, (1 - q) * 2.4)); c.translate(p.x + (p.k === 'z' || p.k === 'steam' ? sin(p.t * 2.4) * 9 : 0), p.y); c.rotate(p.r * (p.k === 'star' ? p.t * 5 : 1)); const z = p.s * Math.min(1, .3 + q * 7); c.scale(z, z); Cast.bit(c, p.k); c.restore(); }); c.restore();
   };
+  Cast.HELD = HELD; Cast.now = () => ({ c, a, V, K, F }); // the films add things to hold
   Cast.check = (A2, ctx) => { REC = { arms: [], thing: null }; A2.draw(ctx, 0, 0, 1); const r = REC; REC = null; F = A2.F; K = A2.K; V = A2.v; c = ctx; a = A2; r.path = F.bodyPath; r.held = F.pr; r.pk = F.pk; r.hg = F.hg; r.eye = [soft(F.yw * K.bw * .4, K.eye[1]), K.eye]; const T = thing(); r.grips = T && r.thing ? [-1, 1].map(s => gripOf(T, s)) : null; r.lips = lipsAt(); r.T = T; return r; };
 })();

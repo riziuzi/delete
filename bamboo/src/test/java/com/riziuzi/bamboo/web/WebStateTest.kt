@@ -106,6 +106,54 @@ class WebStateTest {
         assertEquals(0, WebState.world(today, today, emptyList(), emptyList(), 0)["day"])
     }
 
+    @Test fun anEarlierDayWeekOrMonthEndsOnItsLastDay() {
+        assertEquals(today, WebState.lastDay("day", 0, today)); assertEquals(today.minusDays(3), WebState.lastDay("day", 3, today))
+        assertEquals(today, WebState.lastDay("week", 0, today)); assertEquals(LocalDate.of(2026, 12, 20), WebState.lastDay("week", 1, today))
+        assertEquals(LocalDate.of(2026, 11, 30), WebState.lastDay("month", 1, today)); assertEquals(LocalDate.of(2026, 2, 28), WebState.lastDay("month", 10, today))
+    }
+
+    @Test fun theWeekBeforeIsToldAsItWas() {
+        val a = WebState.analytics(input(12), tags, { "Polity" }, 5, WebState.lastDay("week", 1, today))!!
+        assertEquals(6, a["today"]); assertEquals(20, a["dom"])
+        assertEquals(List(7) { 1.0 }, a["wk"])
+        assertEquals("2026-12-20", a["date"])
+        val w = a["week"] as Map<*, *>
+        assertEquals(14, (w["ans"] as List<*>)[0])
+        assertEquals(9, w["best"])
+        assertNull(w["desk"])
+    }
+
+    @Test fun theDayInHalfHoursAndTheMonthInWeeks() {
+        val a = WebState.analytics(input(3), tags, { "Polity" }, 5)!!
+        val strip = (a["day"] as Map<*, *>)["strip"] as List<*>
+        assertEquals(36, strip.size); assertEquals(listOf(3, 3), strip.subList(6, 8))
+        val weeks = a["weeks"] as List<*>
+        assertTrue(weeks.size in 4..6)
+        // Minutes of an ordinary day: three hours in the four days of this week, and nothing before.
+        assertEquals(45, weeks.sumOf { ((it as Map<*, *>)["s"] as List<*>).sumOf { m -> (m as Number).toInt() } })
+    }
+
+    @Test fun whatWasKeptOfABlock() {
+        val l = WebState.plan(listOf(item("p", 540, 90, subject = "Polity")), emptyList(), mapOf("p" to block("r", today, 540, 90, 2, ref = "p@$today")), emptySet(), tags) { 540 }
+        assertEquals(3, l[0]["of"]); assertEquals(2, l[0]["got"]); assertEquals(90, l[0]["ran"])
+    }
+
+    @Test fun theDaysNobodyLooked() {
+        fun day(n: Long, w: Weather) = DayClimate(today.minusDays(n).toString(), DayScores(), Stress(0, 0, 0), w, Weather.CALM, Weather.CALM)
+        val sky = listOf(day(4, Weather.SUNNY), day(3, Weather.FROST), day(2, Weather.CALM), day(1, Weather.SUNNY), day(0, Weather.SUNNY))
+        assertTrue(WebState.away(sky, null, today) { 0 }.isEmpty())
+        assertTrue(WebState.away(sky, today.minusDays(2).toString(), today) { 0 }.isEmpty())
+        val l = WebState.away(sky, today.minusDays(4).toString(), today) { if (it == today.minusDays(1)) 2 else 0 }
+        assertEquals(3, l.size)
+        assertEquals(listOf("Frost", "cold", 0), l[0].drop(1)); assertEquals(listOf("A quiet day", "good", 0), l[1].drop(1)); assertEquals(listOf("Sunny", "good", 60), l[2].drop(1))
+    }
+
+    @Test fun theNightInTheMorning() {
+        val b = block("n", today, 60, 400, 0, end = at(today, 397)).copy(endReason = "PUSHUPS_DONE", wakeDelaySeconds = 130, lockBreachCount = 2)
+        val s = WebState.slept(b, 5) { ((it - at(today, 0)) / 60_000L).toInt() }
+        assertEquals(true, s["ok"]); assertEquals(337, s["min"]); assertEquals(60, s["bed"]); assertEquals(397, s["up"]); assertEquals(130, s["late"]); assertEquals(2, s["picks"])
+    }
+
     @Test fun pickUps() {
         val l = listOf(Touches.Touch(1_000, 5_000), Touches.Touch(9_000, 0))
         assertEquals(l, Touches.decode(Touches.encode(l)))
