@@ -3,6 +3,8 @@
 set -x
 OUT=ci-out/tour
 mkdir -p "$OUT"
+# Nothing of this script may keep running after it, or the emulator step never ends.
+trap 'kill $(jobs -p) 2>/dev/null' EXIT
 PKG=com.riziuzi.bamboo
 APK=bamboo/build/outputs/apk/debug/bamboo-x86_64-debug.apk
 TEST=bamboo/build/outputs/apk/androidTest/debug/bamboo-debug-androidTest.apk
