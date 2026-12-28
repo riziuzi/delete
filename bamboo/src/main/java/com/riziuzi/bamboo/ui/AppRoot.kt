@@ -47,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -71,6 +72,7 @@ import com.riziuzi.bamboo.sleep.SleepService
 import com.riziuzi.bamboo.text.Subjects
 import com.riziuzi.bamboo.ui.home.Ambience
 import com.riziuzi.bamboo.ui.home.HomeSettings
+import com.riziuzi.bamboo.web.Choices
 import com.riziuzi.bamboo.web.Over
 import com.riziuzi.bamboo.web.WebFront
 import kotlinx.coroutines.CoroutineScope
@@ -79,7 +81,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-/** The home from before the new screens (the emulator tour walks it; Test › More tools opens it). */
+/** The home from before the new screens. Nobody can open it any more; only the old emulator tour still walks it. */
 object OldHome {
     @Volatile var only = false
 }
@@ -90,7 +92,7 @@ object FrontBar {
 }
 
 /** The phone's own pages that open over the screens, by the name the screens ask for them with. */
-private enum class PageOf { TODAY, STORIES, PHOTOS, VOICE, SOUNDS, APPS, GUARD, TOOLS, SANDBOX, OLD, SKIES, MOUNTAIN, WORLD, SETTINGS, TREE, TESTHOME, LANTERNS }
+private enum class PageOf { TODAY, STORIES, PHOTOS, VOICE, SOUNDS, APPS, GUARD, PRIVACY, SANDBOX, SKIES }
 
 /**
  * Bamboo: one set of screens ([WebFront]) that stays alive underneath, and the phone's own pages over it (Today, the
@@ -107,7 +109,10 @@ fun AppRoot() {
     var over by remember { mutableStateOf<Over?>(null) }
     var made by remember { mutableIntStateOf(0) }
     // A screen asked for before the page was ready ("coach/kuro", "world").
-    var wish by remember { mutableStateOf(activity?.intent?.getStringExtra("open")) }
+    var wish by remember { mutableStateOf(activity?.intent?.getStringExtra("open")?.also { activity.intent.removeExtra("open") }) }
+    // The page on top was opened from the widget or a notification: Back closes the app again.
+    var outside by remember { mutableStateOf(false) }
+    fun leavePage() { page = null; if (outside) { outside = false; activity?.moveTaskToBack(true) } }
 
     val front = remember(made) {
         val own = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -116,8 +121,8 @@ fun AppRoot() {
             go = { w ->
                 page = when (w) {
                     "today" -> PageOf.TODAY; "stories" -> PageOf.STORIES; "photos" -> PageOf.PHOTOS; "voice" -> PageOf.VOICE
-                    "alarmsounds" -> PageOf.SOUNDS; "apps" -> PageOf.APPS; "alarmguard" -> PageOf.GUARD
-                    "sandbox" -> PageOf.SANDBOX; "more" -> PageOf.TOOLS
+                    "alarmsounds" -> PageOf.SOUNDS; "apps" -> PageOf.APPS; "alarmguard" -> PageOf.GUARD; "privacy" -> PageOf.PRIVACY
+                    "sandbox" -> PageOf.SANDBOX
                     else -> page
                 }
             },
@@ -133,14 +138,26 @@ fun AppRoot() {
     fun closeApps() { page = null; web.js("APP.S.hello&&APP.S.hello.resumed('apps')") }
 
     fun follow(w: String) {
+        outside = false
         when {
-            w == "NIGHT_CHECK" || w == "CHECK_TODAY" || w == "today" -> page = PageOf.TODAY
+            w == "NIGHT_CHECK" || w == "CHECK_TODAY" || w == "today" -> { outside = true; page = PageOf.TODAY }
             w == "gate_plan" -> { page = null; over = Over.Gate(GatePurpose.PLANNED, Over.Then.Look) }
             w == "gate_sleep" -> { page = null; over = Over.Gate(GatePurpose.SLEEP, Over.Then.Look) }
-            w == "stories" || w == "STATS" -> page = PageOf.STORIES
-            w == "SCHEDULE" -> { page = null; web.js("APP.go('schedule')") }
-            w.contains('/') -> { page = null; web.js("APP.go('${w.substringBefore('/')}','${w.substringAfter('/')}')") }
-            w in setOf("world", "home", "schedule", "analytics", "house", "settings") -> { page = null; web.js("APP.go('$w')") }
+            w == "STATS" -> { outside = true; page = PageOf.STORIES }
+            // From the widget or a note: ten minutes begin at once, and Android asks where the widget may go.
+            w == "ten" -> { page = null; web.js("APP.go('home')"); scope.launch { web.acts.ten() } }
+            // From the widget, just before a planned block: this block starts at once.
+            w.startsWith("begin:") -> { page = null; web.js("APP.go('home')"); scope.launch { web.acts.now(w.removePrefix("begin:")) } }
+            w == "widget" -> { page = null; if (!com.riziuzi.bamboo.rest.NextWidget.offer(ctx)) web.js("APP.toast&&APP.toast('Hold your home screen and choose Widgets',1)") }
+            w == "SCHEDULE" -> { page = null; web.js("APP.open('schedule')") }
+            // The reminder before the first payment: what is paid, and the way to cancel.
+            w == "pro" -> { page = null; web.js("APP.open('pay','mine')") }
+            // The widget said "Look" once today; now it was looked at.
+            w == "coach/kuro" -> { Choices.setText(ctx, "badseen", java.time.LocalDate.now().toString()); runCatching { com.riziuzi.bamboo.rest.NextWidget.refresh(ctx) }; page = null; web.js("APP.open('coach','kuro')") }
+            // A test is over: the page where it was started, with Home behind it.
+            w.startsWith("test:") -> { page = null; val (k, st) = w.removePrefix("test:").let { it.substringBefore('/') to it.substringAfter('/', "") }; web.js(if (st.isEmpty()) "APP.go('$k')" else "APP.go('$k','$st')") }
+            w.contains('/') -> { page = null; web.js("APP.open('${w.substringBefore('/')}','${w.substringAfter('/')}')") }
+            w in setOf("videos", "world", "home", "schedule", "analytics", "house", "settings", "stories", "help", "mornings") -> { page = null; web.js("APP.open('$w')") }
         }
     }
     val asked by OpenRequest.tab.collectAsState()
@@ -156,11 +173,17 @@ fun AppRoot() {
     LaunchedEffect(Unit) {
         if (FocusEngine.recover(ctx) != null) FocusService.start(ctx)
         if (SleepEngine.recover(ctx) != null) SleepService.start(ctx)
+        // The first minutes are left out for now, so the app counts as begun from its first opening.
+        if (!Choices.flag(ctx, "onboarded")) { Choices.setFlag(ctx, "onboarded", true); Choices.setFlag(ctx, "storyseen", true); Choices.setTime(ctx, "onboarded", System.currentTimeMillis()) }
         DayPlan.seedIfNew(ctx)
         DayPlan.reschedule(ctx)
         DayPlan.linkOldRuns(ctx, ctx.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE))
         Subjects.seedIfNew(ctx)
         Notes.daily(ctx)
+        com.riziuzi.bamboo.pay.Pro.refresh(ctx)
+        com.riziuzi.bamboo.pay.Pro.remind(ctx)
+        com.riziuzi.bamboo.focus.Back.daily(ctx)
+        com.riziuzi.bamboo.focus.Loop.recover(ctx)
         web.push()
         lastFreeze(ctx)
     }
@@ -184,7 +207,7 @@ fun AppRoot() {
 
     // The bars: light signs over the green, dark ones over the phone's light pages.
     val view = LocalView.current
-    val dark = !AppLook.night && !asleep && if (page == null) FrontBar.dark else page !in setOf(PageOf.STORIES, PageOf.OLD, PageOf.SKIES, PageOf.TREE, PageOf.TESTHOME, PageOf.LANTERNS)
+    val dark = !AppLook.night && !asleep && if (page == null) FrontBar.dark else page !in setOf(PageOf.STORIES, PageOf.SKIES)
     LaunchedEffect(dark) {
         val w = activity?.window ?: return@LaunchedEffect
         WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = dark; isAppearanceLightNavigationBars = dark }
@@ -202,7 +225,8 @@ fun AppRoot() {
         when {
             asleep -> activity?.moveTaskToBack(true)
             page == PageOf.APPS -> closeApps()
-            page != null -> page = if (page!! >= PageOf.OLD || page == PageOf.SANDBOX) PageOf.TOOLS else null
+            page == PageOf.SKIES -> page = PageOf.TODAY
+            page != null -> leavePage()
             else -> web.view.evaluateJavascript("(window.APP&&APP.phoneBack())?1:0") { r ->
                 val now = System.currentTimeMillis()
                 if (r != "1" && now - lastBack > 400) activity?.moveTaskToBack(true)
@@ -226,42 +250,37 @@ fun AppRoot() {
         }
 
         CompositionLocalProvider(
-            LocalOpenMenu provides { page = null; web.js("APP.menu()") },
+            LocalOpenMenu provides { page = null; outside = false; web.js("APP.menu()") },
             LocalGoTo provides { t -> page = when (t) {
-                Tab.VOICE -> PageOf.VOICE; Tab.SETTINGS -> PageOf.SETTINGS; Tab.CHECK_TODAY, Tab.NIGHT_CHECK -> PageOf.TODAY; Tab.SKIES -> PageOf.SKIES
-                Tab.MOUNTAIN -> PageOf.MOUNTAIN; Tab.WORLD -> PageOf.WORLD; Tab.STATS -> PageOf.STORIES
+                Tab.VOICE -> PageOf.VOICE; Tab.CHECK_TODAY, Tab.NIGHT_CHECK -> PageOf.TODAY; Tab.SKIES -> PageOf.SKIES
+                Tab.STATS -> PageOf.STORIES
+                Tab.SETTINGS -> { web.js("APP.open('settings')"); null }
+                Tab.MOUNTAIN, Tab.WORLD -> { web.js("APP.open('world')"); null }
                 Tab.SCHEDULE -> { web.js("APP.go('schedule')"); null }
                 else -> null
             } },
         ) {
             Crossfade(page, animationSpec = tween(220), label = "page") { p ->
-                when (p) {
-                    null -> {}
+                if (p != null) Box(Modifier.fillMaxSize().keepsTouches()) { when (p) {
                     PageOf.TODAY -> TodayScreen()
-                    PageOf.STORIES -> com.riziuzi.bamboo.ui.analytics.AnalyticsScreen(startStory = true) { page = null }
+                    PageOf.STORIES -> com.riziuzi.bamboo.ui.analytics.AnalyticsScreen(startStory = true) { leavePage() }
                     PageOf.PHOTOS -> com.riziuzi.bamboo.ui.analytics.AnalyticsScreen(startTab = 2, startPhotos = true)
                     PageOf.VOICE -> com.riziuzi.bamboo.ui.home.VoiceScreen(onBack = { page = null })
                     PageOf.SOUNDS -> SoundsPage { page = null }
                     PageOf.APPS -> AppsPage { closeApps() }
                     PageOf.GUARD -> GuardPage { page = null }
-                    PageOf.TOOLS -> ToolsPage(onBack = { page = null }) { page = it }
+                    PageOf.PRIVACY -> PrivacyPage { page = null }
                     PageOf.SANDBOX -> TestScreen()
-                    PageOf.OLD -> GroveScreen(onRunningChange = {})
                     PageOf.SKIES -> com.riziuzi.bamboo.ui.checkin.SkiesScreen()
-                    PageOf.MOUNTAIN -> MountainScreen()
-                    PageOf.WORLD -> WorldScreen()
-                    PageOf.SETTINGS -> com.riziuzi.bamboo.ui.home.SettingsScreen()
-                    PageOf.TREE -> TreeLabScreen()
-                    PageOf.TESTHOME -> TestHomeScreen()
-                    PageOf.LANTERNS -> com.riziuzi.bamboo.ui.lanterns.LanternSkyScreen()
-                }
+                } }
             }
-            if (page != null && page!! >= PageOf.TREE) TestMark(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 10.dp))
         }
 
-        // Asleep: the dark ring, as before.
+        // Asleep: a dark page of its own over everything.
+        var night by remember { mutableStateOf<com.riziuzi.bamboo.data.BlockRow?>(null) }
+        if (asleep) night = running
         AnimatedVisibility(asleep, enter = fadeIn(tween(700)), exit = fadeOut(tween(500))) {
-            Box(Modifier.fillMaxSize().background(Bamboo.NightBottom)) { GroveScreen(onRunningChange = {}) }
+            Box(Modifier.fillMaxSize().keepsTouches().background(androidx.compose.ui.graphics.Color.Black)) { night?.let { com.riziuzi.bamboo.sleep.AsleepPage(it) } }
         }
 
         // Sheets and the gate, over everything.
@@ -288,17 +307,21 @@ fun AppRoot() {
                     over = null
                     when (val t = g.then) {
                         is Over.Then.Focus -> if (ok) scope.launch { web.acts.begin(t.id, t.min, desk && com.riziuzi.bamboo.desk.DeskCheck.wanted(ctx)) }
+                        Over.Then.Ten -> if (ok) scope.launch { web.acts.ten() }
                         is Over.Then.Sleep -> if (ok) scope.launch { web.acts.beginSleep(t.plan) }
                         Over.Then.Onboarding -> web.js("APP.S.hello&&APP.S.hello.resumed('gate')")
                         Over.Then.Look -> {}
                     }
                     web.push()
                 }
-                PermissionGate(g.purpose, onReady = { done(true) }, onQuit = { done(false) }, onWithoutDesk = if (g.purpose == GatePurpose.FOCUS_DESK) ({ done(true, desk = false) }) else null)
+                Box(Modifier.fillMaxSize().keepsTouches()) { PermissionGate(g.purpose, onReady = { done(true) }, onQuit = { done(false) }, onWithoutDesk = if (g.purpose == GatePurpose.FOCUS_DESK) ({ done(true, desk = false) }) else null) }
             }
         }
     }
 }
+
+/** For a page that lies over another one: a finger on a free spot stays here and never presses what is behind it. */
+internal fun Modifier.keepsTouches(): Modifier = pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
 
 /** Debug builds only: if the phone closed Bamboo because it did not answer, writes down what it was doing then. */
 private fun lastFreeze(ctx: android.content.Context) {
@@ -308,21 +331,6 @@ private fun lastFreeze(ctx: android.content.Context) {
             .firstOrNull { it.reason == android.app.ApplicationExitInfo.REASON_ANR } ?: return
         val lines = exit.traceInputStream?.bufferedReader()?.useLines { l -> l.dropWhile { !it.startsWith("\"main\"") }.take(45).toList() }.orEmpty()
         lines.forEach { android.util.Log.w("BambooFreeze", it) }
-    }
-}
-
-/** Test › More tools: the older screens and the practice tools, in light red. */
-@Composable
-private fun ToolsPage(onBack: () -> Unit, open: (PageOf) -> Unit) {
-    PageFrame("More tools", onBack) {
-        val rows = listOf(
-            Triple("The home before", Icons.Rounded.Home, PageOf.OLD), Triple("Terraced Mountain", Icons.Rounded.Landscape, PageOf.MOUNTAIN),
-            Triple("World and coins", Icons.Rounded.Public, PageOf.WORLD), Triple("Skies", Icons.Rounded.AutoAwesome, PageOf.SKIES),
-            Triple("The settings before", Icons.Rounded.Settings, PageOf.SETTINGS), Triple("Practice copy", Icons.Rounded.Science, PageOf.SANDBOX),
-            Triple("Tree lab", Icons.Rounded.Park, PageOf.TREE), Triple("Test home", Icons.Rounded.Home, PageOf.TESTHOME),
-            Triple("Lantern sky", Icons.Rounded.AutoAwesome, PageOf.LANTERNS),
-        )
-        rows.forEach { (n, i, p) -> PanelRow(n, i, selected = false, tag = "tool-${p.name.lowercase()}", test = true) { open(p) } }
     }
 }
 
@@ -337,10 +345,6 @@ internal fun PageFrame(title: String, onBack: () -> Unit, content: @Composable a
         }
     }
 }
-
-@Preview
-@Composable
-private fun ToolsPagePreview() { BambooTheme { ToolsPage({}) {} } }
 
 @Preview
 @Composable

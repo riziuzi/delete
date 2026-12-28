@@ -53,7 +53,15 @@ data class PlanItem(
     val subject: String? = null,
     /** Focus: the plant this block grows (a place in PlantSpecies.all), assigned at random when it is added. */
     @ColumnInfo(defaultValue = "0") val plant: Int = 0,
-)
+    /** The days of the week it runs on, one bit each: 1 is Monday, 64 is Sunday. */
+    @ColumnInfo(defaultValue = "127") val days: Int = 127,
+    /** Focus: the break before this block in its session, in minutes. -1: it stands alone, also right after another one. */
+    @ColumnInfo(defaultValue = "0") val brk: Int = 0,
+    /** Focus: the name given to the session that begins with this block; without one it is called like the block. */
+    val sname: String? = null,
+) {
+    fun runsOn(day: java.time.LocalDate): Boolean = days and (1 shl (day.dayOfWeek.value - 1)) != 0
+}
 
 /**
  * A subject tag (handbook Ch 18.6). Check-in answers are filed under a tag's [name]; [color] is a palette index.
@@ -102,6 +110,10 @@ data class BlockRow(
      * that wasn't in the plan. When it was done is the run's own start and end, next to the plan's time.
      */
     val planRef: String? = null,
+    /** Focus: how long the student had studied since the last check-in when they stopped it. -1: not kept (older blocks). */
+    @ColumnInfo(defaultValue = "-1") val partMs: Long = -1L,
+    /** Focus: the subject it was started with. */
+    val subject: String? = null,
 )
 
 /**
@@ -125,6 +137,9 @@ data class DayChange(
         const val KEEP = "KEEP"
     }
 }
+
+/** How many half hours of one subject are finished. */
+data class SubjectHalves(val name: String, val n: Int)
 
 /** One finished 30-minute session; unique by (block, session number) like the cloud table. */
 @Entity(tableName = "focus_sessions", primaryKeys = ["blockId", "sessionIndex"])
@@ -296,6 +311,9 @@ abstract class BambooDao {
     @Query("SELECT * FROM plan_day_changes WHERE day = :day")
     abstract suspend fun dayChanges(day: String): List<DayChange>
 
+    @Query("SELECT * FROM plan_day_changes WHERE day >= :fromDay AND day <= :toDay")
+    abstract suspend fun dayChangesBetween(fromDay: String, toDay: String): List<DayChange>
+
     @Query("SELECT * FROM schedule_blocks WHERE habitDay >= :fromDay ORDER BY startedAtUtc")
     abstract fun blocksSince(fromDay: String): Flow<List<BlockRow>>
 
@@ -318,6 +336,10 @@ abstract class BambooDao {
             "WHERE b.habitDay >= :fromDay ORDER BY s.completedAtUtc"
     )
     abstract fun sessionsSince(fromDay: String): Flow<List<SessionRow>>
+
+    /** All finished half hours of every subject, since the first day. */
+    @Query("SELECT subjectTag AS name, COUNT(*) AS n FROM focus_sessions WHERE subjectTag IS NOT NULL GROUP BY subjectTag")
+    abstract suspend fun halvesBySubject(): List<SubjectHalves>
 
     /** Answers whose subject the student confirmed or fixed, newest first (they teach the subject guesser). */
     @Query("SELECT * FROM focus_sessions WHERE subjectConfirmed = 1 AND subjectTag IS NOT NULL ORDER BY completedAtUtc DESC LIMIT 600")
@@ -418,6 +440,10 @@ abstract class BambooDao {
 
     @Query("DELETE FROM outbox_sync_queue WHERE clientEventId = :id AND kind = :kind")
     abstract suspend fun dropLetter(id: String, kind: String): Int
+
+    /** Test blocks that are over: by their mark, and those of older versions by their name and their short half hour. */
+    @Query("SELECT clientEventId FROM schedule_blocks WHERE status != 'IN_PROGRESS' AND (clientEventId LIKE 'tried-%' OR (title = '1-minute test' AND sessionMs < 1800000))")
+    abstract suspend fun finishedTests(): List<String>
 
     @Query("DELETE FROM focus_sessions WHERE blockId = :id")
     abstract suspend fun dropSessionsOf(id: String)
@@ -691,7 +717,7 @@ abstract class BambooDao {
         PlannedBlock::class, PlanItem::class, TagRow::class, BlockRow::class, SessionRow::class, ActiveRow::class,
         AlarmRow::class, ClimateRow::class, CoinRow::class, OutboxRow::class, WorldRow::class, DayChange::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false,
 )
 abstract class BambooDb : RoomDatabase() {
@@ -768,6 +794,17 @@ abstract class BambooDb : RoomDatabase() {
         }
     }
 
+    /** Build 88: weekdays, sessions and their breaks in the plan; a run keeps its subject and its last, stopped minutes. */
+    private object MIGRATION_8_9 : androidx.room.migration.Migration(8, 9) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE day_plan ADD COLUMN days INTEGER NOT NULL DEFAULT 127")
+            db.execSQL("ALTER TABLE day_plan ADD COLUMN brk INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE day_plan ADD COLUMN sname TEXT")
+            db.execSQL("ALTER TABLE schedule_blocks ADD COLUMN partMs INTEGER NOT NULL DEFAULT -1")
+            db.execSQL("ALTER TABLE schedule_blocks ADD COLUMN subject TEXT")
+        }
+    }
+
     companion object {
         @Volatile private var instance: BambooDb? = null
 
@@ -824,7 +861,7 @@ abstract class BambooDb : RoomDatabase() {
 
         private fun open(ctx: Context, file: String): BambooDb =
             Room.databaseBuilder(ctx.applicationContext, BambooDb::class.java, file)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 .build()
     }
 }

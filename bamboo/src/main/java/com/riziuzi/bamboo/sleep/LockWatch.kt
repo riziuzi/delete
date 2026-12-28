@@ -36,13 +36,18 @@ class LockWatch(private val ctx: Context, private val onBreach: (why: String) ->
     /** A pick-up is going on: the screen is on and unlocked. */
     private var inUse = false
 
+    /** Since when nobody uses the phone (0: somebody does, or it is not known), and the longest such time so far. */
+    private var stillSince = 0L
+    var longestStill = 0L
+        private set
+
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                Intent.ACTION_USER_PRESENT -> report("unlocked")
+                Intent.ACTION_USER_PRESENT -> { moved(); report("unlocked") }
                 // No lock screen (or face unlock): the screen coming on already means the phone is in use.
-                Intent.ACTION_SCREEN_ON -> if (km?.isKeyguardLocked == false) report("screen-on")
-                Intent.ACTION_SCREEN_OFF -> inUse = false
+                Intent.ACTION_SCREEN_ON -> if (km?.isKeyguardLocked == false) { moved(); report("screen-on") }
+                Intent.ACTION_SCREEN_OFF -> { inUse = false; if (stillSince == 0L) stillSince = SystemClock.elapsedRealtime() }
             }
         }
     }
@@ -58,7 +63,13 @@ class LockWatch(private val ctx: Context, private val onBreach: (why: String) ->
         }
         ContextCompat.registerReceiver(ctx, screen, filter, ContextCompat.RECEIVER_EXPORTED) // only the system sends these
         // Still using the phone when the wind-down ends: that is the first pick-up.
-        if (inUseNow()) report("in-use")
+        if (inUseNow()) report("in-use") else stillSince = SystemClock.elapsedRealtime()
+    }
+
+    /** Somebody uses the phone again: how long did it lie there? A note that only lights the screen does not count. */
+    private fun moved() {
+        if (stillSince > 0) longestStill = maxOf(longestStill, SystemClock.elapsedRealtime() - stillSince)
+        stillSince = 0L
     }
 
     fun stop() {
@@ -68,7 +79,7 @@ class LockWatch(private val ctx: Context, private val onBreach: (why: String) ->
         runCatching { ctx.unregisterReceiver(screen) }
     }
 
-    private fun inUseNow(): Boolean = pm?.isInteractive == true && km?.isKeyguardLocked == false
+    fun inUseNow(): Boolean = pm?.isInteractive == true && km?.isKeyguardLocked == false
 
     override fun onSensorChanged(event: SensorEvent) {
         val p = proximity ?: return
@@ -84,6 +95,8 @@ class LockWatch(private val ctx: Context, private val onBreach: (why: String) ->
     }
 
     private fun report(why: String) {
+        // Somebody answers a call: that is not reaching for the phone.
+        if (AlarmLoud.calls(ctx)) return
         if (inUse && why != "lifted") return
         val now = SystemClock.elapsedRealtime()
         if (lastBreach?.let { now - it < 30_000 } == true) {

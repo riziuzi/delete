@@ -34,6 +34,14 @@ class WebStateTest {
         status = status, endReason = null, startedAtUtc = at(d, a), endedAtUtc = end, timezone = "UTC", sessionMs = 1_800_000L, schemaVersion = 1, ruleVersion = 2, planRef = ref,
     )
 
+    @Test fun `a block taken off today stays as an empty lantern, unless it was finished or something else is there`() {
+        val a = item("a", 540, 60); val b = item("b", 660, 60); val c = item("c", 780, 60)
+        assertEquals(listOf("b", "c"), WebState.takenOff(listOf(a), listOf(b, c), emptyMap()).map { it["id"] })
+        assertEquals(listOf("c"), WebState.takenOff(listOf(a), listOf(b, c), mapOf("b" to block("x", today, 660, 60, 2, ref = "b"))).map { it["id"] })
+        assertEquals(listOf("c"), WebState.takenOff(listOf(a, item("d", 690, 30)), listOf(b, c), emptyMap()).map { it["id"] })
+        assertEquals(emptyList<Any?>(), WebState.takenOff(listOf(a), listOf(a), emptyMap()).map { it["id"] })
+    }
+
     private fun session(b: BlockRow, i: Int, tag: String?) = SessionRow(
         blockId = b.clientEventId, sessionIndex = i, subjectTag = tag, heardText = "x", responseLatencyMs = 1, cameraVerified = false, mood = null, subjectConfirmed = true, coinsAwarded = 10,
         completedAtUtc = b.startedAtUtc + (i + 1) * 1_800_000L, schemaVersion = 1, ruleVersion = 2,
@@ -82,7 +90,7 @@ class WebStateTest {
 
     @Test fun nothingDoneMeansNothingMadeUp() {
         assertNull(WebState.analytics(input(0), tags, { "x" }, 5))
-        val c = Coaches.all(input(0), emptyList(), 0L, emptyMap(), emptyList())
+        val c = Coaches.all(input(0), emptyList(), 0L, emptyMap())
         assertEquals(setOf("pan", "kon", "fuku", "toki", "yuzu", "kuro", "poko"), c.keys)
         c.values.forEach { assertEquals(0, (it as Map<*, *>)["ok"]) }
     }
@@ -95,7 +103,7 @@ class WebStateTest {
         assertEquals(31, a["dim"])
         val day = a["day"] as Map<*, *>
         assertEquals(60, (day["hr"] as List<*>)[3])
-        assertEquals(1, (Coaches.all(input(3), emptyList(), 0L, emptyMap(), emptyList())["pan"] as Map<*, *>)["ok"])
+        assertEquals(1, (Coaches.all(input(3), emptyList(), 0L, emptyMap())["pan"] as Map<*, *>)["ok"])
     }
 
     @Test fun theIslandGrowsWithEveryDayAndRemembersTheStorms() {
@@ -143,7 +151,7 @@ class WebStateTest {
         val sky = listOf(day(4, Weather.SUNNY), day(3, Weather.FROST), day(2, Weather.CALM), day(1, Weather.SUNNY), day(0, Weather.SUNNY))
         assertTrue(WebState.away(sky, null, today) { 0 }.isEmpty())
         assertTrue(WebState.away(sky, today.minusDays(2).toString(), today) { 0 }.isEmpty())
-        val l = WebState.away(sky, today.minusDays(4).toString(), today) { if (it == today.minusDays(1)) 2 else 0 }
+        val l = WebState.away(sky, today.minusDays(4).toString(), today) { if (it == today.minusDays(1)) 60 else 0 }
         assertEquals(3, l.size)
         assertEquals(listOf("Frost", "cold", 0), l[0].drop(1)); assertEquals(listOf("A quiet day", "good", 0), l[1].drop(1)); assertEquals(listOf("Sunny", "good", 60), l[2].drop(1))
     }
@@ -168,11 +176,16 @@ class WebStateTest {
         val block = item("p", 720, 75)
         assertEquals(660 to 75, WebState.moved(block, 660, 735).let { it.startMinute to it.minutes })
         assertEquals(690 to 105, WebState.moved(block, 690, 795).let { it.startMinute to it.minutes })
-        // Never longer than its sessions can run, never shorter than a quarter of an hour.
-        assertEquals(240, WebState.moved(block, 720, 1200).minutes)
-        assertEquals(15, WebState.moved(block, 720, 725).minutes)
+        // Never longer than its sessions can run, never shorter than one minute.
+        assertEquals(480, WebState.moved(block, 720, 1200).minutes)
+        assertEquals(720, WebState.moved(block, 420, 1300).minutes)
+        assertEquals(5, WebState.moved(block, 720, 725).minutes)
+        assertEquals("one minute is allowed", 1, WebState.moved(block, 720, 721).minutes)
         // An old plan that is longer keeps its length when it is only moved.
         assertEquals(600 to 360, WebState.moved(item("long", 720, 360), 600, 960).let { it.startMinute to it.minutes })
+        // A night can get shorter and longer, and begin after midnight.
+        assertEquals(1380 to 300, WebState.moved(item("n", 1380, 450, "SLEEP_WAKE"), 1380, 1680).let { it.startMinute to it.minutes })
+        assertEquals(30 to 480, WebState.moved(item("n", 1380, 450, "SLEEP_WAKE"), 1470, 1950).let { it.startMinute to it.minutes })
         // The night: from 10:15 pm to the same morning.
         assertEquals(1335 to 495, WebState.moved(item("n", 1380, 450, "SLEEP_WAKE"), 1335, 1830).let { it.startMinute to it.minutes })
     }

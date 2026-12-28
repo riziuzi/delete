@@ -1,11 +1,9 @@
 package com.riziuzi.bamboo.web
 
-import android.app.NotificationManager
 import android.content.Context
 import android.content.res.AssetFileDescriptor
 import android.media.AudioAttributes
 import android.media.AudioManager
-import android.media.MediaPlayer
 import android.media.SoundPool
 import android.os.SystemClock
 import com.riziuzi.bamboo.voice.VoiceLog
@@ -15,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * The small sounds of the screens (one packed file, made by web/sfx.py; a build without it is silent). The screens ask for one by its name; the phone
  * plays it, because it answers at once and knows the silent switch. Nothing sounds on silent, in Do not disturb, or
- * with "Sounds of the app" off in Settings.
+ * with "Sounds of the app" off in Settings. The island mixes its own sounds (godsound.js) and asks here whether it may.
  */
 internal class Sfx(ctx: Context) {
     private val app = ctx.applicationContext
@@ -27,11 +25,15 @@ internal class Sfx(ctx: Context) {
 
     /** Asked for while the file was still loading: played when it is there, unless that took too long to matter. */
     private val waiting = ConcurrentHashMap<Int, Ask>()
-    private var sea: MediaPlayer? = null
     @Volatile private var quietAt = 0L
     @Volatile private var quiet = false
 
     private class Ask(val v: Float, val r: Float, val at: Long)
+
+    /** Where each sound begins in the packed file, and how long it is. Above the start of the thread, which reads it. */
+    private val places: JSONObject by lazy {
+        runCatching { JSONObject(app.assets.open("web/sfx/pack.json").bufferedReader().use { it.readText() }) }.getOrDefault(JSONObject())
+    }
 
     init {
         pool.setOnLoadCompleteListener { p, id, status ->
@@ -39,12 +41,7 @@ internal class Sfx(ctx: Context) {
             ready += id
             waiting.remove(id)?.let { if (SystemClock.uptimeMillis() - it.at < 220) p.play(id, it.v, it.v, 1, 0, it.r) }
         }
-        Thread({ FIRST.forEach(::load) }, "sfx").start()
-    }
-
-    /** Where each sound begins in the packed file, and how long it is. */
-    private val places: JSONObject by lazy {
-        runCatching { JSONObject(app.assets.open("web/sfx/pack.json").bufferedReader().use { it.readText() }) }.getOrDefault(JSONObject())
+        Thread({ runCatching { FIRST.forEach(::load) } }, "sfx").start()
     }
 
     private fun file(k: String): AssetFileDescriptor? {
@@ -67,33 +64,13 @@ internal class Sfx(ctx: Context) {
         if (id in ready) pool.play(id, v, v, 1, 0, r) else waiting[id] = Ask(v, r, SystemClock.uptimeMillis())
     }
 
-    /** The sea under the World, for as long as the World is on the screen. */
-    @Synchronized fun sea(on: Boolean) {
-        if (!on || hushed()) {
-            sea?.let { p -> runCatching { p.stop() }; p.release() }
-            sea = null
-            return
-        }
-        if (sea != null) return
-        sea = runCatching {
-            MediaPlayer().apply {
-                setAudioAttributes(attrs)
-                file("sea")!!.use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
-                isLooping = true
-                setVolume(0.55f, 0.55f)
-                prepare()
-                start()
-            }
-        }.onFailure { VoiceLog.add("sfx:sea:${it.javaClass.simpleName}") }.getOrNull()
-    }
-
-    /** The silent switch, Do not disturb and the student's own switch (asked at most once a second). */
-    private fun hushed(): Boolean {
+    /** The silent switch, Do not disturb (unless only the running block switched it on) and the student's own switch (asked at most once a second). */
+    fun hushed(): Boolean {
         val t = SystemClock.uptimeMillis()
         if (t - quietAt > 1_000L) {
             quiet = !Choices.on(app, "sfx") || runCatching {
                 app.getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL ||
-                    app.getSystemService(NotificationManager::class.java).currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL
+                    com.riziuzi.bamboo.phone.Quiet.silent(app)
             }.getOrDefault(true)
             quietAt = t
         }
@@ -103,10 +80,7 @@ internal class Sfx(ctx: Context) {
     /** The switch in Settings was moved: hear it at once. */
     fun asked() { quietAt = 0L }
 
-    fun release() {
-        sea(false)
-        pool.release()
-    }
+    fun release() = pool.release()
 
     private companion object {
         /** Needed within the first seconds; the others load when they are first asked for. */

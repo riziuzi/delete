@@ -16,10 +16,13 @@ import java.time.temporal.TemporalAdjusters
  * Habit Analytics (round 8 plan, closed in round 10): the numbers behind the Day, Week and Month tabs and the
  * Sunday highlights. Pure functions over the rows the app already keeps; the screens only draw what comes back.
  *
- * A focus session counts its block's session length (most are 30 minutes), ending at its completedAtUtc.
+ * What was studied comes from [Worked]: each kept check-in with its own length, and the minutes before the student stopped.
  * A night's sleep is a SLEEP_WAKE block: in bed at startedAtUtc, up at endedAtUtc (the last push-up).
  */
 object Analytics {
+
+    /** A piece of work that counts, ending at [end]. */
+    class Stretch(val end: Long, val minutes: Int, val subject: String?)
 
     /** One unanswered (or answered No) check-in, from the Night check's list. */
     data class Miss(val fromMs: Long, val toMs: Long, val yes: Boolean)
@@ -37,8 +40,23 @@ object Analytics {
         internal val focus = blocks.filter { it.blockType == BlockType.FOCUS.name }
         internal val sleeps = blocks.filter { it.blockType == BlockType.SLEEP_WAKE.name && it.endedAtUtc != null }
 
-        /** A session's minutes: its block's session length, 30 if the block is gone. */
-        internal fun minutes(s: SessionRow): Int = ((byId[s.blockId]?.sessionMs ?: 1_800_000L) / 60_000L).toInt().coerceIn(1, 60)
+        /** A check-in's minutes: the last one of a block can be shorter. 30 if the block is gone. */
+        internal fun minutes(s: SessionRow): Int = byId[s.blockId]?.let { Worked.pieceMinutes(it, s.sessionIndex) } ?: 30
+
+        /** Everything that was studied: the kept check-ins, and the minutes before a student stopped a block. */
+        internal val stretches: List<Stretch> by lazy {
+            val by = sessions.groupBy { it.blockId }
+            sessions.map { Stretch(it.completedAtUtc, minutes(it), it.subjectTag) } + focus.mapNotNull { b ->
+                val m = Worked.partMinutes(b)
+                if (m <= 0) return@mapNotNull null
+                val subject = by[b.clientEventId]?.maxByOrNull { it.sessionIndex }?.subjectTag ?: b.subject ?: (b.planRef ?: b.queueId)?.substringBefore("@")?.let { id -> plan.firstOrNull { it.id == id }?.subject }
+                Stretch(b.endedAtUtc!!, m, subject)
+            }
+        }
+        internal fun stretchesOn(d: LocalDate) = stretches.filter { dayOf(it.end - 60_000L) == d }
+
+        /** The minutes studied on [d]. */
+        fun minutesOn(d: LocalDate): Int = stretchesOn(d).sumOf { it.minutes }
 
         internal fun dayOf(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
         internal fun startOf(d: LocalDate): Long = d.atStartOfDay(zone).toInstant().toEpochMilli()
@@ -69,21 +87,32 @@ object Analytics {
         "will", "would", "could", "should", "been", "being", "its", "it's", "i'm", "did", "does", "doing", "done", "some",
         "more", "very", "also", "only", "still", "now", "all", "any", "one", "two", "out", "off", "our", "got", "get",
         "yes", "yeah", "okay", "ok", "hmm", "umm", "like", "really", "studying", "study", "studied", "reading", "read",
-        "doing", "chapter", "page", "pages", "today", "night", "aur", "hai", "hain", "tha", "thi", "kar", "raha", "rahi",
+        "doing", "chapter", "page", "pages", "today", "minute", "minutes", "min", "mins", "hour", "hours", "half", "second", "seconds",
+        "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "fifteen", "twenty", "thirty", "forty", "fifty", "sixty",
+        "first", "last", "next", "finished", "finish", "complete", "completed", "complete", "started", "start", "stop", "stopped", "session", "block",
+        "going", "good", "fine", "well", "little", "much", "many", "about", "through", "after", "before", "again", "same", "topic", "subject", "work",
+        "working", "worked", "learn", "learning", "learned", "revise", "revision", "practice", "question", "questions", "test", "testing", "hello",
+        "please", "thank", "thanks", "bamboo", "mic", "voice", "check", "right", "left", "yep", "nope", "sure", "know", "think", "thing", "things",
+        "something", "nothing", "everything", "because", "while", "over", "under", "ghanta", "ghante", "aadha", "minat", "teen", "char", "paanch",
+        "chhe", "saat", "aath", "nau", "das", "pandrah", "bees", "tees", "haan", "accha", "theek", "thoda", "bahut", "phir", "aaj", "kal", "ab",
+        "ek", "do", "jo", "yeh", "woh", "tak", "liya", "diya", "kiya", "karna", "karta", "karti", "hua", "hui", "hue", "raho", "rahe",
+        "today", "night", "aur", "hai", "hain", "tha", "thi", "kar", "raha", "rahi",
         "main", "mein", "maine", "kya", "nahi", "nahin", "bhi", "toh", "abhi", "kuch", "wala", "wali", "padh", "padha",
         "padhai", "ho", "gaya", "gayi", "the", "ki", "ka", "ke", "ko", "se", "par", "pe",
     )
 
     fun answers(sessions: List<SessionRow>, misses: List<Miss>): Answers {
-        val yes = sessions.count { !it.subjectTag.isNullOrBlank() || it.heardText?.startsWith("✓") == true }
-        val unsure = sessions.size - yes
+        // A half hour that nobody was asked about is no answer, and no missed one either.
+        val asked = sessions.filter { it.heardText != null || it.responseLatencyMs != null }
+        val yes = asked.count { !it.subjectTag.isNullOrBlank() || it.heardText?.startsWith("✓") == true }
+        val unsure = asked.size - yes
         return Answers(yes, unsure, misses.count { !it.yes })
     }
 
     /** Minutes per subject, most first; sessions with no subject are left out. */
-    fun subjects(i: Input, sessions: List<SessionRow>): List<Pair<String, Int>> =
-        sessions.filter { !it.subjectTag.isNullOrBlank() }.groupBy { it.subjectTag!! }
-            .map { (k, v) -> k to v.sumOf { i.minutes(it) } }.sortedByDescending { it.second }
+    fun subjects(work: List<Stretch>): List<Pair<String, Int>> =
+        work.filter { !it.subject.isNullOrBlank() }.groupBy { it.subject!! }
+            .map { (k, v) -> k to v.sumOf { it.minutes } }.sortedByDescending { it.second }
 
     /** The words heard most at check-ins, each with how often and the subject it was said under most. */
     data class Word(val word: String, val count: Int, val subject: String?)
@@ -95,7 +124,8 @@ object Analytics {
             val text = s.heardText ?: return@forEach
             if (text.startsWith("✓")) return@forEach
             text.lowercase().split(Regex("[^\\p{L}']+")).map { it.trim('\'') }
-                .filter { it.length >= 3 && it !in STOP }.distinct().forEach { w ->
+                // Its own subject is known already: only what was said about it is worth showing.
+                .filter { it.length >= 4 && it !in STOP && s.subjectTag?.lowercase()?.contains(it) != true }.distinct().forEach { w ->
                     seen[w] = (seen[w] ?: 0) + 1
                     s.subjectTag?.let { t -> subj.getOrPut(w) { HashMap() }.merge(t, 1, Int::plus) }
                 }
@@ -139,30 +169,30 @@ object Analytics {
         val blocks = i.focus.filter { i.dayOf(it.startedAtUtc) == d }
         return Day(
             date = d,
-            focusMinutes = ss.sumOf { i.minutes(it) },
+            focusMinutes = i.minutesOn(d),
             deskShare = if (ss.isEmpty()) null else ss.count { it.cameraVerified }.toFloat() / ss.size,
             blocks = blocks.size,
             checkIns = ss.size,
-            strip = strip(i, d, start, ss, blocks, misses),
-            subjects = subjects(i, ss),
+            strip = strip(i, d, start, blocks, misses),
+            subjects = subjects(i.stretchesOn(d)),
             words = words(ss),
             answers = answers(ss, misses),
             lastNight = nightBefore(i, d),
         )
     }
 
-    private fun strip(i: Input, d: LocalDate, start: Long, ss: List<SessionRow>, blocks: List<BlockRow>, misses: List<Miss>): List<Cell> {
+    private fun strip(i: Input, d: LocalDate, start: Long, blocks: List<BlockRow>, misses: List<Miss>): List<Cell> {
         val nowMin = if (i.dayOf(i.now) == d) ((i.now - start) / 60_000L).toInt() else if (i.now < start) -1 else 24 * 60
         fun min(ms: Long) = ((ms - start) / 60_000L).toInt()
-        val studied = ss.map { s -> min(s.completedAtUtc).let { (it - i.minutes(s)) to it } }
+        val studied = i.stretchesOn(d).map { s -> min(s.end).let { (it - s.minutes) to it } }
         val red = misses.filter { !it.yes }.map { min(it.fromMs) to min(it.toMs) }
         val inBlock = blocks.map { b -> min(b.startedAtUtc) to min(b.endedAtUtc ?: i.now) }
-        val planned = i.plan.filter { it.blockType == BlockType.FOCUS.name }.map { it.startMinute to it.startMinute + it.minutes }
+        val planned = i.plan.filter { it.blockType == BlockType.FOCUS.name && it.runsOn(d) }.map { it.startMinute to it.startMinute + it.minutes }
         fun overlap(a: Int, b: Int, r: Pair<Int, Int>) = (minOf(b, r.second) - maxOf(a, r.first)).coerceAtLeast(0)
         return (STRIP_FROM until STRIP_TO step 30).map { a ->
             val b = a + 30
             when {
-                studied.sumOf { overlap(a, b, it) } >= 15 -> Cell.STUDIED
+                studied.sumOf { overlap(a, b, it) } >= 10 -> Cell.STUDIED
                 red.any { overlap(a, b, it) >= 10 } -> Cell.NO_ANSWER
                 a < nowMin && (inBlock.any { overlap(a, b, it) >= 15 } || planned.any { overlap(a, b, it) >= 15 }) -> Cell.NOT
                 a >= nowMin && planned.any { overlap(a, b, it) >= 15 } -> Cell.PLANNED
@@ -206,12 +236,12 @@ object Analytics {
         val (best, weakest) = bestAndWeakest(i, days)
         return Week(
             start = mon,
-            minutes = days.map { d -> i.sessionsOn(d).sumOf { i.minutes(it) } },
-            lastMinutes = days.map { d -> i.sessionsOn(d.minusWeeks(1)).sumOf { i.minutes(it) } },
+            minutes = days.map { i.minutesOn(it) },
+            lastMinutes = days.map { i.minutesOn(it.minusWeeks(1)) },
             hours = hours,
             best = best,
             weakest = weakest,
-            subjects = subjects(i, ss),
+            subjects = subjects(days.flatMap { i.stretchesOn(it) }),
             nights = days.map { nightBefore(i, it) },
             answers = answers(ss, misses),
             deskShare = if (ss.isEmpty()) null else ss.count { it.cameraVerified }.toFloat() / ss.size,
@@ -220,12 +250,12 @@ object Analytics {
     }
 
     /** Focus minutes in each hour from 6 am to midnight on [d]. */
-    private fun hourMinutes(i: Input, d: LocalDate): List<Int> {
+    fun hourMinutes(i: Input, d: LocalDate): List<Int> {
         val start = i.startOf(d)
         val out = IntArray(18)
-        i.sessionsOn(d).forEach { s ->
-            val end = ((s.completedAtUtc - start) / 60_000L).toInt()
-            for (m in (end - i.minutes(s)) until end) {
+        i.stretchesOn(d).forEach { s ->
+            val end = ((s.end - start) / 60_000L).toInt()
+            for (m in (end - s.minutes) until end) {
                 val h = m / 60 - 6
                 if (h in 0 until 18) out[h]++
             }
@@ -268,14 +298,14 @@ object Analytics {
         // Each week's days that count: in this month, and not after today.
         val spans = mondays.map { mon -> (0..6).map { mon.plusDays(it.toLong()) }.filter { YearMonth.from(it) == ym && !it.isAfter(today) } }
         val subjectsByWeek = spans.map { days ->
-            days.flatMap { i.sessionsOn(it) }.filter { !it.subjectTag.isNullOrBlank() }.groupBy { it.subjectTag!! }
-                .mapValues { (_, v) -> (v.sumOf { i.minutes(it) } / days.size.coerceAtLeast(1).toFloat()).roundToInt() }
+            days.flatMap { i.stretchesOn(it) }.filter { !it.subject.isNullOrBlank() }.groupBy { it.subject!! }
+                .mapValues { (_, v) -> (v.sumOf { it.minutes } / days.size.coerceAtLeast(1).toFloat()).roundToInt() }
         }
         return Month(
             month = ym,
-            days = dates.map { d -> if (d.isAfter(today)) -1 else i.sessionsOn(d).sumOf { i.minutes(it) } },
+            days = dates.map { d -> if (d.isAfter(today)) -1 else i.minutesOn(d) },
             weeks = mondays.zip(spans).map { (mon, days) ->
-                mon.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR) to days.sumOf { d -> i.sessionsOn(d).sumOf { s -> i.minutes(s) } } / 60f / days.size.coerceAtLeast(1)
+                mon.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR) to days.sumOf { i.minutesOn(it) } / 60f / days.size.coerceAtLeast(1)
             },
             weekSpans = spans.map { it.first() to it.last() },
             subjectsByWeek = subjectsByWeek,
@@ -342,7 +372,7 @@ object Analytics {
     fun monthKey(ym: YearMonth): String = "m" + ym.plusMonths(1)
 
     private fun build(i: Input, month: Boolean, days: List<LocalDate>, before: List<LocalDate>): Highlights? {
-        val minutes = days.map { d -> i.sessionsOn(d).sumOf { i.minutes(it) } }
+        val minutes = days.map { i.minutesOn(it) }
         if (minutes.sum() == 0) return null
         val (best, weakest) = bestAndWeakest(i, days)
         val ss = days.flatMap { i.sessionsOn(it) }
@@ -354,7 +384,7 @@ object Analytics {
             month = month,
             days = days,
             minutes = minutes,
-            lastMinutes = before.map { d -> i.sessionsOn(d).sumOf { i.minutes(it) } },
+            lastMinutes = before.map { i.minutesOn(it) },
             best = best,
             weakest = weakest,
             bestDeskShare = if (atBest.isEmpty()) null else atBest.count { it.cameraVerified }.toFloat() / atBest.size,

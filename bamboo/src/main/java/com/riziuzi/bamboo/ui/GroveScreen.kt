@@ -737,14 +737,14 @@ fun GroveScreen(
             title = when {
                 sleeping -> "End sleep now?"
                 watch && done >= 1 -> "End the stopwatch?"
-                else -> "Give up this session?"
+                else -> "Stop this block?"
             },
             body = when {
-                sleeping -> "The wake-up alarm is turned off and this sleep ends without the push-ups."
+                sleeping -> "The alarm is turned off. No push-ups today."
                 watch && done >= 1 -> "Your plant is grown. Your $done finished check-in${if (done == 1) "" else "s"} count."
-                watch -> "A stopwatch plant needs ${Rules.STOPWATCH_GROW_MINUTES} minutes to grow. There will be 1 withered plant in your grove."
-                done == 0 -> "There will be 1 withered plant in your grove."
-                else -> "There will be 1 withered plant in your grove. Your $done finished check-in${if (done == 1) "" else "s"} still count."
+                watch -> "A stopwatch plant needs ${Rules.STOPWATCH_GROW_MINUTES} minutes to grow. Its plant dries up."
+                done == 0 -> "Its plant dries up."
+                else -> "Its plant dries up. Your $done finished check-in${if (done == 1) "" else "s"} still count."
             },
             keep = if (sleeping) "Keep sleeping" else "No",
             end = when {
@@ -1142,7 +1142,7 @@ private fun BigButton(text: String, textColor: Color, modifier: Modifier = Modif
 /** "22 h 50 min" for long waits (so it doesn't look like a clock time), "04:35" under an hour. */
 private fun leftLabel(ms: Long): String = if (ms >= 3_600_000L) lengthLabel((ms / 60_000L).toInt()) else clock(ms)
 
-private fun shortenSleep(ctx: android.content.Context, leftMs: Long) {
+internal fun shortenSleep(ctx: android.content.Context, leftMs: Long) {
     CheckIns.scope.launch {
         SleepEngine.shorten(ctx.applicationContext, leftMs)
         SleepService.shortened(ctx.applicationContext)
@@ -1169,7 +1169,7 @@ internal fun shortenedTo(base: Long, dx: Float, width: Float): Long {
  * 5 seconds, so the next step can be tried at once. It never gets longer.
  */
 @Composable
-private fun DragToShorten(
+internal fun DragToShorten(
     leftMs: Long,
     tag: String,
     onCommit: (Long) -> Unit,
@@ -1242,6 +1242,12 @@ private fun BoxScope.SleepNight(block: BlockRow, tick: Long, onEnd: () -> Unit) 
                 }
             }
             if (block.lockBreachCount > 0) PickUps(block.lockBreachCount, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 18.dp))
+            // Still awake: the alarm can ring later on this one morning.
+            if (!s.nap && !s.soft) Text(
+                "Wake me later", color = com.riziuzi.bamboo.ui.home.NightMoonlight.copy(alpha = 0.75f), fontFamily = AppFont, fontWeight = FontWeight.Bold, fontSize = 17.sp,
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 104.dp).clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.10f)).clickable { ctx.startActivity(com.riziuzi.bamboo.sleep.LaterActivity.intent(ctx)) }.padding(horizontal = 20.dp, vertical = 12.dp).testTag("wake-later"),
+            )
             val reps = com.riziuzi.bamboo.sleep.wakePushups()
             if (reps > 0) Row(
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 44.dp),

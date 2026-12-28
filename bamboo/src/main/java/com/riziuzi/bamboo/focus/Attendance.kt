@@ -109,15 +109,19 @@ object Attendance {
 
     /** Sets the alarm for the night question (the latest miss not yet asked about, and the last block, decide). */
     fun schedule(ctx: Context) {
-        val am = ctx.getSystemService(AlarmManager::class.java)
-        val pi = PendingIntent.getBroadcast(
-            ctx, ALARM_CODE, Intent(ctx, AttendanceReceiver::class.java).setAction(ACTION_ASK),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        am.cancel(pi)
+        ctx.getSystemService(AlarmManager::class.java).cancel(alarm(ctx))
         val waiting = all(ctx).filter { it.answer == null && !it.asked }
         if (waiting.isEmpty()) return
-        val at = maxOf(askAt(waiting.maxOf { it.toMs }, prefs(ctx).getLong("lastEnd", 0)), System.currentTimeMillis() + 5_000L)
+        set(ctx, maxOf(askAt(waiting.maxOf { it.toMs }, prefs(ctx).getLong("lastEnd", 0)), System.currentTimeMillis() + 5_000L))
+    }
+
+    private fun alarm(ctx: Context) = PendingIntent.getBroadcast(
+        ctx, ALARM_CODE, Intent(ctx, AttendanceReceiver::class.java).setAction(ACTION_ASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private fun set(ctx: Context, at: Long) {
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        val pi = alarm(ctx)
         if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
     }
@@ -129,14 +133,14 @@ object Attendance {
     fun span(m: Miss, zone: ZoneId = ZoneId.systemDefault()): String {
         val a = Instant.ofEpochMilli(m.fromMs).atZone(zone)
         val b = Instant.ofEpochMilli(m.toMs).atZone(zone)
-        return "${a.format(hm)} – ${b.format(hma).lowercase(Locale.ENGLISH)}"
+        return "${(if (a.hour < 12 == b.hour < 12) a.format(hm) else a.format(hma)).lowercase(Locale.ENGLISH)} – ${b.format(hma).lowercase(Locale.ENGLISH)}"
     }
 
     private fun ensureChannel(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, "Night check", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Once a night: the check-ins that went unanswered."
+                description = "Once a night: check-ins without an answer."
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
             },
         )
@@ -151,6 +155,8 @@ object Attendance {
     fun ask(ctx: Context) {
         ensureChannel(ctx)
         val now = System.currentTimeMillis()
+        // Somebody sleeps: a question makes a sound, so it waits until half an hour after the alarm.
+        com.riziuzi.bamboo.sleep.SleepEngine.state(ctx)?.let { return set(ctx, maxOf(it.wakeAtUtc, now) + AFTER_LAST_MS) }
         val due = synchronized(this) {
             val list = all(ctx)
             val due = list.filter { it.answer == null && !it.asked && askAt(it.toMs, prefs(ctx).getLong("lastEnd", 0)) <= now + 60_000L }
@@ -171,7 +177,7 @@ object Attendance {
         val n = note(ctx, due.joinToString("  ·  ") { span(it) }).setContentIntent(open)
             .addAction(0, "Yes, I was", act(ACTION_YES, 1))
             .addAction(0, "No", act(ACTION_NO, 2))
-            .addAction(0, "Look", open)
+            .addAction(0, "Review", open)
             .build()
         runCatching { ctx.getSystemService(NotificationManager::class.java).notify(NOTE_ID, n) }
         schedule(ctx)
@@ -179,7 +185,7 @@ object Attendance {
 
     private fun note(ctx: Context, spans: String) = with(com.riziuzi.bamboo.notify.Notes) {
         NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat_bamboo).setColor(0xFF2BA379.toInt())
-            .setContentTitle("Were you working then?").setContentText(spans).dressed(ctx, com.riziuzi.bamboo.ui.Pal.KON_THINK, R.drawable.n_ask, spans)
+            .setContentTitle("Were you studying at this time?").setContentText(spans).dressed(ctx, com.riziuzi.bamboo.ui.Pal.KON_THINK, R.drawable.n_ask, spans)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setCategory(NotificationCompat.CATEGORY_REMINDER).setAutoCancel(true)
     }
 
@@ -231,7 +237,7 @@ object Attendance {
     }
 
     /** ✓ at night gives half a session's coins (rounded up, at least 1). */
-    fun halfCoins(minutes: Int): Int = ((Rules.coinsForSession(minutes = minutes) + 1) / 2).coerceAtLeast(1)
+    fun halfCoins(minutes: Int): Int = (Rules.coinsForSession(minutes = minutes) + 1) / 2
 }
 
 /** The night alarm, and the ✓ / ✕ buttons on its notification. */

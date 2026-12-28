@@ -101,6 +101,12 @@ object AlarmSounds {
         flow.value = s
     }
 
+    /** The chosen sounds, also for the place that is readable before the first PIN ([LockedWake]). */
+    internal fun copy(from: Context, to: Context) {
+        val s = now(from)
+        prefs(to).edit().putBoolean("bed7", true).putString("bird", s.bird).putString("bamboo", s.bamboo).putString("bed", s.bed).putBoolean("everyMorning", s.everyMorning).apply()
+    }
+
     /** This morning's three: the starred ones, or (every morning different) the next of each list by the date. */
     fun forMorning(ctx: Context, day: LocalDate = LocalDate.now()): Choice {
         val s = now(ctx)

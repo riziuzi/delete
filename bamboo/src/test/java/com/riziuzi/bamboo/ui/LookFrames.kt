@@ -67,7 +67,7 @@ class LookFrames {
     @Composable
     private fun Named(file: String, fn: String, vararg args: Any?) {
         val m = remember(file, fn) {
-            Class.forName("com.riziuzi.bamboo.ui.$file").declaredMethods.first { it.name == fn }.apply { isAccessible = true }
+            Class.forName(if (file.startsWith("/")) "com.riziuzi.bamboo.${file.drop(1)}" else "com.riziuzi.bamboo.ui.$file").declaredMethods.first { it.name == fn }.apply { isAccessible = true }
         }
         m.invoke(null, *args, currentComposer, 0)
     }
@@ -293,13 +293,36 @@ class LookFrames {
         // Round 14: a bowed string, pulled to the side and not yet tight.
         "arc-pull-side" to { Arc(680f, { pulled = "s-revision"; pullAt = androidx.compose.ui.geometry.Offset(120f, 60f) }) },
         "subject-new" to { Box(Modifier.fillMaxSize().background(Bamboo.Card)) { Named("ScheduleScreenKt", "SubjectChipsNewPreview") } },
-        "alarm-sun" to { SunOpening("6:30", "Wed 23 Dec", AppLook.night, true, null, {}, {}, {}, still = 4.85f) },
-        "alarm-sun-hop" to { SunOpening("6:30", "Wed 23 Dec", AppLook.night, true, null, {}, {}, {}, still = 4.45f) },
-        "alarm-sun-quiet" to { SunOpening("6:31", "Wed 23 Dec", AppLook.night, true, 0.6f, {}, {}, {}, still = 2f) },
+        "alarm-sun" to { SunOpening("6:30 am", "Wed 23 Dec", AppLook.night, true, null, {}, {}, {}, still = 4.85f) },
+        "alarm-sun-hop" to { SunOpening("6:30 am", "Wed 23 Dec", AppLook.night, true, null, {}, {}, {}, still = 4.45f) },
+        "alarm-sun-quiet" to { SunOpening("6:31 am", "Wed 23 Dec", AppLook.night, true, 0.6f, {}, {}, {}, still = 2f) },
+        "alarm-sun-not-yet" to {
+            SunOpening("6:30 am", "Wed 23 Dec", AppLook.night, true, null, {}, {}, {}, still = 3f, say = "3 more minutes", foot = { m -> com.riziuzi.bamboo.morning.NotYetBar(5.0, 4.0, false, {}, {}, m, still = .7f) })
+        },
+        "alarm-sun-not-yet-quiet" to { SunOpening("6:31 am", "Wed 23 Dec", AppLook.night, true, 0.6f, {}, {}, {}, still = 2f, say = "Quiet until 6:34", foot = {}) },
+        "soft-wake" to { Named("/morning.SoftWakeActivityKt", "SoftWakeScreenPreview") },
+        "soft-wake-up" to { Named("/morning.SoftWakeActivityKt", "SoftWakeScreenUpPreview") },
+        "bubble-game" to { Named("/morning.MorningGameKt", "BubbleGamePreview") },
+        "bubble-game-half" to { Named("/morning.MorningGameKt", "BubbleGameHalfPreview") },
+        "bubble-game-end" to { Named("/morning.MorningGameKt", "BubbleGameEndPreview") },
+        "asleep" to { Named("/sleep.AsleepScreenKt", "AsleepScreenPreview") },
+        "asleep-soon" to { Named("/sleep.AsleepScreenKt", "AsleepScreenSoonPreview") },
+        "asleep-rings" to { Named("/sleep.AsleepScreenKt", "AsleepScreenRingsPreview") },
+        "asleep-nap" to { Named("/sleep.AsleepScreenKt", "AsleepScreenNapPreview") },
+        "asleep-stop" to { Named("/sleep.AsleepScreenKt", "AsleepScreenStopPreview") },
+        "locked-wake" to { Named("/sleep.LockedWakeKt", "LockedWakeScreenPreview") },
+        "nose-push" to { Named("/sleep.NosePushupsKt", "NosePushupsPreview") },
+        "later" to { Named("/sleep.LaterActivityKt", "LaterScreenPreview") },
+        "privacy" to { PrivacyPage {} },
+        "reading" to { Named("/morning.MorningReadingKt", "ReadingPagePreview") },
+        "door" to { Named("/phone.DoorScreenKt", "DoorScreenPreview") },
+        "door-open" to { Named("/phone.DoorScreenKt", "DoorScreenOpenPreview") },
+        "reading-unheard" to { Named("/morning.MorningReadingKt", "ReadingOverPreview") },
+        "reading-result" to { Named("/morning.MorningReadingKt", "ReadingResultPreview") },
         "alarm-open" to {
             Box(Modifier.fillMaxSize()) {
                 Named("PushupGateActivityKt", "GateOverlayFacePreview")
-                SunOpening("6:30", "Wed 23 Dec", AppLook.night, true, null, {}, {}, {}, still = 7.6f, tappedAt = 6f)
+                SunOpening("6:30 am", "Wed 23 Dec", AppLook.night, true, null, {}, {}, {}, still = 7.6f, tappedAt = 6f)
             }
         },
         "alarm-face" to { Named("PushupGateActivityKt", "GateOverlayFacePreview") },

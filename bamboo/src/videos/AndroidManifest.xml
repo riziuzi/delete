@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only in builds made with -Pvideos=true. In India, Play Protect refuses an app from the browser that names this
+     permission, so the app that is handed out as a link leaves it out, and Kuro counts minutes instead of videos. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Counts short videos, only after the person agreed on Kuro's page and switched it on in the phone's settings. -->
+        <service
+            android:name="com.riziuzi.bamboo.phone.VideoWatch"
+            android:exported="false"
+            android:label="Kuro counts videos"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/video_watch" />
+        </service>
+    </application>
+</manifest>

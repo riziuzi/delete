@@ -1,0 +1,30 @@
+Effective from 28 December 2026.
+Bamboo is an alarm clock and study timer. It has no account, no advertising and no analytics of its own. Your data stays on your phone, except where this page says otherwise.
+# Stored on your phone
+Your schedule, study blocks, sleep times, check-in answers, moods, coins and settings.
+Morning photos and the photos of the desk camera, if you switch them on.
+Your steps, if you switch the step counter on.
+Which of your blocked apps you opened during a block, and for how long.
+Whether a message from another app appeared during a block. Bamboo does not read the message.
+# Microphone
+Bamboo listens only while a check-in, a reading page or a microphone test is open. Speech is turned into text on your phone. If offline speech is not installed, the speech service of your phone does this, and its own privacy policy applies. Bamboo keeps the text, not the recording.
+# Camera
+The camera counts your push-ups. If you switch on the desk camera, it also takes about four photos an hour during a study block, to check whether you are at your desk. A notification appears five seconds before each photo. The pictures are examined on your phone and are not uploaded. Only the photos listed above are kept.
+# Location
+If you switch on “Ask when away from home”, Bamboo compares your approximate location with your home on your phone.
+If you switch on “Weather on Home”, your town or your location, rounded to about ten kilometres, is sent to Open-Meteo to receive the weather.
+# Usage access
+If you allow it, Bamboo reads which app is open, to block apps during study blocks and at night. This information is not uploaded.
+# Do Not Disturb
+If you allow it, Bamboo switches on Do Not Disturb during a study block and off again at its end. Bamboo does not read your notifications.
+# What other services receive
+Google Play handles payments. Bamboo receives only whether Bamboo Pro is active.
+Google ML Kit, which recognises push-ups, faces and speech, sends technical data to Google: the model of the phone, the version of the app, performance values and an identifier of the installation.
+Bamboo downloads short texts for the island from GitHub. As with every download, GitHub receives your internet address.
+If backup is switched on in your phone, Android saves the data of Bamboo in your Google account. Photos are not part of this backup.
+# Delete your data
+Uninstall Bamboo, or open the phone's settings, Apps, Bamboo, Storage, Clear storage. This deletes everything on the phone.
+# Children
+Bamboo is made for people aged 13 and older.
+# Contact
+Write to the email address on Bamboo's page in the Play Store.

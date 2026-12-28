@@ -12,4 +12,14 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+    <!-- The check-in: black icons on black, so that the clock and the notifications are not even seen while the page opens. -->
+    <style name="Theme.Bamboo.CheckIn" parent="Theme.Bamboo.Dark">
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <!-- Over whatever is on the screen: the large On button. -->
+    <style name="Theme.Bamboo.Over" parent="Theme.Bamboo.Dark">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+    </style>
 </resources>

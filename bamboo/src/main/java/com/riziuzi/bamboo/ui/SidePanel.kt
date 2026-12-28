@@ -211,7 +211,7 @@ private fun SidePanelPreview() {
     Column(Modifier.background(Drawer.Surface).padding(vertical = 12.dp)) {
         PanelHeader("Moonpetal", goodDays = 3, coins = 480)
         PanelGroup("Today")
-        PanelRow("Focus Grove", Icons.Rounded.Spa, selected = true, tag = "a", sub = focusLine(130)) {}
+        PanelRow("Home", Icons.Rounded.Spa, selected = true, tag = "a", sub = focusLine(130)) {}
         PanelRow("Night check", Icons.Rounded.Bedtime, selected = false, tag = "b", badge = 2) {}
         PanelRow("Check today", Icons.Rounded.Checklist, selected = false, tag = "c", sub = "7 heard") {}
         PanelGroup("Plan")

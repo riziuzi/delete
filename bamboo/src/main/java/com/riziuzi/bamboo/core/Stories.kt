@@ -52,10 +52,8 @@ object Stories {
         data class FirstLast(val first: String, val last: String) : Card
         /** Joints by the end of January, and by the end of the year. */
         data class ThenNow(val then: Int, val now: Int) : Card
-        /** Round 16: a story still to come, and when ([Story.readyAt]): the day's after today, the week's on Sunday. */
+        /** Nothing was studied yet, so there is nothing to tell: one page says what brings the first summary. */
         data class Coming(val cadence: Cadence) : Card
-        /** Round 17: the first day's welcome, before the cards still to come. */
-        data object Welcome : Card
     }
 
     class Story(
@@ -91,7 +89,7 @@ object Stories {
     fun dayKey(d: LocalDate) = "d$d"
     fun yearKey(y: Int) = "y$y"
 
-    private fun minutesOn(i: Analytics.Input, d: LocalDate) = i.sessionsOn(d).sumOf { i.minutes(it) }
+    private fun minutesOn(i: Analytics.Input, d: LocalDate) = i.minutesOn(d)
 
     // ------------------------------------------------------------------ the four stories
 
@@ -110,9 +108,10 @@ object Stories {
         val cards = ArrayList<Card>()
         if (h != null) {
             cards += Card.WeekTotal(h.minutes, h.lastMinutes)
-            h.best?.let { cards += Card.Best(it, h.weakest, h.bestDeskShare) }
-            if (h.words.isNotEmpty()) cards += Card.Words(h.words)
-            h.weakest?.let { cards += Card.Change(it, h.best, h.suggestSubject, month = false) }
+            val enough = days.count { minutesOn(i, it) > 0 } >= ENOUGH_DAYS
+            if (enough) h.best?.let { cards += Card.Best(it, h.weakest, h.bestDeskShare) }
+            topics(h.words).takeIf { it.isNotEmpty() }?.let { cards += Card.Words(it) }
+            if (enough) h.weakest?.let { cards += Card.Change(it, h.best, h.suggestSubject, month = false) }
             cards += Card.Came(days.map { minutesOn(i, it) > 0 }, runEnding(i, days.last()))
             subjects(i, days).takeIf { it.isNotEmpty() }?.let { cards += Card.Subjects(it, Cadence.WEEK) }
             days.filter { it in photos.deskDays }.takeIf { it.isNotEmpty() }?.let { cards += Card.Photos(it, Cadence.WEEK) }
@@ -126,12 +125,13 @@ object Stories {
         val cards = ArrayList<Card>()
         if (h != null) {
             cards += Card.MonthTotal(ym, h.minutes, h.lastTotal)
-            h.best?.let { cards += Card.Best(it, h.weakest, h.bestDeskShare) }
-            if (h.words.isNotEmpty()) cards += Card.Words(h.words)
-            h.weakest?.let { cards += Card.Change(it, h.best, h.suggestSubject, month = true) }
+            val enough = days.count { minutesOn(i, it) > 0 } >= ENOUGH_DAYS
+            if (enough) h.best?.let { cards += Card.Best(it, h.weakest, h.bestDeskShare) }
+            topics(h.words).takeIf { it.isNotEmpty() }?.let { cards += Card.Words(it) }
+            if (enough) h.weakest?.let { cards += Card.Change(it, h.best, h.suggestSubject, month = true) }
             bestWeek(i, ym)?.let { cards += it }
             subjects(i, days).takeIf { it.isNotEmpty() }?.let { cards += Card.Subjects(it, Cadence.MONTH) }
-            cards += Card.Grew(joints(i, days.first(), days.last()), joints(i, null, days.first().minusDays(1)))
+            joints(i, days.first(), days.last()).takeIf { it > 0 }?.let { cards += Card.Grew(it, joints(i, null, days.first().minusDays(1))) }
             days.filter { it in photos.mornings }.takeIf { it.isNotEmpty() }?.let { m -> cards += Card.Mornings(m, m.map { photos.mornings.getValue(it) }) }
             days.filter { it in photos.deskDays }.takeIf { it.isNotEmpty() }?.let { cards += Card.Photos(it, Cadence.MONTH) }
         }
@@ -195,47 +195,36 @@ object Stories {
 
     // ------------------------------------------------------------------ round 16: one reel
 
-    /** A month's or the year's story still to come shows only this close to it ("not until they are very close"). */
-    const val CLOSE_DAYS = 3
+    /** Hours of the day say something only after study on this many days. */
+    const val ENOUGH_DAYS = 3
+
+    /** A topic is a word named in more than one answer. */
+    private fun topics(l: List<Analytics.Word>) = l.filter { it.count > 1 }
 
     /**
      * Round 16 (your note: tap Stories and the cards play at once, no list in between). Everything, as one reel: the
-     * stories that have just come, the biggest first (the year, then the month, the week, the day), then one card for
-     * each story still to come that isn't already in it: the day's (after today), the week's (Sunday, in so many days),
-     * and the month's and the year's only when they are [CLOSE_DAYS] away. With nothing done yet the reel starts on
-     * "your day's story comes tonight". A story counts as just come for its own time: the day's until the next, the
-     * week's for a week, the month's for 10 days, the year's for January. Round 17: on [firstDay] (the day Bamboo was
-     * installed) a welcome story plays first.
+     * stories that have just come, the biggest first (the year, then the month, the week, the day). A story counts as
+     * just come for its own time: the day's until the next, the week's for a week, the month's for 10 days, the year's
+     * for January. Build 88: nothing is announced any more. Today is told with what is done so far, and only when
+     * nothing was studied at all one page says what brings the first summary.
      */
-    fun reel(i: Analytics.Input, photos: Photos = Photos(), firstDay: LocalDate? = null): List<Story> {
+    fun reel(i: Analytics.Input, photos: Photos = Photos()): List<Story> {
         val shelves = Cadence.entries.associateWith { shelf(i, it, photos) }
         val fresh = mapOf(Cadence.DAY to 2L, Cadence.WEEK to 7L, Cadence.MONTH to 10L, Cadence.YEAR to 31L)
         val ready = listOf(Cadence.YEAR, Cadence.MONTH, Cadence.WEEK, Cadence.DAY).mapNotNull { c ->
             shelves.getValue(c).ready?.takeIf { i.now - it.readyAt <= fresh.getValue(c) * 86_400_000L }
         }
         val today = i.dayOf(i.now)
-        val coming = Cadence.entries.filter { c -> ready.none { it.cadence == c } }.mapNotNull { c ->
-            val n = shelves.getValue(c).next
-            val days = java.time.temporal.ChronoUnit.DAYS.between(today, i.dayOf(n.readyAt))
-            if ((c == Cadence.MONTH || c == Cadence.YEAR) && days > CLOSE_DAYS) null
-            else Story(c, "coming-${n.key}", n.from, n.to, n.readyAt, listOf(Card.Coming(c)))
-        }
-        // Round 17 (your note): on the first day the reel starts with one welcome story.
-        val welcome = if (firstDay != null && firstDay == today) listOf(welcome(i, today)) else emptyList()
-        return welcome + ready + coming
+        val soFar = day(i, today).takeIf { !it.empty }
+        val all = if (soFar == null) ready else ready.filter { it.cadence != Cadence.DAY } + soFar
+        return all.ifEmpty { shelves.getValue(Cadence.DAY).next.let { n -> listOf(Story(Cadence.DAY, "coming-${n.key}", n.from, n.to, n.readyAt, listOf(Card.Coming(Cadence.DAY)))) } }
     }
-
-    /** The first day's welcome story ([WELCOME_KEY]); it counts as come at the start of that day. */
-    fun welcome(i: Analytics.Input, day: LocalDate) =
-        Story(Cadence.DAY, WELCOME_KEY, day, day, day.atStartOfDay(i.zone).toInstant().toEpochMilli(), listOf(Card.Welcome))
-
-    const val WELCOME_KEY = "welcome"
 
     // ------------------------------------------------------------------ pieces
 
     private fun subjects(i: Analytics.Input, days: List<LocalDate>): List<Pair<String, Int>> {
         val set = days.toSet()
-        return Analytics.subjects(i, i.sessions.filter { i.dayOf(it.completedAtUtc - 60_000L) in set }).take(4)
+        return Analytics.subjects(set.flatMap { i.stretchesOn(it) }).take(4)
     }
 
     /** Days in a row with focus, ending on [end] (or the day before, if [end] had none yet). */

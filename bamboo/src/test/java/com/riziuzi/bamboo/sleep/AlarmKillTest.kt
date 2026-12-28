@@ -75,7 +75,7 @@ class AlarmKillTest {
         assertNotNull("it rings", TestAlarm.state.value)
         val w = watch()
         assertNotNull("while it rings, the watch's alarm is set", w)
-        assertTrue("about 25 s ahead", w!!.triggerAtTime - before in 20_000L..30_000L)
+        assertTrue("about 25 s ahead", w!!.triggerAtTime in before + 20_000L..System.currentTimeMillis() + 30_000L)
         assertNotNull("as an alarm clock, which no battery saver holds back", w.alarmClockInfo)
 
         // The phone kills Bamboo: everything in memory is gone, and nothing gets to say goodbye.
@@ -112,7 +112,7 @@ class AlarmKillTest {
         assertTrue("it counts down", note.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
         val w = watch()
         assertNotNull(w)
-        assertTrue("and it is set to come back then", w!!.triggerAtTime - before in 13_000L..17_000L)
+        assertTrue("and it is set to come back then", w!!.triggerAtTime in before + 13_000L..System.currentTimeMillis() + 17_000L)
     }
 
     @Test
@@ -238,5 +238,43 @@ class AlarmKillTest {
         ShadowLooper.idleMainLooper()
         Thread.sleep(200)
         ShadowLooper.idleMainLooper()
+    }
+
+    /** The real alarm's screen, opened when nothing rings (the note opened it once more after the push-ups): it closes. */
+    @Test
+    fun theAlarmScreenClosesWhenNothingRings() {
+        val sleep = app.getSharedPreferences("sleep", android.content.Context.MODE_PRIVATE)
+        sleep.edit().clear().commit()
+        assertTrue("nothing rings", Robolectric.buildActivity(PushupGateActivity::class.java, PushupGateActivity.intent(app)).create().get().isFinishing)
+        val now = System.currentTimeMillis()
+        sleep.edit().putString("blockId", "a").putLong("startedAt", now - 8 * 3_600_000L).putLong("windDownEnds", now - 7 * 3_600_000L)
+            .putLong("wakeAt", now - 1_000L).putLong("ringingSince", now - 1_000L).putInt("push", 10).commit()
+        assertEquals("it rings: the screen stays", false, Robolectric.buildActivity(PushupGateActivity::class.java, PushupGateActivity.intent(app)).create().get().isFinishing)
+        sleep.edit().clear().commit()
+    }
+
+    /** The phone went off in the moment a night ended: its row still ran, and the app stood on a page without a way out. */
+    @Test
+    fun aHalfEndedNightIsClosedAtTheNextStart() = kotlinx.coroutines.runBlocking {
+        val dao = com.riziuzi.bamboo.data.BambooDb.get(app).dao()
+        val sleep = app.getSharedPreferences("sleep", android.content.Context.MODE_PRIVATE)
+        val hour = 3_600_000L
+        suspend fun lost(startedAgo: Long): String {
+            val id = SleepEngine.start(app, System.currentTimeMillis() + 8 * hour, nap = false)
+            dao.updateBlock(dao.block(id)!!.copy(startedAtUtc = System.currentTimeMillis() - startedAgo, sessionMs = 8 * hour))
+            sleep.edit().clear().commit()
+            return id
+        }
+        val over = lost(9 * hour)
+        assertNull(SleepEngine.recover(app))
+        assertEquals("the night was over: it counts", "COMPLETED", dao.block(over)!!.status)
+        val early = lost(hour)
+        assertNull(SleepEngine.recover(app))
+        assertEquals("ended in the middle of the night", "MISSED", dao.block(early)!!.status)
+        assertNull("nothing runs any more", dao.runningBlock())
+        val fresh = lost(1_000L)
+        assertNull(SleepEngine.recover(app))
+        assertEquals("one that is just starting is left alone", "IN_PROGRESS", dao.block(fresh)!!.status)
+        dao.updateBlock(dao.block(fresh)!!.copy(status = "MISSED"))
     }
 }

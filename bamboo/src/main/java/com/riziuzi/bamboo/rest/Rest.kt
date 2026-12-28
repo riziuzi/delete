@@ -30,8 +30,9 @@ import java.time.Instant
 import java.time.ZoneId
 
 /**
- * Rest: the home-screen widget's Off. Everything stops until On: a running focus block (with its desk camera and
- * check-in) and a running sleep with its alarm end, and no planned block starts or reminds, sleep included.
+ * Rest: the home-screen widget's Off, for an hour, until tomorrow, or until On. A running focus block ends (with its
+ * desk camera and check-in), and no planned block starts or reminds. The night and its alarm stay, so nobody
+ * oversleeps because of it; only with Settings › "Off stops the alarm too" they end as well.
  * On ends the rest at once and the plan carries on.
  */
 object Rest {
@@ -44,6 +45,16 @@ object Rest {
 
     fun resting(ctx: Context, now: Long = System.currentTimeMillis()) = until(ctx) > now
 
+    /** Only writes it down, at once; [off] and [on] do the rest. */
+    fun mark(ctx: Context, until: Long) = prefs(ctx).edit().putLong("until", until).apply()
+
+    /** Off leaves the night and its alarm alone, unless the student chose otherwise. */
+    fun alarmStays(ctx: Context) = !com.riziuzi.bamboo.web.Choices.on(ctx, "offalarm")
+
+    /** Whether the plan's [item] stays quiet now. */
+    fun holds(ctx: Context, item: com.riziuzi.bamboo.data.PlanItem, now: Long = System.currentTimeMillis()) =
+        resting(ctx, now) && !(item.blockType != BlockType.FOCUS.name && !item.nap && alarmStays(ctx))
+
     /** The next 6 am after [now]. */
     fun nextMorning(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
         var day = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
@@ -54,9 +65,9 @@ object Rest {
         }
     }
 
-    /** Off: rest until On. */
-    suspend fun off(ctx: Context) {
-        prefs(ctx).edit().putLong("until", UNTIL_ON).apply()
+    /** Off: rest until [until], or until On. */
+    suspend fun off(ctx: Context, until: Long = UNTIL_ON) {
+        mark(ctx, until)
         VoiceLog.add("rest:off")
         CheckIns.cancel(ctx)
         val dao = BambooDb.get(ctx).dao()
@@ -68,13 +79,22 @@ object Rest {
             }
         }
         // A sleep that is running (or ringing) ends too, and its alarm with it.
-        if (SleepEngine.state(ctx) != null) {
+        if (!alarmStays(ctx) && SleepEngine.state(ctx) != null) {
             com.riziuzi.bamboo.sleep.SleepService.stop(ctx)
             // If the service could not take it, end it here; ending twice is harmless.
             if (dao.runningBlockOf(BlockType.SLEEP_WAKE.name) != null) SleepEngine.end(ctx, EndReason.STOPPED_BY_STUDENT)
         }
         DayPlan.reschedule(ctx)
+        wakeAt(ctx, until)
         RestWidget.refresh(ctx)
+    }
+
+    /** A rest with an end: the plan carries on by itself then. */
+    private fun wakeAt(ctx: Context, until: Long) {
+        val am = ctx.getSystemService(android.app.AlarmManager::class.java) ?: return
+        val p = RestWidget.tap(ctx, RestWidget.ACTION_ON, 4604)
+        am.cancel(p)
+        if (until != UNTIL_ON) runCatching { am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, until + 500L, p) }
     }
 
     /** Rest has no end time: it lasts until On. */
@@ -82,8 +102,9 @@ object Rest {
 
     /** On: back to the plan. */
     suspend fun on(ctx: Context) {
-        prefs(ctx).edit().putLong("until", 0L).apply()
+        mark(ctx, 0L)
         VoiceLog.add("rest:on")
+        wakeAt(ctx, UNTIL_ON)
         DayPlan.reschedule(ctx)
         RestWidget.refresh(ctx)
     }
@@ -108,7 +129,7 @@ object DayShare {
         val checkIns = dao.sessionsSince(today.minusDays(1).toString()).first().count { it.completedAtUtc >= start }
         val blocks = dao.blocksSince(today.minusDays(1).toString()).first()
         val sleeps = blocks.count { it.blockType == BlockType.SLEEP_WAKE.name && it.status == BlockStatus.COMPLETED.name && (it.endedAtUtc ?: 0L) >= start }
-        val plan = dao.plan()
+        val plan = dao.plan().filter { it.runsOn(today) }
         var plannedCheckIns = plan.filter { it.blockType == BlockType.FOCUS.name }.sumOf { Rules.sessionsFor(it.minutes) }
         var plannedSleeps = plan.count { it.blockType != BlockType.FOCUS.name }
         if (plannedCheckIns + plannedSleeps == 0) {
@@ -160,7 +181,7 @@ class RestWidget : AppWidgetProvider() {
         const val ACTION_OFF = "com.riziuzi.bamboo.REST_OFF"
         const val ACTION_FLIP = "com.riziuzi.bamboo.REST_FLIP"
 
-        private fun tap(ctx: Context, action: String, code: Int) = PendingIntent.getBroadcast(
+        internal fun tap(ctx: Context, action: String, code: Int) = PendingIntent.getBroadcast(
             ctx, code, Intent(ctx, RestWidget::class.java).setAction(action),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -212,6 +233,7 @@ class RestWidget : AppWidgetProvider() {
         /** Redraws every placed widget (after On / Off, a check-in, a sleep, a reboot, or the morning). */
         fun refresh(ctx: Context) {
             val app = ctx.applicationContext
+            NextWidget.refresh(app)
             val m = AppWidgetManager.getInstance(app) ?: return
             val ids = runCatching { m.getAppWidgetIds(ComponentName(app, RestWidget::class.java)) }.getOrNull() ?: return
             if (ids.isEmpty()) return

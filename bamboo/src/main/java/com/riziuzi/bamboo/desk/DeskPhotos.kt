@@ -31,6 +31,15 @@ object DeskPhotos {
         }.sortedByDescending { it.timeMs }
     }.getOrDefault(emptyList())
 
+    /** The photos of a test block go with it. */
+    fun drop(ctx: Context, blockId: String) = synchronized(this) {
+        all(ctx).filter { it.blockId == blockId }.forEach { it.file?.delete() }
+        val a = runCatching { JSONArray(prefs(ctx).getString("list", "[]")) }.getOrDefault(JSONArray())
+        val left = JSONArray()
+        (0 until a.length()).map(a::getJSONObject).filter { it.optString("k") != blockId }.forEach { left.put(it) }
+        prefs(ctx).edit().putString("list", left.toString()).apply()
+    }
+
     /** Saves one check (call off the main thread: it writes a small JPEG). */
     fun save(ctx: Context, timeMs: Long, result: String, blockId: String?, photo: Bitmap?, face: RectF?, quality: Int = 72) {
         val name = photo?.let { bmp ->

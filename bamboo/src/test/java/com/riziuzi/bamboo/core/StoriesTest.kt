@@ -106,31 +106,21 @@ class StoriesTest {
 
     // ---------------------------------------------------------------- round 16: one reel
 
-    @Test fun withNothingDoneTheReelStartsOnTheDaysCardThenTheWeeks() {
+    @Test fun withNothingDoneOnePageSaysWhatBringsTheFirstSummary() {
         val fresh = sampleAnalytics(tue, days = 0)
         val noFocus = Analytics.Input(emptyList(), emptyList(), emptyList(), fresh.plan, fresh.zone, fresh.now)
-        val reel = Stories.reel(noFocus)
-        // Month and year are 10 days off: not yet ("not until they are very close").
-        assertEquals(listOf(Cadence.DAY, Cadence.WEEK), reel.map { it.cadence })
-        assertTrue(reel.all { it.cards.single() is Card.Coming })
-        assertEquals(Analytics.weekStoryAt(LocalDate.of(2026, 12, 21), noFocus.zone), reel[1].readyAt)
+        assertEquals(listOf<Card>(Card.Coming(Cadence.DAY)), Stories.reel(noFocus).flatMap { it.cards })
     }
 
-    // ---------------------------------------------------------------- round 17: the first day's welcome
-
-    @Test fun onTheFirstDayTheReelStartsWithTheWelcomeThenTheDaysCardAndTheWeeks() {
-        val fresh = sampleAnalytics(tue, days = 0)
-        val noFocus = Analytics.Input(emptyList(), emptyList(), emptyList(), fresh.plan, fresh.zone, fresh.now)
-        val reel = Stories.reel(noFocus, firstDay = tue.toLocalDate())
-        assertEquals(listOf(Card.Welcome, Card.Coming(Cadence.DAY), Card.Coming(Cadence.WEEK)), reel.flatMap { it.cards })
-        assertEquals(Stories.WELCOME_KEY, reel.first().key)
-    }
-
-    @Test fun theWelcomeIsOnlyForTheFirstDay() {
-        val fresh = sampleAnalytics(tue, days = 0)
-        val noFocus = Analytics.Input(emptyList(), emptyList(), emptyList(), fresh.plan, fresh.zone, fresh.now)
-        assertTrue(Stories.reel(noFocus, firstDay = tue.toLocalDate().minusDays(1)).none { s -> s.cards.any { it == Card.Welcome } })
-        assertTrue(Stories.reel(i).none { s -> s.cards.any { it == Card.Welcome } })
+    /** Your screenshot of 27 December: two short blocks, and a page with the words "minutes ten". */
+    @Test fun aFirstDayTellsOnlyTheTimeAndNeverAnnouncesAnything() {
+        val full = sampleAnalytics(tue, days = 60, grow = true)
+        val today = full.dayOf(full.now)
+        val one = Analytics.Input(full.blocks.filter { full.dayOf(it.startedAtUtc) == today }, full.sessions.filter { full.dayOf(it.completedAtUtc - 60_000L) == today }, emptyList(), full.plan, full.zone, full.now)
+        val cards = Stories.week(one, Analytics.mondayOf(today)).cards
+        assertTrue("$cards", cards.none { it is Card.Best || it is Card.Change })
+        assertTrue(cards.filterIsInstance<Card.Words>().all { c -> c.words.all { it.count > 1 } })
+        assertTrue(Stories.reel(one).flatMap { it.cards }.none { it is Card.Coming })
     }
 
     @Test fun storiesJustComePlayFirstTheBiggestFirst() {
@@ -147,11 +137,5 @@ class StoriesTest {
         assertEquals(LocalDate.of(2026, 12, 14), reel.first().from)
         // Last year's story and November's are too old to lead; January's is still 10 days off.
         assertTrue(reel.none { it.cadence == Cadence.YEAR || it.cadence == Cadence.MONTH })
-    }
-
-    @Test fun theMonthAndTheYearStillToComeShowWhenClose() {
-        val tue29 = sampleAnalytics(LocalDateTime.of(2026, 12, 29, 19, 0), days = 60)
-        val coming = Stories.reel(tue29).filter { s -> s.cards.any { it is Card.Coming } }.map { it.cadence }
-        assertTrue("$coming", Cadence.MONTH in coming && Cadence.YEAR in coming)
     }
 }

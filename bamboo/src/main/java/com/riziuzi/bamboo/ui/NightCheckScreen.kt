@@ -125,7 +125,7 @@ data class NightDay(val from: Int, val now: Int, val studied: List<IntRange>)
 /** What the Night check shows: the day and its half hours to answer. */
 data class NightData(val day: NightDay, val items: List<NightItem>)
 
-private val hm = DateTimeFormatter.ofPattern("h:mm", Locale.ENGLISH)
+private val hm = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 
 /**
  * The Night check (round 8, design 1: "the gap opens, the day steps back"). The day is a line of half hours, green
@@ -177,11 +177,11 @@ private suspend fun loadNight(ctx: android.content.Context): NightData {
         val to = Instant.ofEpochMilli(m.toMs).atZone(zone)
         return NightItem(
             key = m.key,
-            time = from.format(hm),
+            time = from.format(hm).lowercase(Locale.ENGLISH),
             name = dao.block(m.blockId)?.title?.takeIf { it.isNotBlank() } ?: "",
             photos = photos.filter { it.blockId == m.blockId && it.timeMs in m.fromMs..(m.toMs + 60_000L) }.mapNotNull { it.file }.take(2),
             minute = if (m.fromMs in start until end) minuteOf(m.fromMs) else -1,
-            range = "${from.format(hm)} – ${to.format(hm)}",
+            range = "${from.format(hm).lowercase(Locale.ENGLISH)} – ${to.format(hm).lowercase(Locale.ENGLISH)}",
             answered = answered,
         )
     }

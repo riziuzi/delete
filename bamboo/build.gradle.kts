@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -6,6 +8,12 @@ plugins {
 }
 
 val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
+// The build for the Play Store: ./gradlew :bamboo:bundleRelease -Pstore=true
+// Without the test buttons, and signed with the upload key. That key lies in private/ on this PC and is never committed:
+// the key of the other builds is in the public repository, so anybody could sign with it.
+val store = providers.gradleProperty("store").orNull == "true"
+val upload = Properties().apply { file("private/upload.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
 
 android {
     namespace = "com.riziuzi.bamboo"
@@ -17,7 +25,8 @@ android {
         minSdk = 27
         targetSdk = 36
         versionCode = 100 + runNumber
-        versionName = "0.1.$runNumber"
+        versionName = if (store) "1.0" else "0.1.$runNumber"
+        resValue("bool", "store_build", store.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -30,6 +39,13 @@ android {
             keyPassword = "utho-sideload"
             storeType = "PKCS12"
         }
+        if (upload.isNotEmpty()) create("upload") {
+            storeFile = file("private/upload.p12")
+            storePassword = upload.getProperty("password")
+            keyAlias = "upload"
+            keyPassword = upload.getProperty("password")
+            storeType = "PKCS12"
+        }
     }
 
     // The sounds and the film with them are licensed for the app only, so they are not in the public repository
@@ -37,6 +53,18 @@ android {
     sourceSets {
         getByName("debug").assets.srcDir("private/assets")
         getByName("release").assets.srcDir("private/assets")
+        // Kuro counts single videos only with the Accessibility service, and an app with it cannot be installed from the
+        // browser in India (Play Protect). So it is a build of its own: ./gradlew ... -Pvideos=true
+        if (providers.gradleProperty("videos").orNull == "true") {
+            getByName("debug").manifest.srcFile("src/videos/AndroidManifest.xml")
+            getByName("release").manifest.srcFile("src/videos/AndroidManifest.xml")
+        }
+        if (store) getByName("release").manifest.srcFile("src/store/AndroidManifest.xml")
+    }
+
+    // Left out for now (27 December): the first minutes and their film. The files stay where they are.
+    androidResources {
+        ignoreAssetsPatterns += listOf("!film", "!ob.js", "!playfilm.js")
     }
 
     buildTypes {
@@ -47,13 +75,14 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("sideload")
+            signingConfig = signingConfigs.getByName(if (store && upload.isNotEmpty()) "upload" else "sideload")
         }
     }
 
     splits {
         abi {
-            isEnable = true
+            // Google Play splits the bundle by itself, also for phones with 32 bits.
+            isEnable = !store
             reset()
             include("arm64-v8a", "x86_64")
             isUniversalApk = false
@@ -122,6 +151,9 @@ dependencies {
     implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
     // The desk check looks for a face (the model ships inside the app, so it works offline from the first check).
     implementation("com.google.mlkit:face-detection:16.1.7")
+
+    // Bamboo Pro is paid through Google Play (version 8 is allowed until 31 August 2027, 9 is the current one).
+    implementation("com.android.billingclient:billing:9.2.1")
 
     // On-device speech to text for the 30-minute check-ins (same engine set as Utho).
     implementation("com.google.mlkit:genai-speech-recognition:1.0.0-alpha2")

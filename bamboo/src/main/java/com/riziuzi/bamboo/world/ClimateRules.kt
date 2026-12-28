@@ -207,9 +207,10 @@ object ClimateMarks {
     /**
      * Marks from [blocks] and [planned]. Blocks still running count for nothing yet. A planned block that never
      * started counts as missed. A focus block counts on the day it started; a sleep counts on the day of its
-     * wake-up alarm (the night that ended that morning).
+     * wake-up alarm (the night that ended that morning). [away]: the mornings without an alarm. A night that was missed
+     * then was not missed at all.
      */
-    fun of(blocks: List<BlockRow>, planned: List<PlannedBlock>): List<Mark> {
+    fun of(blocks: List<BlockRow>, planned: List<PlannedBlock>, away: Set<String> = emptySet()): List<Mark> {
         val out = ArrayList<Mark>()
         val started = blocks.flatMap { listOfNotNull(it.queueId, it.planRef) }.toHashSet()
         // Round 14 (plan A): a planned copy marked missed at its time but done later (a grey lantern pulled down)
@@ -227,6 +228,7 @@ object ClimateMarks {
                 BlockType.SLEEP_WAKE.name -> {
                     val day = dayOf(b.startedAtUtc + b.sessionMs, b.timezone)
                     val done = b.status == BlockStatus.COMPLETED.name
+                    if (!done && day in away) continue
                     val delay = b.wakeDelaySeconds ?: 0
                     val onTime = done && delay <= ClimateRules.ON_TIME_SECONDS
                     out += Mark(
@@ -251,6 +253,7 @@ object ClimateMarks {
                 }
                 BlockType.SLEEP_WAKE.name -> {
                     val day = dayOf(p.plannedEndUtc, p.timezone)
+                    if (day in away) continue
                     out += Mark(day, Habit.SUN, 0.0, facts = Facts(wakes = 1))
                     out += Mark(day, Habit.COOL, 0.0, facts = Facts(nights = 1, sleepsSkipped = 1))
                 }

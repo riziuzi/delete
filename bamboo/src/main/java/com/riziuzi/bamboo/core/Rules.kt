@@ -24,16 +24,17 @@ enum class EndReason { ALL_SESSIONS_DONE, NO_VOICE_REPLY, STOPPED_BY_STUDENT, AP
 object Rules {
     /**
      * Version of the rules below; stored on every session and coin entry. Version 2 (final home): focus lengths from
-     * 5 minutes in 5-minute steps, a shorter last session, coins by the minute, and the stopwatch.
+     * 5 minutes in 5-minute steps, a shorter last session, coins by the minute, and the stopwatch. Version 3: focus
+     * lengths from 1 minute; a session of 1 minute earns no coins.
      */
-    const val VERSION = 2
+    const val VERSION = 3
 
     /** Version of the record layout; stored on every block and session. */
     const val SCHEMA_VERSION = 1
 
     const val SESSION_MINUTES = 30
-    const val MIN_FOCUS_MINUTES = 5
-    const val MAX_FOCUS_MINUTES = 240
+    const val MIN_FOCUS_MINUTES = 1
+    const val MAX_FOCUS_MINUTES = 720
 
     /** A stopwatch block (planned length 0) counts up; its plant is fully grown after this long. */
     const val STOPWATCH_GROW_MINUTES = 30
@@ -41,8 +42,8 @@ object Rules {
     /** A stopwatch block runs at most this many 30-minute sessions (the longest block). */
     const val STOPWATCH_SESSIONS = MAX_FOCUS_MINUTES / SESSION_MINUTES
 
-    /** The lengths the timer offers: 5-minute steps up to 2 hours, then 15-minute steps up to 4 hours. */
-    val FOCUS_STEPS: List<Int> = (5..120 step 5).toList() + (135..MAX_FOCUS_MINUTES step 15).toList()
+    /** The lengths the timer offers: every minute up to 5, 5-minute steps up to 2 hours, 15-minute steps up to 4 hours, then half hours up to 12 hours. */
+    val FOCUS_STEPS: List<Int> = (1..4).toList() + (5..120 step 5).toList() + (135..240 step 15).toList() + (270..MAX_FOCUS_MINUTES step 30).toList()
 
     /** Coins for one completed 30-minute session (rule version 1). */
     const val COINS_PER_SESSION = 10
@@ -57,7 +58,7 @@ object Rules {
     const val RING_LIMIT_MINUTES = 20
 
     /** How long the app listens for the spoken subject after asking. */
-    const val LISTEN_MS = 25_000L
+    const val LISTEN_MS = 10_000L
 
     /**
      * Cancel grace (handbook Ch 18.3 step 23): a focus block cancelled in its first 9 seconds is removed as if it
@@ -125,12 +126,12 @@ object Rules {
     }
 
     /**
-     * Coins for one session: 10 for 30 minutes, by the minute for a shorter one (at least 1), so short sessions
+     * Coins for one session: 10 for 30 minutes, by the minute for a shorter one (none for 1 minute), so short sessions
      * can't be repeated for coins. The slot multiplier (1.0 to 1.35, Ch 7.2) arrives with the world engine.
      */
     fun coinsForSession(multiplier: Double = 1.0, minutes: Int = SESSION_MINUTES): Int =
         Math.round(COINS_PER_SESSION * multiplier.coerceIn(1.0, 1.35) * minutes.coerceIn(0, SESSION_MINUTES) / SESSION_MINUTES)
-            .toInt().coerceAtLeast(1)
+            .toInt()
 
     /** When session [index] (0-based) of a block that started at [startUtcMs] ends. */
     fun boundaryAt(startUtcMs: Long, index: Int, sessionMs: Long): Long = startUtcMs + (index + 1) * sessionMs

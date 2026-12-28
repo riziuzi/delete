@@ -2,7 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Only for the weather behind Home, and only after a town was typed in Settings (phone/Weather.kt). -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Only for "Notice another bedroom" in Settings: the rough place, in the evening, while Bamboo is open. It never leaves the phone. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Only the step counter, and only after a tap on "Count my steps" (phone/Steps.kt). -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
@@ -13,11 +20,13 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+
+    <!-- Switches on Do Not Disturb during a study block, and off again at its end (phone/Quiet.kt). The student allows it in the phone's settings. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <!-- To see which app is in front while a block runs, so a closed app can be covered. The student allows it in the phone's settings. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
@@ -43,6 +52,8 @@
     <application
         android:name=".BambooApp"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/backup_new"
+        android:fullBackupContent="@xml/backup_old"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -54,6 +65,17 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".phone.AskStepsActivity"
+            android:theme="@style/Theme.Bamboo.Over"
+            android:exported="false"
+            android:excludeFromRecents="true" />
+        <activity
+            android:name=".morning.AskPlaceActivity"
+            android:theme="@style/Theme.Bamboo.Over"
+            android:exported="false"
+            android:excludeFromRecents="true" />
 
         <!-- Floats over the phone's settings as a small window and shows which switch to turn on (ui/FloatHelper.kt). -->
         <activity
@@ -112,6 +134,9 @@
         <receiver
             android:name=".desk.DeskReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".phone.Steps$Hour"
+            android:exported="false" />
 
         <!-- The daily plan: a reminder five minutes before a planned block, and the block's start. -->
         <receiver
@@ -120,6 +145,19 @@
 
         <receiver
             android:name=".focus.BoundaryReceiver"
+            android:exported="false" />
+
+        <!-- The loop on Home: the end of a break. -->
+        <receiver
+            android:name=".focus.LoopReceiver"
+            android:exported="false" />
+
+        <!-- Ten minutes to come back with, and the answer at their end. -->
+        <receiver
+            android:name=".focus.BackReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".focus.GoOnReply"
             android:exported="false" />
 
         <!-- "Write" on the check-in's notification. -->
@@ -145,10 +183,33 @@
                 android:resource="@xml/rest_widget" />
         </receiver>
 
+        <!-- The 2 x 1 widget: On, and one button that always leads to the next thing. -->
+        <receiver
+            android:name=".rest.NextWidget"
+            android:exported="false"
+            android:label="Next block">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/next_widget" />
+        </receiver>
+
+        <!-- The states of the small widget, for Settings › Test. The widget itself never opens it. -->
+        <activity
+            android:name=".rest.OnActivity"
+            android:theme="@style/Theme.Bamboo.Over"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.riziuzi.bamboo.on"
+            android:screenOrientation="portrait" />
+
         <!-- Utho's check-in pop-up: opens by itself (also over the lock screen) when a 30-minute session ends. -->
         <activity
             android:name=".ui.CheckInActivity"
-            android:theme="@style/Theme.Bamboo.Dark"
+            android:theme="@style/Theme.Bamboo.CheckIn"
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleTop"
@@ -156,6 +217,17 @@
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- After ten minutes: go on, or stop here. -->
+        <activity
+            android:name=".ui.GoOnActivity"
+            android:theme="@style/Theme.Bamboo.Dark"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:taskAffinity="com.riziuzi.bamboo.goon"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
 
         <!-- Covers a closed app during a block: your plant, a 20-second hold, then a choice. -->
         <activity
@@ -167,9 +239,21 @@
             android:taskAffinity="com.riziuzi.bamboo.hold"
             android:screenOrientation="portrait" />
 
+        <!-- Settings > Test: videos of our own to swipe through, with Kuro on top. -->
+        <activity
+            android:name=".phone.VideoTestActivity"
+            android:theme="@style/Theme.Bamboo.Dark"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:screenOrientation="portrait" />
+
         <!-- The day's quiet notes: the village at six, the story at nine. -->
         <receiver
             android:name=".notify.NotesReceiver"
+            android:exported="false" />
+        <!-- Bamboo Pro: the reminder two days before the first payment. -->
+        <receiver
+            android:name=".pay.ProReceiver"
             android:exported="false" />
 
         <!-- The push-up screen opens over the lock screen when the wake-up alarm rings. -->
@@ -182,6 +266,37 @@
             android:taskAffinity="com.riziuzi.bamboo.gate"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
+            android:screenOrientation="portrait" />
+
+        <!-- Still awake late in the night: "When should we wake you up?" -->
+        <!-- The Test page: a whole night in under a minute, and tests that begin a little later. -->
+        <activity
+            android:name=".ui.SleepTestActivity"
+            android:theme="@style/Theme.Bamboo.Dark"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
+        <receiver
+            android:name=".web.TryReceiver"
+            android:exported="false" />
+        <activity
+            android:name=".sleep.LaterActivity"
+            android:theme="@style/Theme.Bamboo.Dark"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:taskAffinity="com.riziuzi.bamboo.later"
+            android:showWhenLocked="true" />
+        <!-- The page behind the soft music before the alarm. It does not light the screen by itself. -->
+        <activity
+            android:name=".morning.SoftWakeActivity"
+            android:theme="@style/Theme.Bamboo.Dark"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.riziuzi.bamboo.soft"
+            android:showWhenLocked="true"
             android:screenOrientation="portrait" />
 
         <!-- Runs through a sleep block: wind-down, face-down watch, and the wake-up alarm. -->
@@ -209,12 +324,49 @@
             android:name=".sleep.WakeReceiver"
             android:exported="false" />
 
+        <!-- The alarm of a phone that restarted in the night and still waits for its first PIN (sleep/LockedWake.kt). -->
+        <receiver
+            android:name=".sleep.LockedWakeReceiver"
+            android:directBootAware="true"
+            android:process=":boot"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+        <service
+            android:name=".sleep.LockedWakeService"
+            android:directBootAware="true"
+            android:process=":boot"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Wake-up alarm after the phone restarted in the night: it rings until the phone is unlocked, and then the normal alarm goes on." />
+        </service>
+        <activity
+            android:name=".sleep.LockedWakeActivity"
+            android:theme="@style/Theme.Bamboo.Dark"
+            android:directBootAware="true"
+            android:process=":boot"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.riziuzi.bamboo.locked"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:screenOrientation="portrait" />
+
         <receiver
             android:name=".sleep.BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <!-- The plan is written in the time of the day: another clock or time zone sets its alarms again. -->
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
     </application>

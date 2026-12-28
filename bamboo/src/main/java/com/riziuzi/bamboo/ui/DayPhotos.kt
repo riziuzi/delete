@@ -194,7 +194,7 @@ fun DayPhotosSheet(
             ) {
                 Text(d.format(sheetDayFmt), fontSize = 18.sp, color = Bamboo.Ink)
                 Text(
-                    if (list.isEmpty()) "no photos this day" else "${list.size} photo${if (list.size == 1) "" else "s"} on the half hours",
+                    if (list.isEmpty()) "No photos on this day" else "${list.size} photo${if (list.size == 1) "" else "s"} on the half hours",
                     fontSize = 13.sp, color = Bamboo.InkSoft,
                 )
                 Spacer(Modifier.height(10.dp))

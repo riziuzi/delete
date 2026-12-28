@@ -57,7 +57,8 @@ import java.lang.ref.WeakReference
 /** A switch that lies outside Bamboo, in the phone's settings, and the way to it: what to tap there, before the switch itself. */
 enum class Trip(val taps: List<String>) {
     POP_UP(listOf("Bamboo")), LOCK_SCREEN(emptyList()), NOTIFICATIONS(emptyList()), USAGE(emptyList()),
-    MIC(listOf("Permissions", "Microphone")), CAMERA(listOf("Permissions", "Camera"));
+    MIC(listOf("Permissions", "Microphone")), CAMERA(listOf("Permissions", "Camera")),
+    SCROLL(listOf("Installed apps", "Bamboo")), DND(listOf("Bamboo"));
 
     fun isOn(ctx: Context): Boolean = when (this) {
         POP_UP -> Settings.canDrawOverlays(ctx)
@@ -65,6 +66,8 @@ enum class Trip(val taps: List<String>) {
         NOTIFICATIONS -> ctx.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
         @Suppress("DEPRECATION")
         USAGE -> ctx.getSystemService(AppOpsManager::class.java).checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName) == AppOpsManager.MODE_ALLOWED
+        SCROLL -> com.riziuzi.bamboo.phone.Videos.counts(ctx)
+        DND -> com.riziuzi.bamboo.phone.Quiet.allowed(ctx)
         MIC -> ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         CAMERA -> ctx.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
     }
@@ -76,6 +79,8 @@ enum class Trip(val taps: List<String>) {
             LOCK_SCREEN -> if (Build.VERSION.SDK_INT >= 34) Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, app) else details(app)
             NOTIFICATIONS -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
             USAGE -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, app)
+            SCROLL -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            DND -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
             MIC, CAMERA -> details(app)
         }
     }

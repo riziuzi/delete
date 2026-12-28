@@ -78,11 +78,15 @@ object ClimateEngine {
         )
     }
 
+    /** The mornings without an alarm, as the records name a day. */
+    fun away(ctx: Context): Set<String> = com.riziuzi.bamboo.morning.Morning.away(ctx).mapTo(HashSet()) { it.toString() }
+
     /** Marks for the days [from] to [to]: records from the day before too (a night that started then ends on [from]). */
-    private suspend fun scores(dao: BambooDao, from: LocalDate, to: LocalDate): Map<String, DayScores> {
+    private suspend fun scores(ctx: Context, from: LocalDate, to: LocalDate): Map<String, DayScores> {
+        val dao = BambooDb.get(ctx).dao()
         val a = from.minusDays(1).toString()
         val b = to.toString()
-        val marks = ClimateMarks.of(dao.blocksBetween(a, b), dao.plannedBetween(a, b))
+        val marks = ClimateMarks.of(dao.blocksBetween(a, b), dao.plannedBetween(a, b), away(ctx))
             .filter { it.day >= from.toString() && it.day <= b }
         return ClimateRules.days(marks)
     }
@@ -91,7 +95,7 @@ object ClimateEngine {
     suspend fun compute(ctx: Context, firstDay: String, to: LocalDate): List<DayClimate> {
         val first = LocalDate.parse(firstDay)
         if (first > to) return emptyList()
-        return ClimateRules.run(first, to, Stress(), scores(BambooDb.get(ctx).dao(), first, to))
+        return ClimateRules.run(first, to, Stress(), scores(ctx, first, to))
     }
 
     /**
@@ -120,7 +124,7 @@ object ClimateEngine {
         // The check sum is read before the records: if records change while the days are worked out, the saved
         // sum is the older one, so the next check notices and works them out again (never the other way round).
         val basis = dao.climateBasis(prev, to.toString())
-        val added = ClimateRules.run(from, to, start, scores(dao, from, to))
+        val added = ClimateRules.run(from, to, start, scores(ctx, from, to))
         val now = System.currentTimeMillis()
         // Every new row carries the sum up to the newest day, so the last row always checks the whole log.
         val newRows = added.map { row(worldId, it, basis, now) }
@@ -148,7 +152,7 @@ object ClimateEngine {
                 val q = liveFrom.minusDays(1).toString()
                 emitAll(
                     combine(dao.blocksFromFlow(q), dao.plannedFromFlow(q)) { blocks, planned ->
-                        val marks = ClimateMarks.of(blocks, planned).filter { it.day >= liveFrom.toString() && it.day <= today.toString() }
+                        val marks = ClimateMarks.of(blocks, planned, away(ctx)).filter { it.day >= liveFrom.toString() && it.day <= today.toString() }
                         val live = if (liveFrom > today) emptyList() else ClimateRules.run(liveFrom, today, start, ClimateRules.days(marks))
                         Climate(worldId, firstDay, today, saved + live)
                     },

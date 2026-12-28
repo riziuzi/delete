@@ -29,7 +29,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -91,15 +91,21 @@ import com.riziuzi.bamboo.core.BlockStatus
 import com.riziuzi.bamboo.core.EndReason
 import com.riziuzi.bamboo.data.BambooDb
 import com.riziuzi.bamboo.focus.CheckIns
+import com.riziuzi.bamboo.focus.DayProgress
 import com.riziuzi.bamboo.focus.FocusEngine
 import com.riziuzi.bamboo.focus.FocusTiming
 import com.riziuzi.bamboo.focus.Heard
+import com.riziuzi.bamboo.sleep.AlarmLoud
 import com.riziuzi.bamboo.text.Hinglish
 import com.riziuzi.bamboo.text.MeaningModel
 import com.riziuzi.bamboo.text.Moods
 import com.riziuzi.bamboo.text.Subjects
 import com.riziuzi.bamboo.text.TopicClassifier
 import com.riziuzi.bamboo.text.VoiceCommands
+import com.riziuzi.bamboo.ui.checkin.CheckInPage
+import com.riziuzi.bamboo.ui.checkin.DONE_MS
+import com.riziuzi.bamboo.ui.checkin.FADE_MS
+import com.riziuzi.bamboo.ui.checkin.CheckInStage as Stage
 import com.riziuzi.bamboo.voice.AudioGuard
 import com.riziuzi.bamboo.voice.Earcons
 import com.riziuzi.bamboo.voice.VoiceInput
@@ -121,6 +127,7 @@ import kotlinx.coroutines.withContext
  */
 class CheckInActivity : ComponentActivity() {
     private var shownKey: String? = null
+    private var dark by mutableStateOf(false)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -131,14 +138,16 @@ class CheckInActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        enableEdgeToEdge(androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         // Black from the first frame (no light flash on a dark lock screen); the content rises out of it.
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK))
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        BackToDark.bare(this, black = true)
         CheckIns.cancel(this)
+        CheckIns.pageAt = System.currentTimeMillis()
         AudioGuard.recover(this)
         MeaningModel.preload(this)
         shownKey = keyOf(intent)
@@ -149,13 +158,19 @@ class CheckInActivity : ComponentActivity() {
         setContent {
             FollowLook()
             BambooTheme {
-                Box(Modifier.fillMaxSize()) {
-                    CheckInScreen(test, blockId, index) { finish() }
+                if (dark) DarkPage { finish() } else Box(Modifier.fillMaxSize()) {
+                    CheckInScreen(test, blockId, index, first = intent.getBooleanExtra(EXTRA_FIRST, false)) { leave() }
                     // Try the check-in is only for testing: a light red "test" mark at the top.
-                    if (test && !intent.getBooleanExtra(EXTRA_FIRST, false)) TestMark(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 10.dp))
+                    if (test && !intent.getBooleanExtra(EXTRA_FIRST, false)) TestMark(Modifier.align(Alignment.TopStart).displayCutoutPadding().padding(start = 14.dp, top = 20.dp))
                 }
             }
         }
+    }
+
+    /** On a phone that was locked the screen goes dark again: the lock screen would only pull somebody out of their work. */
+    private fun leave() {
+        if (dark || isFinishing) return
+        if (BackToDark.due(this)) { dark = true; BackToDark.begin(this) } else finish()
     }
 
     private fun keyOf(i: Intent): String =
@@ -180,21 +195,19 @@ class CheckInActivity : ComponentActivity() {
     }
 }
 
-private enum class Stage { CHECKING, LISTENING, TYPING, RESULT, COUNTED, STOPPED }
-
 private fun problemText(p: VoiceRecognizer.Problem): String = when (p) {
-    VoiceRecognizer.Problem.NO_RECOGNIZER -> "This phone has no speech recogniser. Install or update the Google app, then try again."
+    VoiceRecognizer.Problem.NO_RECOGNIZER -> "Speech recognition is missing. Install or update the Google app."
     VoiceRecognizer.Problem.NO_PERMISSION -> "Microphone permission is needed."
-    VoiceRecognizer.Problem.LANGUAGE_MISSING -> "The Hindi voice pack isn't on this phone yet."
-    VoiceRecognizer.Problem.NETWORK_NEEDED -> "Offline voice isn't ready. Turn on internet once so the phone can get it."
-    VoiceRecognizer.Problem.OTHER -> "Couldn't hear that. Try again."
-    VoiceRecognizer.Problem.SILENT_MISSING -> "Silent voice isn't ready on this phone yet. Type for now."
-    VoiceRecognizer.Problem.NO_MIC -> "The microphone is busy (another app may be using it). Type for now."
+    VoiceRecognizer.Problem.LANGUAGE_MISSING -> "The Hindi voice pack is not installed."
+    VoiceRecognizer.Problem.NETWORK_NEEDED -> "Offline voice is not installed. Connect to the internet once to download it."
+    VoiceRecognizer.Problem.OTHER -> "Not understood. Try again."
+    VoiceRecognizer.Problem.SILENT_MISSING -> "Voice input is not available. Please type."
+    VoiceRecognizer.Problem.NO_MIC -> "Another app is using the microphone. Please type."
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: () -> Unit) {
+private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Boolean, onDone: () -> Unit) {
     val ctx = LocalContext.current
     val app = ctx.applicationContext
     val listenSeconds = (FocusTiming.listenMs(ctx) / 1000).toInt().coerceAtLeast(3)
@@ -213,6 +226,8 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
     var partial by remember { mutableStateOf("") }
     var level by remember { mutableFloatStateOf(0f) }
     var lastSpeech by remember { mutableLongStateOf(0L) }
+    var lastLoud by remember { mutableLongStateOf(0L) }
+    var progress by remember { mutableStateOf<DayProgress?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var micFailed by remember { mutableStateOf<String?>(null) }
     var typed by remember { mutableStateOf("") }
@@ -250,7 +265,16 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
 
     // A timed check-in only opens for the session that is waiting now (it may already be answered or over).
     LaunchedEffect(Unit) {
-        if (test) return@LaunchedEffect
+        if (test) {
+            // A test shows today's own plan; the session, and a day without a plan, are examples.
+            val p = DayProgress.read(app, null, 0, about)
+            progress = when {
+                first -> p
+                p.planned == 0 -> DayProgress.EXAMPLE
+                else -> p.copy(session = DayProgress.EXAMPLE.session?.copy(name = p.rows.first().name))
+            }
+            return@LaunchedEffect
+        }
         val dao = BambooDb.get(app).dao()
         val b = blockId?.let { dao.block(it) }
         val a = dao.active()
@@ -263,6 +287,7 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
         val item = com.riziuzi.bamboo.web.WebState.itemOf(b) { app.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE).getString("slot:$it", null) }?.let { dao.planItem(it) }
         about = item?.let(com.riziuzi.bamboo.web.WebState::name)?.takeIf { it != "Focus" } ?: b.title?.takeIf { it.isNotBlank() && !FocusEngine.isTest(app, b.clientEventId) } ?: chosenTag ?: "work"
         CheckIns.shownKey = key
+        progress = runCatching { DayProgress.read(app, blockId, index, about) }.getOrNull()
         askedAt = System.currentTimeMillis()
         stage = Stage.LISTENING
     }
@@ -329,7 +354,7 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
         resolved = true
         if (test || blockId == null) {
             stage = Stage.STOPPED
-            endedText = "Nothing was heard. In a real check-in the block would stop here."
+            endedText = "No answer. In a real check-in the block stops here."
             return
         }
         val failed = micFailed
@@ -339,7 +364,7 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
             val b = out?.block
             if (failed == null && b != null) {
                 withContext(Dispatchers.Main) {
-                    endedText = "Nothing was said, so the block stopped at ${b.completedSessions} of ${b.targetSessions} sessions."
+                    endedText = "No answer. The block stopped at ${b.completedSessions} of ${b.targetSessions} half hours."
                 }
             }
         }
@@ -351,7 +376,7 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
         // Voice commands (☰ › Voice): "start over" listens again, "cancel" turns to typing, a closing "done" is dropped.
         when (if (VoiceSettings.now(ctx).commands) com.riziuzi.bamboo.voice.CheckInCommands.of(heard) else null) {
             com.riziuzi.bamboo.voice.CheckInCommands.Cmd.START_OVER -> {
-                raw.clear(); partial = ""; problem = null; ready = false; typeHint = null; stopping = false
+                raw.clear(); partial = ""; problem = null; ready = false; typeHint = null; stopping = false; secondsLeft = listenSeconds
                 stage = Stage.LISTENING
                 round++
                 return
@@ -407,6 +432,7 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
 
             private fun setLevel(v: Float) {
                 level = v
+                if (v > 0.2f) lastLoud = System.currentTimeMillis()
             }
             private fun setProblem(v: String, name: String) {
                 problem = v
@@ -436,6 +462,7 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
         ready = false
         typeHint = null
         stopping = false
+        secondsLeft = listenSeconds
         stage = Stage.LISTENING
         round++
     }
@@ -443,7 +470,7 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         micOk = ok
         if (ok) listenAgain() else {
-            problem = "Microphone permission is off. You can type instead."
+            problem = "Microphone permission is off. Please type."
             typeHint = problem
             stage = Stage.TYPING
         }
@@ -475,14 +502,35 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
 
-    // One listening round: wait for the mic to open, then listen until a pause after speech or the time is up.
+    /** A phone call: the page makes room and comes back after it, or asks for typing when the call goes on for too long. */
+    fun madeRoom(): Boolean {
+        if (test || key == null || !AlarmLoud.calls(app)) return false
+        when {
+            raw.isNotEmpty() || partial.isNotBlank() -> stopListening()
+            CheckIns.typed == key -> {
+                closeMic()
+                problem = "The phone is in a call. Please type."
+                micFailed = "CALL"
+                typeHint = problem
+                stage = Stage.TYPING
+            }
+            else -> { resolved = true; CheckIns.later = key; onDone() }
+        }
+        return true
+    }
+
+    // One listening round: wait for the mic to open, then listen until a pause after speech or the time is up. Somebody who
+    // is still speaking when the time is up is not cut off: the sentence may be finished, for ten more seconds at most.
     LaunchedEffect(round, stage == Stage.LISTENING) {
-        if (stage != Stage.LISTENING) return@LaunchedEffect
+        if (stage != Stage.LISTENING || madeRoom()) return@LaunchedEffect
         if (!micOk) {
             if (test) askMic.launch(Manifest.permission.RECORD_AUDIO) else {
-                problem = "Microphone permission is off. Open Bamboo once and allow the microphone."
-                micFailed = "NO_PERMISSION"
-                typeHint = problem
+                // Chose to type: that is no fault, and nothing has to be said about it.
+                if (!typesOnly(ctx)) {
+                    problem = "Microphone permission is off. Open Bamboo to allow it."
+                    micFailed = "NO_PERMISSION"
+                    typeHint = problem
+                }
                 stage = Stage.TYPING
             }
             return@LaunchedEffect
@@ -502,10 +550,14 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
         val from = System.currentTimeMillis()
         while (stage == Stage.LISTENING) {
             delay(200)
+            if (madeRoom()) return@LaunchedEffect
             val elapsed = ((System.currentTimeMillis() - from) / 1000).toInt()
             secondsLeft = (listenSeconds - elapsed).coerceAtLeast(0)
-            val paused = raw.isNotEmpty() && partial.isBlank() && System.currentTimeMillis() - lastSpeech > 2500
-            if (secondsLeft == 0 || paused) break
+            val t = System.currentTimeMillis()
+            val paused = raw.isNotEmpty() && partial.isBlank() && t - lastSpeech > 2500
+            val over = t - from - listenSeconds * 1000L
+            val speaking = t - lastSpeech < 1500 || (t - lastLoud < 800 && over < 2000)
+            if (paused || over >= 10_000 || (over >= 0 && !speaking)) break
         }
         if (stage == Stage.LISTENING) stopListening()
     }
@@ -523,7 +575,7 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
                 save()
             }
             Stage.STOPPED, Stage.COUNTED -> {
-                delay(if (stage == Stage.COUNTED) 6_000 else 15_000)
+                delay(6_000)
                 onDone()
             }
             Stage.TYPING -> if (!test) {
@@ -537,32 +589,32 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
         }
     }
 
-    // ----- look (round 3, "Starry swirl"): a painted night sky rising out of black; "I worked on …" and the words as
-    // they are heard; only a keyboard and a cross. Done: a new star is born, the sky slows, and after 2 s it fades. -----
+    // ----- look (28 Dec 2026): one moving picture (today, this session, the voice, the seconds) and the words, nothing else. -----
     val live = (raw + listOf(partial)).filter { it.isNotBlank() }.joinToString(" ") { if (VoiceSettings.now(ctx).hinglishWriting) Hinglish.convert(it) else it }
-    val shown = when (stage) {
+    val words = when (stage) {
         Stage.LISTENING -> live
         Stage.RESULT -> text
         else -> ""
     }
-    CheckInSky(
+    CheckInPage(
         stage = stage,
-        no = stage == Stage.RESULT && saidNo,
-        question = if (asking && stage == Stage.LISTENING) com.riziuzi.bamboo.voice.Asker.shown(about) else null,
-        words = shown,
-        level = if (stage == Stage.LISTENING && ready) level else 0f,
-        doneAt = if (stage == Stage.RESULT) closeAt - DONE_MS - FADE_MS else 0L,
-        typed = typed,
-        onTyped = { typed = it },
+        progress = progress,
+        words = words,
         note = when (stage) {
-            Stage.STOPPED -> if (test) "I heard nothing." else "I heard nothing, so I stopped."
-            Stage.COUNTED -> "The phone could not listen. It still counts."
-            Stage.RESULT -> if (saidNo) "Thank you for telling me." else null
+            Stage.STOPPED -> "Block stopped"
+            Stage.COUNTED -> "The microphone was not available."
             Stage.TYPING -> typeHint
             Stage.LISTENING -> problem
             else -> null
         },
-        onKeyboard = {
+        open = ready && !asking && problem == null,
+        level = level,
+        seconds = secondsLeft,
+        good = !saidNo,
+        doneAt = if (stage == Stage.RESULT) closeAt - DONE_MS - FADE_MS else 0L,
+        typed = typed,
+        onTyped = { typed = it },
+        onType = {
             recognizer.destroy()
             closeMic()
             val heard = (raw + listOf(partial)).filter { it.isNotBlank() }
@@ -570,224 +622,17 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, onDone: (
             stage = Stage.TYPING
         },
         onSpeak = { listenAgain() },
-        onNext = { if (typed.isNotBlank()) analyse(typed, VoiceSettings.note(ctx, listOf(typed))) },
-        onCross = {
+        onSave = { if (stage == Stage.LISTENING) stopListening() else if (typed.isNotBlank()) analyse(typed, VoiceSettings.note(ctx, listOf(typed))) },
+        onClose = {
             when (stage) {
-                // While it still asks aloud, the cross only skips the question.
-                Stage.LISTENING -> if (asking) asker.hush() else stopListening()
+                // While it still asks aloud, going back only skips the question.
+                Stage.LISTENING -> if (asking) asker.hush() else if (test && live.isBlank()) onDone() else stopListening()
                 Stage.TYPING -> if (test) onDone() else noAnswer()
                 Stage.RESULT -> { touched = true; save() }
                 else -> onDone()
             }
         },
     )
-}
-
-/** The done moment shows for 2 s, then the sky fades to black (the lock screen) in 0.9 s. */
-private const val DONE_MS = 2000L
-private const val FADE_MS = 900L
-
-private val Cormorant = androidx.compose.ui.text.font.FontFamily(
-    androidx.compose.ui.text.font.Font(com.riziuzi.bamboo.R.font.cormorant_italic_500, FontWeight.Medium, androidx.compose.ui.text.font.FontStyle.Italic),
-)
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CheckInSky(
-    stage: Stage,
-    no: Boolean,
-    question: String?,
-    words: String,
-    level: Float,
-    doneAt: Long,
-    typed: String,
-    onTyped: (String) -> Unit,
-    note: String?,
-    onKeyboard: () -> Unit,
-    onSpeak: () -> Unit,
-    onNext: () -> Unit,
-    onCross: () -> Unit,
-) {
-    val sky = remember { com.riziuzi.bamboo.ui.checkin.StarrySky(1) }
-    val ss = remember { com.riziuzi.bamboo.ui.checkin.SkyState() }
-    var frame by remember { mutableLongStateOf(0L) }
-    val lvNow by androidx.compose.runtime.rememberUpdatedState(level)
-    val noNow by androidx.compose.runtime.rememberUpdatedState(no)
-    val stageNow by androidx.compose.runtime.rememberUpdatedState(stage)
-    val doneNow by androidx.compose.runtime.rememberUpdatedState(doneAt)
-    // Rising out of black (the pop-up often opens over a dark lock screen).
-    val rise = remember { Animatable(if (Motion.calm) 1f else 0f) }
-    LaunchedEffect(Unit) { rise.animateTo(1f, tween(1400, easing = LinearOutSlowInEasing)) }
-    LaunchedEffect(Unit) {
-        if (Motion.calm) return@LaunchedEffect
-        var last = -1L
-        var lastRing = -10f
-        val rnd = java.util.Random()
-        while (true) {
-            androidx.compose.runtime.withFrameNanos { n ->
-                val dt = if (last < 0) 0f else ((n - last) / 1e9f).coerceIn(0f, 0.05f)
-                last = n
-                val raw = lvNow.coerceIn(0f, 1f)
-                ss.lv += (raw - ss.lv) * (1f - kotlin.math.exp(-dt * 7f))
-                // Loud speech sends faint gold rings out of the swirl.
-                if (raw > 0.62f && ss.t - lastRing > 0.38f) {
-                    ss.rings += com.riziuzi.bamboo.ui.checkin.SkyRing(ss.t, raw, rnd.nextFloat() * 6.283f, rnd.nextInt(1_000_000).toLong())
-                    lastRing = ss.t
-                }
-                if (stageNow == Stage.RESULT && doneNow > 0L) {
-                    val since = (System.currentTimeMillis() - doneNow) / 1000f
-                    ss.done = com.riziuzi.bamboo.ui.checkin.StarrySky.easeOutK(since / 1.2f)
-                    // An honest no gets no star.
-                    if (noNow) { ss.step(dt); frame = n; return@withFrameNanos }
-                    val b = ss.born ?: com.riziuzi.bamboo.ui.checkin.BornStar(
-                        com.riziuzi.bamboo.ui.checkin.StarrySky.BORN_X, com.riziuzi.bamboo.ui.checkin.StarrySky.BORN_Y, 0f,
-                    ).also { ss.born = it }
-                    b.k = 1.15f * com.riziuzi.bamboo.ui.checkin.StarrySky.easeOutK(since / 0.9f)
-                }
-                ss.step(dt)
-                frame = n
-            }
-        }
-    }
-    val doneMs = if (stage == Stage.RESULT && doneAt > 0L) (System.currentTimeMillis() - doneAt).also { frame } else 0L
-    val fadeOut = ((doneMs - DONE_MS).toFloat() / FADE_MS).coerceIn(0f, 1f)
-    val lift = if (stage == Stage.RESULT) com.riziuzi.bamboo.ui.checkin.StarrySky.easeOutK(doneMs / 1200f) * 6f else 0f
-    val chromeA = when (stage) {
-        Stage.RESULT -> 1f - com.riziuzi.bamboo.ui.checkin.StarrySky.easeOutK(doneMs / 1200f)
-        Stage.CHECKING -> 0f
-        else -> 1f
-    }
-
-    androidx.compose.foundation.layout.BoxWithConstraints(
-        Modifier.fillMaxSize().background(Color.Black).imePadding().testTag("checkin"),
-    ) {
-        val u = maxWidth.value / 300f
-        val density = androidx.compose.ui.platform.LocalDensity.current
-        fun usp(v: Float) = with(density) { (v * u).dp.toSp() }
-        val shade = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.9f), Offset.Zero, 14f * u * density.density)
-        if (stage != Stage.CHECKING) {
-            Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = rise.value * (if (stage == Stage.TYPING) 0.55f else 1f) }) {
-                frame
-                sky.draw(this, ss)
-            }
-        }
-        // "I worked on …" and the words, each rising softly into place. While the keyboard is up they move above it.
-        val wordsTop = ((394 - 14.5f - lift) * u).dp.let { if (stage == Stage.TYPING) minOf(it, (maxHeight - (200 * u).dp).coerceAtLeast(40.dp)) else it }
-        Column(
-            Modifier.fillMaxWidth().padding(top = wordsTop).graphicsLayer { alpha = rise.value },
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (question != null) {
-                Text(
-                    question, fontFamily = Cormorant, fontSize = usp(25f), lineHeight = usp(30f), color = Color(0xFFF4EDDB), textAlign = TextAlign.Center,
-                    style = androidx.compose.ui.text.TextStyle(shadow = shade), modifier = Modifier.width((250 * u).dp).testTag("checkin-question"),
-                )
-            } else if (stage != Stage.CHECKING && !no && stage != Stage.STOPPED && stage != Stage.COUNTED) {
-                Text(
-                    if (words.isNotBlank()) "I worked on" else "I worked on …",
-                    fontSize = usp(14.5f), fontWeight = FontWeight.Light, color = Color(0xFFB0C0DE).copy(alpha = 0.85f),
-                    style = androidx.compose.ui.text.TextStyle(shadow = shade), modifier = Modifier.testTag("checkin-prompt"),
-                )
-            }
-            Spacer(Modifier.height((10 * u).dp))
-            if (stage == Stage.TYPING) {
-                val focus = remember { FocusRequester() }
-                androidx.compose.foundation.text.BasicTextField(
-                    value = typed, onValueChange = onTyped,
-                    textStyle = androidx.compose.ui.text.TextStyle(fontFamily = Cormorant, fontSize = usp(25f), color = Color(0xFFF4EDDB), textAlign = TextAlign.Center, lineHeight = usp(30f)),
-                    cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFFF4EDDB)),
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onNext() }),
-                    modifier = Modifier.width((238 * u).dp).focusRequester(focus).testTag("checkin-type"),
-                )
-                LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-            } else {
-                val list = words.split(' ').filter { it.isNotBlank() }
-                FlowRow(
-                    Modifier.width((250 * u).dp).testTag(if (stage == Stage.RESULT) "checkin-text" else "checkin-live"),
-                    horizontalArrangement = Arrangement.spacedBy((6 * u).dp, Alignment.CenterHorizontally),
-                ) {
-                    list.forEachIndexed { i, w ->
-                        key(i) {
-                            val k = remember { Animatable(if (Motion.calm) 1f else 0f) }
-                            LaunchedEffect(Unit) { k.animateTo(1f, tween(550, easing = LinearOutSlowInEasing)) }
-                            Text(
-                                w, fontFamily = Cormorant, fontSize = usp(25f), lineHeight = usp(30f), color = Color(0xFFF4EDDB),
-                                style = androidx.compose.ui.text.TextStyle(shadow = shade),
-                                modifier = Modifier.graphicsLayer { alpha = k.value; translationY = (1f - k.value) * 6f * u * density.density },
-                            )
-                        }
-                    }
-                }
-            }
-            note?.let {
-                Spacer(Modifier.height((14 * u).dp))
-                Text(it, fontFamily = Cormorant, fontSize = usp(16f), color = Bamboo.Moon.copy(alpha = 0.85f), textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp).testTag("checkin-note"))
-            }
-        }
-        // Only a keyboard (or the mic, while typing) at the left, the voice as three gold dots, and a cross.
-        Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = ((40 - 24) * u).dp, start = (34 * u).dp, end = (34 * u).dp)
-                .graphicsLayer { alpha = chromeA * rise.value },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val left = when (stage) { Stage.LISTENING -> onKeyboard; Stage.TYPING -> onSpeak; else -> null }
-            Box(Modifier.size(48.dp).clip(CircleShape).then(if (left != null) Modifier.clickable(onClick = left) else Modifier).testTag(if (stage == Stage.TYPING) "checkin-speak" else "checkin-type-instead"), contentAlignment = Alignment.Center) {
-                if (stage == Stage.TYPING) Icon(Icons.Rounded.Mic, contentDescription = "Speak", tint = Color(0xFFCDD6EA).copy(alpha = 0.6f), modifier = Modifier.size(22.dp))
-                else if (left != null) KeyboardGlyph()
-            }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                if (stage == Stage.TYPING) {
-                    Box(Modifier.size(48.dp).clip(CircleShape).clickable(enabled = typed.isNotBlank(), onClick = onNext).testTag("checkin-next"), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Check, contentDescription = "Done", tint = Color(0xFFE6D39A).copy(alpha = if (typed.isNotBlank()) 0.9f else 0.3f), modifier = Modifier.size(24.dp))
-                    }
-                } else VoiceDots(if (stage == Stage.LISTENING) level else 0f)
-            }
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onCross).testTag("checkin-done"), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.size(14.dp)) {
-                    val c = Color(0xFFCDD6EA).copy(alpha = 0.6f)
-                    drawLine(c, Offset.Zero, Offset(size.width, size.height), 1.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                    drawLine(c, Offset(size.width, 0f), Offset(0f, size.height), 1.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                }
-            }
-        }
-        // Back to the lock screen: the sky fades to black.
-        if (fadeOut > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = fadeOut)))
-    }
-}
-
-@Preview(widthDp = 390, heightDp = 860)
-@Composable
-private fun CheckInSkyPreview() {
-    BambooTheme { CheckInSky(Stage.LISTENING, false, null, "Polity, the fundamental rights", 0f, 0L, "", {}, null, {}, {}, {}, {}) }
-}
-
-/** Three gold dots that swell with the voice. */
-@Composable
-private fun VoiceDots(level: Float) {
-    val lv by androidx.compose.animation.core.animateFloatAsState(level.coerceIn(0f, 1f), tween(120), label = "lv")
-    Canvas(Modifier.size(40.dp, 20.dp).testTag("checkin-voice")) {
-        val c = Color(0xFFE6D39A).copy(alpha = 0.55f)
-        for (i in -1..1) {
-            val r = (1.9f + 2.1f * lv * (1f - kotlin.math.abs(i) * 0.3f)).dp.toPx()
-            drawCircle(c, r, Offset(center.x + i * 9.dp.toPx(), center.y))
-        }
-    }
-}
-
-/** A thin outlined keyboard. */
-@Composable
-private fun KeyboardGlyph() {
-    Canvas(Modifier.size(28.dp, 18.dp)) {
-        val c = Color(0xFFCDD6EA).copy(alpha = 0.6f)
-        val w = 1.4.dp.toPx()
-        drawRoundRect(c, Offset(w, w), androidx.compose.ui.geometry.Size(size.width - 2 * w, size.height - 2 * w), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
-        for (r in 0 until 2) for (i in 0 until 4) {
-            val x = size.width * (0.2f + i * 0.2f)
-            val y = size.height * (0.38f + r * 0.28f)
-            drawLine(c, Offset(x, y), Offset(x + 0.8.dp.toPx(), y), w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-        }
-    }
 }
 
 @Composable

@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import com.riziuzi.bamboo.core.BlockStatus
 import com.riziuzi.bamboo.core.EndReason
 import com.riziuzi.bamboo.data.BambooDb
+import com.riziuzi.bamboo.sleep.AlarmLoud
 import com.riziuzi.bamboo.voice.VoiceLog
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -81,6 +82,18 @@ class FocusService : Service() {
                     }
                 }
             }
+            // Kon holds the clock while the desk is empty. The camera asks again every eight minutes; without it the pause ends.
+            ACTION_HOLD -> scope.launch {
+                if (FocusEngine.pause(this@FocusService)) {
+                    FocusEngine.keepPause(this@FocusService)
+                    refresh()
+                    autoResume?.cancel()
+                    autoResume = scope.launch {
+                        delay(FocusEngine.PAUSE_LIMIT_MS)
+                        if (FocusEngine.resume(this@FocusService)) refresh()
+                    }
+                }
+            }
             ACTION_REFRESH -> scope.launch { refresh() }
             ACTION_RESUME -> scope.launch {
                 autoResume?.cancel()
@@ -98,7 +111,13 @@ class FocusService : Service() {
             else -> scope.launch {
                 // Start, or a restart after the phone stopped the service.
                 val running = FocusEngine.recover(this@FocusService)
-                if (running == null) finishService() else refresh()
+                if (running == null) { finishService(); return@launch }
+                refresh()
+                // The phone closed the app, or started again, in the middle of a check-in: it is asked once more.
+                val a = BambooDb.get(this@FocusService).dao().active()
+                if (a != null && a.awaitingVoiceReply && a.blockId == running && checkIn?.isActive != true && CheckIns.shownKey != CheckIns.key(running, a.sessionIndex)) {
+                    checkIn = scope.launch { runCheckIn(running, a.sessionIndex) }
+                }
             }
         }
         return START_STICKY
@@ -115,14 +134,16 @@ class FocusService : Service() {
         false
     }
 
-    private suspend fun refresh(listening: Boolean = false) {
+    private suspend fun refresh(listening: Boolean = false, call: Boolean = false) {
         val dao = BambooDb.get(this).dao()
         val block = dao.runningBlockOf("FOCUS") ?: return
         blockId = block.clientEventId
         val pause = FocusEngine.pauseState(this).value?.takeIf { it.blockId == block.clientEventId }
+        // Kuro's part of the block: Do Not Disturb while the clock runs, and not in a pause.
+        com.riziuzi.bamboo.phone.Quiet.let { if (pause == null) it.start(this) else it.stop(this) }
         val item = com.riziuzi.bamboo.web.WebState.itemOf(block) { getSharedPreferences("ui", Context.MODE_PRIVATE).getString("slot:$it", null) }?.let { dao.planItem(it) }
         val name = item?.let(com.riziuzi.bamboo.web.WebState::name) ?: block.title?.takeIf { it.isNotBlank() } ?: com.riziuzi.bamboo.text.Subjects.chosen(this)
-        Notifications.update(this, Notifications.focus(this, block, dao.active(), listening, pause, name))
+        Notifications.update(this, Notifications.focus(this, block, dao.active(), listening, pause, name, call))
         com.riziuzi.bamboo.notify.Notes.hideSoon(this)
     }
 
@@ -132,11 +153,62 @@ class FocusService : Service() {
      */
     private suspend fun runCheckIn(blockId: String, index: Int) {
         val dao = BambooDb.get(this).dao()
+        if (!asks(this, dao.block(blockId))) {
+            FocusEngine.onCheckIn(this, blockId, index, Heard.Unasked)
+            settle(dao.block(blockId))
+            return
+        }
         FocusEngine.markAsked(this, blockId, index)
+        val key = CheckIns.key(blockId, index)
+        CheckIns.later = null
+        CheckIns.typed = null
+        do {
+            if (!afterCall(blockId, index)) CheckIns.typed = key
+        } while (waits(blockId, index) && askOnce(blockId, index, key))
+        CheckIns.later = null
+        CheckIns.typed = null
+        CheckIns.cancel(this)
+        settle(dao.block(blockId))
+    }
+
+    /** Whether the block still waits for the answer to this check-in. */
+    private suspend fun waits(blockId: String, index: Int): Boolean {
+        val dao = BambooDb.get(this).dao()
+        val a = dao.active()
+        return dao.block(blockId)?.status == BlockStatus.IN_PROGRESS.name && a != null && a.blockId == blockId && a.sessionIndex == index
+    }
+
+    /**
+     * A phone call holds the microphone, and nobody can answer two at once: the question waits for the end of the call.
+     * False: the call goes on for too long ([CALL_MS], an online class [ONLINE_MS]), and the answer is typed.
+     */
+    private suspend fun afterCall(blockId: String, index: Int): Boolean {
+        val am = getSystemService(android.media.AudioManager::class.java)
+        if (!AlarmLoud.calls(am)) return true
+        VoiceLog.add("checkin:$index:call")
+        refresh(call = true)
+        val from = android.os.SystemClock.elapsedRealtime()
+        var marked = from
+        while (AlarmLoud.calls(am)) {
+            delay(1000)
+            if (!waits(blockId, index)) return true
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - from > if (AlarmLoud.online(am)) ONLINE_MS else CALL_MS) { FocusEngine.markAsked(this, blockId, index); return false }
+            // The time to answer has not begun yet.
+            if (now - marked > 60_000L) { marked = now; FocusEngine.markAsked(this, blockId, index) }
+        }
+        delay(3000)
+        FocusEngine.markAsked(this, blockId, index)
+        return true
+    }
+
+    /** Opens the page and waits until it has decided. True: a call came in between, so it has to be asked again. */
+    private suspend fun askOnce(blockId: String, index: Int, key: String): Boolean {
+        val dao = BambooDb.get(this).dao()
+        val am = getSystemService(android.media.AudioManager::class.java)
         refresh(listening = true)
         val sessions = dao.block(blockId)?.targetSessions ?: 1
         CheckIns.open(this, blockId, index, sessions)
-        val key = CheckIns.key(blockId, index)
         val began = System.currentTimeMillis()
         // Not allowed to open by itself: the student has to find the notification first, and gets the time for it.
         var unseenBy = began + FocusTiming.listenMs(this) + if (CheckIns.opensItself(this)) CheckIns.GRACE_MS else CheckIns.TAP_GRACE_MS
@@ -144,11 +216,14 @@ class FocusService : Service() {
         val hardStop = began + FocusTiming.listenMs(this) + 8 * 60_000L
         while (true) {
             delay(500)
-            val block = dao.block(blockId)
-            val a = dao.active()
-            val decided = block == null || block.status != BlockStatus.IN_PROGRESS.name ||
-                a == null || a.blockId != blockId || a.sessionIndex != index
-            if (decided) break
+            if (!waits(blockId, index)) return false
+            // The page went away for a call, or a call began before anybody saw the page.
+            if (CheckIns.later == key || (CheckIns.typed != key && CheckIns.shownKey != key && AlarmLoud.calls(am))) {
+                CheckIns.later = null
+                CheckIns.shownKey = null
+                CheckIns.cancel(this)
+                return true
+            }
             val now = System.currentTimeMillis()
             if (!nudged && CheckIns.shownKey != key && now > began + CheckIns.NUDGE_MS) {
                 nudged = true
@@ -158,42 +233,69 @@ class FocusService : Service() {
             }
             if ((CheckIns.shownKey != key && now > unseenBy) || now > hardStop) {
                 VoiceLog.add("checkin:$index:unanswered")
-                FocusEngine.onCheckIn(this, blockId, index, Heard.Silence)
-                break
+                // Nobody saw it because of a call that went on and on: that is no missed answer.
+                FocusEngine.onCheckIn(this, blockId, index, if (CheckIns.typed == key) Heard.Failed("CALL") else Heard.Silence)
+                return false
             }
         }
-        CheckIns.cancel(this)
-        val block = dao.block(blockId)
-        if (block == null || block.status != BlockStatus.IN_PROGRESS.name) {
-            if (block != null) Notifications.showResult(this, block)
-            finishService()
-        } else {
-            refresh()
-        }
+    }
+
+    /** After a check-in: the block goes on, the next one of the plan begins, the loop has its break, or it is all over. */
+    private suspend fun settle(block: com.riziuzi.bamboo.data.BlockRow?) {
+        if (block != null && block.status == BlockStatus.IN_PROGRESS.name) { refresh(); return }
+        if (com.riziuzi.bamboo.plan.DayPlan.goWaiting(this, block)) { com.riziuzi.bamboo.plan.DayPlan.reschedule(this); refresh(); return }
+        // "Go on" after ten minutes has begun the next block already: this service belongs to it now.
+        if (BambooDb.get(this).dao().runningBlockOf("FOCUS") != null) { refresh(); return }
+        val next = block?.let { Loop.after(this, it) }
+        if (next != null && next.atUtc <= System.currentTimeMillis()) { Loop.go(this); return }
+        if (block != null && next == null) Notifications.showResult(this, block)
+        finishService()
     }
 
     private fun finishService() {
         blockId = null
+        com.riziuzi.bamboo.phone.Quiet.stop(this)
         guard?.cancel()
+        // The plan goes on from here: a night that waited for this block begins now, with its alarm.
+        val app = applicationContext
+        CheckIns.scope.launch { runCatching { com.riziuzi.bamboo.plan.DayPlan.reschedule(app) } }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
+        com.riziuzi.bamboo.phone.Quiet.stop(this)
         scope.cancel()
         super.onDestroy()
     }
 
     companion object {
+        /** A block that somebody began freely: no plan and no friend stands behind it. */
+        private fun free(ctx: Context, b: com.riziuzi.bamboo.data.BlockRow) =
+            b.planRef == null && b.queueId == null && ctx.getSharedPreferences("ui", Context.MODE_PRIVATE).getString("slot:${b.clientEventId}", null) == null
+
+        /** Whether this block asks with the voice: a planned one unless that is off in Settings, a free one only if it was chosen. */
+        fun asks(ctx: Context, b: com.riziuzi.bamboo.data.BlockRow?): Boolean = b == null ||
+            com.riziuzi.bamboo.web.Choices.on(ctx, if (free(ctx, b)) "voicefree" else "voicecheck") || Back.isTen(ctx, b.clientEventId) || FocusEngine.isTest(ctx, b.clientEventId)
+
+        /** How long a check-in waits for the end of a phone call, and of a call over the internet. */
+        const val CALL_MS = 20 * 60_000L
+        const val ONLINE_MS = 5 * 60_000L
+
         const val ACTION_START = "com.riziuzi.bamboo.FOCUS_START"
         const val ACTION_BOUNDARY = "com.riziuzi.bamboo.FOCUS_BOUNDARY"
         const val ACTION_STOP = "com.riziuzi.bamboo.FOCUS_STOP"
         const val ACTION_CANCEL = "com.riziuzi.bamboo.FOCUS_CANCEL"
         const val ACTION_PAUSE = "com.riziuzi.bamboo.FOCUS_PAUSE"
+        const val ACTION_HOLD = "com.riziuzi.bamboo.FOCUS_HOLD"
         const val ACTION_RESUME = "com.riziuzi.bamboo.FOCUS_RESUME"
         const val ACTION_REFRESH = "com.riziuzi.bamboo.FOCUS_REFRESH"
 
         /** Redraws the focus notification (the desk camera's dot changed). Only while a block runs. */
+        fun hold(ctx: Context) {
+            runCatching { ContextCompat.startForegroundService(ctx, Intent(ctx, FocusService::class.java).setAction(ACTION_HOLD)) }
+        }
+
         fun refresh(ctx: Context) {
             runCatching { ctx.startService(Intent(ctx, FocusService::class.java).setAction(ACTION_REFRESH)) }
         }

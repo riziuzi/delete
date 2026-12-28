@@ -141,7 +141,7 @@ class AnalyticsTest {
             SessionRow("a", 2, null, "✓ at night", false, null, coinsAwarded = 5, completedAtUtc = at(tue, 10, 30), schemaVersion = 1, ruleVersion = 1),
         )
         val w = Analytics.words(ss)
-        assertEquals(listOf("akbar", "mughals", "again"), w.map { it.word })
+        assertEquals(listOf("akbar", "mughals"), w.map { it.word })
         assertEquals(2, w[0].count)
         assertEquals("History", w[0].subject)
         assertFalse(w.any { it.word == "the" || it.word == "reading" })

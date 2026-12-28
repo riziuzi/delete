@@ -179,7 +179,7 @@ internal fun TagLine(name: String?, color: Color?, onClick: (() -> Unit)?, modif
     }
 }
 
-/** "Add session title…": a one-line field under the tag (D2). */
+/** "Give it a name…": a one-line field under the tag (D2). */
 @Composable
 internal fun TitleField(title: String, onTitle: (String) -> Unit, modifier: Modifier = Modifier) {
     BasicTextField(
@@ -191,7 +191,7 @@ internal fun TitleField(title: String, onTitle: (String) -> Unit, modifier: Modi
         modifier = modifier.padding(horizontal = 6.dp, vertical = 2.dp).widthIn(min = 140.dp).testTag("title-field"),
         decorationBox = { inner ->
             Box {
-                if (title.isEmpty()) Text("Add session title…", fontSize = 13.sp, color = Color.White.copy(alpha = 0.55f))
+                if (title.isEmpty()) Text("Give it a name…", fontSize = 13.sp, color = Color.White.copy(alpha = 0.55f))
                 inner()
             }
         },
@@ -627,7 +627,7 @@ internal fun StopPause(paused: Boolean, onStop: () -> Unit, onPause: () -> Unit,
 }
 
 /**
- * "Give up this session?" (F9): a small card in the middle over a soft shade. No is the strong choice; giving up
+ * "Stop this block?" (F9): a small card in the middle over a soft shade. No is the strong choice; giving up
  * is the quieter one. A tap on the shade (or Back) is No.
  */
 @Composable
@@ -832,7 +832,7 @@ private fun StopPausePreview() {
 @Composable
 private fun GiveUpDialogPreview() {
     Box(Modifier.fillMaxSize().background(HomeArt.ForestBottom)) {
-        GiveUpDialog(true, "Give up this session?", "There will be 1 withered plant in your grove.", "No", "Give up", {}, {})
+        GiveUpDialog(true, "Stop this block?", "Its plant dries up.", "No", "Give up", {}, {})
     }
 }
 

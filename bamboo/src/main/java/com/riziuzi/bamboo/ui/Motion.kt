@@ -20,7 +20,12 @@ import androidx.compose.runtime.remember
  * Loops are switched off while automated tests run (a test can never wait for an endless animation to finish).
  */
 object Motion {
-    val calm: Boolean by lazy {
+    /** Set by the tests that film a page. */
+    @Volatile internal var forced: Boolean? = null
+
+    val calm: Boolean get() = forced ?: tested
+
+    private val tested: Boolean by lazy {
         runCatching { Class.forName("androidx.test.platform.app.InstrumentationRegistry"); true }.getOrDefault(false)
     }
 

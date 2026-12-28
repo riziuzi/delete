@@ -26,7 +26,8 @@ object Notifications {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CH_FOCUS, "Focus block", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "The running focus block and its next voice check."
+                description = "The running block and its next check-in."
+                setBypassDnd(true)
                 setShowBadge(false)
             }
         )
@@ -40,12 +41,12 @@ object Notifications {
 
     /**
      * The focus notification. Folded: the time left to the next check-in, the mic, the camera with a green or red dot
-     * for what it last saw, a thin bar for the sessions done, and Kon, the lantern friend of focus, reading beside it. Opened: the same, bigger, with
+     * for what it last saw, a thin bar for the half hours you finished, and Kon, the lantern friend of focus, reading beside it. Opened: the same, bigger, with
      * the block's name and one line. The block is ended from the app; only a pause has a button ("Go on").
      */
-    fun focus(ctx: Context, block: BlockRow?, active: ActiveRow?, listening: Boolean, paused: FocusEngine.Pause? = null, name: String? = null): Notification {
+    fun focus(ctx: Context, block: BlockRow?, active: ActiveRow?, listening: Boolean, paused: FocusEngine.Pause? = null, name: String? = null, call: Boolean = false): Notification {
         ensureChannels(ctx)
-        val b = NotificationCompat.Builder(ctx, CH_FOCUS)
+        val b = NotificationCompat.Builder(ctx, CH_FOCUS).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setGroup("focus")
             .setSmallIcon(R.drawable.ic_stat_bamboo)
             .setColor(0xFF2BA379.toInt())
@@ -71,7 +72,7 @@ object Notifications {
         view(R.id.n_dot, last != null, small)
         small.setImageViewResource(R.id.n_dot, if (last == "yes") R.drawable.n_dot_green else R.drawable.n_dot_red)
         big.setTextViewText(R.id.n_name, name ?: block?.title?.takeIf { it.isNotBlank() } ?: "Focus")
-        big.setTextViewText(R.id.n_line, when { listening -> "Tap me, then say what you did."; paused != null -> "It goes on by itself in 10 minutes."; else -> "Then I ask you. No need to touch me." })
+        big.setTextViewText(R.id.n_line, when { call -> "The check-in opens after the call."; listening -> if (Back.isTen(ctx, block?.clientEventId)) "Continue or stop?" else "Tap, then say what you studied."; paused != null -> "Continues automatically after 10 minutes."; else -> "Time until the check-in" })
         if (block == null || active == null) {
             still("···")
             both.forEach { it.setProgressBar(R.id.n_bar, 1000, 0, false) }
@@ -79,9 +80,9 @@ object Notifications {
         }
         val done = (1000L * active.sessionIndex / block.targetSessions.coerceAtLeast(1)).toInt()
         both.forEach { it.setProgressBar(R.id.n_bar, 1000, done, false) }
-        if (listening) {
+        if (call) still("···") else if (listening) {
             val pop = PendingIntent.getActivity(
-                ctx, 6, com.riziuzi.bamboo.ui.CheckInActivity.timed(ctx, block.clientEventId, active.sessionIndex),
+                ctx, 6, CheckIns.page(ctx, block.clientEventId, active.sessionIndex),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             small.setImageViewResource(R.id.n_lead, R.drawable.ic_n_mic)
@@ -91,7 +92,7 @@ object Notifications {
             small.setImageViewResource(R.id.n_lead, R.drawable.ic_n_pause)
             val left = (paused.leftMs.coerceAtLeast(0) / 1000).toInt()
             still("%d:%02d".format(left / 60, left % 60))
-            b.addAction(0, "Go on", PendingIntent.getService(ctx, 7, Intent(ctx, FocusService::class.java).setAction(FocusService.ACTION_RESUME), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            b.addAction(0, "Continue", PendingIntent.getService(ctx, 7, Intent(ctx, FocusService::class.java).setAction(FocusService.ACTION_RESUME), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         } else {
             val base = android.os.SystemClock.elapsedRealtime() + (active.sessionEndsAtUtc - System.currentTimeMillis())
             both.forEach { it.setChronometer(R.id.n_time, base, null, true); it.setChronometerCountDown(R.id.n_time, true) }
@@ -106,28 +107,28 @@ object Notifications {
     fun resultText(block: BlockRow): Pair<String, String> {
         if (block.blockType == "SLEEP_WAKE") {
             val breaches = block.lockBreachCount
-            val picked = if (breaches == 0) "The phone stayed down all night." else "The phone was picked up $breaches time${if (breaches == 1) "" else "s"}."
+            val picked = if (breaches == 0) "Phone not used." else "Phone picked up: $breaches time${if (breaches == 1) "" else "s"}."
             return when (block.endReason) {
-                "PUSHUPS_DONE" -> "Good morning" to "Up ${delayText(block.wakeDelaySeconds ?: 0)} after the alarm. $picked"
-                "ALARM_TIMEOUT" -> "The alarm went unanswered" to "It rang for ${Rules.RING_LIMIT_MINUTES} minutes without the push-ups."
-                "BLOCK_RUNNING" -> "Planned sleep skipped" to "Another block was still running at its time."
-                else -> "Sleep ended early" to "The wake-up alarm was cancelled. $picked"
+                "PUSHUPS_DONE" -> "Good morning" to "Time to get up: ${delayText(block.wakeDelaySeconds ?: 0)}. $picked"
+                "ALARM_TIMEOUT" -> "Alarm not answered" to "It rang for ${Rules.RING_LIMIT_MINUTES} minutes. No push-ups."
+                "BLOCK_RUNNING" -> "Sleep skipped" to "Another block was still running."
+                else -> "Sleep ended early" to "The alarm was cancelled. $picked"
             }
         }
         val done = block.completedSessions
         val target = block.targetSessions
         val coins = done * Rules.COINS_PER_SESSION
-        if (block.endReason == "BLOCK_RUNNING") return "Planned focus skipped" to "Another block was still running at its time."
+        if (block.endReason == "BLOCK_RUNNING") return "Block skipped" to "Another block was still running."
         val title = when (block.status) {
-            BlockStatus.COMPLETED.name -> "Block complete · $done of $target sessions"
-            BlockStatus.PARTIAL.name -> "Block stopped at $done of $target sessions"
-            else -> "Block stopped before the first check"
+            BlockStatus.COMPLETED.name -> "Block completed · $done of $target half hours"
+            BlockStatus.PARTIAL.name -> "Block stopped at $done of $target half hours"
+            else -> "Block stopped before the first check-in"
         }
         val text = when (block.endReason) {
-            "NO_VOICE_REPLY" -> "No answer came at the voice check. +$coins coins for the sessions done."
-            "STOPPED_BY_STUDENT" -> "You ended the block. +$coins coins for the sessions done."
-            "APP_STOPPED" -> "The phone stopped Bamboo before a check. +$coins coins for the sessions done."
-            else -> "Well done. +$coins coins."
+            "NO_VOICE_REPLY" -> "No answer at the check-in. Coins: $coins."
+            "STOPPED_BY_STUDENT" -> "Stopped by you. Coins: $coins."
+            "APP_STOPPED" -> "Android closed the app. Coins: $coins."
+            else -> "Coins: $coins."
         }
         return title to text
     }

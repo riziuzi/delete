@@ -51,6 +51,15 @@ object CheckIns {
     /** "blockId#index" of the check-in whose pop-up is on screen; from then on the pop-up decides. */
     @Volatile var shownKey: String? = null
 
+    /** The check-in whose page made room for a phone call: it opens again when the call is over ([FocusService]). */
+    @Volatile var later: String? = null
+
+    /** The check-in that no longer waits for the call: the call has the microphone, so this one is answered by typing. */
+    @Volatile var typed: String? = null
+
+    /** When the page of a check-in last opened. */
+    @Volatile var pageAt = 0L
+
     /** When a check-in last woke the phone (that is not a pick-up). */
     @Volatile var openedAt = 0L
 
@@ -62,7 +71,7 @@ object CheckIns {
         runCatching { nm.deleteNotificationChannel(OLD_CHANNEL) }
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, "Voice check-ins", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Opens the check-in when a 30-minute session ends, also on the lock screen. Silent: the check-in plays its own soft sound."
+                description = "Opens the check-in every 30 minutes, also on the lock screen."
                 setSound(null, null)
                 enableVibration(false)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
@@ -70,9 +79,10 @@ object CheckIns {
             },
         )
         nm.createNotificationChannel(
-            NotificationChannel(TAP_CHANNEL, "Check-in, when it can't open by itself", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Sounds once when the phone did not let the check-in open, so that you can tap it in time."
+            NotificationChannel(TAP_CHANNEL, "Check-in, if it cannot open automatically", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "One sound. Tap to open the check-in."
                 enableVibration(true)
+                setBypassDnd(true)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             },
         )
@@ -104,21 +114,49 @@ object CheckIns {
      */
     fun open(ctx: Context, blockId: String, index: Int, sessions: Int) {
         openedAt = System.currentTimeMillis()
+        com.riziuzi.bamboo.ui.BackToDark.wasOff = ctx.getSystemService(PowerManager::class.java)?.isInteractive == false
         ensureChannel(ctx)
         VoiceLog.add("checkin:open ${state(ctx)}")
-        post(ctx, blockId, index, CHANNEL)
-        com.riziuzi.bamboo.sleep.ScreenPop.open(ctx, CheckInActivity.timed(ctx, blockId, index))
+        // In the hand the page opens at once, and its note would only lie on top of it. If it does not open, [nudge] shows the note.
+        if (!opensInHand(ctx)) post(ctx, blockId, index, CHANNEL)
+        com.riziuzi.bamboo.sleep.ScreenPop.open(ctx, page(ctx, blockId, index))
     }
+
+    /** The same way for a test: over the lock screen as well, and nothing is saved. */
+    fun openTest(ctx: Context) {
+        openedAt = System.currentTimeMillis()
+        com.riziuzi.bamboo.ui.BackToDark.wasOff = ctx.getSystemService(PowerManager::class.java)?.isInteractive == false
+        ensureChannel(ctx)
+        VoiceLog.add("checkin:test ${state(ctx)}")
+        val i = CheckInActivity.test(ctx)
+        val pi = PendingIntent.getActivity(ctx, NOTIF_ID + 9, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n = note(ctx).setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setFullScreenIntent(pi, true).setContentIntent(pi).setAutoCancel(true).build()
+        fun show() { runCatching { ctx.getSystemService(NotificationManager::class.java).notify(NOTIF_ID, n) } }
+        val began = openedAt
+        if (opensInHand(ctx)) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (pageAt < began) show() }, NUDGE_MS) else show()
+        com.riziuzi.bamboo.sleep.ScreenPop.open(ctx, i)
+    }
+
+    /** The phone is in use and unlocked, and it lets the page open over whatever is on the screen. */
+    private fun opensInHand(ctx: Context): Boolean =
+        ctx.getSystemService(PowerManager::class.java)?.isInteractive == true &&
+            ctx.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false && opensItself(ctx)
+
+    /** The page that asks: the usual check-in, or the one question after ten minutes ([Back]). */
+    fun page(ctx: Context, blockId: String, index: Int): Intent =
+        if (Back.isTen(ctx, blockId)) com.riziuzi.bamboo.ui.GoOnActivity.intent(ctx, blockId, index) else CheckInActivity.timed(ctx, blockId, index)
 
     /** The pop-up is still not there: once more, and the note is heard this time. */
     fun nudge(ctx: Context, blockId: String, index: Int) {
         VoiceLog.add("checkin:$index:not-open ${state(ctx)}")
         cancel(ctx)
         post(ctx, blockId, index, TAP_CHANNEL)
-        com.riziuzi.bamboo.sleep.ScreenPop.open(ctx, CheckInActivity.timed(ctx, blockId, index))
+        com.riziuzi.bamboo.sleep.ScreenPop.open(ctx, page(ctx, blockId, index))
     }
 
     private fun post(ctx: Context, blockId: String, index: Int, channel: String) {
+        if (Back.isTen(ctx, blockId)) { runCatching { ctx.getSystemService(NotificationManager::class.java).notify(NOTIF_ID, tenNote(ctx, blockId, index, channel)) }; return }
         val pi = PendingIntent.getActivity(
             ctx, NOTIF_ID, CheckInActivity.timed(ctx, blockId, index), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -139,11 +177,26 @@ object CheckIns {
         runCatching { ctx.getSystemService(NotificationManager::class.java).notify(NOTIF_ID, n) }
     }
 
+    /** After ten minutes: go on or stop, also straight from the note. */
+    private fun tenNote(ctx: Context, blockId: String, index: Int, channel: String): Notification {
+        val pi = PendingIntent.getActivity(ctx, NOTIF_ID, page(ctx, blockId, index), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        fun say(on: Boolean) = PendingIntent.getBroadcast(
+            ctx, NOTIF_ID + if (on) 7 else 8, Intent(ctx, GoOnReply::class.java).putExtra(CheckInActivity.EXTRA_BLOCK, blockId).putExtra(CheckInActivity.EXTRA_INDEX, index).putExtra("on", on),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return with(com.riziuzi.bamboo.notify.Notes) {
+            NotificationCompat.Builder(ctx, channel).setSmallIcon(R.drawable.ic_stat_bamboo).setColor(0xFF2BA379.toInt())
+                .setContentTitle("10 minutes completed").setContentText("Continue or stop?")
+                .dressed(ctx, com.riziuzi.bamboo.ui.Pal.KON_LOOK, null, "Continue or stop?")
+        }.setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setFullScreenIntent(pi, true).setContentIntent(pi).setAutoCancel(true).addAction(0, "Continue", say(true)).addAction(0, "Stop", say(false)).build()
+    }
+
     /** It never says that it listens: only the open page does, and that page takes this note away. */
     private fun note(ctx: Context, channel: String = CHANNEL) = with(com.riziuzi.bamboo.notify.Notes) {
         NotificationCompat.Builder(ctx, channel).setSmallIcon(R.drawable.ic_stat_bamboo).setColor(0xFF2BA379.toInt())
-            .setContentTitle("What did you do?").setContentText("Tap me, then say it.")
-            .dressed(ctx, com.riziuzi.bamboo.ui.Pal.KON_LOOK, null, "Tap me, then say it.")
+            .setContentTitle("What did you study?").setContentText("Tap, then speak.")
+            .dressed(ctx, com.riziuzi.bamboo.ui.Pal.KON_LOOK, null, "Tap, then speak.")
     }
 
     /** An answer written into the notification itself: understood like a typed one on the page. */
@@ -163,7 +216,7 @@ object CheckIns {
         val no = heard == Heard.No
         val thanks = with(com.riziuzi.bamboo.notify.Notes) {
             NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat_bamboo).setColor(0xFF2BA379.toInt())
-                .setContentTitle(if (no) "Thank you for telling me." else "I wrote it down.").setContentText(words)
+                .setContentTitle("Answer saved").setContentText(words)
                 .dressed(ctx, if (no) com.riziuzi.bamboo.ui.Pal.KON_TEA else com.riziuzi.bamboo.ui.Pal.KON_CHEER, null, words)
         }.setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setOnlyAlertOnce(true).setTimeoutAfter(4000).build()
         runCatching { ctx.getSystemService(NotificationManager::class.java).notify(NOTIF_ID, thanks) }
@@ -178,7 +231,16 @@ object CheckIns {
 
     /** Opens the check-in that is waiting now (from the notification or the grove screen). */
     fun reopen(ctx: Context, blockId: String, index: Int) {
-        runCatching { ctx.startActivity(CheckInActivity.timed(ctx, blockId, index)) }
+        runCatching { ctx.startActivity(page(ctx, blockId, index)) }
+    }
+}
+
+/** "Go on" and "Stop here" on the note after ten minutes. */
+class GoOnReply : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val block = intent.getStringExtra(CheckInActivity.EXTRA_BLOCK) ?: return
+        val done = goAsync()
+        CheckIns.scope.launch { try { Back.answer(context.applicationContext, block, intent.getIntExtra(CheckInActivity.EXTRA_INDEX, 0), intent.getBooleanExtra("on", false)) } finally { done.finish() } }
     }
 }
 

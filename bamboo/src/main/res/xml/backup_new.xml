@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later. The photos are never copied to the Google account (the app promises it, and with them the backup would
+     soon be over Google's limit of 25 MB and would not run at all). A direct move from the old phone to a new one takes them along.
+     What was only true on the old phone (a paused volume, a running pause) stays behind in both. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="desk/" />
+        <exclude domain="file" path="last-crash.txt" />
+        <exclude domain="sharedpref" path="deskphotos.xml" />
+        <exclude domain="sharedpref" path="audio_guard.xml" />
+        <exclude domain="sharedpref" path="alarmguard.xml" />
+        <exclude domain="sharedpref" path="rest.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="last-crash.txt" />
+        <exclude domain="sharedpref" path="audio_guard.xml" />
+        <exclude domain="sharedpref" path="alarmguard.xml" />
+        <exclude domain="sharedpref" path="rest.xml" />
+    </device-transfer>
+</data-extraction-rules>

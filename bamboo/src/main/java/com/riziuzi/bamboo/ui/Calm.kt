@@ -1,6 +1,5 @@
 package com.riziuzi.bamboo.ui
 
-import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
@@ -146,7 +145,7 @@ fun SlowNote(waiting: Boolean, modifier: Modifier = Modifier, dark: Boolean = fa
     }
     AnimatedVisibility(waiting && late, modifier = modifier, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
         Text(
-            "Opening your grove…",
+            "Opening Bamboo…",
             style = MaterialTheme.typography.labelMedium,
             color = if (dark) Color(0xFF2B6E53) else Color.White,
             modifier = Modifier.shadow(2.dp, RoundedCornerShape(50), ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.06f))
@@ -239,9 +238,7 @@ object UiSounds {
 
     private fun quiet(ctx: Context): Boolean {
         val am = ctx.getSystemService(AudioManager::class.java)
-        val nm = ctx.getSystemService(NotificationManager::class.java)
-        return am.ringerMode != AudioManager.RINGER_MODE_NORMAL ||
-            nm.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL
+        return am.ringerMode != AudioManager.RINGER_MODE_NORMAL || com.riziuzi.bamboo.phone.Quiet.silent(ctx)
     }
 
     private fun play(ctx: Context, id: Int, volume: Float) {

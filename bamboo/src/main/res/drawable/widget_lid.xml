@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The lid before its picture is there; ten times larger, like the switch it belongs to. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FF2BB580" />
+    <corners android:radius="260dp" />
+    <size android:width="630dp" android:height="520dp" />
+</shape>

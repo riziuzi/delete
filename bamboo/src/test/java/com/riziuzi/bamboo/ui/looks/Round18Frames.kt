@@ -61,7 +61,7 @@ class Round18Frames {
         val at = System.getenv("LOOK_AT")?.split(',')?.map { it.trim().toFloat() }
         val fps = (System.getenv("LOOK_FPS") ?: "15").toInt()
         val stills: List<Pair<String, @Composable () -> Unit>> = listOf(
-            "stories-welcome" to { StoriesReelFrame(newUser = true, firstDay = true) },
+            "stories-welcome" to { StoriesReelFrame(newUser = true) },
             "stories-bars" to { StoriesReelFrame(story = 1, k = 0) },
             "schedit-empty" to { SchedEditStill(0) },
             "schedit-starter" to { SchedEditStill(1) },

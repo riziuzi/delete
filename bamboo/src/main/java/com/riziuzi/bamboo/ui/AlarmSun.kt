@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -44,10 +45,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.riziuzi.bamboo.ui.home.ZzGlyph
@@ -213,6 +219,12 @@ private fun DrawScope.ripples(p: SeaLook, g: Geo, t: Float, times: List<Float>, 
     }
 }
 
+/** The big time of the alarm pages: "6:30" large, and " am" behind it a third as high. */
+internal fun bigTime(time: String): AnnotatedString = buildAnnotatedString {
+    append(time.substringBefore(' '))
+    if (' ' in time) withStyle(SpanStyle(fontSize = 0.32f.em, fontWeight = FontWeight.Medium)) { append(" " + time.substringAfter(' ')) }
+}
+
 /** Rings of light that leave the sun, one from each of [times], for 1.1 s. */
 private fun DrawScope.airRings(p: SeaLook, c: Offset, r: Float, u: Float, t: Float, times: List<Float>) {
     for (t0 in times) {
@@ -322,7 +334,8 @@ private fun DrawScope.tapRing(c: Offset, u: Float, k: Float) {
  * a hand shows where to tap. Tap the sun: it rises to the middle and the camera opens out of it ([onTap] at once, so
  * the camera can start; [onOpened] when the camera fills the screen). During the quiet minute ([quietLeft], the part
  * of it still to go) the sun sinks back to the line and rests, and a ring round zZ counts the minute down.
- * [waking] false hides zZ. [still] and [tappedAt] hold the moment shown in tests and previews.
+ * [waking] false hides zZ. At the end of a night [foot] stands in the place of zZ, at the bottom beside Toki ("Not yet"),
+ * and [say] is what the line under the clock says instead of the date. [still] and [tappedAt] hold the moment shown in tests and previews.
  */
 @Composable
 internal fun SunOpening(
@@ -336,6 +349,8 @@ internal fun SunOpening(
     onWaking: () -> Unit,
     still: Float = 5f,
     tappedAt: Float = -1f,
+    say: String? = null,
+    foot: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val p = SeaLook.of(night)
     val clock = rememberClock(still)
@@ -409,9 +424,9 @@ internal fun SunOpening(
             val clockA = 1f - (if (tapped) seg(t, tap + RISE_FROM, tap + RISE_FROM + 0.55f) else 0f)
             if (clockA > 0f) {
                 val dy = -up * 30f * g.v
-                val big = measurer.measure(time, TabularDigits.copy(fontSize = (104f * g.u).toSp(), fontWeight = FontWeight.Light, color = p.ink))
+                val big = measurer.measure(bigTime(time), TabularDigits.copy(fontSize = (104f * g.u).toSp(), fontWeight = FontWeight.Light, color = p.ink))
                 drawText(big, topLeft = Offset(g.cx - big.size.width / 2f, 262f * g.v + dy - big.firstBaseline), alpha = clockA)
-                val small = measurer.measure(date, TextStyle(fontFamily = AppFont, fontSize = (17f * g.u).toSp(), color = p.ink2))
+                val small = measurer.measure(say ?: date, if (say == null) TextStyle(fontFamily = AppFont, fontSize = (17f * g.u).toSp(), color = p.ink2) else TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Bold, fontSize = (22f * g.u).toSp(), color = p.ink))
                 drawText(small, topLeft = Offset(g.cx - small.size.width / 2f, 300f * g.v + dy - small.firstBaseline), alpha = clockA)
             }
 
@@ -449,7 +464,9 @@ internal fun SunOpening(
                     .graphicsLayer { alpha = 1f - quietK },
             )
         }
-        if (waking) {
+        if (foot != null) {
+            if (quietK < 0.5f) foot(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(bottom = 6.dp).fillMaxWidth(0.62f).padding(end = 14.dp).graphicsLayer { alpha = (1f - quietK * 2f) * (1f - seg(revealed(), 0f, 0.4f)) })
+        } else if (waking) {
             ZzChip(
                 onWaking, chip = p.chip, ink = p.chipInk, left = quietLeft,
                 modifier = Modifier.align(Alignment.TopCenter).graphicsLayer { alpha = 1f - seg(revealed(), 0.6f, 1f) },
@@ -501,26 +518,26 @@ internal fun SunRisen(night: Boolean, still: Float = 3f) {
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun SunOpeningPreview() {
-    SunOpening("6:30", "Wed 23 Dec", night = false, waking = true, quietLeft = null, onTap = {}, onOpened = {}, onWaking = {}, still = 4.85f)
+    SunOpening("6:30 am", "Wed 23 Dec", night = false, waking = true, quietLeft = null, onTap = {}, onOpened = {}, onWaking = {}, still = 4.85f)
 }
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun SunOpeningNightPreview() {
-    SunOpening("6:30", "Wed 23 Dec", night = true, waking = true, quietLeft = null, onTap = {}, onOpened = {}, onWaking = {}, still = 4.85f)
+    SunOpening("6:30 am", "Wed 23 Dec", night = true, waking = true, quietLeft = null, onTap = {}, onOpened = {}, onWaking = {}, still = 4.85f)
 }
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun SunOpeningQuietPreview() {
-    SunOpening("6:31", "Wed 23 Dec", night = false, waking = true, quietLeft = 0.6f, onTap = {}, onOpened = {}, onWaking = {}, still = 2f)
+    SunOpening("6:31 am", "Wed 23 Dec", night = false, waking = true, quietLeft = 0.6f, onTap = {}, onOpened = {}, onWaking = {}, still = 2f)
 }
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun SunOpeningRevealPreview() {
     Box(Modifier.fillMaxSize().background(Color(0xFF29221F))) {
-        SunOpening("6:30", "Wed 23 Dec", night = false, waking = true, quietLeft = null, onTap = {}, onOpened = {}, onWaking = {}, still = 7.6f, tappedAt = 6f)
+        SunOpening("6:30 am", "Wed 23 Dec", night = false, waking = true, quietLeft = null, onTap = {}, onOpened = {}, onWaking = {}, still = 7.6f, tappedAt = 6f)
     }
 }
 

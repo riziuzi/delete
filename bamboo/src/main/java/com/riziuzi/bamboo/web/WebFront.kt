@@ -18,12 +18,15 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
 import com.riziuzi.bamboo.data.BambooDb
 import com.riziuzi.bamboo.focus.FocusEngine
+import com.riziuzi.bamboo.morning.Place
+import com.riziuzi.bamboo.phone.Weather
 import com.riziuzi.bamboo.sleep.WakePushups
 import com.riziuzi.bamboo.ui.AppLook
 import com.riziuzi.bamboo.ui.Backdrop
 import com.riziuzi.bamboo.ui.home.HomeSettings
 import com.riziuzi.bamboo.ui.plants.PlantShop
 import com.riziuzi.bamboo.voice.VoiceLog
+import com.riziuzi.bamboo.world.Book
 import com.riziuzi.bamboo.world.ClimateEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,7 +80,11 @@ internal class WebFront(private val ctx: Context, private val scope: CoroutineSc
 
         @JavascriptInterface fun sfx(k: String, v: Float, r: Float) = sounds.play(k, v, r)
 
-        @JavascriptInterface fun sea(on: Int) = sounds.sea(on == 1)
+        /** May anything sound right now? The island asks this for its own sounds. */
+        @JavascriptInterface fun hushed(): Int = if (sounds.hushed()) 1 else 0
+
+        /** The newest book of thoughts the phone has fetched, or nothing. */
+        @JavascriptInterface fun book(): String = Book.text(ctx)
     }
 
     private suspend fun text(): String = withContext(Dispatchers.Default) { Json.of(WebState.read(ctx) + ("top" to top)) }
@@ -144,7 +151,8 @@ internal class WebFront(private val ctx: Context, private val scope: CoroutineSc
         val dao = BambooDb.get(ctx).dao()
         val all: List<Flow<Any?>> = listOf(
             dao.planFlow(), dao.tagsFlow(), dao.latestBlock(), dao.activeFlow(), dao.coinBalance(), dao.sessionCount(),
-            FocusEngine.pauseState(ctx), PlantShop.state(ctx), HomeSettings.state(ctx), WakePushups.state(ctx),
+            FocusEngine.pauseState(ctx), PlantShop.state(ctx), HomeSettings.state(ctx), WakePushups.state(ctx), Weather.changed, Place.changed, com.riziuzi.bamboo.phone.Steps.changed,
+            com.riziuzi.bamboo.pay.Pro.changed,
         )
         merge(*all.map { f -> f.map { } }.toTypedArray()).onEach { push() }.launchIn(scope)
         scope.launch { ClimateEngine.flow(ctx).collect { WebState.climate = it; push() } }
@@ -162,7 +170,7 @@ internal class WebFront(private val ctx: Context, private val scope: CoroutineSc
         }
     }
 
-    fun shown() { push(); statusBar(); js("window.BB&&BB.shown()") }
+    fun shown() { push(); Weather.refresh(ctx); com.riziuzi.bamboo.phone.Steps.refresh(ctx); scope.launch { Book.refresh(ctx) }; scope.launch { Place.look(ctx) }; statusBar(); js("window.BB&&BB.shown()") }
 
     /** The height of the status bar (or the camera hole), so that nothing to tap lies under it: the film's Skip, the short words. */
     private fun statusBar() = view.post {
@@ -171,8 +179,8 @@ internal class WebFront(private val ctx: Context, private val scope: CoroutineSc
         js("document.documentElement.style.setProperty('--sb','${top / view.resources.displayMetrics.density}px')")
     }
 
-    /** The app went away, or a page of the phone's own lies on top: the sea stops. */
-    fun hidden() = sounds.sea(false)
+    /** The app went away, or a page of the phone's own lies on top: the island falls silent. */
+    fun hidden() = js("window.GODSOUND_STOP&&GODSOUND_STOP()")
 
     fun destroy() {
         ready = false

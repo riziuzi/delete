@@ -45,6 +45,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -73,7 +74,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.TextStyle as JTextStyle
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /*
@@ -96,6 +96,22 @@ internal fun storyPhotos(photos: Map<LocalDate, List<DeskPhotos.Photo>>, zone: Z
     return Stories.Photos(desk, mornings)
 }
 
+/** What a story covers, on top of its pages: "Tuesday, 22 December", "Week, 14 – 20 Dec", "December 2026", "2026". */
+internal fun storyTitle(s: Stories.Story): String = when (s.cadence) {
+    Cadence.DAY -> "${s.from.dayOfWeek.getDisplayName(JTextStyle.FULL, Locale.ENGLISH)}, ${s.from.dayOfMonth} ${month(s.from, JTextStyle.FULL)}"
+    Cadence.WEEK -> "Week, ${spanLabel(s)}"
+    Cadence.MONTH -> "${month(s.from, JTextStyle.FULL)} ${s.from.year}"
+    Cadence.YEAR -> "${s.from.year}"
+}
+
+/** Two hours of the day: "3 – 5 pm", "11 am – 1 pm". */
+internal fun hourSpan(a: Int, b: Int): String {
+    fun half(h: Int) = if (h % 24 < 12) "am" else "pm"
+    return if (half(a) == half(b)) "${hourWord(a)} – ${hourWord(b)} ${half(b)}" else "${hourWord(a)} ${half(a)} – ${hourWord(b)} ${half(b)}"
+}
+private fun hourOne(h: Int) = "${hourWord(h)} ${if (h % 24 < 12) "am" else "pm"}"
+private fun clockOf(m: Int) = "${hourWord(m / 60)}:${(m % 60).toString().padStart(2, '0')} ${if (m / 60 % 24 < 12) "am" else "pm"}"
+
 /** The span a story covers, in words: "Tue 22 Dec", "14 – 20 Dec", "December", "2026". */
 internal fun spanLabel(s: Stories.Story): String = when (s.cadence) {
     Cadence.DAY -> "${s.from.dayOfWeek.getDisplayName(JTextStyle.SHORT, Locale.ENGLISH)} ${s.from.dayOfMonth} ${month(s.from)}"
@@ -103,43 +119,6 @@ internal fun spanLabel(s: Stories.Story): String = when (s.cadence) {
     else "${s.from.dayOfMonth} ${month(s.from)} – ${s.to.dayOfMonth} ${month(s.to)}"
     Cadence.MONTH -> month(s.from, JTextStyle.FULL)
     Cadence.YEAR -> "${s.from.year}"
-}
-
-/** When a story still to come comes: "tonight · 10:30 pm", "Sun 6 pm · in 5 days", "1 Jan · in 9 days". */
-internal fun comesLabel(s: Stories.Story, now: Long, zone: ZoneId): String {
-    val at = Instant.ofEpochMilli(s.readyAt).atZone(zone)
-    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-    val days = ChronoUnit.DAYS.between(today, at.toLocalDate()).toInt()
-    val clock = "${if (at.hour % 12 == 0) 12 else at.hour % 12}" + (if (at.minute != 0) ":${at.minute.toString().padStart(2, '0')}" else "") + if (at.hour < 12) " am" else " pm"
-    val whenText = when (s.cadence) {
-        Cadence.DAY -> if (days <= 0) "tonight" else "tomorrow night"
-        Cadence.WEEK -> "Sun $clock"
-        Cadence.MONTH -> "${at.dayOfMonth} ${month(at.toLocalDate())}"
-        Cadence.YEAR -> "1 Jan"
-    }
-    val left = when {
-        s.cadence == Cadence.DAY -> clock
-        days <= 0 -> "today"
-        days == 1 -> "tomorrow"
-        days < 21 -> "in $days days"
-        else -> "in ${days / 7} weeks"
-    }
-    return "$whenText · $left"
-}
-
-private fun cadenceWord(c: Cadence) = when (c) {
-    Cadence.DAY -> "day"
-    Cadence.WEEK -> "week"
-    Cadence.MONTH -> "month"
-    Cadence.YEAR -> "year"
-}
-
-/** Each story's own colour: the day teal, the week green, the month blue, the year warm. */
-private fun cadenceColors(c: Cadence, night: Boolean): Pair<Color, Color> = when (c) {
-    Cadence.DAY -> palette(3, night)
-    Cadence.WEEK -> palette(0, night)
-    Cadence.MONTH -> palette(1, night)
-    Cadence.YEAR -> palette(2, night)
 }
 
 /** The four story colours (the same as the cards'): green, blue, warm brown, teal. */
@@ -183,8 +162,7 @@ private fun paletteOf(c: Card): Int = when (c) {
     is Card.Best, is Card.Came, is Card.BestWeek, is Card.EveryDay, is Card.FirstLast -> 1
     is Card.Words, is Card.Photos, is Card.BestMonth -> 2
     is Card.Change, is Card.Subjects, is Card.Mornings -> 3
-    is Card.Coming -> when (c.cadence) { Cadence.DAY -> 3; Cadence.WEEK -> 0; Cadence.MONTH -> 1; Cadence.YEAR -> 2 }
-    Card.Welcome -> 0
+    is Card.Coming -> 3
 }
 
 /**
@@ -271,23 +249,25 @@ internal fun StoryPlayer(
             Row(horizontalArrangement = Arrangement.spacedBy(if (total > 12) 3.dp else 4.dp), modifier = Modifier.testTag("story-bars")) {
                 (0 until total).forEach { k ->
                     Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.3f)).testTag("story-bar")) {
-                        val f = when { k < here -> 1f; k == here -> progress.value; else -> 0f }
-                        Box(Modifier.fillMaxWidth(f).fillMaxSize().background(Color.White))
+                        // Read while drawing only: read any earlier, the whole page would be built again in every frame.
+                        Canvas(Modifier.fillMaxSize()) {
+                            val f = when { k < here -> 1f; k == here -> progress.value; else -> 0f }
+                            if (f > 0f) drawRect(Color.White, size = Size(size.width * f, size.height))
+                        }
                     }
                 }
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                when (card) {
-                    is Card.Coming -> "Still to come"
-                    Card.Welcome -> "Welcome"
-                    else -> "Your ${cadenceWord(story.cadence)} · ${spanLabel(story)}"
-                },
-                fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f),
+                storyTitle(story),
+                fontSize = 14.sp, color = Color.White.copy(alpha = 0.78f),
                 modifier = Modifier.testTag("story-span"),
             )
             Spacer(Modifier.weight(0.6f))
-            Column(Modifier.fillMaxWidth().testTag("story-card-${card.javaClass.simpleName}")) { CardBody(card, story, photos, color, onSchedule, now, zone) }
+            // Every page comes in from below, softly.
+            val enter = remember(si, at) { Animatable(if (still >= 0) 1f else 0f) }
+            LaunchedEffect(enter) { enter.animateTo(1f, tween(420, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+            Column(Modifier.fillMaxWidth().graphicsLayer { alpha = enter.value; translationY = (1f - enter.value) * 28.dp.toPx() }.testTag("story-card-${card.javaClass.simpleName}")) { CardBody(card, story, photos, color, onSchedule, now, zone) }
             // A friend under the card, in whatever room it leaves.
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val room = minOf(maxHeight - 12.dp, 150.dp)
@@ -299,9 +279,8 @@ internal fun StoryPlayer(
     }
 }
 
-/** Who stands under a card: the one whose work it is. The welcome has Pan in it already. */
+/** Who stands under a card: the one whose work it is. */
 private fun friendOf(card: Card): com.riziuzi.bamboo.ui.Pal? = when (card) {
-    Card.Welcome -> null
     is Card.Best, is Card.BestWeek, is Card.BestMonth -> com.riziuzi.bamboo.ui.Pal.KON_LEAD
     is Card.Mornings -> com.riziuzi.bamboo.ui.Pal.TOKI_JOYFUL
     is Card.Words, is Card.FirstLast -> com.riziuzi.bamboo.ui.Pal.PAN_READ
@@ -334,39 +313,41 @@ private fun ColumnScope.CardBody(
 ) {
     val month = story.cadence == Cadence.MONTH
     when (card) {
-        Card.Welcome -> WelcomeBody(now, zone)
-        is Card.Coming -> ComingBody(card, story, now, zone)
+        is Card.Coming -> NothingYet(onSchedule)
         is Card.Tonight -> {
-            Label(if (story.from == LocalDate.now()) "today" else spanLabel(story).lowercase())
+            val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+            Label(when (story.from) { today -> "Study time today"; today.minusDays(1) -> "Study time yesterday"; else -> "Study time" })
             Big(hm(card.minutes))
             Spacer(Modifier.height(22.dp))
             HalfHours(card.strip)
             Spacer(Modifier.height(16.dp))
-            Small("+${card.coins} coins" + if (card.missed > 0) " · ${card.missed} half hour${if (card.missed == 1) "" else "s"} unanswered" else "")
+            if (card.coins > 0) Small("Coins earned: ${card.coins}")
+            if (card.missed > 0) Small("Unanswered check-ins: ${card.missed}")
         }
         is Card.WeekTotal -> {
-            Label(spanLabel(story))
+            Label("Study time this week")
             Big(hm(card.minutes.sum()))
             val diff = card.minutes.sum() - card.last.sum()
-            Small(if (diff >= 0) "▲ ${hm(diff)} on the week before" else "▼ ${hm(-diff)} on the week before")
+            // Without any study in the week before there is nothing to compare with.
+            if (card.last.sum() > 0) Small(if (diff >= 0) "▲ ${hm(diff)} more than last week" else "▼ ${hm(-diff)} less than last week")
             Spacer(Modifier.height(28.dp))
             Bars(card.minutes, card.last, DAY_LETTERS, today = -1, onDark = true, height = 150.dp)
         }
         is Card.Best -> {
-            Label("your best hours")
-            Big("${hourWord(card.best)} – ${hourWord(card.best + 2)}")
-            card.deskShare?.takeIf { it > 0f }?.let { Small("at the desk ${(it * 100).toInt()}%") }
-            card.weakest?.let { Spacer(Modifier.height(18.dp)); Small("weakest: ${hourWord(it)} – ${hourWord(it + 1)}") }
+            Label("Most productive time")
+            Mid(hourSpan(card.best, card.best + 2))
+            card.weakest?.let { Spacer(Modifier.height(24.dp)); Label("Least productive time"); Mid(hourSpan(it, it + 1)) }
+            card.deskShare?.takeIf { it > 0f }?.let { Spacer(Modifier.height(24.dp)); Small("Seen at the desk: ${(it * 100).toInt()}%") }
         }
         is Card.Words -> {
-            Label("you said most")
+            Label("Topics named most often")
             Spacer(Modifier.height(14.dp))
             Words(card.words, color, onDark = true)
         }
         is Card.Change -> {
-            Label(if (card.month) "for next month" else "for next week")
+            Label(if (card.month) "Recommendation for next month" else "Recommendation for next week")
             Spacer(Modifier.height(8.dp))
-            Text("${hourWord(card.weakest)} – ${hourWord(card.weakest + 1)} was your weakest hour", fontSize = 24.sp, color = White, lineHeight = 30.sp)
+            Text("You study least from ${hourSpan(card.weakest, card.weakest + 1)}.", fontSize = 24.sp, color = White, lineHeight = 30.sp)
             Spacer(Modifier.height(22.dp))
             Row(
                 Modifier.clip(RoundedCornerShape(22.dp)).background(Color.White.copy(alpha = 0.18f)).clickable(onClick = onSchedule)
@@ -375,11 +356,11 @@ private fun ColumnScope.CardBody(
             ) {
                 Text("▦", fontSize = 16.sp, color = White)
                 Spacer(Modifier.width(10.dp))
-                Text((card.subject?.let { "move $it" } ?: "move it") + (card.best?.let { " to ${hourWord(it)}?" } ?: "?"), fontSize = 16.sp, color = White)
+                Text((card.subject?.let { "Move $it" } ?: "Move this block") + (card.best?.let { " to ${hourOne(it)}" } ?: ""), fontSize = 16.sp, color = White)
             }
         }
         is Card.Came -> {
-            Label("you came")
+            Label("Days studied")
             Big("${card.on.count { it }} of ${card.on.size}")
             Spacer(Modifier.height(20.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -394,11 +375,11 @@ private fun ColumnScope.CardBody(
                     }
                 }
             }
-            if (card.run > 1) { Spacer(Modifier.height(20.dp)); Small("${card.run} days in a row") }
+            if (card.run > 1) { Spacer(Modifier.height(20.dp)); Small("Current streak: ${card.run} days") }
         }
         is Card.Subjects -> {
-            Label(when (card.cadence) { Cadence.YEAR -> "the year went to"; Cadence.MONTH -> "the month went to"; else -> "where it went" })
-            Mid("mostly ${card.rows.first().first}")
+            Label("Study time by subject")
+            Mid(card.rows.first().first)
             Spacer(Modifier.height(22.dp))
             val most = card.rows.first().second.coerceAtLeast(1)
             card.rows.forEach { (name, m) ->
@@ -414,8 +395,7 @@ private fun ColumnScope.CardBody(
             }
         }
         is Card.Photos -> {
-            Label(when (card.cadence) { Cadence.YEAR -> "a photo a month"; Cadence.MONTH -> "${month(story.from, JTextStyle.FULL)} at the desk"; else -> "at the desk" })
-            if (card.cadence == Cadence.WEEK) Mid("a photo a day")
+            Label("Photos at your desk")
             Spacer(Modifier.height(16.dp))
             val cols = if (card.cadence == Cadence.YEAR) 4 else 7
             val days: List<LocalDate?> = when (card.cadence) {
@@ -428,78 +408,77 @@ private fun ColumnScope.CardBody(
             })
         }
         is Card.MonthTotal -> {
-            Label(month(card.month.atDay(1), JTextStyle.FULL))
+            Label("Study time in ${month(card.month.atDay(1), JTextStyle.FULL)}")
             Big(hours(card.minutes.sum()))
             val diff = card.minutes.sum() - card.lastTotal
             val prev = month(card.month.minusMonths(1).atDay(1), JTextStyle.FULL)
-            Small(if (diff >= 0) "▲ ${hours(diff)} on $prev" else "▼ ${hours(-diff)} on $prev")
+            if (card.lastTotal > 0) Small(if (diff >= 0) "▲ ${hours(diff)} more than in $prev" else "▼ ${hours(-diff)} less than in $prev")
             Spacer(Modifier.height(20.dp))
             MonthHeat(card)
         }
         is Card.BestWeek -> {
-            Label("your best week")
+            Label("Best week")
             val (a, b) = card.spans[card.best]
             Mid(if (a == b) "${a.dayOfMonth} ${month(a)}" else "${a.dayOfMonth} – ${b.dayOfMonth} ${month(b)}")
             Spacer(Modifier.height(18.dp))
             WeekPoints(card)
             Spacer(Modifier.height(12.dp))
-            Small("%.1f h a day".format(card.perDay[card.best]))
+            Small("Average per day: %.1f h".format(card.perDay[card.best]))
         }
         is Card.Grew -> {
-            Label("your bamboo")
-            Mid("+${card.joints} joint${if (card.joints == 1) "" else "s"}")
-            Small("one for each block you finished")
+            Label("Blocks completed")
+            Big("${card.joints}")
             Spacer(Modifier.height(16.dp))
             Culms(listOf(card.joints + card.before.coerceAtMost(4)), highlight = card.joints, Modifier.fillMaxWidth().height(220.dp))
         }
         is Card.Mornings -> {
-            Label("your mornings")
+            Label("Usual wake-up time")
             val mid = card.minutes.sorted()[card.minutes.size / 2]
-            Mid("up by ${mid / 60}:${(mid % 60).toString().padStart(2, '0')}")
+            Mid(clockOf(mid))
             Spacer(Modifier.height(16.dp))
             PhotoGrid(card.days.takeLast(12), 4, photos, morning = true, label = { d ->
-                val k = card.days.indexOf(d); val m = card.minutes[k]; "${m / 60}:${(m % 60).toString().padStart(2, '0')}"
+                val k = card.days.indexOf(d); clockOf(card.minutes[k])
             })
         }
         is Card.YearTotal -> {
-            Label("${card.year}")
+            Label("Study time in ${card.year}")
             Big("${card.months.sum() / 60} h")
             Spacer(Modifier.height(22.dp))
             Bars(card.months, emptyList(), listOf("J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"), today = -1, onDark = true, height = 140.dp)
             Spacer(Modifier.height(14.dp))
-            Small("about ${hm(card.months.sum() / 365)} every day")
+            Small("Average per day: ${hm(card.months.sum() / 365)}")
         }
         is Card.EveryDay -> {
-            Label("every day of the year")
-            Mid("${card.minutes.count { it > 0 }} days")
+            Label("Days studied in ${card.year}")
+            Mid("${card.minutes.count { it > 0 }} of ${card.minutes.size}")
             Spacer(Modifier.height(18.dp))
             YearGrid(card)
         }
         is Card.BestMonth -> {
-            Label("your best month")
-            Mid("${month(card.month.atDay(1), JTextStyle.FULL)} · ${hours(card.minutes)}")
+            Label("Best month")
+            Mid("${month(card.month.atDay(1), JTextStyle.FULL)}, ${hours(card.minutes)}")
             if (card.run > 0 && card.runFrom != null && card.runTo != null) {
                 Spacer(Modifier.height(30.dp))
-                Label("your longest run")
+                Label("Longest streak")
                 Mid("${card.run} day${if (card.run == 1) "" else "s"}")
                 Small("${card.runFrom.dayOfMonth} ${month(card.runFrom)} – ${card.runTo.dayOfMonth} ${month(card.runTo)}")
             }
         }
         is Card.FirstLast -> {
-            Label("the first thing you said this year")
+            Label("First answer of the year")
             Text("“${card.first}”", fontSize = 24.sp, color = White, lineHeight = 30.sp)
             Spacer(Modifier.height(28.dp))
-            Label("and the last")
+            Label("Last answer of the year")
             Text("“${card.last}”", fontSize = 24.sp, color = White, lineHeight = 30.sp)
         }
         is Card.ThenNow -> {
-            Label("your bamboo")
-            Mid("January → December")
+            Label("Blocks completed")
+            Mid("January and December")
             Spacer(Modifier.height(16.dp))
             Culms(listOf(card.then, card.now), highlight = -1, Modifier.fillMaxWidth().height(240.dp))
             Row(Modifier.fillMaxWidth()) {
-                Text("${card.then} joints", fontSize = 13.sp, color = Dim, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-                Text("${card.now} joints", fontSize = 13.sp, color = Dim, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                Text("${card.then} blocks", fontSize = 13.sp, color = Dim, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                Text("${card.now} blocks", fontSize = 13.sp, color = Dim, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
             }
         }
     }
@@ -635,85 +614,23 @@ private fun PhotoGrid(days: List<LocalDate?>, cols: Int, photos: Map<LocalDate, 
     }
 }
 
-/**
- * Round 16 (your note: with nothing done yet, the first card says this card comes after completing today, the next
- * when the week's comes). A ring fills as its span goes by; under it when it comes.
- */
+/** Nothing was studied yet: what brings the first summary, and the way to the plan. */
 @Composable
-private fun ColumnScope.ComingBody(card: Card.Coming, story: Stories.Story, now: Long, zone: ZoneId) {
-    val start = story.from.atStartOfDay(zone).toInstant().toEpochMilli()
-    val f = ((now - start).toFloat() / (story.readyAt - start).coerceAtLeast(1L)).coerceIn(0f, 1f)
-    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-    val daysLeft = ChronoUnit.DAYS.between(today, Instant.ofEpochMilli(story.readyAt).atZone(zone).toLocalDate()).toInt()
-    Label("your ${cadenceWord(card.cadence)}'s story")
-    Spacer(Modifier.height(6.dp))
-    Mid(
-        when (card.cadence) {
-            Cadence.DAY -> "comes tonight, once today is done"
-            Cadence.WEEK -> if (daysLeft <= 0) "comes tonight" else "comes on Sunday, after ${daysLeft} more day${if (daysLeft == 1) "" else "s"}"
-            Cadence.MONTH -> "comes on ${Instant.ofEpochMilli(story.readyAt).atZone(zone).dayOfMonth} ${month(Instant.ofEpochMilli(story.readyAt).atZone(zone).toLocalDate(), JTextStyle.FULL)}"
-            Cadence.YEAR -> "comes on 1 January"
-        },
+private fun NothingYet(onSchedule: () -> Unit) {
+    Mid("No study recorded yet")
+    Spacer(Modifier.height(10.dp))
+    Small("Complete one block to see your first summary.")
+    Spacer(Modifier.height(24.dp))
+    Text(
+        "Plan a block", fontSize = 17.sp, fontWeight = FontWeight.Medium, color = White,
+        modifier = Modifier.clip(RoundedCornerShape(22.dp)).background(Color.White.copy(alpha = 0.18f)).clickable(onClick = onSchedule)
+            .padding(horizontal = 20.dp, vertical = 13.dp).testTag("story-plan"),
     )
-    Spacer(Modifier.height(30.dp))
-    Box(Modifier.align(Alignment.CenterHorizontally).size(168.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val sw = 10.dp.toPx()
-            val r = size.minDimension / 2f - sw
-            drawCircle(White.copy(alpha = 0.18f), r, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
-            drawArc(
-                White, -90f, 360f * f, false, topLeft = Offset(center.x - r, center.y - r), size = Size(2 * r, 2 * r),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = StrokeCap.Round),
-            )
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(comesLabel(story, now, zone).substringAfter(" · "), style = TabularDigits.copy(fontSize = 22.sp), color = White)
-            Text(comesLabel(story, now, zone).substringBefore(" · "), fontSize = 13.sp, color = Dim)
-        }
-    }
 }
 
-/**
- * Round 17 (your note: on the first day one welcome story starts, then the day's card and the week's): what the
- * stories are, and the four times they come, each in its own colour.
- */
+@Preview(widthDp = 400, heightDp = 300)
 @Composable
-private fun ColumnScope.WelcomeBody(now: Long, zone: ZoneId) {
-    val night = AppLook.night
-    Label("welcome to Bamboo")
-    Spacer(Modifier.height(6.dp))
-    Mid("Your stories will live here")
-    Spacer(Modifier.height(10.dp))
-    Small("Every block you finish becomes part of them.")
-    Spacer(Modifier.height(30.dp))
-    val sunday = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.SUNDAY))
-    val times = listOf(
-        Cadence.DAY to "tonight",
-        Cadence.WEEK to "Sun ${sunday.dayOfMonth}",
-        Cadence.MONTH to "the 1st",
-        Cadence.YEAR to "1 Jan",
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        times.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { (c, whenText) ->
-                    val (top, bottom) = cadenceColors(c, night)
-                    Column(
-                        Modifier.weight(1f).height(92.dp).clip(RoundedCornerShape(18.dp))
-                            .background(Brush.linearGradient(listOf(top, bottom)))
-                            .border(1.dp, White.copy(alpha = 0.25f), RoundedCornerShape(18.dp)).padding(14.dp),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text("your ${cadenceWord(c)}", fontSize = 14.sp, color = Dim)
-                        Text(whenText, fontSize = 22.sp, color = White)
-                    }
-                }
-            }
-        }
-    }
-    Spacer(Modifier.height(26.dp))
-    com.riziuzi.bamboo.ui.Friend(com.riziuzi.bamboo.ui.Pal.PAN_WAVE, Modifier.size(170.dp).align(Alignment.End))
-}
+private fun NothingYetPreview() = Column(Modifier.background(Color(0xFF123C43)).padding(20.dp)) { NothingYet {} }
 
 // ------------------------------------------------------------------ previews and frames
 
@@ -748,13 +665,13 @@ internal fun StoryFrame(c: Cadence, k: Int) {
 
 /** Round 16: what the Stories button plays: card [k] of story [story] of the reel; [newUser] has done nothing yet. */
 @Composable
-internal fun StoriesReelFrame(newUser: Boolean = false, story: Int = 0, k: Int = 0, nowAt: java.time.LocalDateTime = previewNow, firstDay: Boolean = false) {
+internal fun StoriesReelFrame(newUser: Boolean = false, story: Int = 0, k: Int = 0, nowAt: java.time.LocalDateTime = previewNow) {
     val i = remember(newUser, nowAt) {
         val s = sampleAnalytics(nowAt, days = if (newUser) 0 else 760, grow = true)
         if (newUser) Analytics.Input(emptyList(), emptyList(), emptyList(), s.plan, s.zone, s.now) else s
     }
     val photos = remember(i) { samplePhotos(i) }
-    val reel = remember(i, firstDay) { Stories.reel(i, storyPhotos(photos, i.zone, true), if (firstDay) nowAt.toLocalDate() else null) }
+    val reel = remember(i) { Stories.reel(i, storyPhotos(photos, i.zone, true)) }
     CompositionLocalProvider(LocalSamplePhotos provides true) {
         StoryPlayer(reel, photos, { fallback(it) }, now = i.now, zone = i.zone, still = k, stillStory = story, onSchedule = {}) {}
     }
@@ -767,10 +684,6 @@ private fun StoriesReelPreview() = StoriesReelFrame()
 @Preview(widthDp = 400, heightDp = 860)
 @Composable
 private fun StoriesReelNewPreview() = StoriesReelFrame(newUser = true)
-
-@Preview(widthDp = 400, heightDp = 860)
-@Composable
-private fun StoriesWelcomePreview() = StoriesReelFrame(newUser = true, firstDay = true)
 
 @Preview(widthDp = 400, heightDp = 860)
 @Composable

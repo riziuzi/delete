@@ -8,7 +8,13 @@ object Choices {
 
     /** On or off, by name: aloud, block, blocksleep, nplan, nend, nworld, nday, pan, sfx. All start on, except asking aloud: the
      * check-in opens with its bowl and listens at once, as it always did. */
-    fun on(ctx: Context, key: String): Boolean = prefs(ctx).getBoolean(key, key != "aloud")
+    fun on(ctx: Context, key: String): Boolean = if (key == "tests" && store(ctx)) false else prefs(ctx).getBoolean(key, key !in OFF_AT_FIRST)
+
+    /** The build for the Play Store: nothing in it is there only to try things out. */
+    fun store(ctx: Context): Boolean = ctx.resources.getBoolean(com.riziuzi.bamboo.R.bool.store_build)
+
+    /** Everything a person switches on by themselves: nothing here begins without being asked for. */
+    private val OFF_AT_FIRST = setOf("aloud", "offalarm", "game", "videos", "weather", "place", "nboth", "steps", "voicefree")
     fun set(ctx: Context, key: String, on: Boolean) = prefs(ctx).edit().putBoolean(key, on).apply()
 
     fun flag(ctx: Context, key: String): Boolean = prefs(ctx).getBoolean("is:$key", false)

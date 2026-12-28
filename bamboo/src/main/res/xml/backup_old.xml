@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same for Android 11 and earlier (see backup_new.xml). -->
+<full-backup-content>
+    <exclude domain="file" path="desk/" />
+    <exclude domain="file" path="last-crash.txt" />
+    <exclude domain="sharedpref" path="deskphotos.xml" />
+    <exclude domain="sharedpref" path="audio_guard.xml" />
+    <exclude domain="sharedpref" path="alarmguard.xml" />
+    <exclude domain="sharedpref" path="rest.xml" />
+</full-backup-content>

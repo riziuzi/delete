@@ -94,6 +94,7 @@ import com.riziuzi.bamboo.ui.plants.GrowingPlant
 import com.riziuzi.bamboo.ui.plants.PlantSpecies
 import com.riziuzi.bamboo.voice.VoiceLog
 import com.riziuzi.bamboo.web.WebState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.ceil
@@ -122,16 +123,24 @@ class HoldActivity : ComponentActivity() {
         val pkg = intent.getStringExtra(PKG) ?: AppGuard.STARTERS[0]
         val block = intent.getStringExtra(BLOCK)
         val test = intent.getBooleanExtra(TEST, false)
+        val from = intent.getStringExtra(DOOR)
         setContent {
             FollowLook()
             BambooTheme {
                 val scope = rememberCoroutineScope()
                 val name = remember(pkg) { AppGuard.name(this, pkg) }
                 val icon = remember(pkg) { runCatching { packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull() }
-                val what by produceState<HoldWhat?>(null, pkg, block) { value = read(block, test) }
+                val what by produceState<HoldWhat?>(null, pkg, block) { 
+                    // The time goes on while the page is open, and the page closes with the block.
+                    while (true) { value = read(block, test) ?: run { finishAndRemoveTask(); return@produceState }; if (test) break; delay(2_000) }
+                }
                 BackHandler { away() }
+                if (from != null) {
+                    what?.let { w -> DoorScreen(w.name, name, remember(from) { AppGuard.name(this, from) }, onBack = { VoiceLog.add("guard:door-back"); away() }) { finishAndRemoveTask() } }
+                    return@BambooTheme
+                }
                 what?.let { w ->
-                    HoldScreen(w, name, icon, onBack = { VoiceLog.add("guard:back"); away() }) {
+                    HoldScreen(w, name, icon, onBack = { VoiceLog.add("guard:back"); if (!test) Videos.change(this) { it.copy(stopped = it.stopped + 1) }; away() }) {
                         scope.launch {
                             if (!test && !AppGuard.pass(this@HoldActivity, pkg, block)) return@launch
                             finishAndRemoveTask()
@@ -142,23 +151,23 @@ class HoldActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun read(block: String?, test: Boolean): HoldWhat {
+    private suspend fun read(block: String?, test: Boolean): HoldWhat? {
         val dao = BambooDb.get(this).dao()
         val now = System.currentTimeMillis()
         val coins = dao.coinsNow()
         val free = test || AppGuard.freeLeft(this, block)
         val run = dao.runningBlock()
-        if (run == null) return HoldWhat("Maths", "25 min", "to go", 0, 62f, free, coins, false)
+        if (run == null) return if (test && intent.getBooleanExtra(NIGHT, false)) HoldWhat("sleep", "6:30 am", "Alarm", 2, 100f, free, coins, true) else if (test) HoldWhat("Maths", "25 min", "left", 0, 62f, free, coins, false) else null
         if (run.blockType != BlockType.FOCUS.name) {
             val s = SleepEngine.state(this)
-            return HoldWhat("sleep", s?.let { SleepService.timeText(it.wakeAtUtc) } ?: "Asleep", "is when I wake you", 2, 100f, free, coins, true)
+            return HoldWhat("sleep", s?.let { SleepService.timeText(it.wakeAtUtc) } ?: "Asleep", "Alarm", 2, 100f, free, coins, true)
         }
         val ms = FocusEngine.focusedMs(run, dao.active(), FocusEngine.pauseState(this).value, now)
         val id = WebState.itemOf(run) { getSharedPreferences("ui", Context.MODE_PRIVATE).getString("slot:$it", null) }
-        val name = id?.let { dao.planItem(it) }?.let(WebState::name) ?: run.title?.takeIf { it.isNotBlank() } ?: com.riziuzi.bamboo.text.Subjects.chosen(this) ?: "work"
+        val name = id?.let { dao.planItem(it) }?.let(WebState::name) ?: run.title?.takeIf { it.isNotBlank() } ?: com.riziuzi.bamboo.text.Subjects.chosen(this) ?: "Focus"
         val timed = run.plannedMinutes > 0
         val min = if (timed) ceil((run.plannedMinutes * 60_000.0 - ms) / 60_000.0).toInt().coerceAtLeast(1) else (ms / 60_000L).toInt()
-        return HoldWhat(name, span(min), if (timed) "to go" else "so far", run.plant, Rules.growth(run.plannedMinutes, ms, run.sessionMs).toFloat(), free, coins, false)
+        return HoldWhat(name, span(min), if (timed) "left" else "completed", run.plant, Rules.growth(run.plannedMinutes, ms, run.sessionMs).toFloat(), free, coins, false)
     }
 
     /** Not back into the closed app: to the phone's home screen (a test: back to Bamboo). */
@@ -181,6 +190,8 @@ class HoldActivity : ComponentActivity() {
         private const val PKG = "pkg"
         private const val BLOCK = "block"
         private const val TEST = "test"
+        private const val DOOR = "door"
+        private const val NIGHT = "night"
 
         /** On the screen now, so nothing needs to be covered again. */
         @Volatile var shown = false
@@ -188,9 +199,12 @@ class HoldActivity : ComponentActivity() {
         fun intent(ctx: Context, pkg: String, block: String?): Intent = Intent(ctx, HoldActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION).putExtra(PKG, pkg).putExtra(BLOCK, block)
 
-        fun test(ctx: Context): Intent = intent(ctx, AppGuard.STARTERS[0], null).putExtra(TEST, true)
+        /** Kuro for one breath, between app [from] and app [pkg]. */
+        fun door(ctx: Context, pkg: String, from: String?, block: String?, test: Boolean = false): Intent = intent(ctx, pkg, block).putExtra(DOOR, from ?: "").putExtra(TEST, test)
 
-        fun span(min: Int) = if (min < 60) "$min min" else if (min % 60 == 0) "${min / 60} h" else "${min / 60} h ${min % 60}"
+        fun test(ctx: Context, night: Boolean = false): Intent = intent(ctx, AppGuard.STARTERS[0], null).putExtra(TEST, true).putExtra(NIGHT, night)
+
+        fun span(min: Int) = if (min < 60) "$min min" else if (min % 60 == 0) "${min / 60} h" else "${min / 60} h ${min % 60} min"
     }
 }
 
@@ -255,7 +269,7 @@ internal fun HoldScreen(w: HoldWhat, app: String, icon: ImageBitmap?, startHeld:
             Box(Modifier.fillMaxWidth().height(116.dp).graphicsLayer { translationY = -H * up.value }, contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.graphicsLayer { alpha = calm }, horizontalAlignment = Alignment.CenterHorizontally) {
                     T(w.time, 52, ink, FontWeight.Light)
-                    T(if (w.sleep) w.line else "of ${w.name} ${w.line}", 16, ink.copy(alpha = 0.7f))
+                    T(if (w.sleep) w.line else "${w.line} in ${w.name}", 16, ink.copy(alpha = 0.7f))
                 }
                 Column(Modifier.graphicsLayer { alpha = think * (1f - up.value.coerceIn(0f, 1f)); translationY = (1f - think) * 14.dp.toPx() }, horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(Modifier.height(8.dp))
@@ -265,18 +279,19 @@ internal fun HoldScreen(w: HoldWhat, app: String, icon: ImageBitmap?, startHeld:
                 }
             }
             Box(Modifier.fillMaxWidth().weight(1f).graphicsLayer { translationY = -H * up.value * 1.08f }, contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxWidth().height(330.dp)) { clouds(breath, time) }
+                // At rest only the plant; around a small sprout the clouds would look like the crown of another tree.
+                Canvas(Modifier.fillMaxWidth().height(330.dp).graphicsLayer { alpha = knob.value.coerceIn(0f, 1f) }) { clouds(breath, time) }
                 GrowingPlant(PlantSpecies.of(w.plant), w.grown, Modifier.size(170.dp), settled = true, touch = false)
                 Friend(if (w.sleep) Pal.FUKU_SLEEP else Pal.KURO_LIE, Modifier.align(Alignment.BottomEnd).size(116.dp))
                 Row(Modifier.align(Alignment.BottomStart).padding(bottom = 30.dp).width(180.dp).graphicsLayer { alpha = calm }, verticalAlignment = Alignment.CenterVertically) {
                     if (icon != null) Image(icon, null, Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)), alpha = 0.75f, colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }))
                     Spacer(Modifier.width(10.dp))
-                    T(if (w.sleep) "$app sleeps too." else "I lie on $app until you are done.", 15, ink.copy(alpha = 0.8f), align = TextAlign.Start)
+                    T(if (w.sleep) "$app is blocked until the alarm." else "$app is blocked until this block ends.", 15, ink.copy(alpha = 0.8f), align = TextAlign.Start)
                 }
             }
             Column(Modifier.graphicsLayer { translationY = -H * up.value * 1.16f }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(14.dp))
-                Btn(if (w.sleep) "Back to sleep" else "Keep growing", Accent, Color.White, Modifier.graphicsLayer { alpha = 0.35f + 0.65f * calm }.testTag("hold-back"), onBack)
+                Btn(if (w.sleep) "Back to sleep" else "Continue the block", Accent, Color.White, Modifier.graphicsLayer { alpha = 0.35f + 0.65f * calm }.testTag("hold-back"), onBack)
                 Spacer(Modifier.height(16.dp))
                 YesSlider(
                     knob.value, held, holding || done, done, ink,
@@ -294,29 +309,28 @@ internal fun HoldScreen(w: HoldWhat, app: String, icon: ImageBitmap?, startHeld:
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Spacer(Modifier.height(if (tall) 56.dp else 24.dp))
-                T("Still want $app?", 27, ink, FontWeight.Medium)
+                T("Open $app?", 27, ink, FontWeight.Medium)
                 Spacer(Modifier.height(8.dp))
-                T(if (w.sleep) "I wake you at ${w.time}." else "${w.name}: ${w.time} ${w.line}", 16, ink.copy(alpha = 0.65f))
+                T(if (w.sleep) "Alarm: ${w.time}" else "${w.name}: ${w.time} ${w.line}", 16, ink.copy(alpha = 0.65f))
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.size(260.dp)) { clouds(0.15f, time) }
                     GrowingPlant(PlantSpecies.of(w.plant), w.grown, Modifier.size(150.dp), settled = true, touch = false)
                     Friend(if (w.sleep) Pal.FUKU_TEA else Pal.KURO_LIE, Modifier.align(Alignment.BottomEnd).size(116.dp))
                 }
                 Spacer(Modifier.height(14.dp))
-                Btn(if (w.sleep) "Back to sleep" else "Back to ${w.name}", Accent, Color.White, Modifier.testTag("hold-return"), onBack)
+                Btn(if (w.sleep) "Back to sleep" else if (w.name == "Focus") "Continue the block" else "Back to ${w.name}", Accent, Color.White, Modifier.testTag("hold-return"), onBack)
                 Spacer(Modifier.height(12.dp))
                 Row(
                     Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(27.dp)).border(1.4.dp, ink.copy(alpha = if (enough) 0.35f else 0.15f), RoundedCornerShape(27.dp))
                         .clickable(enabled = enough && up.value > 0.9f, onClick = onFive).testTag("hold-five"),
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    T("Five minutes", 17, ink.copy(alpha = if (enough) 0.85f else 0.4f), FontWeight.Medium)
+                    T("Open for 5 minutes", 17, ink.copy(alpha = if (enough) 0.85f else 0.4f), FontWeight.Medium)
                     Spacer(Modifier.width(10.dp))
                     if (w.free) T("free", 14, Accent, FontWeight.Medium, Modifier.clip(RoundedCornerShape(10.dp)).background(Accent.copy(alpha = 0.16f)).padding(horizontal = 9.dp, vertical = 2.dp))
                     else { CoinGlyph(17.dp); Spacer(Modifier.width(4.dp)); T("${AppGuard.PRICE}", 16, ink.copy(alpha = if (enough) 0.85f else 0.4f), FontWeight.Medium) }
                 }
                 Spacer(Modifier.height(10.dp))
-                Box(Modifier.height(20.dp)) { T(if (w.free) "The next five cost ${AppGuard.PRICE} coins." else "You have ${w.coins} coins.", 14, ink.copy(alpha = 0.6f)) }
+                Box(Modifier.height(20.dp)) { T(if (w.free) "Next time: ${AppGuard.PRICE} coins" else "Your coins: ${w.coins}", 14, ink.copy(alpha = 0.6f)) }
                 Spacer(Modifier.height(if (tall) 30.dp else 12.dp))
             }
         }
@@ -348,8 +362,8 @@ private fun YesSlider(at: Float, held: Float, holding: Boolean, done: Boolean, i
             if (holding) drawRoundRect(Accent.copy(alpha = 0.5f), size = Size(size.height + (size.width - size.height) * held / HOLD_S, size.height), cornerRadius = CornerRadius(r), style = Stroke(2.5.dp.toPx()))
             drawRoundRect(ink.copy(alpha = 0.22f), cornerRadius = CornerRadius(r), style = Stroke(1.2.dp.toPx()))
         }
-        T("Open it: slide and hold", 16, ink.copy(alpha = 0.75f * (1f - at)), modifier = Modifier.align(Alignment.Center).offset(x = 22.dp))
-        if (holding) T("keep holding", 15, ink.copy(alpha = 0.65f), modifier = Modifier.align(Alignment.CenterStart).padding(start = 24.dp))
+        T("Slide and hold to open", 16, ink.copy(alpha = 0.75f * (1f - at)), modifier = Modifier.align(Alignment.Center).offset(x = 22.dp))
+        if (holding) T("Keep holding", 15, ink.copy(alpha = 0.65f), modifier = Modifier.align(Alignment.CenterStart).padding(start = 24.dp))
         Box(
             Modifier.align(Alignment.CenterStart).offset(x = 4.dp + way * at).size(knob).clip(CircleShape).background(Accent).testTag("hold-knob")
                 .pointerInput(wayPx) {

@@ -1,0 +1,20 @@
+// The sounds of the island. Every water, the birds and the fire has its own place: near it you hear it, a step away it fades, and from high above
+// everything melts into one quiet sound. Each recording runs into itself, so that no end can be heard, and a second, slightly slower copy lies
+// under it, so that nothing repeats. The recordings exist only on this PC and inside the app; without them the island is silent.
+const GODSOUND = (() => {
+  const N = window.Droid && window.Droid.hushed ? window.Droid : null, AT = N ? '../soft/' : 'soft/', RATE = 22050, LONG = 26, X = 3, C = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const BED = { sea: 1, river: 1, fall: 1, far: .8, birds: .8, leaves: .8, night: .8, rain: 1, fire: 1.2 }, bed = {}, A = { level: {}, on: 0 }; let ac = null, out, low, quietAt = 0, quiet = 0, want = null;
+  // the end of the recording is laid over its beginning, so the loop has no seam
+  const loop = b => { const d = b.getChannelData(0), n = Math.min(d.length, LONG * RATE), x = Math.min(X * RATE, Math.floor(n / 4)), m = n - x, o = ac.createBuffer(1, m, b.sampleRate), y = o.getChannelData(0); y.set(d.subarray(0, m)); for (let i = 0; i < x; i++) { const u = i / x * Math.PI / 2; y[i] = d[i] * Math.sin(u) + d[m + i] * Math.cos(u); } return o; };
+  const load = k => { if (bed[k]) return bed[k]; const q = bed[k] = { g: ac.createGain(), v: 0 }; q.g.gain.value = 0; q.g.connect(low); fetch(AT + k + '.ogg').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => ac.decodeAudioData(b)).then(b => { q.b = loop(b); [[1, 0, .8], [.93, .5, .5]].forEach(([r, at, v]) => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = q.b; s.loop = true; s.playbackRate.value = r; g.gain.value = v; s.connect(g).connect(q.g); s.start(0, q.b.duration * at); }); }).catch(() => { q.no = 1; }); return q; };
+  const make = () => { if (ac) return 1; try { ac = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: RATE }); } catch (e) { return 0; } low = ac.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 6000; low.Q.value = .3; out = ac.createGain(); out.gain.value = 0; low.connect(out).connect(ac.destination); return 1; };
+  // the silent switch, Do not disturb and the switch in Settings count here too
+  const hushed = () => { const t = performance.now(); if (t - quietAt > 1500) { quietAt = t; quiet = N ? N.hushed() : typeof BB !== 'undefined' && BB.live && BB.s && BB.s.set && BB.s.set.sfx === 0 ? 1 : 0; } return quiet; };
+  const go = () => { const r = A.on && !document.hidden && !hushed(); if (!r) { if (ac && ac.state === 'running' && !A.off) { A.off = 1; out.gain.setTargetAtTime(0, ac.currentTime, .12); setTimeout(() => { if (A.off && ac) ac.suspend(); }, 500); } return 0; } if (!make()) return 0; if (A.off || ac.state !== 'running') { A.off = 0; ac.resume(); } return 1; };
+  // level: how loud each bed is, 0 to 1. high: 0 close to the ground, 1 far above it
+  A.mix = (level, high) => { A.level = level; A.high = high; if (!go()) return; const t = ac.currentTime; for (const k in BED) { const v = C(level[k] || 0) * BED[k]; if (v < .012 && !bed[k]) continue; const q = load(k); if (Math.abs(q.v - v) > .004) { q.v = v; q.g.gain.setTargetAtTime(v, t, .55); } } low.frequency.setTargetAtTime(6500 * Math.pow(.17, high), t, .5); out.gain.setTargetAtTime(.95 - .45 * high, t, .5); };
+  A.sea = v => { A.on = v ? 1 : 0; quietAt = -1e9; go(); };
+  A.stop = () => { if (ac && ac.state === 'running') { A.off = 1; ac.suspend(); } };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) A.stop(); else go(); }); addEventListener('pointerdown', () => { if (A.on && ac && !N) go(); }, true);
+  A.look = () => ({ state: ac && ac.state, high: A.high, beds: Object.fromEntries(Object.entries(bed).map(([k, q]) => [k, [+q.v.toFixed(2), q.b ? +q.b.duration.toFixed(1) : q.no ? 'missing' : 'loading']])) }); A.bed = bed; A.ac = () => ac; A.out = () => out; window.GODSOUND_STOP = A.stop; return A;
+})();

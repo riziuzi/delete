@@ -229,7 +229,7 @@ class BambooTour {
         IslandScenes.current = null
         runBlocking {
             dao.plan().forEach { dao.dropPlanItem(it.id) }
-            ctx.getSharedPreferences("plan", android.content.Context.MODE_PRIVATE).edit().putBoolean("seeded", false).commit()
+            ctx.getSharedPreferences("plan", android.content.Context.MODE_PRIVATE).edit().remove("lanterns").remove("goneDay").commit()
             DayPlan.seedIfNew(ctx)
             DayPlan.reschedule(ctx)
         }

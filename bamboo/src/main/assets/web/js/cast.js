@@ -240,6 +240,7 @@ const Cast = (() => {
     phone: { m: 'flat', l: 'belly', r: 'hold', prop: 'phone', f(a, t, P) { P.rX = a.K.bw * .47; P.rY = a.K.sy + 24; P.lx = .7; P.ly = .7; } },
     flag: { m: 'joy', l: 'hip', r: 'hold', prop: 'flag', st: 1, f(a, t, P) { P.rY += sin(t * 5) * 7; P.r = sin(t * 2.5) * .04; } },
     push: { m: 'effort', l: 'floor', r: 'floor', f(a, t, P) { const q = .5 - Math.cos(t * 3.4) * .5; P.sq = .02 + q * .17; P.hy = q * 26; P.lid = q > .6 ? .5 : .15; P.mo = q > .6 ? .3 : .08; P.ly = .2; every(a, .8, 'sweat'); } },
+    pushsoft: { m: 'happy', l: 'floor', r: 'floor', f(a, t, P) { const q = .5 - Math.cos(t * 3.4) * .5; P.sq = .02 + q * .17; P.hy = q * 26; P.low = .3; P.joy = q > .6 ? 1 : 0; P.mc = 1.1; P.ly = .1; } }, // push-ups with a friendly face, for the early morning
     point: { m: 'happy', l: 'hip', r: 'point', st: 1, f(a, t, P) { P.rX += sin(t * 5) * 7; P.lx = 1; P.ly = -.1; P.hr = .04; } },
     pointL: { m: 'happy', l: 'point', r: 'hip', st: 1, f(a, t, P) { P.lx = -1; P.lX -= sin(t * 5) * 7; P.ly = -.1; P.hr = -.04; } },
     peek: { m: 'happy', l: 'front', r: 'front', f(a, t, P) { P.ly = -.3; P.hr = sin(t * 1.4) * .05; } },
@@ -297,7 +298,7 @@ const Cast = (() => {
   function mount(cv, who, act, o = {}) {
     const a = new Actor(who, act), c = cv.getContext('2d'); let vis = false, raf = 0, last = 0, W = 0, H = 0, s = 1;
     const size = () => { const r = cv.getBoundingClientRect(); W = cv.offsetWidth; H = cv.offsetHeight; if (!W || !r.width) return; const d = Math.min(3, (window.devicePixelRatio || 1) * r.width / W); cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); s = o.scale || Math.min(W / (a.K.w * 1.62), H / (a.K.h * 1.2)); };
-    const fr = n => { raf = 0; if (!vis) return; if (!W) size(); a.step((n - last) / 1000); last = n; c.clearRect(0, 0, W, H); a.draw(c, W * (o.x || .5), H - (o.foot == null ? 12 : o.foot) * s - 2, s, o.flip || 1); raf = requestAnimationFrame(fr); };
+    const fr = n => { raf = 0; if (!vis) return; raf = requestAnimationFrame(fr); if (!W) size(); a.step((n - last) / 1000); last = n; c.clearRect(0, 0, W, H); a.draw(c, W * (o.x || .5), H - (o.foot == null ? 12 : o.foot) * s - 2, s, o.flip || 1); };
     new IntersectionObserver(e => { vis = e[0].isIntersecting; if (vis && !raf) { size(); last = performance.now(); raf = requestAnimationFrame(fr); } }, { rootMargin: '60px' }).observe(cv);
     new ResizeObserver(size).observe(cv); if (o.touch !== false) { let g = null; cv.style.touchAction = 'pan-y'; cv.addEventListener('pointerdown', e => { g = { x: e.clientX, x0: e.clientX, y0: e.clientY, on: false }; a.sv = 0; }); cv.addEventListener('pointermove', e => { if (!g) return; const dx = e.clientX - g.x; if (!g.on && Math.abs(e.clientX - g.x0) > 8) { g.on = true; a.turning = true; try { cv.setPointerCapture(e.pointerId); } catch (q) {} } if (g.on) { a.turnTo = (a.turnTo || 0) + dx * .014; a.sv = L(a.sv || 0, dx * .014 * 60, .5); a.turnV = a.sv; } g.x = e.clientX; });
       const up = e => { if (!g) return; const q = g; g = null; a.turning = false; if (!q.on && e.type === 'pointerup' && Math.hypot(e.clientX - q.x0, e.clientY - q.y0) < 9) { a.poke(); cv.dispatchEvent(new CustomEvent('poked')); } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); }

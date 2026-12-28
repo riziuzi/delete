@@ -54,9 +54,9 @@ data class SleepPlan(val nap: Boolean, val wakeMinuteOfDay: Int, val napMinutes:
 private val timeFmt = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 private val shortFmt = DateTimeFormatter.ofPattern("h:mm", Locale.ENGLISH)
 
-fun minuteOfDayLabel(m: Int): String = java.time.LocalTime.of((m / 60) % 24, m % 60).format(timeFmt)
+fun minuteOfDayLabel(m: Int): String = java.time.LocalTime.of((m / 60) % 24, m % 60).format(timeFmt).lowercase()
 
-fun clockTime(utc: Long): String = Instant.ofEpochMilli(utc).atZone(ZoneId.systemDefault()).format(timeFmt)
+fun clockTime(utc: Long): String = Instant.ofEpochMilli(utc).atZone(ZoneId.systemDefault()).format(timeFmt).lowercase()
 
 /** "7 h 45 min" between now and [utc]. */
 fun untilLabel(now: Long, utc: Long): String = lengthLabel(((utc - now) / 60_000L).toInt().coerceAtLeast(0))

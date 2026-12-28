@@ -1,4 +1,6 @@
 <resources>
     <string name="app_name">Bamboo</string>
-    <string name="rest_widget_description">On or Off. Off stops everything until On: focus, sleep and the alarm.</string>
+    <string name="rest_widget_description">On or Off. Off keeps everything quiet until On. Your alarm still rings.</string>
+    <string name="next_widget_description">Tap the right side to open the next block. Slide the left side to turn Bamboo off or on.</string>
+    <string name="video_watch_description">Kuro counts short videos. Bamboo notices when one video moves on to the next in Reels, Shorts and similar lists. It reads no text and no picture, and the numbers stay on this phone.</string>
 </resources>

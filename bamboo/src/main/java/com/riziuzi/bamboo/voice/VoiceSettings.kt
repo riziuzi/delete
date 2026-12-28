@@ -18,7 +18,7 @@ object VoiceSettings {
         val punctuation: Boolean = true,
         val commands: Boolean = true,
         val earcon: String = Earcons.DEFAULT,
-        val listenSec: Int = 25,
+        val listenSec: Int = 10,
     )
 
     /** Round 7: real recordings only. Water drops, one bird, a soft woodblock, a bamboo flute, a singing bowl. */
@@ -46,7 +46,8 @@ object VoiceSettings {
             // default (a saved "none" stays).
             earcon = p.getString("earcon", null)?.takeIf { it in EARCONS && (it == "none" || p.getBoolean("earcon7", false)) }
                 ?: Earcons.DEFAULT,
-            listenSec = p.getInt("listen", 25).coerceIn(LISTEN),
+            // 28 Dec 2026: ten seconds to answer. A time that was saved before with the old 25 moves to it once.
+            listenSec = (if (p.getBoolean("listen10", false)) p.getInt("listen", 10) else 10).coerceIn(LISTEN),
         )
     }
 
@@ -55,7 +56,7 @@ object VoiceSettings {
         prefs(ctx).edit()
             .putString("lang", s.lang.name).putBoolean("google", s.googleVoice).putBoolean("hinglish", s.hinglishWriting)
             .putBoolean("alikes", s.soundAlikes).putBoolean("punct", s.punctuation).putBoolean("commands", s.commands)
-            .putString("earcon", s.earcon).putBoolean("earcon7", true).putInt("listen", s.listenSec)
+            .putString("earcon", s.earcon).putBoolean("earcon7", true).putInt("listen", s.listenSec).putBoolean("listen10", true)
             .apply()
         VoicePrefs.googleVoice = s.googleVoice
         flow?.value = s

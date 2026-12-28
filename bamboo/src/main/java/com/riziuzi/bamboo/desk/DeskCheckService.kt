@@ -102,7 +102,7 @@ class DeskCheckService : Service(), LifecycleOwner {
         when (intent?.action) {
             DeskCheck.ACTION_START -> {
                 busy = false
-                schedule(System.currentTimeMillis() + (DeskTiming.firstCheckMsOverride ?: DeskRules.FIRST_CHECK_SEC * 1000L))
+                schedule(System.currentTimeMillis() + (intent.getLongExtra("first", 0L).takeIf { it > 0 } ?: DeskTiming.firstCheckMsOverride ?: DeskRules.FIRST_CHECK_SEC * 1000L))
             }
             DeskCheck.ACTION_CHECK -> if (!busy) runCheck()
         }
@@ -134,7 +134,7 @@ class DeskCheckService : Service(), LifecycleOwner {
         v.setViewVisibility(R.id.n_still, android.view.View.VISIBLE)
         v.setTextViewText(R.id.n_still, "Four looks an hour")
         v.setViewVisibility(R.id.n_dot, android.view.View.GONE)
-        return NotificationCompat.Builder(this, CHANNEL_MIN)
+        return NotificationCompat.Builder(this, CHANNEL_MIN).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setSmallIcon(R.drawable.ic_stat_bamboo)
             .setCustomContentView(v)
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
@@ -292,6 +292,7 @@ class DeskCheckService : Service(), LifecycleOwner {
         val block = DeskCheck.blockId(this)
         val app = applicationContext
         Thread { DeskPhotos.save(app, now, result, block, photo, face) }.start()
+        if (!com.riziuzi.bamboo.focus.FocusEngine.isTest(app, block)) com.riziuzi.bamboo.focus.WhyBroke.desk(app, d.act, block)
         val next = d.nextMs?.let { DeskCheck.clock(it) } ?: ""
         when (d.act) {
             DeskRules.Act.CARRY_ON, DeskRules.Act.RESUME -> note("At your desk", timeoutMs = 8_000)

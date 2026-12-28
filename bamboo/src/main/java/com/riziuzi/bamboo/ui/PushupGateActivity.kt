@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -88,6 +89,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.riziuzi.bamboo.R
+import com.riziuzi.bamboo.morning.BubbleField
+import com.riziuzi.bamboo.morning.BubbleGame
+import com.riziuzi.bamboo.morning.Morning
+import com.riziuzi.bamboo.morning.MorningText
+import com.riziuzi.bamboo.morning.NotYet
+import com.riziuzi.bamboo.morning.NotYetBar
+import com.riziuzi.bamboo.morning.Reading
+import com.riziuzi.bamboo.morning.ReadingPage
+import com.riziuzi.bamboo.morning.ReadingResult
+import com.riziuzi.bamboo.morning.VoicePoints
+import androidx.compose.foundation.border
+import androidx.compose.runtime.mutableStateListOf
 import com.riziuzi.bamboo.core.Rules
 import com.riziuzi.bamboo.pose.Body
 import com.riziuzi.bamboo.pose.Joint
@@ -121,6 +134,9 @@ class PushupGateActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Try the alarm (side panel › Test): the whole morning now, with nothing saved. A real alarm always wins.
         val test = intent.getBooleanExtra(EXTRA_TEST, false) && SleepEngine.state(this)?.ringing != true
+        // Opened as the real alarm, but nothing rings any more: there is nothing to do here.
+        if (!test && SleepEngine.state(this)?.ringing != true) { finish(); return }
+        night = SleepEngine.state(this)?.blockId
         // Back does not close the alarm; the push-ups do. Round 15 (your note): a test is the same now, Back no longer
         // ends it (only the push-ups, or holding the red test mark).
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -131,12 +147,16 @@ class PushupGateActivity : ComponentActivity() {
         })
         if (!test) TestAlarm.stop(this)
         this.test = test
+        // Opened from the notification because Android had not let the alarm start by itself: from here it may.
+        if (!test && !SleepService.rings) SleepService.ensure(this)
+        volumeControlStream = android.media.AudioManager.STREAM_ALARM
         AppLook.start(this)
         setContent {
             FollowLook()
             BambooTheme {
                 Box(Modifier.fillMaxSize()) {
-                    GateScreen(test = test, onClose = ::finishAndOpenApp)
+                    val part = intent.getStringExtra(EXTRA_ONLY)?.takeIf { test }
+                    GateScreen(test = test, only = part?.takeIf { it != "game" }, bubbles = part == "game", onClose = ::finishAndOpenApp)
                     // Round 15: a test only, hold the mark to end it early (in case the camera can't see you).
                     if (test) TestMark(
                         Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 14.dp, end = 16.dp)
@@ -149,10 +169,22 @@ class PushupGateActivity : ComponentActivity() {
 
     private var test = false
 
+    /** The volume keys do not end an alarm; the push-ups do. Louder is always possible. */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val quieter = event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_MUTE
+        val s = if (test) null else SleepEngine.state(this)
+        val rings = if (test) TestAlarm.state.value?.firstRep == false else s?.ringing == true && s.firstRepAtUtc == null
+        return quieter && rings || super.dispatchKeyEvent(event)
+    }
+
+    /** The night this screen belongs to. */
+    private var night: String? = null
+
     /** Back on the push-up screen: the note that popped up when it was left goes. */
     override fun onStart() {
         super.onStart()
         com.riziuzi.bamboo.sleep.AlarmGuard.gateShown = true
+        if (!test) SleepService.pageOpen(this)
         AwayNote.hide(this)
     }
 
@@ -177,16 +209,27 @@ class PushupGateActivity : ComponentActivity() {
         if (this.intent.getBooleanExtra(EXTRA_TEST, false) && !intent.getBooleanExtra(EXTRA_TEST, false)) {
             setIntent(intent)
             recreate()
+            return
         }
+        // Still standing here from an earlier night: this alarm gets a fresh screen, never the old ✓.
+        val s = SleepEngine.state(this)
+        if (!test && s?.ringing == true && s.blockId != night) recreate()
     }
 
     private fun finishAndOpenApp() {
-        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        val go = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        // The alarm closed Bamboo's other pages. A test goes back to the page where it was started.
+        if (test) com.riziuzi.bamboo.morning.Trial.back(this)?.let { go.putExtra("open", "test:$it") }
+        startActivity(go)
         finish()
     }
 
     companion object {
         const val EXTRA_TEST = "test"
+        private const val EXTRA_ONLY = "only"
+
+        /** One part of the morning by itself, with nothing saved: "read" or "push" without the alarm, "game" as a tried alarm with the bubbles. */
+        fun only(ctx: Context, what: String): Intent = test(ctx).putExtra(EXTRA_ONLY, what)
 
         fun intent(ctx: Context): Intent = Intent(ctx, PushupGateActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
@@ -212,13 +255,12 @@ private val Mint = Color(0xFF9BE8A8)
  * click (no vibration, so the phone doesn't slide).
  */
 @Composable
-private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
+private fun GateScreen(test: Boolean = false, only: String? = null, bubbles: Boolean = false, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val state = remember { if (test) null else SleepEngine.state(ctx) }
     var hasCamera by remember {
         mutableStateOf(ctx.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasCamera = it }
     // Round 16: push-ups already done this morning (the screen was left and came back) still count.
     val before = remember { if (test) TestAlarm.state.value?.reps ?: 0 else state?.reps ?: 0 }
     val counter = remember { PushUpCounter(startAt = before) }
@@ -233,7 +275,32 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
     DisposableEffect(Unit) { onDispose { click.release() } }
     var lastSeenAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var done by remember { mutableStateOf(false) }
-    val target = remember { if (test) TestAlarm.pushups(ctx) else com.riziuzi.bamboo.sleep.WakePushups.now(ctx) }
+    val target = remember { if (only != null) 3 else if (test) TestAlarm.pushups(ctx) else SleepEngine.pushups(ctx) }
+    // What comes before the push-ups, each only for people who switched it on, and never for a nap: the bubbles, which make
+    // the alarm silent, and the reading (once in a morning, even when the screen is left and comes back).
+    val steps = remember {
+        when {
+            only == "read" -> listOf(Step.READ, Step.TOLD)
+            only != null || state?.nap == true || before > 0 || state?.firstRepAtUtc != null -> emptyList()
+            else -> buildList {
+                if (bubbles || Morning.game(ctx)) add(Step.GAME)
+                if (!bubbles && Morning.reads(ctx)) { add(Step.READ); add(Step.TOLD) }
+            }.filter { it == Step.GAME || !GatePast.has(gateKey(test, state), it) }
+        }
+    }
+    val game = Step.GAME in steps
+    // The alarm is silent already (the screen was left after the bubbles): not the bubbles again, but what follows them.
+    val silentBefore = remember { ((if (test) TestAlarm.state.value?.silentUntil else state?.silentUntilUtc) ?: 0L) > System.currentTimeMillis() }
+    var step by remember { mutableStateOf(steps.firstOrNull { it != Step.GAME || !silentBefore } ?: Step.PUSH) }
+    var rounds by remember { mutableIntStateOf(0) }
+    val reads = Step.READ in steps
+    var heard by remember { mutableStateOf<VoicePoints?>(null) }
+    var asking by remember { mutableStateOf(false) }
+    // The camera cannot be used (not allowed, broken, or held by another app): the push-ups are counted by touch.
+    var refused by remember { mutableStateOf(touchesOnly(ctx)) }
+    var noPicture by remember { mutableStateOf(false) }
+    var pictureAt by remember { mutableLongStateOf(0L) }
+    val nose = remember { com.riziuzi.bamboo.sleep.NoseCounter(before) }
     // Round 16 (your note: the photos were really bad; pick the best face, not the first). The whole time the camera is
     // on for the push-ups, the face model scores your face about four times a second ([Shot.face]: eyes open, a smile,
     // looking at the phone, still, lit), and each time it is clearly better than the best so far a real photo is taken
@@ -254,12 +321,15 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
     }
     // No push-ups and no photo: nothing to see, so the sun itself turns it off.
     val tapOff = target == 0 && !photoOn
+    val photoTaken = photoOn || reads
+    // One small picture of you for each push-up, kept only while this screen is open.
+    val faces = remember { mutableStateListOf<androidx.compose.ui.graphics.ImageBitmap?>().apply { repeat(before) { add(null) } } }
     // Trying it out: its own small service rings (round 14: so leaving or clearing the app doesn't stop it) and keeps
     // its own quiet minute; the sleep engine, the real alarm and the saved days never hear of it.
     val tried = TestAlarm.state.collectAsState().value
     val testFirstRep = tried?.firstRep == true
     val testQuietUntil = tried?.quietUntil
-    LaunchedEffect(Unit) { if (test) TestAlarm.start(ctx) }
+    LaunchedEffect(Unit) { if (test && only == null) TestAlarm.start(ctx) }
     // The quiet minute ("I'm waking up") is kept by the sleep engine; read it twice a second.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -270,22 +340,28 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
         }
     }
     val live = remember(now) { if (test) null else SleepEngine.state(ctx) }
-    val ringing = if (test) !done else live?.ringing == true
-    val quietLeft = (if (test) testQuietUntil else live?.quietUntilUtc)?.let { it - now }?.takeIf { it > 0 }
+    val ringing = if (only != null) false else if (test) !done else live?.ringing == true
+    val quietEnd = if (test) testQuietUntil else live?.quietUntilUtc
+    val quietLeft = quietEnd?.let { it - now }?.takeIf { it > 0 }
+    val quietMs = (if (test) tried?.quietMs else live?.quietMs) ?: SleepEngine.QUIET_MS
+    val silentLeft = (if (test) tried?.silentUntil else live?.silentUntilUtc)?.let { it - now }?.takeIf { it > 0 }
 
     // What the screen tells the alarm: the service for the real one, this screen's own sounds when trying it out.
     fun toldFaceSeen() = if (test) TestAlarm.faceSeen(ctx) else SleepService.faceSeen(ctx)
     fun toldFaceGone() = if (test) TestAlarm.faceGone(ctx) else SleepService.faceGone(ctx)
     fun toldFirstRep() = if (test) TestAlarm.firstRep(ctx) else SleepService.firstRep(ctx)
-    fun toldDone() = if (test) TestAlarm.stop(ctx) else SleepService.done(ctx)
+    fun toldLevel(v: Float, ms: Long = BubbleField.SILENT_MS) = if (test) TestAlarm.level(ctx, v, ms) else SleepService.level(ctx, v, ms)
+    fun toldDone() = if (only != null) Unit else if (test) TestAlarm.done(ctx) else SleepService.done(ctx)
     fun toldQuiet() {
         if (!test) return SleepService.quiet(ctx)
         if (testFirstRep || testQuietUntil != null) return
         TestAlarm.quiet(ctx)
     }
 
-    // Round 10: the sun first; the camera starts at the tap (straight to it if the push-ups had already begun).
-    var opened by remember { mutableStateOf(state?.firstRepAtUtc != null || before > 0) }
+    // Round 10: the sun first; the camera starts at the tap (straight to it if the push-ups had already begun). "I am up",
+    // touched while the soft music still played, was that tap.
+    val upBefore = remember { if (test) tried?.up == true || only != null else state?.upAtUtc?.let { u -> state.ringingSinceUtc?.let { u <= it + 1_500L } } == true }
+    var opened by remember { mutableStateOf(state?.firstRepAtUtc != null || before > 0 || upBefore || silentBefore) }
     var revealed by remember { mutableStateOf(opened) }
     // Your face: seen makes it whisper; gone for 3 s brings the sound back over a minute.
     var faceSeen by remember { mutableStateOf(false) }
@@ -296,7 +372,8 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
         if (ringing && !test) SleepService.faceGone(ctx)
     }
     LaunchedEffect(now) {
-        if (faceSeen && now - faceAt > FACE_GONE_MS) {
+        // In the game and the reading nobody has to look at the phone all the time: a touch or the voice counts as well.
+        if (faceSeen && now - faceAt > if (step == Step.PUSH) FACE_GONE_MS else LIFE_GONE_MS) {
             faceSeen = false
             backAt = now
             toldFaceGone()
@@ -306,18 +383,58 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
     // Done: the best face of the whole session is the photo (it waits for a photo still being taken).
     LaunchedEffect(done) { if (done && photoOn && snapped == null) shot.finish(grab)?.let { keep(it) } }
 
+    /** Somebody is awake in front of the phone: the alarm goes down to a whisper. */
+    var silentAt by remember { mutableLongStateOf(0L) }
+    fun life(t: Long = System.currentTimeMillis()) {
+        faceAt = t
+        // While somebody reads, the silent minute after the bubbles begins anew.
+        if (game && ringing && (step == Step.READ || step == Step.TOLD) && t - silentAt > 5_000L) { silentAt = t; toldLevel(0f) }
+        if (!faceSeen && ringing && count == 0 && !done) {
+            faceSeen = true
+            backAt = 0L
+            toldFaceSeen()
+        }
+    }
+
+    /** This part is over: the next one, and at last the push-ups (or the end, when none are asked for). */
+    fun next() {
+        GatePast.add(gateKey(test, state), step)
+        faceAt = System.currentTimeMillis()
+        step = steps.firstOrNull { it > step && !GatePast.has(gateKey(test, state), it) } ?: if (only != null) return onClose() else Step.PUSH
+        if (step == Step.PUSH && tapOff) { done = true; toldDone() }
+        // From here there is a full minute for the first push-up.
+        else if (game && ringing) toldLevel(0f)
+    }
+
+    // No push-up came in the silent minute: the alarm rings again, and the bubbles are back.
+    LaunchedEffect(now) {
+        if (!game || step == Step.GAME || !ringing || done || count > 0 || quietLeft != null || silentLeft != null) return@LaunchedEffect
+        if (System.currentTimeMillis() - silentAt < 2_000L || System.currentTimeMillis() - faceAt < 2_000L && step != Step.PUSH) return@LaunchedEffect
+        rounds++
+        step = Step.GAME
+        if (faceSeen) { faceSeen = false; toldFaceGone() }
+    }
+
+    /** [n] push-ups are done, seen by the camera or counted by touch. */
+    fun counted(n: Int, face: () -> androidx.compose.ui.graphics.ImageBitmap?) {
+        if (n == count || done) return
+        if (count == 0 && n > 0) toldFirstRep()
+        if (n > count) { click.play(); while (faces.size < n) faces.add(if (faces.size == n - 1) face() else null) }
+        count = n
+        if (only != null) Unit else if (test) TestAlarm.setReps(count) else SleepEngine.setReps(ctx, count)
+        if (count >= target) {
+            done = true
+            toldDone()
+        }
+    }
+
     fun onBody(b: Body?, view: Map<Joint, Pt>, t: Long) {
         joints = view
+        pictureAt = System.currentTimeMillis()
+        if (noPicture && count == 0) noPicture = false
         if (view.isNotEmpty()) lastSeenAt = t
-        if (view[Joint.NOSE] != null) {
-            faceAt = t
-            if (!faceSeen && ringing && count == 0 && !done) {
-                faceSeen = true
-                backAt = 0L
-                toldFaceSeen()
-            }
-        }
-        if (done) return
+        if (view[Joint.NOSE] != null) life(t)
+        if (done || step != Step.PUSH) return
         val s = counter.update(b, t)
         depth = s.progress
         val sh = listOfNotNull(view[Joint.L_SHOULDER], view[Joint.R_SHOULDER])
@@ -326,16 +443,7 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
             if (s.progress < 0.1f) upY = if (upY.isNaN()) y else upY + (y - upY) * 0.06f
             if (s.progress > 0.9f) downY = if (downY.isNaN()) y else downY + (y - downY) * 0.12f
         }
-        if (s.count != count) {
-            if (count == 0 && s.count > 0) toldFirstRep()
-            if (s.count > count) click.play()
-            count = s.count
-            if (test) TestAlarm.setReps(count) else SleepEngine.setReps(ctx, count)
-            if (count >= target) {
-                done = true
-                toldDone()
-            }
-        }
+        if (!noPicture) counted(s.count) { grab.face(view)?.asImageBitmap() }
     }
 
     if (state == null && !test) {
@@ -346,21 +454,53 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
     }
     val night = AppLook.night
     val activity = ctx as? android.app.Activity
+    val askBoth = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        hasCamera = r[Manifest.permission.CAMERA] ?: hasCamera
+        refused = !hasCamera
+        asking = false
+    }
+    /** The camera, and the microphone too when something is read aloud: asked for only now, where they are needed. */
+    fun askAll(camera: Boolean = !touchesOnly(ctx)) {
+        val mic = reads && ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+        val want = listOfNotNull(Manifest.permission.CAMERA.takeIf { camera && !hasCamera && !(tapOff && !reads) }, Manifest.permission.RECORD_AUDIO.takeIf { mic })
+        if (want.isEmpty()) return
+        asking = true
+        askBoth.launch(want.toTypedArray())
+    }
+    // Allowed in the phone's settings meanwhile: the camera is used at once.
+    LaunchedEffect(now) {
+        if (!hasCamera && ctx.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) { hasCamera = true; refused = false }
+        // Allowed, but no picture arrives.
+        if (hasCamera && !Motion.calm && step == Step.PUSH && revealed && !done && count == 0) {
+            if (pictureAt == 0L) pictureAt = now
+            if (now - pictureAt > NO_PICTURE_MS) noPicture = true
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (!upBefore) return@LaunchedEffect
+        // No push-ups are asked for and nothing else was chosen: "I am up" was already enough.
+        if (only == null && steps.isEmpty() && tapOff) { done = true; toldDone() } else askAll()
+    }
+    // A long "Not yet": the screen may go dark until the alarm comes back and lights it again.
+    val longQuiet = quietLeft != null && quietMs > 90_000L
+    LaunchedEffect(longQuiet) {
+        activity?.window?.let { w -> if (longQuiet) w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
     // The status bar's icons: dark over the light morning sky, light over the camera.
     val lightSky = !night && (!revealed || risen)
     LaunchedEffect(lightSky) {
         activity?.window?.let { w -> androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).isAppearanceLightStatusBars = lightSky }
     }
     Box(Modifier.fillMaxSize().background(Color.Black).testTag("gate")) {
-        if (hasCamera && opened && !tapOff) {
+        if (hasCamera && opened && (!tapOff || reads) && step != Step.GAME) {
             CameraWithPose(
-                grab, photo = photoOn, onLight = { light = (light * 3 + it) / 4 },
-                faceWanted = { photoOn && !shot.ended },
+                grab, photo = photoTaken, onLight = { light = (light * 3 + it) / 4 },
+                faceWanted = { photoTaken && !shot.ended },
                 onFace = { sc, t -> shot.offer(sc, t, grab) { photoReady = true } },
             ) { b, v, t -> onBody(b, v, t) }
         }
         // Too dark to see you: very dark, or dim with no one seen for a moment.
-        val needLight = hasCamera && revealed && !done && (light < DARK || (light < DIM && now - lastSeenAt > 1_500))
+        val needLight = hasCamera && revealed && !done && step == Step.PUSH && (light < DARK || (light < DIM && now - lastSeenAt > 1_500))
         LaunchedEffect(needLight) {
             // The screen itself lights your face: full brightness while it asks for light.
             activity?.window?.let { w ->
@@ -371,18 +511,21 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
         }
         // How loud the alarm is, for the warm edge: full, a whisper while it sees you, coming back over a minute.
         val loud = when {
-            !ringing || quietLeft != null || count > 0 || done -> 0f
+            !ringing || quietLeft != null || silentLeft != null || count > 0 || done -> 0f
             faceSeen -> WHISPER
             backAt > 0L -> WHISPER + (1f - WHISPER) * ((now - backAt) / 60_000f).coerceIn(0f, 1f)
             else -> 1f
         }
         val waking = when {
-            done || count > 0 || !ringing -> null
+            done || count > 0 || !ringing || game -> null
             quietLeft != null -> ((quietLeft + 999) / 1000).toInt()
             else -> 0
         }
-        GateOverlay(
+        // With the bubbles there is no sun to touch first: they are the first thing at the alarm.
+        val bubblesNow = game && step == Step.GAME && quietLeft == null
+        if (step == Step.PUSH || (!revealed && !bubblesNow)) GateOverlay(
             hasCamera = hasCamera,
+            byTouch = refused,
             joints = joints,
             count = count,
             target = target,
@@ -390,7 +533,7 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
             upY = upY,
             downY = downY,
             done = done,
-            onAskCamera = { ask.launch(Manifest.permission.CAMERA) },
+            onAskCamera = { askAll(true) },
             needLight = needLight,
             waking = waking,
             onWaking = {
@@ -399,22 +542,80 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
             },
             face = faceSeen && count == 0 && !done,
             loud = loud,
+            faces = faces,
         )
-        if (!revealed) {
+        if (bubblesNow) androidx.compose.runtime.key(rounds) {
+            BubbleGame(
+                onPop = { v -> silentAt = System.currentTimeMillis(); toldLevel(v) },
+                onNext = { if (!test) SleepEngine.markUp(ctx); opened = true; revealed = true; silentAt = System.currentTimeMillis(); next(); askAll() },
+                next = if (steps.any { it == Step.READ && !GatePast.has(gateKey(test, state), it) }) "Read your lines" else if (tapOff) "I am up" else "Start the push-ups",
+                left = silentLeft?.let { ((it + 999) / 1000).toInt() }, again = rounds > 0,
+            )
+            val given = (if (test) tried?.given else live?.given) ?: 0.0
+            val last = (if (test) tried?.last else live?.last) ?: 5.0
+            // "Not yet" stays possible until the first bubble.
+            if (silentAt == 0L && rounds == 0 && NotYet.next(given, last) > 0 && (test || state?.nap == false)) NotYetBar(given, last, soft = false, onSofter = {}, onTime = { min ->
+                if (test) TestAlarm.notYet(ctx, min) else SleepService.notYet(ctx, min)
+                now = System.currentTimeMillis()
+            }, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 14.dp, bottom = 26.dp).width(238.dp))
+        }
+        if (step == Step.PUSH && revealed && !risen && target > 0 && !asking && (refused && !hasCamera || noPicture)) com.riziuzi.bamboo.sleep.NosePushups(
+            count, target, onTouch = { t -> life(t); if (!done) counted(nose.touch(t)) { null } },
+            // Refused for good, Android shows no question any more: then the phone's settings are the way.
+            onCamera = if (hasCamera) null else ({
+                if (activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == true) askAll(true)
+                else { com.riziuzi.bamboo.sleep.AlarmGuard.errand(); com.riziuzi.bamboo.sleep.AlarmCheck.open(ctx, com.riziuzi.bamboo.sleep.AlarmCheck.Stop.CAMERA) }
+            }),
+        )
+        // The seconds until the alarm rings again, while no push-up is done.
+        if (game && step == Step.PUSH && revealed && count == 0 && !done && silentLeft != null) Text(
+            "No push-up yet. The alarm rings again in ${(silentLeft + 999) / 1000} s.", color = Color.White, fontSize = 17.sp, fontFamily = AppFont, fontWeight = FontWeight.Bold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 60.dp, start = 40.dp, end = 40.dp).clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = .45f)).padding(horizontal = 16.dp, vertical = 10.dp).testTag("rings-again"),
+        )
+        if (step == Step.READ && revealed && !asking) {
+            val text by androidx.compose.runtime.produceState<Reading?>(null) {
+                value = MorningText.of(runCatching { MorningText.facts(ctx, state?.startedAtUtc) }.getOrDefault(com.riziuzi.bamboo.morning.DayFacts(java.time.LocalDateTime.now())), state?.short == true)
+            }
+            text?.let { r -> ReadingPage(r, onLife = { life() }) { heard = it; next() } }
+        }
+        if (step == Step.TOLD) {
+            val best = remember { shot.peek()?.asImageBitmap() }
+            ReadingResult(best, heard, night, onNext = { life(); next() }, next = if (only != null) "Done" else if (tapOff) "Good morning" else "Start push-ups")
+        }
+        if (!revealed && !bubblesNow) {
+            // The end of a night has "Not yet" (a nap keeps its one quiet minute).
+            val long = if (test) tried != null else state?.nap == false
+            val given = (if (test) tried?.given else live?.given) ?: 0.0
+            val last = (if (test) tried?.last else live?.last) ?: 5.0
+            var pulled by remember { mutableStateOf<Double?>(null) }
             SunOpening(
-                time = clockText(ctx, now),
+                time = clockText(now),
                 date = dateText(now),
                 night = night,
                 waking = waking != null,
-                quietLeft = quietLeft?.let { it / SleepEngine.QUIET_MS.toFloat() },
+                quietLeft = quietLeft?.let { it / quietMs.toFloat() },
+                say = when {
+                    !long -> null
+                    quietLeft != null -> if (test) "Paused for ${NotYet.say(given.coerceAtMost(last))}" else "Paused until ${clockText(quietEnd!! + 30_000L)}"
+                    pulled != null -> NotYet.say(pulled!!)
+                    else -> null
+                },
+                foot = if (!long) null else { m ->
+                    if (waking != null && !opened && NotYet.next(given, last) > 0) NotYetBar(given, last, soft = false, onSofter = {}, onTime = { min ->
+                        if (test) TestAlarm.notYet(ctx, min) else SleepService.notYet(ctx, min)
+                        now = System.currentTimeMillis()
+                    }, m, onPull = { pulled = it })
+                },
                 onTap = {
-                    if (tapOff) {
+                    if (!test) SleepEngine.markUp(ctx)
+                    if (tapOff && steps.isEmpty()) {
                         // Round 15: no push-ups set: the tap on the sun turns it off.
                         done = true
                         toldDone()
                     } else {
                         opened = true
-                        if (!hasCamera) ask.launch(Manifest.permission.CAMERA)
+                        askAll()
                     }
                 },
                 onOpened = { revealed = true },
@@ -426,7 +627,7 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
             )
         }
         // No push-ups set, a photo taken: one tap turns it off.
-        if (target == 0 && photoOn && photoReady && !done) {
+        if (target == 0 && photoOn && (photoReady || refused || noPicture) && !done && step == Step.PUSH) {
             RoundGlyph(
                 { done = true; toldDone() },
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 48.dp).testTag("gate-off"),
@@ -468,6 +669,8 @@ private fun GateScreen(test: Boolean = false, onClose: () -> Unit) {
 @Composable
 private fun BoxScope.GateOverlay(
     hasCamera: Boolean,
+    /** The push-ups are counted by touch: no button for the camera flashes up before that page. */
+    byTouch: Boolean = false,
     joints: Map<Joint, Pt>,
     count: Int,
     target: Int,
@@ -481,6 +684,7 @@ private fun BoxScope.GateOverlay(
     onWaking: () -> Unit,
     face: Boolean = false,
     loud: Float = 0f,
+    faces: List<androidx.compose.ui.graphics.ImageBitmap?> = emptyList(),
 ) {
     // Dark at the top and the bottom only, so the middle of the picture stays clear.
     Box(
@@ -512,7 +716,7 @@ private fun BoxScope.GateOverlay(
         enter = fadeIn(tween(400)), exit = fadeOut(tween(300)),
     ) { PushupGlyph(110.dp, Color.White.copy(alpha = 0.7f)) }
 
-    if (!hasCamera) {
+    if (!hasCamera && !byTouch) {
         RoundGlyph(onAskCamera, Modifier.align(Alignment.Center).testTag("gate-camera"), size = 96) { CameraGlyph(Modifier.size(40.dp)) }
     }
 
@@ -533,11 +737,10 @@ private fun BoxScope.GateOverlay(
         Spacer(Modifier.height(44.dp))
         Spacer(Modifier.height(64.dp))
     }
-    // Toki, in the corner: whistles until you come, does them with you, and jumps when you are through.
-    Friend(
-        when { done -> Pal.TOKI_JOYFUL; count > 0 || joints.isNotEmpty() -> Pal.TOKI_PUSH; else -> Pal.TOKI_WHISTLE },
-        Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 14.dp, bottom = 16.dp).size(116.dp),
-    )
+    // Only you are in the picture, with the count and one small photo of you for each push-up. Nobody else moves here.
+    if (target > 0 && (done || count > 0 || joints.isNotEmpty())) {
+        FacesRow(faces, target, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 34.dp, start = 26.dp, end = 26.dp).fillMaxWidth().height(34.dp))
+    }
 }
 
 /** A joint as drawn: where it is shown now and how visible (it fades in and out instead of blinking). */
@@ -745,7 +948,7 @@ private class RepClick(ctx: Context) {
 
 /**
  * Too dark to see you: the edges of the screen glow like a soft lamp to light your face, with a sun in the middle
- * and the words "Bring the light" until it can see.
+ * and the words "More light needed" until it can see.
  */
 @Composable
 private fun BoxScope.LightAsk(show: Boolean) {
@@ -763,7 +966,7 @@ private fun BoxScope.LightAsk(show: Boolean) {
         SunGlyph(Modifier.size(64.dp), k)
         Spacer(Modifier.height(14.dp))
         Text(
-            "Bring the light", color = Color.White.copy(alpha = k), fontSize = 20.sp,
+            "More light needed", color = Color.White.copy(alpha = k), fontSize = 20.sp,
             fontWeight = FontWeight.Light, fontStyle = FontStyle.Italic,
         )
     }
@@ -903,6 +1106,19 @@ internal class FrameGrab {
         if (b.width <= w) b else android.graphics.Bitmap.createScaledBitmap(b, w, (b.height * w / b.width.toFloat()).toInt(), true)
     }.getOrNull()
 
+    /** A very small picture around your face, for the row of the push-ups. */
+    fun face(joints: Map<Joint, Pt>): android.graphics.Bitmap? = runCatching {
+        val b = view?.bitmap ?: return null
+        val l = joints[Joint.L_SHOULDER]
+        val r = joints[Joint.R_SHOULDER]
+        val at = joints[Joint.NOSE] ?: Pt(((l?.x ?: return null) + (r?.x ?: return null)) / 2, (l.y + r.y) / 2)
+        val side = (if (l != null && r != null) kotlin.math.hypot(l.x - r.x, l.y - r.y) * 1.3f else b.width * .4f).coerceIn(b.width * .2f, b.width * .9f).toInt()
+        val x = (at.x - side / 2f).toInt().coerceIn(0, b.width - side)
+        val y = (at.y - side / 2f).toInt().coerceIn(0, (b.height - side).coerceAtLeast(0))
+        val m = android.graphics.Matrix().apply { val z = 96f / side; postScale(z, z) }
+        android.graphics.Bitmap.createBitmap(b, x, y, side, side, m, true)
+    }.getOrNull()
+
     fun capture(done: (android.graphics.Bitmap?) -> Unit) {
         val c = controller ?: return done(null)
         runCatching {
@@ -967,6 +1183,9 @@ internal class MorningShot {
             onPhoto()
         }
     }
+
+    /** A copy of the best photo so far, to show it while the camera goes on looking for a better one. */
+    fun peek(): android.graphics.Bitmap? = best?.let { b -> runCatching { b.copy(b.config ?: android.graphics.Bitmap.Config.ARGB_8888, false) }.getOrNull() }
 
     /** It ended: the best photo (a photo still being taken is waited for; with none, one is taken now). */
     suspend fun finish(grab: FrameGrab): android.graphics.Bitmap? {
@@ -1085,14 +1304,32 @@ private fun SunGlyphPreview() {
     Box(Modifier.background(Color.Black).padding(16.dp)) { SunGlyph(Modifier.size(64.dp)) }
 }
 
-/** The time and the date on the sun screen, e.g. "6:30" and "Wed 23 Dec". */
-private fun clockText(ctx: Context, now: Long): String =
-    java.text.SimpleDateFormat(if (android.text.format.DateFormat.is24HourFormat(ctx)) "H:mm" else "h:mm", java.util.Locale.getDefault()).format(java.util.Date(now))
+/** The time and the date on the sun screen, e.g. "6:30 am" and "Wed 23 Dec". */
+internal fun clockText(now: Long): String = java.text.SimpleDateFormat("h:mm a", java.util.Locale.ENGLISH).format(java.util.Date(now)).lowercase()
 
 private fun dateText(now: Long): String = java.text.SimpleDateFormat("EEE d MMM", java.util.Locale.getDefault()).format(java.util.Date(now))
 
 /** No face for this long and the alarm comes back; while a face is seen the warm edge sits at [WHISPER]. */
 private const val FACE_GONE_MS = 3_000L
+
+/** The camera is allowed and shows nothing for this long: the push-ups are counted by touch. */
+private const val NO_PICTURE_MS = 9_000L
+
+/** In the game and the reading: no touch, no voice and no face for this long, and the alarm comes back. */
+private const val LIFE_GONE_MS = 12_000L
+
+/** The parts of the morning after the sun, in this order. */
+private enum class Step { GAME, READ, TOLD, PUSH }
+
+/** What was already done in this morning, so that a screen that was left and came back does not begin again. */
+private object GatePast {
+    private var key: String? = null
+    private val done = HashSet<Step>()
+    fun has(k: String?, s: Step) = k != null && k == key && s in done
+    fun add(k: String?, s: Step) { if (k == null) return; if (k != key) { key = k; done.clear() }; done += s }
+}
+
+private fun gateKey(test: Boolean, state: SleepEngine.State?): String? = if (test) TestAlarm.state.value?.id?.let { "test$it" } else state?.blockId
 
 /** Trying the alarm out: three push-ups end it. */
 

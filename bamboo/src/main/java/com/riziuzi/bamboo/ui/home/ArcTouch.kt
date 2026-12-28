@@ -214,9 +214,14 @@ internal fun rememberTilt(): MutableFloatState {
     DisposableEffect(Unit) {
         val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val sensor = sm?.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        // How the phone is usually held. Only a change from it moves the lanterns, and only a little.
+        var rest = Float.NaN
         val l = object : SensorEventListener {
             override fun onSensorChanged(e: SensorEvent) {
-                val x = (-e.values[0] / 4.5f).coerceIn(-1f, 1f)
+                val raw = -e.values[0] / 9.8f
+                if (rest.isNaN()) rest = raw
+                rest += (raw - rest) * 0.04f
+                val x = ((raw - rest) * 1.4f).coerceIn(-0.55f, 0.55f)
                 tilt.floatValue += (x - tilt.floatValue) * 0.12f
             }
 

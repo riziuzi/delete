@@ -298,8 +298,8 @@ private fun detail(b: LanternBlock, minute: Float, blocks: List<LanternBlock>): 
     val span = "${LanternDay.label(b.start)} – ${LanternDay.label(b.end)}"
     return when (LanternDay.phase(b, minute, blocks)) {
         LanternPhase.DONE -> "${b.name} · $span · in the sky"
-        LanternPhase.NOW -> if (b.kind == LanternKind.FOCUS) "${b.name} · ${LanternDay.lit(b, minute).toInt()} of ${LanternDay.sessions(b)} sessions lit" else "${b.name} · until ${LanternDay.label(b.end)}"
-        else -> "${b.name} · $span" + if (b.kind == LanternKind.FOCUS) " · ${LanternDay.sessions(b)} sessions" else ""
+        LanternPhase.NOW -> if (b.kind == LanternKind.FOCUS) "${b.name} · ${LanternDay.lit(b, minute).toInt()} of ${LanternDay.sessions(b)} half hours done" else "${b.name} · until ${LanternDay.label(b.end)}"
+        else -> "${b.name} · $span" + if (b.kind == LanternKind.FOCUS) " · ${LanternDay.sessions(b)} half hours" else ""
     }
 }
 

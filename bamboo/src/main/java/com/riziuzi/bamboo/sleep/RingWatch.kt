@@ -101,7 +101,7 @@ internal object AwayNote {
 
     /** What stops it, for the note: the push-ups, or (none set) your face and a tap, or just a tap. */
     fun stopLine(ctx: Context, test: Boolean): String {
-        val n = if (test) TestAlarm.pushups(ctx) else WakePushups.now(ctx)
+        val n = if (test) TestAlarm.pushups(ctx) else SleepEngine.pushups(ctx)
         return when {
             n > 0 -> "Do $n push-ups to stop it"
             MorningPhoto.on(ctx) -> "Show your face, then turn it off"

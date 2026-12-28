@@ -66,14 +66,14 @@ object DeskCheck {
         prefs(ctx).edit().putInt("misses", s.misses).putLong("firstMiss", s.firstMissMs).putLong("away", s.awaySince).apply()
     }
 
-    /** Starts desk checks for a focus block that just began. Call only while Bamboo is on screen. */
-    fun start(ctx: Context, blockId: String): Boolean {
+    /** Starts desk checks for a focus block that just began. Call only while Bamboo is on screen. [firstMs]: a test's first photo comes sooner. */
+    fun start(ctx: Context, blockId: String, firstMs: Long? = null): Boolean {
         if (!hasCamera(ctx)) return false
         prefs(ctx).edit().putString("block", blockId).putString("lastBlock", blockId)
             .putInt("seen", 0).putBoolean("broken", false).putLong("next", 0).putString("log", "[]").apply()
         saveState(ctx, DeskRules.State())
         return runCatching {
-            ContextCompat.startForegroundService(ctx, Intent(ctx, DeskCheckService::class.java).setAction(ACTION_START))
+            ContextCompat.startForegroundService(ctx, Intent(ctx, DeskCheckService::class.java).setAction(ACTION_START).putExtra("first", firstMs ?: 0L))
         }.isSuccess.also { if (!it) stop(ctx) }
     }
 
@@ -84,6 +84,20 @@ object DeskCheck {
         saveState(ctx, DeskRules.State())
         schedule(ctx, null)
         runCatching { ctx.stopService(Intent(ctx, DeskCheckService::class.java)) }
+    }
+
+    /**
+     * The break of a loop: no photo is taken, but the service stays, because Android does not let the camera start again
+     * by itself. [goOn] takes it into the next round.
+     */
+    fun rest(ctx: Context, blockId: String) {
+        if (blockId(ctx) == blockId) schedule(ctx, null)
+    }
+
+    /** The next round of a loop has begun: the resting camera looks after it now. */
+    fun goOn(ctx: Context, blockId: String) {
+        if (blockId(ctx) == null) return
+        if (!start(ctx, blockId)) stop(ctx)
     }
 
     /** Stops the desk check if it belongs to [blockId]. */
@@ -138,7 +152,7 @@ object DeskCheck {
     }
 
     private val timeFmt = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
-    fun clock(ms: Long): String = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(timeFmt)
+    fun clock(ms: Long): String = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(timeFmt).lowercase()
 
     /** The desk notification's line: "Seen at 10:19 AM · next around 10:31 AM". */
     fun line(ctx: Context, blockId: String): String? {

@@ -135,7 +135,7 @@ fun AnalyticsScreen(startTab: Int = 0, startStory: Boolean = false, startPhotos:
     val goTo = LocalGoTo.current
     // Round 14 (your note: "how will I check it"): Test › Habit Analytics, or the light red flask here, shows three
     // months of sample days so you can see how progress looks. Nothing is saved; your own days stay as they are.
-    // Round 17, test only: Test › Habit Analytics › First day shows a brand-new day: nothing done, the welcome story.
+    // Round 17, test only: Test › Habit Analytics › First day shows a brand-new day: nothing done yet.
     if (AnalyticsSample.firstDay) {
         val fresh = remember {
             val s = sampleAnalytics(java.time.LocalDateTime.now(), days = 0, zone = ZoneId.systemDefault())
@@ -144,7 +144,6 @@ fun AnalyticsScreen(startTab: Int = 0, startStory: Boolean = false, startPhotos:
         AnalyticsContent(
             fresh, sampleColors, menu = { MenuButton(tint = Bamboo.Ink) }, onGo = goTo,
             sample = true, onSample = { AnalyticsSample.on = false; AnalyticsSample.firstDay = false },
-            firstDay = LocalDate.now(),
         )
         return
     }
@@ -176,11 +175,6 @@ fun AnalyticsScreen(startTab: Int = 0, startStory: Boolean = false, startPhotos:
     }
     val colors = remember(tags?.value) { tags?.value?.associate { it.name to tagColor(it.color) } ?: emptyMap() }
     val prefs = remember { ctx.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE) }
-    // Round 17: the day Bamboo was installed, when the stories start with a welcome.
-    val firstDay = remember {
-        runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).firstInstallTime }.getOrNull()
-            ?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
-    }
     // Every desk photo, by day (read once each time the page opens; nothing here ever deletes one).
     val photos by produceState(emptyMap<LocalDate, List<DeskPhotos.Photo>>()) {
         value = withContext(Dispatchers.IO) { DeskPhotos.all(ctx).groupBy { Instant.ofEpochMilli(it.timeMs).atZone(zone).toLocalDate() } }
@@ -193,7 +187,7 @@ fun AnalyticsScreen(startTab: Int = 0, startStory: Boolean = false, startPhotos:
         storySeen = { key -> prefs.getStringSet("storiesSeen", emptySet())!!.contains(key) || prefs.getString("storySeen", null) == key },
         onStorySeen = { key -> prefs.edit().putStringSet("storiesSeen", prefs.getStringSet("storiesSeen", emptySet())!! + key).apply() },
         sample = false, onSample = { AnalyticsSample.on = it },
-        firstDay = firstDay, startTab = startTab, startStory = startStory, startPhotos = startPhotos, onStoryEnd = onStoryEnd,
+        startTab = startTab, startStory = startStory, startPhotos = startPhotos, onStoryEnd = onStoryEnd,
     )
 }
 
@@ -235,7 +229,6 @@ internal fun AnalyticsContent(
     sample: Boolean? = null,
     onSample: (Boolean) -> Unit = {},
     photos: Map<LocalDate, List<DeskPhotos.Photo>> = emptyMap(),
-    firstDay: LocalDate? = null,
     startPhotos: Boolean = false,
     startSheet: LocalDate? = null,
     onStoryEnd: (() -> Unit)? = null,
@@ -257,9 +250,9 @@ internal fun AnalyticsContent(
     val info = remember(photos, sampleShots) { storyPhotos(photos, zone, sampleShots) }
     val due = remember(input, info) { input?.let { Stories.due(it, info) } }
     // Round 16 (your note): the button plays the cards at once, as one reel.
-    val reel by produceState<List<Stories.Story>?>(null, input, info, firstDay) {
+    val reel by produceState<List<Stories.Story>?>(null, input, info) {
         val i = input ?: return@produceState
-        value = withContext(Dispatchers.Default) { Stories.reel(i, info, firstDay) }
+        value = withContext(Dispatchers.Default) { Stories.reel(i, info) }
     }
     var seenTick by remember { mutableIntStateOf(0) }
     val seen = { key: String -> seenTick.let { storySeen(key) } }
@@ -284,7 +277,7 @@ internal fun AnalyticsContent(
                 Box(Modifier.align(Alignment.CenterStart)) { menu() }
                 val fresh = reel?.any { it.cards.none { c -> c is Stories.Card.Coming } && !seen(it.key) } == true
                 // Tapped before the reel is worked out in the background: work it out now, so a tap is never lost.
-                StoriesButton(fresh, onClick = { (reel ?: input?.let { Stories.reel(it, info, firstDay) })?.let { playing = it } }, modifier = Modifier.align(Alignment.Center))
+                StoriesButton(fresh, onClick = { (reel ?: input?.let { Stories.reel(it, info) })?.let { playing = it } }, modifier = Modifier.align(Alignment.Center))
                 if (sample != null) SampleChip(sample, onSample, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
             }
             Switch3(tab) { tab = it }
@@ -358,7 +351,7 @@ private val SUBJECT_FALLBACK = listOf(Color(0xFF5B8FB9), Color(0xFFE0B23D), Colo
 internal fun fallback(name: String?) = if (name == null) A.Soft else SUBJECT_FALLBACK[name.hashCode().mod(SUBJECT_FALLBACK.size)]
 
 /** "2 h 10" */
-internal fun hm(min: Int) = "${min / 60} h ${(min % 60).toString().padStart(2, '0')}"
+internal fun hm(min: Int) = if (min < 60) "$min min" else if (min % 60 == 0) "${min / 60} h" else "${min / 60} h ${min % 60} min"
 
 /** 22.5 → "10:30 pm"; past 24 wraps to the morning. */
 private fun clock(h: Float): String {
@@ -639,8 +632,8 @@ private fun WeekTab(w: Analytics.Week, today: LocalDate, color: (String?) -> Col
         Small(
             when {
                 last == 0 && w.total == 0 -> "○ this week"
-                diff >= 0 -> "▲ ${hm(diff)} on last week"
-                else -> "▼ ${hm(-diff)} under last week"
+                diff >= 0 -> "▲ ${hm(diff)} more than last week"
+                else -> "▼ ${hm(-diff)} less than last week"
             },
             if (diff >= 0) Bamboo.Emerald else A.Red,
         )
@@ -762,7 +755,7 @@ private fun MonthTab(
             photosOn && count == 0 -> Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = Bamboo.InkSoft, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
-                Small("a photo every 12 – 20 minutes while you focus")
+                Small("1 photo every 12 to 20 minutes during a block")
             }
             photosOn -> Small("$count photo${if (count == 1) "" else "s"} this month")
             else -> Small(if (m.empty) "${m.days.count { it >= 0 }} days so far" else "${hm(m.total)} this month")

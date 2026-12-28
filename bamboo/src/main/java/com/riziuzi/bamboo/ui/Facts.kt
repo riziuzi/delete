@@ -43,12 +43,12 @@ import java.time.temporal.ChronoUnit
  */
 object BambooFacts {
     val ALL = listOf(
-        "Each focus block is split into 30-minute sessions. When one ends, say which subject you studied and the bamboo grows.",
+        "Bamboo asks you after every half hour of a block. Say which subject you studied, and your plant grows.",
         "Your day lives in the Schedule (open the side panel with ☰). Planned blocks start by themselves at their time.",
         "You can plan a nap too: in the Schedule, tap Add a block and choose Nap.",
         "While you sleep, drag the timer to the left to make it shorter, down to a few seconds.",
         "On the alarm screen, “I'm waking up” gives one quiet minute to get into position. It is not a snooze.",
-        "At a check-in, say “aaj ke liye bas” to end the block after that session.",
+        "At a check-in, say “aaj ke liye bas” to end the block after that half hour.",
         "Tap the tag under the timer to choose what you are studying. Spoken answers are filed under the same tags.",
         "Want to see how the check-in works? Open the side panel and tap Try the check-in. Nothing is saved.",
     )

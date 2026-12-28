@@ -118,9 +118,9 @@ object TodayMarkStore {
 /** The heard words: Roboto Flex cut at slant -8, width 104, optical size 14, weight 340. */
 private val SaidFont = FontFamily(Font(R.font.roboto_flex_slant, FontWeight.Normal))
 
-private val hm = DateTimeFormatter.ofPattern("h:mm", Locale.ENGLISH)
+private val hm = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 private val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
-private fun minuteText(m: Int) = LocalTime.of((m / 60) % 24, m % 60).format(hm)
+private fun minuteText(m: Int) = LocalTime.of((m / 60) % 24, m % 60).format(hm).lowercase(Locale.ENGLISH)
 
 /**
  * Check today (round 8, design 2 "Each block is a chat"): today's blocks as a list of chats. A ring shows how
@@ -153,11 +153,11 @@ fun CheckTodayScreen() {
                 s.subjectTag != null -> TodayMark.OK
                 else -> TodayMark.UNSURE
             }
-            Triple(s.blockId, s.completedAtUtc, TodayItem(key, Instant.ofEpochMilli(s.completedAtUtc).atZone(zone).format(hm), said, set[key] ?: TodayMarkStore.get(ctx, key) ?: auto, minuteOf(s.completedAtUtc)))
+            Triple(s.blockId, s.completedAtUtc, TodayItem(key, Instant.ofEpochMilli(s.completedAtUtc).atZone(zone).format(hm).lowercase(Locale.ENGLISH), said, set[key] ?: TodayMarkStore.get(ctx, key) ?: auto, minuteOf(s.completedAtUtc)))
         }
         val heardKeys = heard.map { it.third.key }.toSet()
         val missed = Attendance.all(ctx).filter { it.answer != "yes" && it.toMs >= start && it.key !in heardKeys }.map { m ->
-            Triple(m.blockId, m.toMs, TodayItem(m.key, Instant.ofEpochMilli(m.toMs).atZone(zone).format(hm), "", set[m.key] ?: TodayMarkStore.get(ctx, m.key) ?: TodayMark.OFF, minuteOf(m.fromMs)))
+            Triple(m.blockId, m.toMs, TodayItem(m.key, Instant.ofEpochMilli(m.toMs).atZone(zone).format(hm).lowercase(Locale.ENGLISH), "", set[m.key] ?: TodayMarkStore.get(ctx, m.key) ?: TodayMark.OFF, minuteOf(m.fromMs)))
         }
         val rows = blockRows.associateBy { it.clientEventId }
         val subjectOf = sessions.groupBy { it.blockId }.mapValues { (_, ss) -> ss.mapNotNull { it.subjectTag }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key }
@@ -169,7 +169,7 @@ fun CheckTodayScreen() {
             val to = b?.endedAtUtc
             TodayBlock(
                 id = id, name = name, color = colors[name] ?: Bamboo.Emerald,
-                time = Instant.ofEpochMilli(from).atZone(zone).format(hm) + " – " + (to?.let { Instant.ofEpochMilli(it).atZone(zone).format(hm) } ?: ""),
+                time = Instant.ofEpochMilli(from).atZone(zone).format(hm).lowercase(Locale.ENGLISH) + " – " + (to?.let { Instant.ofEpochMilli(it).atZone(zone).format(hm).lowercase(Locale.ENGLISH) } ?: ""),
                 items = sorted.map { it.third },
             ) to from
         }.sortedBy { it.second }.map { it.first }

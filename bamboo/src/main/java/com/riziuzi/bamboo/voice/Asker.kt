@@ -88,10 +88,14 @@ class Asker(context: Context) {
     companion object {
         private val VOICE: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
 
-        /** What is asked about [name] (the block, or its subject), and the short line on the screen. */
-        fun question(name: String, hindi: Boolean): String =
-            if (hindi) "क्या आपने ये $name किया? क्या पढ़ा?" else "Did you do your $name? Tell me what you did."
+        /** The question on the screen. */
+        const val SHOWN = "What did you study?"
 
-        fun shown(name: String): String = "Did you do your $name?"
+        /** The same question read aloud, with the [name] of the block or its subject in front of it. */
+        fun question(name: String, hindi: Boolean): String = when {
+            name.isBlank() || name == "work" -> if (hindi) "आपने क्या पढ़ा?" else SHOWN
+            hindi -> "$name. आपने क्या पढ़ा?"
+            else -> "$name. $SHOWN"
+        }
     }
 }

@@ -65,31 +65,56 @@ object DayPlan {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("plan", Context.MODE_PRIVATE)
 
-    /** On the first day the plan is filled with the starter plan; after that it is the student's to change. */
+    /**
+     * The first day's plan, so that Home never opens without lanterns. Build 85 left it empty on new phones: such a
+     * phone gets its lanterns now, once, unless somebody has already taken a block off there.
+     */
     suspend fun seedIfNew(ctx: Context) {
         val p = prefs(ctx)
-        if (p.getBoolean("seeded", false)) return
+        if (p.getBoolean("lanterns", false)) return
         val dao = BambooDb.get(ctx).dao()
-        if (dao.plan().isEmpty()) {
+        if (dao.plan().isEmpty() && !p.contains("goneDay")) {
             val now = System.currentTimeMillis()
             STARTER.forEach { dao.putPlanItem(it.copy(createdAtUtc = now)) }
+            p.edit().putBoolean("example", true).apply()
         }
-        p.edit().putBoolean("seeded", true).apply()
+        p.edit().putBoolean("seeded", true).putBoolean("lanterns", true).apply()
     }
 
     // ---------------- times ----------------
 
-    fun label(minuteOfDay: Int): String = LocalTime.of((minuteOfDay / 60) % 24, minuteOfDay % 60).format(timeFmt)
+    fun label(minuteOfDay: Int): String = LocalTime.of((minuteOfDay / 60) % 24, minuteOfDay % 60).format(timeFmt).lowercase()
 
     fun endMinute(item: PlanItem): Int = (item.startMinute + item.minutes) % (24 * 60)
 
-    /** The next time [item] starts after [now] (today if still ahead, else tomorrow). */
+    /** Whether [item] runs on [day] of the week ([PlanItem.days]). */
+    fun runsOn(item: PlanItem, day: LocalDate): Boolean = item.runsOn(day)
+
+    /** The blocks of [items] that run on [day]. */
+    fun on(items: List<PlanItem>, day: LocalDate = LocalDate.now()): List<PlanItem> = items.filter { runsOn(it, day) }
+
+    /** The plan of a new phone, as nobody has touched it yet. It says nothing about what the student wants. */
+    fun untouched(item: PlanItem): Boolean = STARTER.any { it.id == item.id && it.startMinute == item.startMinute && it.minutes == item.minutes && it.subject == item.subject }
+
+    /**
+     * The part of [items] that begins by itself. On a new phone the first plan is only an example: nobody set that alarm
+     * or that block, so neither starts, rings or reminds. It is the student's own plan once anything in it was changed,
+     * and one of its blocks is once it was used. Phones from before build 89 have no example.
+     */
+    fun real(ctx: Context, items: List<PlanItem>): List<PlanItem> {
+        val p = prefs(ctx)
+        if (!p.getBoolean("example", false) || items.size != STARTER.size || !items.all { untouched(it) && it.days and 127 == 127 }) return items
+        return items.filter { p.getBoolean("own:${it.id}", false) }
+    }
+
+    /** The next time [item] starts after [now] (today if still ahead, else on its next day). Never, if it has no day. */
     fun nextStart(item: PlanItem, now: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
+        if (item.days and 127 == 0) return Long.MAX_VALUE
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         var day = today
         while (true) {
             val start = day.atStartOfDay(zone).plusMinutes(item.startMinute.toLong()).toInstant().toEpochMilli()
-            if (start > now) return start
+            if (start > now && runsOn(item, day)) return start
             day = day.plusDays(1)
         }
     }
@@ -97,7 +122,7 @@ object DayPlan {
     data class Next(val item: PlanItem, val startUtc: Long)
 
     fun next(items: List<PlanItem>, now: Long, zone: ZoneId = ZoneId.systemDefault()): Next? =
-        items.map { Next(it, nextStart(it, now, zone)) }.minByOrNull { it.startUtc }
+        items.map { Next(it, nextStart(it, now, zone)) }.filter { it.startUtc < Long.MAX_VALUE }.minByOrNull { it.startUtc }
 
     /**
      * The next block that will really start: today's copy of a block skipped on the arc, or already started by hand,
@@ -105,12 +130,16 @@ object DayPlan {
      */
     fun upcoming(ctx: Context, items: List<PlanItem>, now: Long, zone: ZoneId = ZoneId.systemDefault()): Next? {
         val p = prefs(ctx)
-        return items.map { item ->
-            var start = nextStart(item, now, zone)
+        fun start(item: PlanItem, from: Long): Long {
+            val start = nextStart(item, from, zone)
+            if (start == Long.MAX_VALUE) return start
             val day = Instant.ofEpochMilli(start).atZone(zone).toLocalDate()
-            if (p.getBoolean("skip:${item.id}@$day", false) || p.getBoolean("taken:${item.id}@$day", false)) start = nextStart(item, start, zone)
-            Next(item, start)
-        }.minByOrNull { it.startUtc }
+            return if (p.getBoolean("skip:${item.id}@$day", false) || p.getBoolean("taken:${item.id}@$day", false)) nextStart(item, start, zone) else start
+        }
+        // Today may be different from the other days (OneDay): from four in the morning the usual plan counts again.
+        val k = OneDay.kept(ctx, now)
+        val l = if (k == null) items.map { Next(it, start(it, now)) } else OneDay.starts(items, OneDay.later(k, items), now, OneDay.turnAt(k.day, zone), ::start)
+        return l.filter { it.startUtc < Long.MAX_VALUE }.minByOrNull { it.startUtc }
     }
 
     /** The block in [items] (other than [candidate] itself) that [candidate] would overlap, if any. */
@@ -126,7 +155,7 @@ object DayPlan {
     /** Today's copy of [item] was started by hand (from Today's slots), so it won't start again by itself today. */
     fun takeByHand(ctx: Context, item: PlanItem, zone: ZoneId = ZoneId.systemDefault()) {
         val day = java.time.LocalDate.now(zone)
-        prefs(ctx).edit().putBoolean("taken:${item.id}@$day", true).apply()
+        prefs(ctx).edit().putBoolean("taken:${item.id}@$day", true).putBoolean("own:${item.id}", true).apply()
         record(ctx, item.id, day, DayChange.TAKEN, true)
     }
 
@@ -172,8 +201,10 @@ object DayPlan {
      * Round 10, the lantern arc: [item] is skipped today (swiped off the arc). It won't start by itself today, and its
      * string hangs empty with the dashed lantern that undoes it ([unskip]). Tomorrow it is back.
      */
-    fun skipToday(ctx: Context, item: PlanItem, zone: ZoneId = ZoneId.systemDefault()) {
-        val day = java.time.LocalDate.now(zone)
+    fun skipToday(ctx: Context, item: PlanItem, zone: ZoneId = ZoneId.systemDefault()) = skipOn(ctx, item, java.time.LocalDate.now(zone))
+
+    /** The same for another day: the student gets up later on it ([com.riziuzi.bamboo.sleep.SleepEngine.later]). */
+    fun skipOn(ctx: Context, item: PlanItem, day: java.time.LocalDate) {
         prefs(ctx).edit().putBoolean("skip:${item.id}@$day", true).putBoolean("taken:${item.id}@$day", true).apply()
         record(ctx, item.id, day, DayChange.SKIP, true)
     }
@@ -210,7 +241,7 @@ object DayPlan {
         val day = java.time.LocalDate.now(zone).toString()
         val p = prefs(ctx)
         val kept = if (p.getString("goneDay", null) == day) p.getStringSet("gone", emptySet()).orEmpty() else emptySet()
-        val line = listOf(item.id, item.blockType, item.startMinute, item.minutes, item.nap, item.plant, item.subject.orEmpty()).joinToString("|")
+        val line = OneDay.write(listOf(item))
         p.edit().putString("goneDay", day).putStringSet("gone", kept.filterNot { it.startsWith(item.id + "|") }.toSet() + line).apply()
         record(ctx, item.id, java.time.LocalDate.parse(day), DayChange.KEEP, true)
     }
@@ -219,13 +250,7 @@ object DayPlan {
     fun goneToday(ctx: Context, zone: ZoneId = ZoneId.systemDefault()): List<PlanItem> {
         val p = prefs(ctx)
         if (p.getString("goneDay", null) != java.time.LocalDate.now(zone).toString()) return emptyList()
-        return p.getStringSet("gone", emptySet()).orEmpty().mapNotNull { line ->
-            val f = line.split("|", limit = 7)
-            if (f.size < 7) return@mapNotNull null
-            runCatching {
-                PlanItem(f[0], f[1], f[2].toInt(), f[3].toInt(), f[4].toBoolean(), 0L, f[6].ifEmpty { null }, f[5].toInt())
-            }.getOrNull()
-        }
+        return p.getStringSet("gone", emptySet()).orEmpty().flatMap { OneDay.read(it) }.map { it.copy(createdAtUtc = 0L) }
     }
 
     fun title(item: PlanItem): String = when {
@@ -263,6 +288,8 @@ object DayPlan {
     suspend fun reschedule(ctx: Context) {
         val dao = BambooDb.get(ctx).dao()
         val am = ctx.getSystemService(AlarmManager::class.java)
+        OneDay.turn(ctx)
+        OneDay.alarm(ctx)
         am.cancel(pending(ctx, REMIND_CODE, PlanReceiver.ACTION_REMIND, null, 0))
         am.cancel(pending(ctx, START_CODE, PlanReceiver.ACTION_START, null, 0))
         dao.dropAlarm(REMIND_CODE)
@@ -270,22 +297,62 @@ object DayPlan {
         // Test mode (a practice copy) never starts real blocks by itself.
         if (alarmsOff || com.riziuzi.bamboo.sandbox.Sandbox.isOn(ctx)) return
         val now = System.currentTimeMillis()
-        // Resting (the widget's Off): nothing starts or reminds, sleep included, until On.
-        if (com.riziuzi.bamboo.rest.Rest.resting(ctx, now)) return
+        runCatching { com.riziuzi.bamboo.rest.NextWidget.refresh(ctx) }
+        // Resting (the widget's Off): nothing starts or reminds until On. Only the night keeps its alarm (see Rest).
+        val resting = com.riziuzi.bamboo.rest.Rest.resting(ctx, now)
         // Today's skipped or already-started blocks are passed over, so the alarm is for the block that will start.
-        val n = upcoming(ctx, dao.plan(), now) ?: return
+        val items = real(ctx, dao.plan()).filter { !com.riziuzi.bamboo.rest.Rest.holds(ctx, it, now) }
+        // The night of the plan runs already, and its sleep did not begin: it begins in a minute, so that there is an alarm.
+        openNight(ctx, items, now)?.let { o ->
+            setAt(ctx, now + 60_000L, pending(ctx, START_CODE, PlanReceiver.ACTION_START, o.item, o.startUtc))
+            dao.putAlarm(AlarmRow(START_CODE, null, null, now + 60_000L, "plan-start"))
+            return
+        }
+        val n = upcoming(ctx, items, now) ?: return
         setAt(ctx, n.startUtc, pending(ctx, START_CODE, PlanReceiver.ACTION_START, n.item, n.startUtc))
         dao.putAlarm(AlarmRow(START_CODE, null, null, n.startUtc, "plan-start"))
         val remindAt = n.startUtc - REMIND_MINUTES * 60_000L
-        if (remindAt > now + 5_000) {
+        if (remindAt > now + 5_000 && !resting) {
             setAt(ctx, remindAt, pending(ctx, REMIND_CODE, PlanReceiver.ACTION_REMIND, n.item, n.startUtc))
             dao.putAlarm(AlarmRow(REMIND_CODE, null, null, remindAt, "plan-remind"))
         }
     }
 
+    /** A night is over (slept, or ended by hand). Until its next evening nothing begins it again. */
+    fun nightOver(ctx: Context, now: Long = System.currentTimeMillis()) = prefs(ctx).edit().putLong("nightover", now).apply()
+
+    /**
+     * The night of the plan that should be running at [now] and is not: the phone was off at its beginning, a study block
+     * lasted longer, or the night was planned only after it had begun. Without this there was no alarm in the morning.
+     */
+    internal suspend fun openNight(ctx: Context, items: List<PlanItem>, now: Long, zone: ZoneId = ZoneId.systemDefault()): Next? {
+        val p = prefs(ctx)
+        if (now - p.getLong("nightover", 0L) < NIGHT_REST_MS || OneDay.editing(ctx)) return null
+        val dao = BambooDb.get(ctx).dao()
+        if (dao.runningBlock() != null) return null
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        for (item in items) {
+            // The plan of a new phone is only an example until somebody has touched it.
+            if (item.blockType == BlockType.FOCUS.name || item.nap || untouched(item)) continue
+            for (day in listOf(today, today.minusDays(1))) {
+                val start = day.atStartOfDay(zone).plusMinutes(item.startMinute.toLong()).toInstant().toEpochMilli()
+                if (!runsOn(item, day) || now < start || now > start + item.minutes * 60_000L - NIGHT_LEFT_MS) continue
+                val ref = ref(item.id, day)
+                if (p.getBoolean("skip:$ref", false) || p.getBoolean("taken:$ref", false) || dao.planned(ref) != null || dao.runForPlan(ref) != null) continue
+                return Next(item, start)
+            }
+        }
+        return null
+    }
+
+    /** A night is begun late only while this much of it is left, and not again so soon after one has ended. */
+    private const val NIGHT_LEFT_MS = 20 * 60_000L
+    private const val NIGHT_REST_MS = 8 * 3_600_000L
+
     // ---------------- when the alarms fire ----------------
 
     suspend fun onRemind(ctx: Context, itemId: String?, startUtc: Long) {
+        OneDay.turn(ctx)
         val item = itemId?.let { BambooDb.get(ctx).dao().planItem(it) } ?: return
         com.riziuzi.bamboo.notify.Notes.soon(ctx, title(item), item.blockType != BlockType.FOCUS.name, startUtc)
     }
@@ -296,10 +363,14 @@ object DayPlan {
      */
     suspend fun onStart(ctx: Context, itemId: String?, startUtc: Long) {
         val dao = BambooDb.get(ctx).dao()
+        OneDay.turn(ctx)
         try {
             val item = itemId?.let { dao.planItem(it) } ?: return
             val now = System.currentTimeMillis()
-            if (now - startUtc > LATE_LIMIT_MS || startUtc - now > 60_000L) return
+            val night = item.blockType != BlockType.FOCUS.name && !item.nap
+            if (startUtc - now > 60_000L || now - startUtc > if (night) item.minutes * 60_000L - NIGHT_LEFT_MS else LATE_LIMIT_MS) return
+            // A night that begins late waits while somebody uses the app: it would cover the page in the middle of a word.
+            if (night && now - startUtc > LATE_LIMIT_MS && com.riziuzi.bamboo.ui.shown) return
             val zone = ZoneId.systemDefault()
             val day = Instant.ofEpochMilli(startUtc).atZone(zone).toLocalDate()
             val queueId = "${item.id}@$day"
@@ -309,43 +380,100 @@ object DayPlan {
             // Round 14: or the run says so itself (pulled off the arc early, on another phone's copy of the data...).
             if (dao.runForPlan(queueId) != null) return
             val focus = item.blockType == BlockType.FOCUS.name
-            if (com.riziuzi.bamboo.rest.Rest.resting(ctx, now)) {
+            if (com.riziuzi.bamboo.rest.Rest.holds(ctx, item, now)) {
                 VoiceLog.add("plan:skip-resting")
                 return
             }
-            val endUtc = startUtc + item.minutes * 60_000L
-            dao.putPlanned(
-                PlannedBlock(
-                    id = queueId,
-                    blockType = item.blockType,
-                    habitDay = Rules.habitDay(startUtc, zone).toString(),
-                    slotBucket = Rules.slotAt(startUtc, zone).name,
-                    plannedStartUtc = startUtc,
-                    plannedEndUtc = endUtc,
-                    targetSessions = if (focus) Rules.sessionsFor(item.minutes) else 1,
-                    timezone = zone.id,
-                    createdAtUtc = now,
-                ),
-            )
-            val running = dao.runningBlock()
-            if (running != null) {
-                recordSkipped(ctx, item, queueId, startUtc, now)
-                com.riziuzi.bamboo.notify.Notes.skipped(ctx, title(item))
+            // The block before it still has its last check-in open, or is a little late: this one begins right after it.
+            val before = dao.runningBlock()
+            if (focus && before != null && follows(ctx, before, item, now)) {
+                prefs(ctx).edit().putString("waiting", "${item.id}|$startUtc").apply()
+                VoiceLog.add("plan:wait:${item.id}")
                 return
             }
-            VoiceLog.add("plan:start:${item.blockType}")
-            if (focus) {
-                // The block grows its own plant, and its subject is the check-in's first guess.
-                item.subject?.let { com.riziuzi.bamboo.text.Subjects.choose(ctx, it) }
-                FocusEngine.start(ctx, item.minutes, queueId, plant = item.plant, title = null)
-                com.riziuzi.bamboo.ui.plants.PlantShop.markUsed(ctx, item.plant)
-                FocusService.start(ctx)
-            } else {
-                SleepEngine.start(ctx, maxOf(endUtc, now + 10 * 60_000L), item.nap, queueId)
-                SleepService.start(ctx)
+            // The alarm of this moment, or its push-ups, still run: the study block begins right after them.
+            val s = SleepEngine.state(ctx)
+            if (focus && before != null && before.clientEventId == s?.blockId && s.wakeAtUtc <= startUtc + 60_000L) {
+                prefs(ctx).edit().putString("waiting", "${item.id}|$startUtc").apply()
+                VoiceLog.add("plan:wait-alarm:${item.id}")
+                return
             }
+            // Bedtime, and a study block or a nap still runs: the night begins when that is over ([openNight]), with its alarm.
+            if (night && before != null && (before.blockType == BlockType.FOCUS.name || s?.nap == true)) {
+                VoiceLog.add("plan:night-waits")
+                return
+            }
+            begin(ctx, item, queueId, startUtc, now)
         } finally {
             reschedule(ctx)
+        }
+    }
+
+    private fun itemOf(b: BlockRow) = (b.planRef ?: b.queueId)?.substringBefore("@")
+
+    /** [item] waits for the end of [running]: they are one session, or the last check-in of [running] is due now. */
+    private suspend fun follows(ctx: Context, running: BlockRow, item: PlanItem, now: Long): Boolean {
+        if (running.blockType != BlockType.FOCUS.name) return false
+        val dao = BambooDb.get(ctx).dao()
+        if (Sessions.with(dao.plan(), item.id).any { it.id == itemOf(running) }) return true
+        val a = dao.active()?.takeIf { it.blockId == running.clientEventId } ?: return false
+        return running.plannedMinutes > 0 && a.sessionIndex >= running.targetSessions - 1 && (a.awaitingVoiceReply || a.sessionEndsAtUtc <= now + 90_000L)
+    }
+
+    /** [ended] is over. Starts the block that waited for it, if there is one; true if it did. */
+    suspend fun goWaiting(ctx: Context, ended: BlockRow?): Boolean {
+        val f = prefs(ctx).getString("waiting", null)?.split("|") ?: return false
+        prefs(ctx).edit().remove("waiting").apply()
+        val now = System.currentTimeMillis()
+        val startUtc = f.getOrNull(1)?.toLongOrNull() ?: return false
+        val dao = BambooDb.get(ctx).dao()
+        val item = dao.planItem(f[0]) ?: return false
+        val queueId = "${item.id}@${Instant.ofEpochMilli(startUtc).atZone(ZoneId.systemDefault()).toLocalDate()}"
+        // Stopped by hand, or silence in the same session: the next one does not run ([Sessions.silent] has said so).
+        // The night before it ended without anybody getting up: the block was missed, and the calendar says so.
+        if (ended?.blockType == BlockType.SLEEP_WAKE.name && ended.endReason != EndReason.PUSHUPS_DONE.name && ended.endReason != EndReason.ALL_SESSIONS_DONE.name) {
+            if (dao.planned(queueId) == null) begin(ctx, item, queueId, startUtc, now, missed = true)
+            return false
+        }
+        if (ended == null || ended.endReason == EndReason.STOPPED_BY_STUDENT.name || ended.endReason == EndReason.ALARM_TIMEOUT.name || now - startUtc > 3_600_000L || prefs(ctx).getBoolean("taken:$queueId", false) || dao.planned(queueId) != null || dao.runningBlock() != null) return false
+        begin(ctx, item, queueId, startUtc, now)
+        return true
+    }
+
+    private suspend fun begin(ctx: Context, item: PlanItem, queueId: String, startUtc: Long, now: Long, missed: Boolean = false) {
+        val dao = BambooDb.get(ctx).dao()
+        val zone = ZoneId.systemDefault()
+        val focus = item.blockType == BlockType.FOCUS.name
+        val endUtc = startUtc + item.minutes * 60_000L
+        dao.putPlanned(
+            PlannedBlock(
+                id = queueId,
+                blockType = item.blockType,
+                habitDay = Rules.habitDay(startUtc, zone).toString(),
+                slotBucket = Rules.slotAt(startUtc, zone).name,
+                plannedStartUtc = startUtc,
+                plannedEndUtc = endUtc,
+                targetSessions = if (focus) Rules.sessionsFor(item.minutes) else 1,
+                timezone = zone.id,
+                createdAtUtc = now,
+            ),
+        )
+        val running = dao.runningBlock()
+        if (running != null || missed) {
+            recordSkipped(ctx, item, queueId, startUtc, now)
+            com.riziuzi.bamboo.notify.Notes.skipped(ctx, title(item))
+            return
+        }
+        VoiceLog.add("plan:start:${item.blockType}")
+        if (focus) {
+            // The block grows its own plant, and its subject is the check-in's first guess.
+            item.subject?.let { com.riziuzi.bamboo.text.Subjects.choose(ctx, it) }
+            FocusEngine.start(ctx, item.minutes, queueId, plant = item.plant, title = null, subject = item.subject)
+            com.riziuzi.bamboo.ui.plants.PlantShop.markUsed(ctx, item.plant)
+            FocusService.start(ctx)
+        } else {
+            SleepEngine.start(ctx, maxOf(endUtc, now + minOf(item.minutes, 10) * 60_000L), item.nap, queueId)
+            SleepService.start(ctx)
         }
     }
 
@@ -402,13 +530,17 @@ object DayPlan {
 class PlanReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
-        if (action != ACTION_REMIND && action != ACTION_START) return
+        if (action != ACTION_REMIND && action != ACTION_START && action != ACTION_TURN) return
         val item = intent.getStringExtra(EXTRA_ITEM)
         val start = intent.getLongExtra(EXTRA_START, 0)
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             try {
-                if (action == ACTION_REMIND) DayPlan.onRemind(context, item, start) else DayPlan.onStart(context, item, start)
+                when (action) {
+                    ACTION_REMIND -> DayPlan.onRemind(context, item, start)
+                    ACTION_TURN -> DayPlan.reschedule(context)
+                    else -> DayPlan.onStart(context, item, start)
+                }
             } finally {
                 pending.finish()
             }
@@ -418,6 +550,7 @@ class PlanReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_REMIND = "com.riziuzi.bamboo.PLAN_REMIND"
         const val ACTION_START = "com.riziuzi.bamboo.PLAN_START"
+        const val ACTION_TURN = "com.riziuzi.bamboo.PLAN_TURN"
         const val EXTRA_ITEM = "item"
         const val EXTRA_START = "start"
     }

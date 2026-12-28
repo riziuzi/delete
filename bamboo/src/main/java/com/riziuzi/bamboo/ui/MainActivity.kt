@@ -96,7 +96,7 @@ import kotlinx.coroutines.launch
 
 /** The side panel's destinations (handbook Ch 18.7, step 10), named as the handbook names them. */
 enum class Tab(val label: String, val icon: ImageVector) {
-    GROVE("Focus Grove", Icons.Rounded.Spa),
+    GROVE("Home", Icons.Rounded.Spa),
     /** Round 15: the night note's way in; it opens [CHECK_TODAY] (the Night check is part of Today now). */
     NIGHT_CHECK("Today", Icons.Rounded.Checklist),
     /** Round 15 (your close): Today, Check today and Night check as one screen (the calendar day, settled in a sheet). */
@@ -131,7 +131,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null && com.riziuzi.bamboo.core.CrashLog.shouldTell(this)) {
+        if (savedInstanceState == null && com.riziuzi.bamboo.core.CrashLog.shouldTell(this) && !com.riziuzi.bamboo.web.Choices.store(this)) {
             android.widget.Toast.makeText(this, "Bamboo closed by itself last time. What happened is in Test.", android.widget.Toast.LENGTH_LONG).show()
         }
         AppLook.start(this)
@@ -148,7 +148,7 @@ class MainActivity : ComponentActivity() {
         com.riziuzi.bamboo.sleep.AlarmGuard.checkLastExit(this)
         com.riziuzi.bamboo.sleep.AlarmGuard.forceStoppedAt(this).takeIf { it > 0L && it != toldStop }?.let {
             toldStop = it
-            android.widget.Toast.makeText(this, "Your phone stopped Bamboo while the alarm rang. Settings › Morning has the fix.", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(this, "Your phone closed the alarm. See Settings › Morning.", android.widget.Toast.LENGTH_LONG).show()
         }
         // Opened while the alarm should be ringing, after the phone stopped Bamboo: it rings again.
         if (com.riziuzi.bamboo.sleep.SleepEngine.state(this)?.ringing == true) com.riziuzi.bamboo.sleep.SleepService.ensure(this)
@@ -162,7 +162,8 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         shown = false
-        AppIcon.match(this, Backdrop.woven)
+        // Changing the icon closes the window it was started from, so not while another page of Bamboo is open.
+        if (!com.riziuzi.bamboo.sleep.AlarmGuard.covered(this, anywhere = true)) AppIcon.match(this, Backdrop.woven)
         com.riziuzi.bamboo.sleep.AlarmGuard.leave(this)
     }
 
