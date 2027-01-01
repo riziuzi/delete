@@ -11,8 +11,6 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -97,6 +95,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.riziuzi.bamboo.phone.AskFirst
+import com.riziuzi.bamboo.phone.What
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -106,13 +106,13 @@ enum class GatePurpose { FOCUS, QUIET, FOCUS_DESK, SLEEP, REVIEW, PLANNED, TEN }
 
 /** One thing Bamboo needs from Android. */
 private enum class Need(val title: String, val why: String, val icon: ImageVector, val tag: String) {
-    MIC("Microphone", "For voice check-ins. Bamboo does not save or upload your voice.", Icons.Rounded.Mic, "need-mic"),
-    CAMERA("Camera", "Counts your push-ups. Photos stay on this phone.", Icons.Rounded.PhotoCamera, "need-camera"),
+    MIC("Microphone", "For voice check-ins. They open and listen by themselves at their time. Bamboo keeps only the text.", Icons.Rounded.Mic, "need-mic"),
+    CAMERA("Camera", "Counts your push-ups. Takes the morning photo and the photo at check-ins, if you switch them on. Photos stay on this phone.", Icons.Rounded.PhotoCamera, "need-camera"),
     NOTIFICATIONS("Notifications", "Shows the timer, check-ins and reminders.", Icons.Rounded.Notifications, "need-notifications"),
     LOCK_SCREEN("Open over the lock screen", "Opens the alarm and check-ins on a locked phone.", Icons.Rounded.Lock, "need-lock-screen"),
     POP_UP("Open by itself", "Opens check-ins automatically. Android calls it “Display over other apps”.", Icons.Rounded.Layers, "need-pop-up"),
     DND("Do Not Disturb", "Silences notifications during study blocks and at night. Alarms still ring.", Icons.Rounded.DoNotDisturbOn, "need-dnd"),
-    USAGE("App usage access", "Shows Bamboo which app is open, to block it during study blocks.", Icons.Rounded.Block, "need-usage"),
+    USAGE("App usage access", "Shows Bamboo which app is open, to block it during study blocks and to show what pulls you away.", Icons.Rounded.Block, "need-usage"),
     BATTERY("Unrestricted battery", "Prevents the phone from closing Bamboo during a block.", Icons.Rounded.BatteryChargingFull, "need-battery"),
 }
 
@@ -122,7 +122,7 @@ private fun cards(ctx: Context, purpose: GatePurpose): List<Need> {
     val not = setOf(Need.DND, Need.USAGE).filterNot { it in kuro || purpose == GatePurpose.REVIEW || purpose == GatePurpose.SLEEP } + when (purpose) {
         GatePurpose.QUIET -> setOf(Need.CAMERA, Need.MIC, Need.POP_UP, Need.LOCK_SCREEN) - kuro
         GatePurpose.FOCUS -> setOf(Need.CAMERA)
-        GatePurpose.PLANNED -> setOf(Need.CAMERA) + if (com.riziuzi.bamboo.web.Choices.on(ctx, "voicecheck")) emptySet() else setOf(Need.MIC)
+        GatePurpose.PLANNED -> (if (Need.CAMERA in required(ctx, purpose)) emptySet() else setOf(Need.CAMERA)) + if (com.riziuzi.bamboo.web.Choices.on(ctx, "voicecheck")) emptySet() else setOf(Need.MIC)
         GatePurpose.TEN -> setOf(Need.CAMERA, Need.MIC)
         // At night only the blocked apps need something, and only if they are switched on for the night.
         GatePurpose.SLEEP -> setOf(Need.DND) + (if (com.riziuzi.bamboo.web.Choices.on(ctx, "blocksleep")) emptySet() else setOf(Need.USAGE)) + (if (com.riziuzi.bamboo.morning.Morning.reads(ctx)) emptySet() else setOf(Need.MIC)) + if (Need.CAMERA in required(ctx, purpose)) emptySet() else setOf(Need.CAMERA)
@@ -133,12 +133,12 @@ private fun cards(ctx: Context, purpose: GatePurpose): List<Need> {
 
 /** The reason on the card, true for what is about to start. */
 private fun why(n: Need, purpose: GatePurpose): String = when {
-    // Google and the student both have to know it before the question: this camera works by itself during a block.
-    n == Need.CAMERA && purpose == GatePurpose.FOCUS_DESK -> "Takes about 4 photos an hour during a block, to check whether you are at your desk. Photos stay on this phone."
+    n == Need.CAMERA && (purpose == GatePurpose.FOCUS_DESK || purpose == GatePurpose.PLANNED) -> "Takes one photo at each check-in, to show whether you are at your desk. Photos stay on this phone. You can switch this off in Settings."
+    n == Need.NOTIFICATIONS && purpose == GatePurpose.SLEEP -> "The alarm runs in a notification. Without it, Android does not open the alarm on a locked phone."
     n == Need.BATTERY && purpose == GatePurpose.SLEEP -> "Prevents the phone from closing Bamboo before the alarm."
     n == Need.USAGE && purpose == GatePurpose.SLEEP -> "Shows Bamboo which app is open, to block it at night."
     n == Need.POP_UP && purpose == GatePurpose.QUIET -> "Covers a blocked app. Android calls it “Display over other apps”."
-    n == Need.MIC && purpose == GatePurpose.SLEEP -> "For reading aloud in the morning. Bamboo does not save or upload your voice."
+    n == Need.MIC && purpose == GatePurpose.SLEEP -> "Listens while you read aloud in the morning. Bamboo does not keep the sound."
     n == Need.POP_UP && purpose == GatePurpose.SLEEP -> "Opens the alarm automatically. Android calls it “Display over other apps”."
     else -> n.why
 }
@@ -164,10 +164,10 @@ private fun guards(ctx: Context): Set<Need> = buildSet {
 private fun required(ctx: Context, purpose: GatePurpose): Set<Need> = when (purpose) {
     // The caller knows that this block asks with the voice; a planned one does unless that is off in Settings.
     GatePurpose.FOCUS -> setOf(Need.MIC, Need.NOTIFICATIONS, Need.LOCK_SCREEN, Need.POP_UP) + guards(ctx)
-    GatePurpose.PLANNED -> asks(ctx) + guards(ctx)
+    GatePurpose.PLANNED -> asks(ctx) + guards(ctx) + if (com.riziuzi.bamboo.web.Choices.on(ctx, "voicecheck") && com.riziuzi.bamboo.desk.CheckPhoto.wanted(ctx)) setOf(Need.CAMERA) else emptySet()
     // A free block without check-ins shows its timer, and that is all.
     GatePurpose.QUIET -> setOf(Need.NOTIFICATIONS) + guards(ctx)
-    GatePurpose.FOCUS_DESK -> asks(ctx) + Need.CAMERA + guards(ctx)
+    GatePurpose.FOCUS_DESK -> setOf(Need.MIC, Need.NOTIFICATIONS, Need.LOCK_SCREEN, Need.POP_UP, Need.CAMERA) + guards(ctx)
     // It asks with two buttons, so it needs no microphone.
     GatePurpose.TEN -> setOf(Need.NOTIFICATIONS, Need.LOCK_SCREEN, Need.POP_UP) + guards(ctx)
     // Without push-ups and without the morning photo, the alarm uses no camera.
@@ -179,16 +179,21 @@ private fun required(ctx: Context, purpose: GatePurpose): Set<Need> = when (purp
 /**
  * What a block or an alarm can also do without. Whoever says no here goes on all the same, and is not asked again:
  * check-ins are then typed and opened from their notification, push-ups are counted by touch, and Kuro leaves the phone as it is.
+ * Only the alarm needs its notification: without it Android would not open it on a locked phone.
  */
 private fun optional(purpose: GatePurpose): Set<Need> = when (purpose) {
     GatePurpose.SLEEP -> setOf(Need.CAMERA)
-    GatePurpose.TEN -> setOf(Need.LOCK_SCREEN, Need.POP_UP, Need.DND, Need.USAGE)
-    GatePurpose.FOCUS, GatePurpose.FOCUS_DESK, GatePurpose.PLANNED -> setOf(Need.MIC, Need.LOCK_SCREEN, Need.POP_UP, Need.DND, Need.USAGE)
-    GatePurpose.QUIET -> setOf(Need.POP_UP, Need.DND, Need.USAGE)
+    GatePurpose.TEN -> setOf(Need.NOTIFICATIONS, Need.LOCK_SCREEN, Need.POP_UP, Need.DND, Need.USAGE)
+    GatePurpose.FOCUS, GatePurpose.FOCUS_DESK -> setOf(Need.NOTIFICATIONS, Need.MIC, Need.LOCK_SCREEN, Need.POP_UP, Need.DND, Need.USAGE)
+    GatePurpose.PLANNED -> setOf(Need.NOTIFICATIONS, Need.MIC, Need.CAMERA, Need.LOCK_SCREEN, Need.POP_UP, Need.DND, Need.USAGE)
+    GatePurpose.QUIET -> setOf(Need.NOTIFICATIONS, Need.POP_UP, Need.DND, Need.USAGE)
     GatePurpose.REVIEW -> emptySet()
 }
 
 private const val WITHOUT = "without"
+
+/** How a no is remembered. The camera has two: push-ups by touch, and check-ins without a photo. */
+private fun key(n: Need, purpose: GatePurpose) = if (n == Need.CAMERA && purpose != GatePurpose.SLEEP) "PHOTO" else n.name
 private fun gatePrefs(ctx: Context) = ctx.getSharedPreferences("gate", Context.MODE_PRIVATE)
 private fun without(ctx: Context): Set<String> = gatePrefs(ctx).getStringSet(WITHOUT, emptySet()).orEmpty()
 
@@ -201,14 +206,16 @@ internal fun touchesOnly(ctx: Context): Boolean = Need.CAMERA.name in without(ct
 /** [required], less what the student decided to do without. */
 private fun wanted(ctx: Context, purpose: GatePurpose): Set<Need> {
     val no = without(ctx)
-    return required(ctx, purpose).filterNot { it in optional(purpose) && it.name in no && !has(ctx, it) }.toSet()
+    return required(ctx, purpose).filterNot { it in optional(purpose) && key(it, purpose) in no && !has(ctx, it) }.toSet()
 }
 
 /** What is different without [missing], in one line under the button. */
 private fun instead(missing: Set<Need>, purpose: GatePurpose): String = listOfNotNull(
+    "You won’t see the timer outside Bamboo.".takeIf { Need.NOTIFICATIONS in missing },
     "You type your check-ins.".takeIf { Need.MIC in missing },
+    "Check-ins work without a photo.".takeIf { Need.CAMERA in missing && purpose != GatePurpose.SLEEP },
     "You count your push-ups by touching the screen.".takeIf { Need.CAMERA in missing && purpose == GatePurpose.SLEEP },
-    "You open check-ins from the notification.".takeIf { (Need.POP_UP in missing && purpose != GatePurpose.QUIET) || Need.LOCK_SCREEN in missing },
+    (if (Need.NOTIFICATIONS in missing) "You open check-ins in Bamboo." else "You open check-ins from the notification.").takeIf { (Need.POP_UP in missing && purpose != GatePurpose.QUIET) || Need.LOCK_SCREEN in missing },
     "Apps are not blocked.".takeIf { Need.USAGE in missing || (Need.POP_UP in missing && purpose == GatePurpose.QUIET) },
     "Notifications are not silenced.".takeIf { Need.DND in missing },
 ).joinToString(" ")
@@ -295,13 +302,10 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
         granted = now
         // Allowed after all: if it is switched off again one day, Bamboo may ask again.
         val no = without(ctx)
-        if (no.any { n -> now.any { it.name == n } }) prefs.edit().putStringSet(WITHOUT, no - now.map { it.name }.toSet()).apply()
-    }
-
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        refresh()
+        val got = now.map { it.name }.toSet() + if (Need.CAMERA in now) setOf("PHOTO") else emptySet()
+        if (no.any { it in got }) prefs.edit().putStringSet(WITHOUT, no - got).apply()
         // After a "no", the button that goes on without it comes into view.
-        if (!ok) scope.launch { delay(150); scroll.animateScrollTo(scroll.maxValue) }
+        if (AskFirst.refused != null) { AskFirst.refused = null; scope.launch { delay(150); scroll.animateScrollTo(scroll.maxValue) } }
     }
 
     // Coming back from Android's settings: flip the switches at once (step 27).
@@ -323,30 +327,17 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
 
     fun request(n: Need) {
         if (n in granted) return
-        val runtime = when (n) {
-            Need.MIC -> Manifest.permission.RECORD_AUDIO
-            Need.CAMERA -> Manifest.permission.CAMERA
-            Need.NOTIFICATIONS -> if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null
-            else -> null
-        }
-        if (runtime != null) {
-            // After one "Don't allow", Android stops showing its question: open the app's settings instead.
-            val askedBefore = prefs.getBoolean(runtime, false)
-            val activity = ctx as? android.app.Activity
-            val canAsk = !askedBefore || activity?.shouldShowRequestPermissionRationale(runtime) == true
-            prefs.edit().putBoolean(runtime, true).apply()
-            if (canAsk) ask.launch(runtime) else FloatHelper.go(ctx, when (n) { Need.MIC -> Trip.MIC; Need.CAMERA -> Trip.CAMERA; else -> Trip.NOTIFICATIONS })
-            return
-        }
-        when (n) {
-            Need.NOTIFICATIONS -> FloatHelper.go(ctx, Trip.NOTIFICATIONS)
-            Need.LOCK_SCREEN -> FloatHelper.go(ctx, Trip.LOCK_SCREEN)
-            Need.POP_UP -> FloatHelper.go(ctx, Trip.POP_UP)
-            Need.DND -> FloatHelper.go(ctx, Trip.DND)
-            Need.USAGE -> FloatHelper.go(ctx, Trip.USAGE)
-            Need.BATTERY -> com.riziuzi.bamboo.sleep.AlarmGuard.askBattery(ctx)
-            else -> {}
-        }
+        // What it is for stands on a page of its own, and Android asks only after "Agree" there.
+        AskFirst.go(ctx, when (n) {
+            Need.MIC -> What.MIC
+            Need.CAMERA -> if (purpose == GatePurpose.FOCUS_DESK || purpose == GatePurpose.PLANNED) What.PHOTO else What.CAMERA
+            Need.NOTIFICATIONS -> What.NOTIFICATIONS
+            Need.LOCK_SCREEN -> What.LOCK_SCREEN
+            Need.POP_UP -> What.POP_UP
+            Need.DND -> What.DND
+            Need.USAGE -> What.USAGE
+            Need.BATTERY -> return com.riziuzi.bamboo.sleep.AlarmGuard.askBattery(ctx).let { }
+        })
     }
 
     fun leave() {
@@ -360,7 +351,7 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
     val firstMissing = Need.entries.firstOrNull { it in needs && it !in granted && it !in optional(purpose) }
         ?: Need.entries.firstOrNull { it in needs && it !in granted } ?: Need.entries.firstOrNull { it !in granted }
     val friends = remember { com.riziuzi.bamboo.web.Choices.friends(ctx) }
-    // Everything that is left can be done without: a button offers to go on. The desk camera has its own way out.
+    // Everything that is left can be done without: a button offers to go on. The photo at check-ins has its own way out.
     val free = optional(purpose) + if (purpose == GatePurpose.FOCUS_DESK && onWithoutDesk != null) setOf(Need.CAMERA) else emptySet()
     val canSkip = missing.isNotEmpty() && free.containsAll(missing)
 
@@ -414,7 +405,7 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
                         GatePurpose.TEN -> "Needed for the question after 10 minutes. Tap an item to allow it."
                         GatePurpose.QUIET -> if (Need.USAGE in needs || Need.DND in needs) "Needed for the timer, app blocking and Do Not Disturb. Tap an item to allow it." else "Needed to show the timer. Tap an item to allow it."
                         GatePurpose.FOCUS -> "Needed for the check-ins of your block. Tap an item to allow it."
-                        GatePurpose.FOCUS_DESK -> "Needed to run your block with the desk camera. Tap an item to allow it."
+                        GatePurpose.FOCUS_DESK -> "Needed for your check-ins and their photo. Tap an item to allow it."
                         GatePurpose.PLANNED -> "Needed for automatic check-ins. Tap an item to allow it."
                         GatePurpose.SLEEP -> "Needed for the alarm and the push-ups. Tap an item to allow it."
                         GatePurpose.REVIEW -> "Tap an item to allow it."
@@ -456,8 +447,8 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
                         onReady()
                     }
                 }
-                // The desk camera is optional (Ch 18.3 step 10), and so are the voice and the pages that open by
-                // themselves: whatever is missing from these, the block or the alarm can still start now.
+                // The photo is optional (Ch 18.3 step 10), and so are the voice, the notification and the pages that open
+                // by themselves: whatever is missing from these, the block can still start now.
                 if (canSkip) {
                     Spacer(Modifier.height(10.dp))
                     Box(
@@ -465,7 +456,7 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 val no = missing.intersect(optional(purpose))
-                                if (no.isNotEmpty()) prefs.edit().putStringSet(WITHOUT, without(ctx) + no.map { it.name }).apply()
+                                if (no.isNotEmpty()) prefs.edit().putStringSet(WITHOUT, without(ctx) + no.map { key(it, purpose) }).apply()
                                 if (purpose == GatePurpose.FOCUS_DESK && Need.CAMERA in missing) onWithoutDesk?.invoke() else onReady()
                             }.testTag("gate-without"),
                         contentAlignment = Alignment.Center,
@@ -495,7 +486,7 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
                     ) {
                         Text(
                             when (purpose) {
-                                GatePurpose.PLANNED -> if (Need.NOTIFICATIONS in missing) "Leave without notifications? Your blocks start, but you see no timer and no check-ins." else "Leave without ${names(missing, purpose)}? Your blocks start all the same. ${instead(missing, purpose)}"
+                                GatePurpose.PLANNED -> "Leave without ${names(missing, purpose)}? Your blocks start all the same. ${instead(missing, purpose)}"
                                 GatePurpose.SLEEP -> "Leave this page? The alarm is not set yet."
                                 else -> "Leave this page? The block has not started yet."
                             },

@@ -179,7 +179,7 @@ private suspend fun loadNight(ctx: android.content.Context): NightData {
             key = m.key,
             time = from.format(hm).lowercase(Locale.ENGLISH),
             name = dao.block(m.blockId)?.title?.takeIf { it.isNotBlank() } ?: "",
-            photos = photos.filter { it.blockId == m.blockId && it.timeMs in m.fromMs..(m.toMs + 60_000L) }.mapNotNull { it.file }.take(2),
+            photos = listOfNotNull(DeskPhotos.beside(photos, m.blockId, m.index, m.fromMs, m.toMs)?.file),
             minute = if (m.fromMs in start until end) minuteOf(m.fromMs) else -1,
             range = "${from.format(hm).lowercase(Locale.ENGLISH)} – ${to.format(hm).lowercase(Locale.ENGLISH)}",
             answered = answered,

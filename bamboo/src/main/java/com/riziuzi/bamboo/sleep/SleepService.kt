@@ -354,6 +354,7 @@ class SleepService : Service() {
     private fun goForeground(s: SleepEngine.State?, ringing: Boolean, opens: Boolean = true): Boolean = try {
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         ServiceCompat.startForeground(this, NOTIF_ID, notification(this, s, ringing, opens), type)
+        com.riziuzi.bamboo.phone.KuroWatch.look()
         true
     } catch (e: Exception) {
         VoiceLog.add("sleep:foreground-failed:${e.javaClass.simpleName}")
@@ -393,6 +394,7 @@ class SleepService : Service() {
         com.riziuzi.bamboo.focus.CheckIns.scope.launch { runCatching { com.riziuzi.bamboo.plan.DayPlan.reschedule(app) } }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
+        com.riziuzi.bamboo.phone.KuroWatch.look()
     }
 
     /** Cleared from the recent apps while it rings: it keeps ringing, the note says when it comes back, and it does. */
@@ -413,7 +415,7 @@ class SleepService : Service() {
     }
 
     companion object {
-        private const val NOTIF_ID = 51
+        const val NOTIF_ID = 51
         private const val QUIET_NIGHT_MS = 5_000L
 
         /** The page of the alarm or of the soft music has opened: its banner goes away, the note stays in the drawer. */

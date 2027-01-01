@@ -9,7 +9,10 @@ import com.riziuzi.bamboo.core.Ids
 import com.riziuzi.bamboo.core.Rules
 import com.riziuzi.bamboo.data.BambooDb
 import com.riziuzi.bamboo.data.PlanItem
-import com.riziuzi.bamboo.desk.DeskCheck
+import com.riziuzi.bamboo.desk.CheckPhoto
+import com.riziuzi.bamboo.phone.AskFirst
+import com.riziuzi.bamboo.phone.KuroWatch
+import com.riziuzi.bamboo.phone.What
 import com.riziuzi.bamboo.focus.Attendance
 import com.riziuzi.bamboo.focus.CheckIns
 import com.riziuzi.bamboo.focus.FocusEngine
@@ -20,7 +23,6 @@ import com.riziuzi.bamboo.focus.GoOn
 import com.riziuzi.bamboo.focus.Help
 import com.riziuzi.bamboo.focus.HelpRule
 import com.riziuzi.bamboo.focus.WhyBroke
-import com.riziuzi.bamboo.morning.AskPlaceActivity
 import com.riziuzi.bamboo.morning.Morning
 import com.riziuzi.bamboo.morning.NightsOff
 import com.riziuzi.bamboo.morning.Place
@@ -231,10 +233,17 @@ internal class WebActs(
             "widget" -> { Choices.setFlag(ctx, "widgetasked", true); if (!ctx.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()) Choices.setFlag(ctx, "mutesaid", true); if (a.optInt("no") != 1 && !NextWidget.offer(ctx)) js("APP.toast&&APP.toast('Touch and hold the home screen, then choose Widgets')") }
             // Kuro on the short videos: her page asks for each step, and nothing starts by itself.
             "videos" -> {
-                if (a.has("on")) { Choices.set(ctx, "videos", a.optInt("on") == 1); if (a.optInt("on") == 0) KuroOverlay.leave() }
+                if (a.has("on")) {
+                    val on = a.optInt("on") == 1
+                    Choices.set(ctx, "videos", on)
+                    if (!on) KuroOverlay.leave()
+                    // That he comes by himself is a page of its own. "Not now": he comes only from his own page.
+                    else if (a.optInt("go") != 1 && KuroWatch.can(ctx) && !AskFirst.agreed(ctx, What.KURO)) AskFirst.go(ctx, What.KURO)
+                    KuroWatch.ensure(ctx)
+                }
                 if (a.has("min")) Choices.setFlag(ctx, "videominutes", a.optInt("min") == 1)
                 if (a.optInt("go") == 1) {
-                    Choices.set(ctx, "videos", true); Choices.setText(ctx, "videosquiet", "")
+                    Choices.set(ctx, "videos", true); Choices.setText(ctx, "videosquiet", ""); KuroWatch.ensure(ctx)
                     val p = Videos.app(ctx)
                     if (p == null) ctx.startActivity(VideoTestActivity.intent(ctx)) else { ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(p)); if (Videos.minutesOnly(ctx)) KuroOverlay.sitMinutes(ctx, p) }
                 }
@@ -268,7 +277,7 @@ internal class WebActs(
         // A free block asks with the voice only if that was chosen beside its time; without it, no microphone is needed.
         val free = id.isEmpty() || dao.planItem(id)?.blockType != BlockType.FOCUS.name
         val asks = Choices.on(ctx, if (free) "voicefree" else "voicecheck")
-        val purpose = if (DeskCheck.wanted(ctx)) GatePurpose.FOCUS_DESK else if (asks) GatePurpose.FOCUS else GatePurpose.QUIET
+        val purpose = if (!asks) GatePurpose.QUIET else if (CheckPhoto.wanted(ctx)) GatePurpose.FOCUS_DESK else GatePurpose.FOCUS
         if (gateReady(ctx, purpose)) begin(id, min) else over(Over.Gate(purpose, Over.Then.Focus(id, min)))
     }
 
@@ -276,7 +285,7 @@ internal class WebActs(
     private var own = false
 
     /** Starts now. [id]: a planned block pulled down early, or late ("": a free one, or a stopwatch with [min] 0). */
-    suspend fun begin(id: String, min: Int, desk: Boolean = DeskCheck.wanted(ctx)) {
+    suspend fun begin(id: String, min: Int) {
         if (dao.runningBlock() != null) return
         val s = id.takeIf { it.isNotEmpty() }?.let { dao.planItem(it) }?.takeIf { it.blockType == BlockType.FOCUS.name }
         // Its time runs already: it ends at its planned end, and only what is really studied counts.
@@ -305,8 +314,6 @@ internal class WebActs(
         PlantShop.markUsed(ctx, plant)
         FocusService.start(ctx)
         com.riziuzi.bamboo.focus.Loop.begin(ctx, run)
-        // The desk camera has to start now, while Bamboo is on screen (Android's rule for the camera).
-        if (desk) DeskCheck.start(ctx, run)
     }
 
     /** Does what the message's button says. */
@@ -559,7 +566,8 @@ internal class WebActs(
         when (k) {
             "push" -> WakePushups.set(ctx, v.toFloatOrNull()?.toInt() ?: return)
             "photo" -> MorningPhoto.set(ctx, on)
-            "cam" -> DeskCheck.setWanted(ctx, on)
+            // On only after its page was read and agreed to, also where the camera was allowed before.
+            "cam" -> if (on) AskFirst.go(ctx, What.PHOTO) else CheckPhoto.setWanted(ctx, false)
             "loop" -> com.riziuzi.bamboo.focus.Loop.setOn(ctx, on)
             "loopbreak" -> com.riziuzi.bamboo.focus.Loop.setBreak(ctx, v.toIntOrNull() ?: return)
             "look" -> AppLook.Mode.entries.firstOrNull { it.name.equals(v, true) }?.let { AppLook.set(ctx, it) }
@@ -582,9 +590,9 @@ internal class WebActs(
                 Choices.setText(ctx, "exam", d?.toString().orEmpty())
             }
             "softset" -> { Choices.set(ctx, "soft", v != "off"); if (v != "off") { Choices.setText(ctx, "softset", v); SoftTaste.play(ctx, SoftSet.of(v), Morning.volume(ctx)) } else SoftTaste.stop(); SleepEngine.nightsChanged(ctx) }
-            "place" -> if (on && !Place.allowed(ctx)) ctx.startActivity(AskPlaceActivity.intent(ctx)) else { Choices.set(ctx, "place", on); if (on) { Choices.setText(ctx, "placeday", ""); Place.look(ctx) } }
+            "place" -> if (on && !(Place.allowed(ctx) && AskFirst.agreed(ctx, What.PLACE))) AskFirst.go(ctx, What.PLACE) else { Choices.set(ctx, "place", on); if (on) { Choices.setText(ctx, "placeday", ""); Place.look(ctx) } }
             "readtext" -> Choices.setText(ctx, "readtext", if (on) "on" else "off")
-            "weather" -> { val said = { t: String -> js("APP.toast&&APP.toast('$t',1)") }; if (v != "here") com.riziuzi.bamboo.phone.Weather.choose(ctx, v, said) else if (Place.allowed(ctx)) com.riziuzi.bamboo.phone.Weather.here(ctx, said) else ctx.startActivity(AskPlaceActivity.intent(ctx, weather = true)) }
+            "weather" -> { val said = { t: String -> js("APP.toast&&APP.toast('$t',1)") }; if (v != "here") com.riziuzi.bamboo.phone.Weather.choose(ctx, v, said) else if (Place.allowed(ctx) && AskFirst.agreed(ctx, What.WEATHER)) com.riziuzi.bamboo.phone.Weather.here(ctx, said) else AskFirst.go(ctx, What.WEATHER) }
             "examname" -> Choices.setText(ctx, "examname", v.take(24))
             "steps" -> com.riziuzi.bamboo.phone.Steps.set(ctx, on)
             // Also in the middle of a block: the phone follows at once.
@@ -606,9 +614,10 @@ internal class WebActs(
             "gate_sleep" -> over(Over.Gate(GatePurpose.SLEEP, Over.Then.Look))
             "perms" -> over(Over.Gate(GatePurpose.REVIEW, Over.Then.Look))
             "scroll" -> com.riziuzi.bamboo.ui.FloatHelper.go(ctx, com.riziuzi.bamboo.ui.Trip.SCROLL)
-            "overlay" -> com.riziuzi.bamboo.ui.FloatHelper.go(ctx, com.riziuzi.bamboo.ui.Trip.POP_UP)
+            "overlay" -> AskFirst.go(ctx, What.POP_UP)
             "usage" -> AppGuard.ask(ctx)
-            "dnd" -> com.riziuzi.bamboo.ui.FloatHelper.go(ctx, com.riziuzi.bamboo.ui.Trip.DND)
+            "dnd" -> AskFirst.go(ctx, What.DND)
+            "kurousage" -> AskFirst.go(ctx, What.KURO)
             "checkin" -> ctx.startActivity(CheckInActivity.test(ctx).putExtra(CheckInActivity.EXTRA_FIRST, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             else -> go(w)
         }
@@ -629,9 +638,10 @@ internal class WebActs(
     }
 
     /** A block of [ms] that earns nothing and is removed with its result. */
-    private suspend fun testBlock(ms: Long, desk: Boolean = false): String? {
+    private suspend fun testBlock(ms: Long, photo: Boolean = false): String? {
+        if (photo && !CheckPhoto.hasCamera(ctx)) { say("Allow the camera first."); return null }
         val id = FocusEngine.startTest(ctx, PlantShop.now(ctx).chosen, ms) ?: run { say("Another block is running."); return null }
-        if (desk && !DeskCheck.start(ctx, id, 8_000L)) say("Allow the camera first.")
+        if (photo) CheckPhoto.test(ctx, id)
         FocusService.start(ctx); js("APP.go('home')")
         return id
     }
@@ -644,8 +654,9 @@ internal class WebActs(
             "morning10" -> { TestAlarm.morning(ctx, Tries.SOON_MS); say("Lock the phone now. The test starts in 10 seconds.", ok = true) }
             "check10" -> { Tries.later(ctx, "checkin"); say("Lock the phone now. The check-in opens in 10 seconds.", ok = true) }
             "night" -> ctx.startActivity(com.riziuzi.bamboo.ui.SleepTestActivity.intent(ctx))
-            "desk" -> testBlock(60_000L, desk = true)
-            "dnd" -> if (Tries.quiet(ctx)) { say("Do Not Disturb is on for 20 seconds.", ok = true); truth() } else com.riziuzi.bamboo.ui.FloatHelper.go(ctx, com.riziuzi.bamboo.ui.Trip.DND)
+            // A check-in of its own after a quarter of a minute, with its photo. Both are deleted afterwards.
+            "desk" -> testBlock(15_000L, photo = true)
+            "dnd" -> if (Tries.quiet(ctx)) { say("Do Not Disturb is on for 20 seconds.", ok = true); truth() } else AskFirst.go(ctx, What.DND)
             "blocknight" -> ctx.startActivity(HoldActivity.test(ctx, night = true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             "steps" -> { com.riziuzi.bamboo.phone.Steps.refresh(ctx); kotlinx.coroutines.delay(1_500); truth(); say(com.riziuzi.bamboo.phone.Steps.all(ctx)[java.time.LocalDate.now()]?.let { "$it steps today." } ?: "No steps recorded today. Turn on the step counter.", ok = true) }
             "checkin" -> ctx.startActivity(CheckInActivity.test(ctx).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

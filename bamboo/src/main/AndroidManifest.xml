@@ -12,7 +12,6 @@
     <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <!-- The gate's battery card asks Android to stop closing Bamboo during blocks (strict battery savers, e.g. OnePlus). -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
@@ -28,7 +27,7 @@
     <!-- Switches on Do Not Disturb during a study block, and off again at its end (phone/Quiet.kt). The student allows it in the phone's settings. -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
-    <!-- To see which app is in front while a block runs, so a closed app can be covered. The student allows it in the phone's settings. -->
+    <!-- To see which app is in front while a block or a night runs, so a closed app can be covered, and for Kuro on Instagram. The student allows it in the phone's settings. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -66,13 +65,9 @@
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Says what will be read, when and where it stays, before Android asks (phone/AskFirst.kt). -->
         <activity
-            android:name=".phone.AskStepsActivity"
-            android:theme="@style/Theme.Bamboo.Over"
-            android:exported="false"
-            android:excludeFromRecents="true" />
-        <activity
-            android:name=".morning.AskPlaceActivity"
+            android:name=".ui.AskFirstActivity"
             android:theme="@style/Theme.Bamboo.Over"
             android:exported="false"
             android:excludeFromRecents="true" />
@@ -115,7 +110,7 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- Runs for the whole focus block: keeps the timer alive and asks the 30-minute voice question. -->
+        <!-- Runs for the whole focus block: keeps the timer alive and opens the check-ins. -->
         <service
             android:name=".focus.FocusService"
             android:exported="false"
@@ -123,16 +118,20 @@
             <!-- The mic is used only by the check-in pop-up on screen, so the block can also start by itself from the plan. -->
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Focus block timer: keeps the 30-minute session countdown and opens the voice check-in screen at each session end." />
+                android:value="When the user starts a study block, or a block they planned begins, Bamboo runs a countdown and shows it in a notification. During the block it covers the apps the user chose to block and keeps Do Not Disturb on, if the user allowed both. At each check-in time it opens a page that asks what the user studied. The user can pause or stop the block at any time. If the system stops it, the countdown stops, check-ins do not come and the study record is wrong. It plays no media, sends no data and uses no location, camera or microphone in the background." />
         </service>
 
-        <!-- The optional desk-camera check (from Utho): a photo 3 to 4 times an hour, checked on the phone and dropped. -->
+        <!-- Kuro on Instagram: only after the student switched him on and agreed (phone/KuroWatch.kt). -Pkuro=false leaves it out. -->
         <service
-            android:name=".desk.DeskCheckService"
+            android:name=".phone.KuroWatch"
             android:exported="false"
-            android:foregroundServiceType="camera" />
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="The user can switch on Kuro, a figure that shows how long Instagram has been open. While this is on and the screen is in use, Bamboo checks which app is in front. When it is Instagram, a small window on top shows the minutes. After 16 minutes it covers the screen and suggests a break. A notification stays visible and has a button to stop it. If the system stops it, the minutes are wrong and the break is not suggested. It plays no media, sends no data and uses no location, camera or microphone. It rests while the screen is off and during a study block, and it ends when the user switches Kuro off." />
+        </service>
         <receiver
-            android:name=".desk.DeskReceiver"
+            android:name=".phone.KuroWatch$Again"
             android:exported="false" />
         <receiver
             android:name=".phone.Steps$Hour"
@@ -326,7 +325,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Sleep lock and wake-up alarm: watches whether the face-down phone is picked up during sleep and rings the wake-up alarm, which stops after push-ups." />
+                android:value="When the user starts sleep or a nap, or the bedtime they planned arrives, Bamboo shows until when they sleep, notices if the phone is picked up, covers blocked apps if the user switched that on, and rings the wake-up alarm at the set time. The alarm stops after the push-ups or taps the user chose. If the system stops it, the alarm may not ring and the user oversleeps. It joins a sleep timer and an alarm clock in one night." />
         </service>
 
         <!-- Try the alarm (Test): rings like the real wake-up alarm, so clearing the app doesn't stop it. -->
@@ -362,7 +361,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Wake-up alarm after the phone restarted in the night: it rings until the phone is unlocked, and then the normal alarm goes on." />
+                android:value="If the phone restarts during the night and waits for its first unlock, this service rings the alarm the user has set until the phone is unlocked. Then the normal alarm goes on. Without it, the user is not woken up after a restart." />
         </service>
         <activity
             android:name=".sleep.LockedWakeActivity"

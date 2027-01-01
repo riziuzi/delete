@@ -459,6 +459,10 @@ abstract class BambooDao {
     @Query("SELECT clientEventId FROM schedule_blocks WHERE status != 'IN_PROGRESS' AND (clientEventId LIKE 'tried-%' OR (title = '1-minute test' AND sessionMs < 1800000))")
     abstract suspend fun finishedTests(): List<String>
 
+    /** Somebody is in the photo of this check-in. The answer may have been saved a moment before. */
+    @Query("UPDATE focus_sessions SET cameraVerified = 1 WHERE blockId = :id AND sessionIndex = :index")
+    abstract suspend fun markSeen(id: String, index: Int)
+
     @Query("DELETE FROM focus_sessions WHERE blockId = :id")
     abstract suspend fun dropSessionsOf(id: String)
 

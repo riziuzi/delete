@@ -127,7 +127,7 @@ class NotificationManager {
         if (on) active += id else active -= id
         Phone.log("dnd:${if (on) "on" else "off"}:${rules[id]!!.name}")
     }
-    val activeNotifications: Array<Any> get() = emptyArray()
+    val activeNotifications: Array<android.service.notification.StatusBarNotification> get() = showing.map { android.service.notification.StatusBarNotification(it.key, it.value) }.toTypedArray()
     companion object {
         const val IMPORTANCE_NONE = 0; const val IMPORTANCE_MIN = 1; const val IMPORTANCE_LOW = 2; const val IMPORTANCE_DEFAULT = 3; const val IMPORTANCE_HIGH = 4
         const val INTERRUPTION_FILTER_UNKNOWN = 0; const val INTERRUPTION_FILTER_ALL = 1; const val INTERRUPTION_FILTER_PRIORITY = 2; const val INTERRUPTION_FILTER_NONE = 3; const val INTERRUPTION_FILTER_ALARMS = 4

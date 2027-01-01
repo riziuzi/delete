@@ -48,7 +48,7 @@ class Day {
 
     /** A phone with Bamboo on it, some days old, at [day] [time]. The day is a Monday unless told otherwise. */
     fun phone(time: String, day: String = MON) {
-        fake.Setup.fresh(); com.riziuzi.bamboo.desk.DeskCheck.on = false; com.riziuzi.bamboo.desk.DeskCheck.seen = false
+        fake.Setup.fresh()
         Phone.fresh(at(day, time))
         // The page over a blocked app lies in front until the person goes somewhere else.
         Phone.onPage = { i -> if (i.target == com.riziuzi.bamboo.phone.HoldActivity::class.java) { com.riziuzi.bamboo.phone.HoldActivity.shown = true; Phone.use("com.riziuzi.bamboo") } }
@@ -156,6 +156,26 @@ class Day {
     private fun answer(h: Heard) { if (!asking) throw Wrong("no check-in is open at $clock"); val a = db.act!!; run { FocusEngine.onCheckIn(app, a.blockId, a.sessionIndex, h) }; seconds(2) }
     /** Nobody answers: until the block has ended. */
     fun silence() { val id = db.act!!.blockId; var n = 0; while (db.blocks[id]?.status == "IN_PROGRESS" && n++ < 120) seconds(5) }
+    /** The page with the explanation is open: "Agree" ([ok] false: "Not now"), then Android's own question or switch gets [then]. */
+    fun agree(what: com.riziuzi.bamboo.phone.What, ok: Boolean = true, then: Boolean = true) {
+        yes(Phone.pages.lastOrNull()?.second?.let { it.target?.simpleName == "AskFirstActivity" && it.getStringExtra("what") == what.name } == true) { "the page for ${what.name} is not open" }
+        if (!ok) return
+        com.riziuzi.bamboo.phone.AskFirst.agree(app, what)
+        val q = com.riziuzi.bamboo.phone.AskFirst.question(app, what)
+        if (q != null && then) Phone.denied -= q
+        com.riziuzi.bamboo.phone.AskFirst.done(app, what, q == null || then)
+        Queue.idle()
+    }
+    /** Kuro is switched on, and his page agreed to. */
+    fun kuro() { act("videos", "on" to 1); agree(com.riziuzi.bamboo.phone.What.KURO); seconds(1) }
+    /** The page of the check-in takes its photo, with the same steps as CheckInActivity; [face] null: the camera gives nothing. Returns whether the camera was opened. */
+    fun photo(face: String? = "yes"): Boolean {
+        val a = db.act!!; val p = com.riziuzi.bamboo.desk.CheckPhoto
+        if (!p.begin(app, a.blockId, a.sessionIndex)) return false
+        Phone.log("camera")
+        if (face == null) p.failed(a.blockId, a.sessionIndex, "test") else run { p.taken(app, a.blockId, a.sessionIndex, minOf(a.sessionEndsAtUtc, Clock.ms), face, android.graphics.Bitmap(), null) }
+        return true
+    }
     /** "Continue" (the notification, the widget, or Home). */
     fun goOn() = run { com.riziuzi.bamboo.focus.GoOn.go(app) }
 

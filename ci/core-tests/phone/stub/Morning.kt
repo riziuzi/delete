@@ -15,5 +15,4 @@ class SoftMusic(c: Context, set: SoftSet, step: Int) {
 }
 object SoftTaste { fun play(c: Context, s: SoftSet, v: Int) {}; fun stop() {} }
 class SoftWakeActivity : android.app.Activity() { companion object { fun intent(c: Context) = Intent(c, SoftWakeActivity::class.java); fun root(i: Intent?) = false } }
-class AskPlaceActivity : android.app.Activity() { companion object { fun intent(c: Context, weather: Boolean = false) = Intent(c, AskPlaceActivity::class.java) } }
-object Place { fun allowed(c: Context) = true; fun look(c: Context) {}; fun choose(c: Context, quiet: Boolean) {}; fun state(c: Context): Any? = null; fun asks(c: Context) = false; fun say(c: Context) = ""; fun on(c: Context) = false; fun away(c: Context) = false }
+object Place { val changed = kotlinx.coroutines.flow.MutableStateFlow(0); fun allowed(c: Context) = true; fun look(c: Context) {}; fun choose(c: Context, quiet: Boolean) {}; fun state(c: Context): Any? = null; fun asks(c: Context) = false; fun say(c: Context) = ""; fun on(c: Context) = false; fun away(c: Context) = false }

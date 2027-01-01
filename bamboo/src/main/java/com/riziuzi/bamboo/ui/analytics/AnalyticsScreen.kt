@@ -1,5 +1,6 @@
 package com.riziuzi.bamboo.ui.analytics
 
+import androidx.compose.runtime.collectAsState
 import com.riziuzi.bamboo.ui.backdrop
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -175,9 +176,10 @@ fun AnalyticsScreen(startTab: Int = 0, startStory: Boolean = false, startPhotos:
     }
     val colors = remember(tags?.value) { tags?.value?.associate { it.name to tagColor(it.color) } ?: emptyMap() }
     val prefs = remember { ctx.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE) }
-    // Every desk photo, by day (read once each time the page opens; nothing here ever deletes one).
-    val photos by produceState(emptyMap<LocalDate, List<DeskPhotos.Photo>>()) {
-        value = withContext(Dispatchers.IO) { com.riziuzi.bamboo.text.Topics.load(ctx); DeskPhotos.all(ctx).groupBy { Instant.ofEpochMilli(it.timeMs).atZone(zone).toLocalDate() } }
+    // Every photo, by day; read again when one came or was deleted.
+    val photoTurn by DeskPhotos.changed.collectAsState()
+    val photos by produceState(emptyMap<LocalDate, List<DeskPhotos.Photo>>(), photoTurn) {
+        value = withContext(Dispatchers.IO) { com.riziuzi.bamboo.text.Topics.load(ctx); DeskPhotos.all(ctx).groupBy { Instant.ofEpochMilli(it.ofMs).atZone(zone).toLocalDate() } }
     }
     AnalyticsContent(
         input, colors, photos = photos,
@@ -429,7 +431,7 @@ private fun DayTab(d: Analytics.Day, isToday: Boolean, color: (String?) -> Color
             Spacer(Modifier.width(18.dp))
             Column {
                 Text(hm(d.focusMinutes), style = TabularDigits.copy(fontSize = 34.sp, fontWeight = FontWeight.Light), color = Bamboo.Ink, modifier = Modifier.testTag("today-minutes"))
-                Small("focused" + (d.deskShare?.let { " · at the desk ${(it * 100).toInt()}%" } ?: ""))
+                Small("focused" + (d.deskShare?.let { " · in the check-in photo ${(it * 100).toInt()}%" } ?: ""))
                 Spacer(Modifier.height(6.dp))
                 Small(if (d.empty) "▶ your first block fills this" else "${d.blocks} blocks · ${d.checkIns} check-ins")
             }
@@ -755,11 +757,12 @@ private fun MonthTab(
             photosOn && count == 0 -> Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = Bamboo.InkSoft, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
-                Small("1 photo every 12 to 20 minutes during a block")
+                Small("One photo at each check-in, if you switch it on")
             }
             photosOn -> Small("$count photo${if (count == 1) "" else "s"} this month")
             else -> Small(if (m.empty) "${m.days.count { it >= 0 }} days so far" else "${hm(m.total)} this month")
         }
+        if (photosOn && photos.isNotEmpty()) DeleteAll()
     }
     // Round 15 (your note: an issue in the month): each week as a day's average over its days in the month so far,
     // drawn from zero, the dates under each, and the week under way open (it isn't finished).
@@ -794,6 +797,25 @@ private fun MonthTab(
         Small(if (m.mornings.size >= 2) "${m.mornings.first()} min → ${m.mornings.last()} min" else if (m.mornings.size == 1) "${m.mornings[0]} min" else "☀ after the first alarm")
     }
 }
+
+/** Every photo that Bamboo keeps, of check-ins and of mornings, goes with one answer. */
+@Composable
+private fun DeleteAll() {
+    val ctx = LocalContext.current
+    var sure by remember { mutableStateOf(false) }
+    Box(Modifier.padding(top = 6.dp).height(48.dp).clip(CircleShape).clickable { sure = true }.testTag("photos-delete-all"), contentAlignment = Alignment.CenterStart) {
+        Text("Delete all photos", fontSize = 14.sp, color = Color(0xFFD64B3F), modifier = Modifier.padding(end = 14.dp))
+    }
+    if (sure) com.riziuzi.bamboo.ui.DeleteSure("Delete all photos of check-ins and mornings?", onNo = { sure = false }) {
+        sure = false
+        com.riziuzi.bamboo.ui.forgetPhotos()
+        com.riziuzi.bamboo.focus.CheckIns.scope.launch(Dispatchers.IO) { DeskPhotos.deleteAll(ctx.applicationContext) }
+    }
+}
+
+@Preview
+@Composable
+private fun DeleteAllPreview() { DeleteAll() }
 
 /** The camera on The month: green while the days show their photos. */
 @Composable

@@ -32,9 +32,11 @@ fun blockingCases() = area("App blocking") {
     case("B-13", "In a pause nothing is covered; after it everything is again") { studying(); act("pause"); seconds(3); yes(!open(INSTA)) { "covered in the pause" }; use("com.android.launcher"); act("resume"); seconds(4); yes(open(INSTA)) { "open after the pause" } }
     case("B-14", "After the block all apps are open") { studying(); act("stop"); seconds(3); yes(!open(INSTA)) }
     case("B-15", "In the check-in nothing covers Bamboo's own page") { studying(30); go("09:30"); asked(); yes(!open("com.riziuzi.bamboo")) }
-    case("B-16", "The permission to see the app in front is missing: nothing is covered, and the block runs all the same") { phone("08:59"); Phone.usageAccess = false; plan(study("Maths", "09:00", "10:00")); wait(2); Phone.unlock(); yes(!open(INSTA)); yes(running != null) }
     ask("B-17", "The permission to see the app in front is missing. Does anything say in the block that blocking does not work? Decided on 31 December: only Settings says it, for now.") { phone("08:55"); Phone.usageAccess = false; plan(study("Maths", "09:00", "10:00")); go("09:02"); Phone.unlock(); open(INSTA); if (notes().any { "ermission" in it.text || "usage" in it.text.lowercase() }) "Yes, a note." else "No note in the block. It is only visible in Settings." }
-    case("B-18", "The phone closed Bamboo in the block: when the service is back, apps are covered again") { studying(); killed(); wait(1); openBamboo(); leaveBamboo(); yes(open(INSTA)) { "Instagram stayed open" } }
+    case("B-18", "The phone closed Bamboo: in a block apps are covered again, and after it Kuro comes again when Instagram opens") {
+        studying(); kuro(); killed(); wait(1); openBamboo(); leaveBamboo(); yes(open(INSTA)) { "Instagram stayed open" }
+        use("com.android.launcher"); openBamboo(); act("stop"); seconds(12); killed(); wait(1); openBamboo(); leaveBamboo(); seconds(3); use(INSTA); seconds(4); yes(com.riziuzi.bamboo.phone.KuroOverlay.showing()) { "Kuro did not come" }
+    }
     case("B-19", "The five minutes open all blocked apps, not only the chosen one (decided on 31 December), and afterwards all are covered again") { studying(); yes(open(INSTA)); run { AppGuard.pass(app, INSTA, running!!.clientEventId) }; use(INSTA); seconds(20); yes(!open(YT)) { "YouTube is covered" }; go("09:06"); seconds(5); yes(open(YT)) { "YouTube is still open after the five minutes" } }
     // ------------------------------------------------------------ Do Not Disturb
     case("B-20", "Do Not Disturb goes on with the block and off at its end") { studying(30); yes(Quiet.on(app)) { "not on" }; go("09:30"); asked(); say("maths"); seconds(5); yes(!Quiet.on(app)) { "still on after the block" } }

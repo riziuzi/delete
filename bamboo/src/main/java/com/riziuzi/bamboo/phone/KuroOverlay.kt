@@ -2,6 +2,7 @@ package com.riziuzi.bamboo.phone
 
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -15,6 +16,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
@@ -93,7 +95,7 @@ object KuroOverlay {
     fun practice(ctx: Context, from: Int) = main.post { test = true; minutes = false; app = ctx.packageName; n = from; seenAt = SystemClock.elapsedRealtime(); box?.close(); box = null; sit(ctx.applicationContext) }
 
     /** Without the strong permission: opened from her page, she shows only the minutes of this visit. */
-    fun sitMinutes(ctx: Context, pkg: String) = main.post { app = pkg; test = false; minutes = true; n = 0; last = 0L; seenAt = SystemClock.elapsedRealtime(); box?.close(); box = null; sit(ctx.applicationContext) }
+    fun sitMinutes(ctx: Context, pkg: String) = main.post { app = pkg; test = false; minutes = true; n = 0; last = 0L; KuroSit.begin(); seenAt = SystemClock.elapsedRealtime(); box?.close(); box = null; sit(ctx.applicationContext) }
 
     fun leave() { if (box != null) main.post { box?.close(); box = null } }
 
@@ -116,18 +118,18 @@ object KuroOverlay {
         override fun run() {
             val c = watchCtx ?: return
             val b = box ?: return
-            if (!test) {
+            // A dark or locked screen shows nobody a video.
+            val lit = c.getSystemService(PowerManager::class.java)?.isInteractive == true && c.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true
+            if (!test && !lit) KuroSit.look(c, System.currentTimeMillis(), false) else if (!test) {
                 val now = System.currentTimeMillis()
                 front = VideoWatch.live?.front() ?: AppGuard.front(c, if (from == 0L) now - 60_000L else from - 5_000L, now, front)
                 from = now
                 val young = SystemClock.elapsedRealtime() - seenAt < 6_000L
                 gone = if (front == null || front == app || (minutes && young) || front?.let(Traces::real) == false && !home(c, front)) 0 else gone + 1
                 if (gone >= 2) { box = null; b.close(); return }
-                if (minutes && front == app) {
-                    val m = ((SystemClock.elapsedRealtime() - seenAt) / 60_000L).toInt()
-                    Videos.change(c) { it.copy(ms = it.ms + 1_000L) }
-                    // Four minutes are about ten videos.
-                    if ((m * 2.5f).toInt() > n) { n = (m * 2.5f).toInt(); b.minutes(m, n) }
+                if (minutes) {
+                    KuroSit.look(c, now, front == app)
+                    if (KuroSit.size > n) { n = KuroSit.size; b.minutes(KuroSit.minutes, n) }
                 }
             }
             main.postDelayed(this, 1_000L)
@@ -144,6 +146,7 @@ object KuroOverlay {
         Choices.setText(ctx, "videostop", "$n")
         if (!test) Videos.change(ctx) { it.copy(stopped = it.stopped + 1) }
         n = 0
+        KuroWatch.obeyed()
         leave()
         runCatching { ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("open", "videos/back")) }
     }
@@ -245,9 +248,9 @@ object KuroOverlay {
                 val p = (14 * d).toInt()
                 setPadding(p, p, p, p)
                 val min = (day.ms / 60_000L).toInt()
-                addView(word(if (minutes) "Videos today: $min min" else "${day.n} today, $min min", 18f), gap(40))
+                addView(word(if (minutes) "${AppGuard.name(ctx, app)} today: $min min" else "${day.n} today, $min min", 18f), gap(40))
                 addView(button("Make it small", 0x29FFFFFF, -1) { shrink(true) }, gap(48))
-                addView(button("Stop counting for today", 0x29FFFFFF, -1) { Choices.setText(ctx, "videosquiet", LocalDate.now().toString()); leave() }, gap(48).apply { topMargin = (8 * d).toInt() })
+                addView(button("Stop counting for today", 0x29FFFFFF, -1) { KuroWatch.quiet(ctx) }, gap(48).apply { topMargin = (8 * d).toInt() })
             }
             menu = m
             column.addView(m, LinearLayout.LayoutParams((280 * d).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (8 * d).toInt() })
@@ -270,7 +273,7 @@ object KuroOverlay {
             val s = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(button("Back to my day", 0xFFFFC93F.toInt(), 0xFF3D2A05.toInt()) { back(ctx) }, gap(58))
-                addView(button("Ten more videos", 0x40FFFFFF, -1) { KuroOverlay.n = 30; n = 30; free(); kuro.label = "30"; kuro.set(30) }, gap(54).apply { topMargin = (10 * d).toInt() })
+                addView(button(if (minutes) "Four more minutes" else "Ten more videos", 0x40FFFFFF, -1) { if (minutes) KuroSit.more() else kuro.label = "30"; KuroOverlay.n = 30; n = 30; free(); kuro.set(30) }, gap(54).apply { topMargin = (10 * d).toInt() })
             }
             stop = s
             root.setBackgroundColor(0xB30A0818.toInt())
@@ -291,7 +294,7 @@ object KuroOverlay {
             lp.width = WindowManager.LayoutParams.WRAP_CONTENT; lp.height = WindowManager.LayoutParams.WRAP_CONTENT; lp.y = (34 * d).toInt()
             (column.layoutParams as FrameLayout.LayoutParams).topMargin = 0
             update()
-            say("Ten more, and then we stop.")
+            say(if (minutes) "Four more minutes, and then we stop." else "Ten more, and then we stop.")
         }
     }
 

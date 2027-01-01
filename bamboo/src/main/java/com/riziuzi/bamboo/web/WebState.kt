@@ -11,7 +11,8 @@ import com.riziuzi.bamboo.data.BlockRow
 import com.riziuzi.bamboo.data.PlanItem
 import com.riziuzi.bamboo.data.SessionRow
 import com.riziuzi.bamboo.data.TagRow
-import com.riziuzi.bamboo.desk.DeskCheck
+import com.riziuzi.bamboo.desk.CheckPhoto
+import com.riziuzi.bamboo.desk.DeskPhotos
 import com.riziuzi.bamboo.focus.Attendance
 import com.riziuzi.bamboo.focus.Evening
 import com.riziuzi.bamboo.focus.Back
@@ -518,8 +519,9 @@ internal object WebState {
         fun shownName(b: BlockRow): String = itemOf(b, slot)?.let { byId[it] }?.let(::name) ?: b.title?.takeIf { it.isNotBlank() } ?: chosen ?: "Focus"
         val run = running?.let { b ->
             val n = shownName(b)
-            val desk = DeskCheck.blockId(ctx) == b.clientEventId
-            val dot = if (!desk) null else DeskCheck.log(ctx).lastOrNull()?.takeIf { it.timeMs >= b.startedAtUtc }?.let { if (it.result == "yes") 1 else 0 }
+            val desk = CheckPhoto.on(ctx) && FocusService.asks(ctx, b)
+            // The dot shows the last check-in of this block: somebody is in its photo, or nobody.
+            val dot = if (!desk) null else DeskPhotos.all(ctx).firstOrNull { it.blockId == b.clientEventId }?.let { if (it.result == "yes") 1 else 0 }
             run(b, inp.sessions.filter { it.blockId == b.clientEventId }, itemOf(b, slot)?.takeIf { it in byId }, n, if (itemOf(b, slot) in byId) lookOf(b, n) else tone(chosen, tags), active, pause, now, FocusTiming.graceMs(ctx), desk, dot) + ("voice" to if (FocusService.asks(ctx, b)) 1 else 0) + ("kuro" to kuro(ctx))
         }
         val ended = latest?.takeIf {
@@ -555,7 +557,7 @@ internal object WebState {
             put("gone", takenOff(items, DayPlan.goneToday(ctx), runs))
             put("gaps", gaps(Attendance.all(ctx), { id -> inp.blocks.firstOrNull { it.clientEventId == id }?.let(::titleOf) ?: "Focus" }, dayStart))
             put("tags", tags.map { t -> val (art, c) = paper(t.color); mapOf("n" to t.name, "c" to c, "art" to art) })
-            put("tag", chosen); put("title", prefs.getString("title", "") ?: ""); put("min", prefs.getInt("minutes", 60)); put("voice", if (Choices.on(ctx, "voicecheck")) 1 else 0); put("vfree", if (Choices.on(ctx, "voicefree")) 1 else 0); put("desk", DeskCheck.wanted(ctx))
+            put("tag", chosen); put("title", prefs.getString("title", "") ?: ""); put("min", prefs.getInt("minutes", 60)); put("voice", if (Choices.on(ctx, "voicecheck")) 1 else 0); put("vfree", if (Choices.on(ctx, "voicefree")) 1 else 0); put("desk", CheckPhoto.on(ctx))
             // The loop: on or off, its break, and the round that waits. And the way back to work, if somebody needs one now.
             put("loop", mapOf("on" to if (Loop.on(ctx)) 1 else 0, "br" to Loop.breakMinutes(ctx), "next" to Loop.next(ctx)?.let { mapOf("at" to it.atUtc, "min" to it.minutes, "n" to (it.title ?: chosen ?: "Focus"), "round" to it.round) }))
             val due = runCatching { Back.offer(ctx) }.getOrNull()
@@ -584,7 +586,7 @@ internal object WebState {
             put("videos", vids[today].let { v ->
                 val b = vids.filterKeys { it < today }.maxByOrNull { it.key }
                 mapOf("on" to com.riziuzi.bamboo.phone.Videos.wanted(ctx), "active" to (com.riziuzi.bamboo.phone.Videos.activeSince(ctx) > 0L), "n" to (v?.n ?: 0), "min" to ((v?.ms ?: 0L) / 60_000L).toInt(), "over" to android.provider.Settings.canDrawOverlays(ctx), "count" to com.riziuzi.bamboo.phone.Videos.counts(ctx),
-                    "minutes" to com.riziuzi.bamboo.phone.Videos.minutesOnly(ctx), "can" to com.riziuzi.bamboo.phone.Videos.canCount(ctx), "usage" to AppGuard.allowed(ctx), "stop" to com.riziuzi.bamboo.phone.KuroOverlay.stoppedAt(ctx), "app" to com.riziuzi.bamboo.phone.Videos.app(ctx)?.let { AppGuard.name(ctx, it) }, "before" to b?.let { (d, x) -> listOf(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH), x.n) })
+                    "minutes" to com.riziuzi.bamboo.phone.Videos.minutesOnly(ctx), "can" to com.riziuzi.bamboo.phone.Videos.canCount(ctx), "watch" to if (com.riziuzi.bamboo.phone.KuroWatch.due(ctx)) 1 else 0, "may" to com.riziuzi.bamboo.phone.KuroWatch.can(ctx), "usage" to AppGuard.allowed(ctx), "stop" to com.riziuzi.bamboo.phone.KuroOverlay.stoppedAt(ctx), "app" to com.riziuzi.bamboo.phone.Videos.app(ctx)?.let { AppGuard.name(ctx, it) }, "before" to b?.let { (d, x) -> listOf(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH), x.n) })
             })
             // Neither widget nor notifications: blocks start in silence. Bamboo says so once, also to somebody who did not want the widget before.
             val mute = !ctx.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled() && !Choices.flag(ctx, "mutesaid")
@@ -648,7 +650,7 @@ internal object WebState {
             "ring" to AlarmSounds.now(ctx).let { s -> if (s.everyMorning) "A new one each day" else AlarmSounds.bird(s.bird).name }, "push" to WakePushups.now(ctx), "photo" to MorningPhoto.on(ctx),
             "over" to android.provider.Settings.canDrawOverlays(ctx), "clear" to (AlarmGuard.batteryFree(ctx) && AlarmGuard.forceStoppedAt(ctx) == 0L),
             "snd" to if (hs.soundOn) hs.sound.label else "Off", "voicelang" to when (VoiceSettings.now(ctx).lang) { VoiceLang.ENGLISH -> "English"; VoiceLang.HINDI -> "Hindi"; VoiceLang.MIX -> "Hindi and English" },
-            "aloud" to on("aloud"), "cam" to DeskCheck.wanted(ctx), "block" to on("block"), "dnd" to com.riziuzi.bamboo.phone.Quiet.wanted(ctx), "dndok" to com.riziuzi.bamboo.phone.Quiet.allowed(ctx), "blockall" to AppGuard.every(ctx), "blocksleep" to on("blocksleep"), "apps" to AppGuard.label(ctx), "usage" to AppGuard.allowed(ctx),
+            "aloud" to on("aloud"), "cam" to CheckPhoto.on(ctx), "block" to on("block"), "dnd" to com.riziuzi.bamboo.phone.Quiet.wanted(ctx), "dndok" to com.riziuzi.bamboo.phone.Quiet.allowed(ctx), "blockall" to AppGuard.every(ctx), "blocksleep" to on("blocksleep"), "apps" to AppGuard.label(ctx), "usage" to AppGuard.allowed(ctx),
             "nplan" to on("nplan"), "nend" to on("nend"), "nworld" to on("nworld"), "nday" to on("nday"), "nback" to on("nback"), "nboth" to on("nboth"), "voicecheck" to on("voicecheck"), "gap" to Gap.now(ctx), "startsound" to on(BeginSound.KEY), "loop" to Loop.on(ctx), "loopbreak" to Loop.breakMinutes(ctx),
             "home" to hs.dayView.name, "sfx" to on("sfx"), "look" to AppLook.mode.name.lowercase(), "bg" to Backdrop.kind.name, "weave" to Choices.text(ctx, "weave", "tapestry"), "pan" to on("pan"), "steps" to com.riziuzi.bamboo.phone.Steps.on(ctx), "stepcan" to com.riziuzi.bamboo.phone.Steps.can(ctx), "tests" to on("tests"), "offalarm" to on("offalarm"), "softset" to if (on("soft")) Morning.softSet(ctx).name else "off", "readtext" to if (Morning.reads(ctx)) 1 else 0, "game" to on("game"), "place" to Place.on(ctx), "weather" to com.riziuzi.bamboo.phone.Weather.town(ctx), "exam" to Choices.text(ctx, "exam"), "examname" to Choices.text(ctx, "examname"), "perms" to gateMissing(ctx), "bed" to bed, "wake" to wake,
         )

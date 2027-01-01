@@ -12,7 +12,8 @@ class ServiceInfo { companion object { const val FOREGROUND_SERVICE_TYPE_SPECIAL
 class PackageManager {
     fun getApplicationInfo(p: String, f: Int): ApplicationInfo = if (p in Phone.apps) ApplicationInfo().apply { packageName = p } else throw NameNotFoundException()
     fun getApplicationLabel(a: ApplicationInfo): CharSequence = Phone.apps[a.packageName]!!
-    fun getServiceInfo(c: android.content.ComponentName, f: Int): Any? = throw NameNotFoundException()
+    /** The services that stand in the manifest of a build for the Play Store. */
+    fun getServiceInfo(c: android.content.ComponentName, f: Int): Any? = if (c.className.endsWith("KuroWatch")) Any() else throw NameNotFoundException()
     fun getApplicationIcon(p: String): Any = Any()
     fun getLaunchIntentForPackage(p: String): Intent = if (p in Phone.apps) Intent(p) else noIntent()
     fun queryIntentActivities(i: Intent, f: Int): List<ResolveInfo> = if (i.action == Intent.ACTION_MAIN) listOf(ResolveInfo("com.android.launcher")) else emptyList()

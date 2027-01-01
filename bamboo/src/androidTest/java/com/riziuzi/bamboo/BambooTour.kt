@@ -31,8 +31,9 @@ import com.riziuzi.bamboo.core.BlockStatus
 import com.riziuzi.bamboo.core.BlockType
 import com.riziuzi.bamboo.data.PlanItem
 import com.riziuzi.bamboo.plan.DayPlan
-import com.riziuzi.bamboo.desk.DeskCheck
-import com.riziuzi.bamboo.desk.DeskTiming
+import com.riziuzi.bamboo.desk.CheckCamera
+import com.riziuzi.bamboo.desk.CheckPhoto
+import com.riziuzi.bamboo.desk.DeskPhotos
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import com.riziuzi.bamboo.core.EndReason
@@ -259,12 +260,8 @@ class BambooTour {
         if (Sandbox.isOn(ctx)) Sandbox.forceOff(ctx)
         IslandScenes.current = null
         com.riziuzi.bamboo.text.Subjects.choose(ctx, null)
-        DeskCheck.setWanted(ctx, false)
-        DeskCheck.stop(ctx)
-        DeskTiming.firstCheckMsOverride = null
-        DeskTiming.gapMsOverride = null
-        DeskTiming.noticeMsOverride = null
-        DeskTiming.fakeSeen = null
+        CheckPhoto.setWanted(ctx, false)
+        CheckCamera.fake = null
         FakeVoice.script = null
         FocusTiming.sessionMsOverride = null
         FocusTiming.listenMsOverride = null
@@ -1043,34 +1040,24 @@ class BambooTour {
         shot("t8-test-back-to-real")
     }
 
+    /** One photo when the page of the check-in opens; without a face in it nothing is taken away. */
     @Test
-    fun deskCheckMarksSessionsCameraVerified() = runBlocking {
+    fun checkInTakesOnePhoto() = runBlocking {
         FocusTiming.sessionMsOverride = 25_000
         FocusTiming.listenMsOverride = 5_000
         FakeVoice.script = listOf(1_200L to "polity")
-        DeskTiming.firstCheckMsOverride = 2_000
-        DeskTiming.noticeMsOverride = 500
-        DeskTiming.gapMsOverride = 4_000
-        // The CI emulator has no camera (its emulated one crashed the emulator), so the first check is "not seen".
-        DeskTiming.fakeSeen = false
-        // Started while Bamboo is on screen, as the Start button does (Android's rule for the camera).
-        val id = FocusEngine.start(ctx, 60) // two sessions, so the block is still running after the first
+        // The CI emulator has no camera (its emulated one crashed the emulator): a dark picture in its place.
+        CheckCamera.fake = { CheckCamera.Shot(android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888), 5) }
+        com.riziuzi.bamboo.phone.AskFirst.agree(ctx, com.riziuzi.bamboo.phone.What.PHOTO)
+        CheckPhoto.setWanted(ctx, true)
+        val id = FocusEngine.start(ctx, 60) // two check-ins, so the block is still running after the first
         FocusService.start(ctx)
-        assertTrue(DeskCheck.start(ctx, id))
-        pumpUntil("the first desk check to finish", 30_000) { DeskCheck.log(ctx).isNotEmpty() }
-        val first = DeskCheck.log(ctx).first().result
-        assertTrue("first check result was $first", first in listOf("yes", "no", "dark", "error"))
-        // From now on the student is "seen", so this session counts as camera-verified.
-        DeskTiming.fakeSeen = true
-        pumpUntil("a desk check that sees the student", 20_000) { DeskCheck.log(ctx).any { it.result == "yes" } }
-        rawShot("desk-01-running")
         pumpUntil("the first session to be answered", 60_000) { (dao.block(id)?.completedSessions ?: 0) >= 1 }
-        val s = dao.sessionsOf(id)
-        assertEquals(1, s.size)
-        assertTrue("session should be camera-verified", s[0].cameraVerified)
-        assertEquals(id, DeskCheck.blockId(ctx))
+        pumpUntil("its photo", 10_000) { DeskPhotos.of(ctx, id, 0) != null }
+        assertEquals("dark", DeskPhotos.of(ctx, id, 0)?.result)
+        assertEquals(1, dao.sessionsOf(id).size)
         FocusEngine.end(ctx, id, EndReason.STOPPED_BY_STUDENT)
-        assertNull(DeskCheck.blockId(ctx))
+        DeskPhotos.drop(ctx, id)
     }
 
     @Test

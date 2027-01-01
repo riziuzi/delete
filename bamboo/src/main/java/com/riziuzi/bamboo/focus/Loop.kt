@@ -14,7 +14,6 @@ import com.riziuzi.bamboo.core.BlockStatus
 import com.riziuzi.bamboo.core.EndReason
 import com.riziuzi.bamboo.data.BambooDb
 import com.riziuzi.bamboo.data.BlockRow
-import com.riziuzi.bamboo.desk.DeskCheck
 import com.riziuzi.bamboo.plan.DayPlan
 import com.riziuzi.bamboo.rest.NextWidget
 import com.riziuzi.bamboo.rest.Rest
@@ -108,7 +107,6 @@ object Loop {
         n.title?.let { t -> if (t in Subjects.list(ctx)) Subjects.choose(ctx, t) }
         BeginSound.play(ctx)
         FocusService.start(ctx)
-        DeskCheck.goOn(ctx, run)
         VoiceLog.add("loop:round:${n.round}")
     }
 
@@ -117,7 +115,7 @@ object Loop {
         val waiting = next(ctx) != null
         clear(ctx)
         prefs(ctx).edit().remove("block").remove("round").remove("full").remove("test").apply()
-        if (waiting) { DeskCheck.stop(ctx); NextWidget.refresh(ctx) }
+        if (waiting) NextWidget.refresh(ctx)
     }
 
     private fun clear(ctx: Context) {

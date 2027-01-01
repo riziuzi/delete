@@ -83,6 +83,7 @@ class MemDao : BambooDao() {
     override suspend fun deleteBlock(id: String) { blocks.remove(id); touch() }
     override suspend fun dropLetter(id: String, kind: String): Int { val n = out.size; out.removeAll { it.clientEventId == id && it.kind == kind }; return n - out.size }
     override suspend fun finishedTests() = blocks.values.filter { it.status != "IN_PROGRESS" && it.clientEventId.startsWith("tried-") }.map { it.clientEventId }
+    override suspend fun markSeen(id: String, index: Int) { sessions[id to index]?.let { sessions[id to index] = it.copy(cameraVerified = true); touch() } }
     override suspend fun dropSessionsOf(id: String) { sessions.keys.removeAll { it.first == id }; touch() }
     override suspend fun dropCoinsOf(id: String) { coins.values.removeAll { it.refId?.startsWith("$id#") == true }; touch() }
     override suspend fun activeWorld() = worlds.values.firstOrNull { it.status == "ACTIVE" }

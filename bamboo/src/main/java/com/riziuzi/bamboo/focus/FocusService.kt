@@ -131,6 +131,7 @@ class FocusService : Service() {
         // The mic belongs to the check-in pop-up on screen, not this service, so a planned block can start it from the background.
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         ServiceCompat.startForeground(this, Notifications.FOCUS_ID, n, type)
+        com.riziuzi.bamboo.phone.KuroWatch.look()
         true
     } catch (e: Exception) {
         VoiceLog.add("service:foreground-failed:${e.javaClass.simpleName}")
@@ -268,6 +269,7 @@ class FocusService : Service() {
         CheckIns.scope.launch { runCatching { com.riziuzi.bamboo.plan.DayPlan.reschedule(app) } }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
+        com.riziuzi.bamboo.phone.KuroWatch.look()
     }
 
     override fun onDestroy() {

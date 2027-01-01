@@ -67,11 +67,6 @@ object Notifications {
         val pal = if (listening) Pal.KON_LOOK else if (paused != null) Pal.KON_TEA else Pal.KON_READ
         val face = com.riziuzi.bamboo.notify.Notes.face(ctx, pal)
         both.forEach { view(R.id.n_pal, face != null, it); if (face != null) it.setImageViewBitmap(R.id.n_pal, face) }
-        val camOn = block != null && com.riziuzi.bamboo.desk.DeskCheck.blockId(ctx) == block.clientEventId
-        view(R.id.n_cam, camOn, small)
-        val last = if (camOn) com.riziuzi.bamboo.desk.DeskCheck.log(ctx).lastOrNull()?.result else null
-        view(R.id.n_dot, last != null, small)
-        small.setImageViewResource(R.id.n_dot, if (last == "yes") R.drawable.n_dot_green else R.drawable.n_dot_red)
         big.setTextViewText(R.id.n_name, name ?: block?.title?.takeIf { it.isNotBlank() } ?: "Focus")
         big.setTextViewText(R.id.n_line, when { call -> "The check-in opens after the call."; listening -> if (Back.isTen(ctx, block?.clientEventId)) "Continue or stop?" else "Tap, then say what you studied."; paused != null -> "Continues automatically after 10 minutes."; else -> "Time until the check-in" })
         if (block == null || active == null) {

@@ -12,9 +12,6 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.result.contract.ActivityResultContracts
 import com.riziuzi.bamboo.focus.CheckIns
 import com.riziuzi.bamboo.web.Choices
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -114,7 +111,7 @@ object Steps {
 
     /** "Count my steps" on Yuzu's page and in Settings. */
     fun set(ctx: Context, on: Boolean) {
-        if (on && !allowed(ctx)) { ctx.startActivity(Intent(ctx, AskStepsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return }
+        if (on && !(allowed(ctx) && AskFirst.agreed(ctx, What.STEPS))) { AskFirst.go(ctx, What.STEPS); return }
         Choices.set(ctx, KEY, on)
         // The steps before this moment belong to nobody.
         Choices.setText(ctx, LAST, ""); Choices.setTime(ctx, KEY, 0L)
@@ -127,18 +124,5 @@ object Steps {
             val pending = goAsync()
             CheckIns.scope.launch { try { take(context.applicationContext) } finally { pending.finish() } }
         }
-    }
-}
-
-/** Android's own question about the step counter, and nothing around it. */
-class AskStepsActivity : ComponentActivity() {
-    private val ask = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) Steps.set(applicationContext, true) else Steps.changed.value++
-        finish()
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) { if (Build.VERSION.SDK_INT >= 29) ask.launch(Manifest.permission.ACTIVITY_RECOGNITION) else finish() }
     }
 }

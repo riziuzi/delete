@@ -75,3 +75,7 @@ sleep/AlarmSounds.kt
 voice/VoiceSettings.kt
 voice/VoiceShims.kt
 text/Punctuator.kt
+phone/AskFirst.kt
+phone/KuroWatch.kt
+desk/CheckPhoto.kt
+desk/DeskPhotos.kt

@@ -113,6 +113,8 @@ import com.riziuzi.bamboo.sleep.TestAlarm
 import com.riziuzi.bamboo.sleep.AwayNote
 import com.riziuzi.bamboo.sleep.MorningPhoto
 import com.riziuzi.bamboo.desk.DeskPhotos
+import com.riziuzi.bamboo.phone.AskFirst
+import com.riziuzi.bamboo.phone.What
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import com.riziuzi.bamboo.sleep.Sounds
@@ -456,18 +458,21 @@ private fun GateScreen(test: Boolean = false, only: String? = null, bubbles: Boo
     }
     val night = AppLook.night
     val activity = ctx as? android.app.Activity
-    val askBoth = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
-        hasCamera = r[Manifest.permission.CAMERA] ?: hasCamera
-        refused = !hasCamera
-        asking = false
+    // What is asked for, one after the other: first Bamboo's own page about it, then Android's question.
+    var pages by remember { mutableStateOf(emptyList<What>()) }
+    fun answered(what: What, ok: Boolean) {
+        if (what == What.CAMERA) { hasCamera = ok; refused = !ok }
+        pages = pages - what
+        asking = pages.isNotEmpty()
     }
+    val askOne = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> pages.firstOrNull()?.let { answered(it, ok) } }
     /** The camera, and the microphone too when something is read aloud: asked for only now, where they are needed. */
     fun askAll(camera: Boolean = !touchesOnly(ctx)) {
         val mic = reads && ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
-        val want = listOfNotNull(Manifest.permission.CAMERA.takeIf { camera && !hasCamera && !(tapOff && !reads) }, Manifest.permission.RECORD_AUDIO.takeIf { mic })
+        val want = listOfNotNull(What.CAMERA.takeIf { camera && !hasCamera && !(tapOff && !reads) }, What.MIC.takeIf { mic })
         if (want.isEmpty()) return
         asking = true
-        askBoth.launch(want.toTypedArray())
+        pages = want
     }
     // Allowed in the phone's settings meanwhile: the camera is used at once.
     LaunchedEffect(now) {
@@ -639,6 +644,7 @@ private fun GateScreen(test: Boolean = false, only: String? = null, bubbles: Boo
         if (risen) SunRisen(night, still = 0f)
         // The photo kept: a soft flash, and it rests in the corner over the rising sun a moment.
         MorningSnap(snapped, snapAt, now)
+        pages.firstOrNull()?.let { w -> androidx.compose.runtime.key(w) { AskPage(w, onYes = { askOne.launch(AskFirst.permission(w)!!) }, onNo = { answered(w, false) }) } }
     }
     var closed by remember { mutableStateOf(false) }
     val closeOnce = { if (!closed) { closed = true; onClose() } }

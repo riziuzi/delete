@@ -122,7 +122,7 @@ data class DayGap(
     val question: String? = null, val part: Boolean = false,
 ) {
     /** Whether the desk photo saw someone: true, false, or null with no photo. */
-    val seen: Boolean? get() = photo?.let { it.result != "no" }
+    val seen: Boolean? get() = when (photo?.result) { null, "dark" -> null; else -> photo.result != "no" }
 }
 
 /** Today as the screen shows it: its blocks on the hours, where now is, and the half hours to settle (oldest first). */
@@ -147,8 +147,7 @@ internal fun buildToday(
     val focus = blocks.filter { it.blockType == BlockType.FOCUS.name }
     val byBlock = sessions.filter { it.completedAtUtc in start until end }.groupBy { it.blockId }
     val missBy = misses.groupBy { it.blockId }
-    fun photoFor(blockId: String, from: Long, to: Long) =
-        photos.filter { it.blockId == blockId && it.timeMs in from..(to + 60_000L) }.minByOrNull { it.timeMs }
+    fun photoFor(m: Attendance.Miss) = DeskPhotos.beside(photos, m.blockId, m.index, m.fromMs, m.toMs)
     fun nameOf(b: BlockRow?, ss: List<SessionRow>, fallback: String? = null) =
         ss.mapNotNull { it.subjectTag }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
             ?: b?.title?.takeIf { it.isNotBlank() } ?: fallback ?: "Focus"
@@ -166,7 +165,7 @@ internal fun buildToday(
         }
         val keys = heard.map { it.key }.toSet()
         val gaps = missBy[b.clientEventId].orEmpty().filter { it.key !in keys && it.answer != "yes" }.map { m ->
-            DayHalf(m.key, minuteOf(m.toMs), "", if (m.answer == "no") HalfKind.NIGHT_NO else HalfKind.GAP, photoFor(m.blockId, m.fromMs, m.toMs))
+            DayHalf(m.key, minuteOf(m.toMs), "", if (m.answer == "no") HalfKind.NIGHT_NO else HalfKind.GAP, photoFor(m))
         }
         val from = minuteOf(b.startedAtUtc).coerceAtLeast(0)
         val to = (b.endedAtUtc?.let { minuteOf(it) } ?: now).coerceAtLeast(from + 10)
@@ -187,7 +186,7 @@ internal fun buildToday(
         DayGap(
             m.key, name, colors[name] ?: Bamboo.Emerald, gapDay,
             ((m.fromMs - dayStart) / 60_000L).toInt(), ((m.toMs - dayStart) / 60_000L).toInt(),
-            photoFor(m.blockId, m.fromMs, m.toMs),
+            photoFor(m),
             Attendance.halfCoins(((m.toMs - m.fromMs) / 60_000L).toInt().coerceAtLeast(1)),
             question = if (Evening.on) Evening.question(m, name, zone) else null, part = Evening.on && Evening.part(m.kind),
         )
@@ -248,7 +247,8 @@ fun TodayScreen() {
     val plan by remember { dao.planFlow() }.collectAsState(emptyList())
     var version by remember { mutableIntStateOf(0) }
     val misses = produceState(emptyList<Attendance.Miss>(), version, sessions) { value = withContext(Dispatchers.IO) { Attendance.all(ctx) } }.value
-    val photos = produceState(emptyList<DeskPhotos.Photo>(), version) { value = withContext(Dispatchers.IO) { DeskPhotos.all(ctx) } }.value
+    val photoTurn by DeskPhotos.changed.collectAsState()
+    val photos = produceState(emptyList<DeskPhotos.Photo>(), version, photoTurn) { value = withContext(Dispatchers.IO) { DeskPhotos.all(ctx) } }.value
     val day = remember(date, nowMs / 60_000L, blocks, sessions, misses, photos, plan, tags) {
         buildToday(date, zone, nowMs, blocks, sessions, misses.filter { it.toMs > nowMs - 7 * 86_400_000L }, photos, plan, tags.associate { it.name to tagColor(it.color) })
     }
@@ -580,8 +580,8 @@ private fun SettleSheet(
                         else Text("${clock(gap.from)} – ${clock(gap.to)}", fontSize = 22.sp, fontWeight = FontWeight.Light, color = Bamboo.Ink, modifier = Modifier.padding(top = 2.dp))
                         if (gap.question == null || gap.seen != null) Text(
                             when (gap.seen) {
-                                true -> "no answer · you were at the desk"
-                                false -> "no answer · no one at the desk"
+                                true -> "no answer · you are in the photo"
+                                false -> "no answer · nobody in the photo"
                                 null -> "no answer"
                             },
                             fontSize = 12.5.sp, color = TD.Red,

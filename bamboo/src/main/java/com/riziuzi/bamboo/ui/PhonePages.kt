@@ -85,7 +85,7 @@ internal fun AppsPage(onBack: () -> Unit) {
     val visible = rememberStarted()
     LaunchedEffect(visible) { if (visible) need = missing() }
     AppsList(
-        all, if (every) all.orEmpty().map { it.first }.toSet() - free else chosen, every, need, onBack, onAllow = { need?.let { FloatHelper.go(ctx, it) } },
+        all, if (every) all.orEmpty().map { it.first }.toSet() - free else chosen, every, need, onBack, onAllow = { need?.let { com.riziuzi.bamboo.phone.AskFirst.go(ctx, if (it == Trip.USAGE) com.riziuzi.bamboo.phone.What.USAGE else com.riziuzi.bamboo.phone.What.POP_UP) } },
         onEvery = { every = it; AppGuard.setEvery(ctx, it) },
         icon = { pkg -> runCatching { ctx.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull() },
     ) { pkg, on ->
@@ -175,9 +175,9 @@ internal fun SoundsPage(onBack: () -> Unit) {
 @Composable
 internal fun PrivacyPage(onBack: () -> Unit) {
     val ctx = LocalContext.current
-    // The weather is not part of the build for the Play Store, so its line is left out there.
+    // The weather and Google's online voice are not part of the build for the Play Store, so their lines are left out there.
     val store = com.riziuzi.bamboo.web.Choices.store(ctx)
-    PrivacyText(remember { runCatching { ctx.assets.open("privacy.txt").bufferedReader().readLines() }.getOrDefault(emptyList()).filter { !store || "Weather" !in it } }, onBack)
+    PrivacyText(remember { runCatching { ctx.assets.open("privacy.txt").bufferedReader().readLines() }.getOrDefault(emptyList()).filter { !store || "Weather on Home" !in it && "Google voice" !in it } }, onBack)
 }
 
 @Composable

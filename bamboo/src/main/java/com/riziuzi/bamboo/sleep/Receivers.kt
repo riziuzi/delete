@@ -85,6 +85,7 @@ class BootReceiver : BroadcastReceiver() {
                 com.riziuzi.bamboo.focus.Back.daily(context)
                 com.riziuzi.bamboo.focus.Loop.recover(context)
                 com.riziuzi.bamboo.phone.Steps.hourly(context)
+                com.riziuzi.bamboo.phone.KuroWatch.ensure(context)
                 com.riziuzi.bamboo.rest.RestWidget.refresh(context)
                 com.riziuzi.bamboo.pay.Pro.remind(context)
             } finally {

@@ -312,6 +312,7 @@ object DayPlan {
     suspend fun reschedule(ctx: Context) {
         alarms(ctx)
         if (!alarmsOff && !com.riziuzi.bamboo.sandbox.Sandbox.isOn(ctx)) runCatching { GoOn.watch(ctx); com.riziuzi.bamboo.focus.Attendance.planned(ctx) }
+        if (!com.riziuzi.bamboo.sandbox.Sandbox.isOn(ctx)) com.riziuzi.bamboo.phone.KuroWatch.ensure(ctx)
     }
 
     /** When the last night ended. */

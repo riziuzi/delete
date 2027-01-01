@@ -303,11 +303,11 @@ fun AppRoot() {
         (over as? Over.Gate)?.let { if (shownGate !== it) shownGate = it }
         AnimatedVisibility(over is Over.Gate, enter = slideInHorizontally(tween(300)) { it } + fadeIn(tween(200)), exit = slideOutHorizontally(tween(260)) { it } + fadeOut(tween(200))) {
             shownGate?.let { g ->
-                fun done(ok: Boolean, desk: Boolean = true) {
+                fun done(ok: Boolean) {
                     if (over == null) return
                     over = null
                     when (val t = g.then) {
-                        is Over.Then.Focus -> if (ok) scope.launch { web.acts.begin(t.id, t.min, desk && com.riziuzi.bamboo.desk.DeskCheck.wanted(ctx)) }
+                        is Over.Then.Focus -> if (ok) scope.launch { web.acts.begin(t.id, t.min) }
                         Over.Then.Ten -> if (ok) scope.launch { web.acts.ten() }
                         is Over.Then.Sleep -> if (ok) scope.launch { web.acts.beginSleep(t.plan) }
                         Over.Then.Onboarding -> web.js("APP.S.hello&&APP.S.hello.resumed('gate')")
@@ -315,7 +315,7 @@ fun AppRoot() {
                     }
                     web.push()
                 }
-                Box(Modifier.fillMaxSize().keepsTouches()) { PermissionGate(g.purpose, onReady = { done(true) }, onQuit = { done(false) }, onWithoutDesk = if (g.purpose == GatePurpose.FOCUS_DESK) ({ done(true, desk = false) }) else null) }
+                Box(Modifier.fillMaxSize().keepsTouches()) { PermissionGate(g.purpose, onReady = { done(true) }, onQuit = { done(false) }, onWithoutDesk = if (g.purpose == GatePurpose.FOCUS_DESK) ({ done(true) }) else null) }
             }
         }
     }

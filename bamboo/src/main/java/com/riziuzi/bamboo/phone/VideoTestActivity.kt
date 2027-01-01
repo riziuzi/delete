@@ -54,7 +54,7 @@ class VideoTestActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             BambooTheme {
-                VideoTest(allowed, ask = { com.riziuzi.bamboo.ui.FloatHelper.go(this, com.riziuzi.bamboo.ui.Trip.POP_UP) }, start = { KuroOverlay.practice(this, it) }, swiped = { KuroOverlay.count(this, forTest = true) }, close = { finish() })
+                VideoTest(allowed, ask = { AskFirst.go(this, What.POP_UP) }, start = { KuroOverlay.practice(this, it) }, swiped = { KuroOverlay.count(this, forTest = true) }, close = { finish() })
             }
         }
     }

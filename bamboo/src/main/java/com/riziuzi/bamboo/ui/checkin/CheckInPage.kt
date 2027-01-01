@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,6 +61,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
@@ -215,6 +218,7 @@ private fun ease(x: Float): Float { val k = 1f - x.coerceIn(0f, 1f); return 1f -
 internal fun CheckInPage(
     stage: CheckInStage, progress: DayProgress?, words: String, note: String?, open: Boolean, level: Float, seconds: Int, doneAt: Long,
     typed: String, onTyped: (String) -> Unit, onType: () -> Unit, onSpeak: () -> Unit, onCount: () -> Unit, onCancel: () -> Unit, onStop: () -> Unit, onClose: () -> Unit,
+    photo: Boolean = false,
 ) {
     BackHandler(onBack = onClose)
     val fade = remember { Animatable(0f) }
@@ -279,6 +283,7 @@ internal fun CheckInPage(
                 Leave("Stop the block", "checkin-stop", Modifier.weight(1f), onStop)
             }
         }
+        if (photo) CameraSign(Modifier.align(Alignment.TopEnd).displayCutoutPadding().padding(top = 44.dp, end = 24.dp))
         // Back to the dark: the lock screen behind it stays dark as well.
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.background(Color.Black))
     }
@@ -288,6 +293,11 @@ private val Words = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Semi
 
 @Composable
 private fun Question() = Text(com.riziuzi.bamboo.voice.Asker.SHOWN, style = Words.copy(fontSize = 20.sp, lineHeight = 26.sp), color = White, modifier = Modifier.testTag("checkin-question"))
+
+/** Stands on the page while its one photo is taken. */
+@Composable
+private fun CameraSign(modifier: Modifier = Modifier) =
+    Icon(Icons.Rounded.PhotoCamera, contentDescription = "Photo taken", tint = Soft, modifier = modifier.size(22.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("checkin-photo"))
 
 @Composable
 private fun Leave(text: String, tag: String, modifier: Modifier, onClick: () -> Unit) =
@@ -375,6 +385,10 @@ private fun CheckInStoppedPreview() = BambooTheme { CheckInPage(CheckInStage.END
 @Preview
 @Composable
 private fun QuestionPreview() = BambooTheme { Box(Modifier.background(Color.Black).padding(20.dp)) { Question() } }
+
+@Preview
+@Composable
+private fun CameraSignPreview() = BambooTheme { Box(Modifier.background(Color.Black).padding(20.dp)) { CameraSign() } }
 
 @Preview
 @Composable

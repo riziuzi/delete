@@ -1,5 +1,10 @@
 package com.riziuzi.bamboo.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.activity.compose.BackHandler
@@ -170,7 +175,7 @@ private class SampleLook(val wallTop: Color, val wallFoot: Color, val shirt: Col
 
 /**
  * One day's desk photos, by half hour, in a sheet (round 11's pick: "Photos on the half hours"). Tap one and it comes
- * up big; swipe sideways for the next. [day] null = closed. No delete anywhere: ✕ and Back only close.
+ * up big; swipe sideways for the next, or delete it there. [day] null = closed.
  */
 @Composable
 fun DayPhotosSheet(
@@ -194,7 +199,7 @@ fun DayPhotosSheet(
             ) {
                 Text(d.format(sheetDayFmt), fontSize = 18.sp, color = Bamboo.Ink)
                 Text(
-                    if (list.isEmpty()) "No photos on this day" else "${list.size} photo${if (list.size == 1) "" else "s"} on the half hours",
+                    if (list.isEmpty()) "No photos on this day" else "${list.size} photo${if (list.size == 1) "" else "s"}",
                     fontSize = 13.sp, color = Bamboo.InkSoft,
                 )
                 Spacer(Modifier.height(10.dp))
@@ -209,7 +214,7 @@ fun DayPhotosSheet(
                                         p, Modifier.size(54.dp, 72.dp).clip(RoundedCornerShape(8.dp)).clickable { viewer = i }.testTag("day-photo"),
                                         sample = 2,
                                     )
-                                    // Nobody at the desk: a small red dot.
+                                    // Nobody in the photo: a small red dot.
                                     if (p.result == "no") Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(7.dp).clip(CircleShape).background(Color(0xFFFF7468)))
                                     // Round 15: the morning photo (taken by the alarm): a small warm sun.
                                     if (p.result == MORNING) Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(8.dp).clip(CircleShape).background(Color(0xFFFFC46B)))
@@ -230,10 +235,14 @@ fun DayPhotosSheet(
 /** Round 15: what a photo taken by the alarm (the morning photo) is kept as, among the desk photos. */
 const val MORNING = "morning"
 
-/** The photos big, one at a time: swipe sideways, ✕ closes. Its time below, and a word when nobody was there. */
+/** The photos big, one at a time: swipe sideways, ✕ closes. Its time below, and a word when nobody was there. "Delete" asks once. */
 @Composable
-fun PhotoViewer(photos: List<DeskPhotos.Photo>, start: Int, zone: ZoneId, onClose: () -> Unit) {
-    if (photos.isEmpty()) return
+fun PhotoViewer(all: List<DeskPhotos.Photo>, start: Int, zone: ZoneId, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    var gone by remember { mutableStateOf(emptySet<DeskPhotos.Photo>()) }
+    var sure by remember { mutableStateOf(false) }
+    val photos = all.filter { it !in gone }
+    if (photos.isEmpty()) { LaunchedEffect(Unit) { onClose() }; return }
     val pager = rememberPagerState(start.coerceIn(0, photos.size - 1)) { photos.size }
     Box(
         Modifier.fillMaxSize().background(Color.Black)
@@ -251,6 +260,10 @@ fun PhotoViewer(photos: List<DeskPhotos.Photo>, start: Int, zone: ZoneId, onClos
                     "${pager.currentPage + 1} / ${photos.size}", fontSize = 14.sp, color = Color.White.copy(alpha = 0.85f),
                     modifier = Modifier.align(Alignment.Center).testTag("photo-viewer-count"),
                 )
+                Box(
+                    Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).height(48.dp).clip(CircleShape).clickable { sure = true }.padding(horizontal = 14.dp).testTag("photo-delete"),
+                    contentAlignment = Alignment.Center,
+                ) { Text("Delete", fontSize = 15.sp, color = Color.White.copy(alpha = 0.85f)) }
             }
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 10.dp), pageSpacing = 10.dp) { i ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -259,7 +272,7 @@ fun PhotoViewer(photos: List<DeskPhotos.Photo>, start: Int, zone: ZoneId, onClos
             }
             val p = photos[pager.currentPage.coerceIn(0, photos.size - 1)]
             Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                val note = when (p.result) { "no" -> " · no one at the desk"; "dark" -> " · too dark to see"; MORNING -> " · morning"; else -> "" }
+                val note = when (p.result) { "no" -> " · nobody in the photo"; "dark" -> " · too dark to see"; MORNING -> " · morning"; else -> "" }
                 Text(
                     Instant.ofEpochMilli(p.timeMs).atZone(zone).format(photoTimeFmt).lowercase(Locale.ENGLISH) + note,
                     fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f),
@@ -275,7 +288,35 @@ fun PhotoViewer(photos: List<DeskPhotos.Photo>, start: Int, zone: ZoneId, onClos
             }
         }
     }
+    if (sure) {
+        val p = photos[pager.currentPage.coerceIn(0, photos.size - 1)]
+        DeleteSure("Delete this photo?", onNo = { sure = false }) {
+            sure = false
+            gone = gone + p
+            forgetPhotos()
+            com.riziuzi.bamboo.focus.CheckIns.scope.launch(Dispatchers.IO) { DeskPhotos.delete(ctx.applicationContext, p) }
+        }
+    }
 }
+
+/** A deleted photo is not shown from the memory of this page either. */
+internal fun forgetPhotos() = PhotoCache.lru.evictAll()
+
+/** Deleting cannot be undone, so it is asked once. Study minutes and coins do not change. */
+@Composable
+internal fun DeleteSure(question: String, onNo: () -> Unit, onYes: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onNo, containerColor = Bamboo.Card,
+        title = { Text(question, fontSize = 19.sp, color = Bamboo.Ink) },
+        text = { Text("Your study minutes and coins stay.", fontSize = 15.sp, color = Bamboo.InkSoft) },
+        confirmButton = { TextButton(onClick = onYes, modifier = Modifier.testTag("delete-yes")) { Text("Delete", color = Color(0xFFD64B3F)) } },
+        dismissButton = { TextButton(onClick = onNo, modifier = Modifier.testTag("delete-no")) { Text("Keep", color = Bamboo.Ink) } },
+    )
+}
+
+@Preview
+@Composable
+private fun DeleteSurePreview() { DeleteSure("Delete this photo?", {}, {}) }
 
 /** Sample photos for one day (previews and frames): [n] photos from 9 am, on the half hours. */
 internal fun sampleDayPhotos(day: LocalDate, zone: ZoneId, n: Int): List<DeskPhotos.Photo> {

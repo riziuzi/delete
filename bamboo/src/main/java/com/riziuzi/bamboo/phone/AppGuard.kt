@@ -116,7 +116,7 @@ object AppGuard {
         m == AppOpsManager.MODE_ALLOWED
     }.getOrDefault(false)
 
-    fun ask(ctx: Context) = com.riziuzi.bamboo.ui.FloatHelper.go(ctx, com.riziuzi.bamboo.ui.Trip.USAGE)
+    fun ask(ctx: Context) = AskFirst.go(ctx, What.USAGE)
 
     // ---------------------------------------------------------------- the way out
 

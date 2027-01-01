@@ -1,30 +1,41 @@
-Effective from 28 December 2026.
-Bamboo is an alarm clock and study timer. It has no account, no advertising and no analytics of its own. Your data stays on your phone, except where this page says otherwise.
-# Stored on your phone
-Your schedule, study blocks, sleep times, check-in answers, moods, coins and settings.
-Morning photos and the photos of the desk camera, if you switch them on.
-Your steps, if you switch the step counter on.
-Which of your blocked apps you opened during a block, and for how long.
-Whether a message from another app appeared during a block. Bamboo does not read the message.
+Effective from 1 January 2027.
+This policy covers the Android app Bamboo. The developer is named on Bamboo's page in the Play Store, with an email address for questions about privacy.
+Bamboo is an alarm clock and study timer. It has no account and no advertising. We don't receive your study record, photos, voice or location. Your data stays on your phone, except where this page says otherwise.
+# What Bamboo keeps on your phone
+Your schedule, study blocks, sleep times, check-in answers as text, moods, subjects, coins and settings.
+The photos from your check-ins and the morning photo, if you switch them on.
+Your steps of the last 14 days, if you switch on the step counter.
+The names of the apps you opened during your last 40 study blocks, how often you tried to open a blocked app, and when you picked up the phone, if you allow Usage access.
+Whether another app showed a message during a block. Bamboo doesn't read the message.
+How many minutes you spent in Instagram with Kuro on each of the last 60 days, if you switch him on.
 # Microphone
-Bamboo listens only while a check-in, a reading page or a microphone test is open. Speech is turned into text on your phone. If offline speech is not installed, the speech service of your phone does this, and its own privacy policy applies. Bamboo keeps the text, not the recording.
+Bamboo listens only while a check-in, a reading page or a microphone test is open. A check-in opens by itself at its time and then listens for some seconds. Your speech is turned into text on your phone. Bamboo keeps the text, not the sound. If your phone can't do this offline, you type your answer.
+If you switch on "Google voice when online", the speech service of your phone may receive the sound. Its own privacy policy applies.
 # Camera
-The camera counts your push-ups. If you switch on the desk camera, it also takes about four photos an hour during a study block, to check whether you are at your desk. A notification appears five seconds before each photo. The pictures are examined on your phone and are not uploaded. Only the photos listed above are kept.
+Bamboo uses the camera only while one of its own pages is open on the screen. The camera counts your push-ups. These pictures are checked on your phone and not kept. If you switch on the morning photo, Bamboo keeps one photo each morning.
+If you switch on Photo at check-ins, Bamboo takes one photo with the front camera each time a check-in opens, to show whether you are at your desk. A camera sign appears on the page while the photo is taken. Your phone looks for a face in the photo. You can switch this off at any time in Settings, under Photo at check-ins.
+Photos stay on your phone and are never uploaded. They are kept until you delete them in Bamboo.
+# Which app is open (Usage access)
+If you allow it, Bamboo reads which app is open while a study block or your sleep runs. It uses this to cover the apps you block and to show what pulled you away. If you miss a block, it also asks Android how long the apps you block were open around that time.
+If you turn Kuro on, Bamboo also does this during the rest of the day, but only while the screen is on, to show Kuro when you open Instagram and to count your minutes there.
 # Location
-If you switch on “Ask when away from home”, Bamboo compares your approximate location with your home on your phone.
-If you switch on “Weather on Home”, your town or your location, rounded to about ten kilometres, is sent to Open-Meteo to receive the weather.
-# Usage access
-If you allow it, Bamboo reads which app is open, to block apps during study blocks and at night. This information is not uploaded.
+If you switch on "Ask when away from home", Bamboo looks up your rough place in the evening while it is open and compares it with where you usually sleep. The places of your last 21 evenings stay on your phone.
+If you switch on "Weather on Home", your town or your rough place, rounded to about ten kilometres, is sent to Open-Meteo to receive the weather.
 # Do Not Disturb
-If you allow it, Bamboo switches on Do Not Disturb during a study block and off again at its end. Bamboo does not read your notifications.
+If you allow it, Bamboo switches Do Not Disturb on during a study block and at night, and off again at the end.
 # What other services receive
-Google Play handles payments. Bamboo receives only whether Bamboo Pro is active.
-Google ML Kit, which recognises push-ups, faces and speech, sends technical data to Google: the model of the phone, the version of the app, performance values and an identifier of the installation.
-Bamboo downloads short texts for the island from GitHub. As with every download, GitHub receives your internet address.
-If backup is switched on in your phone, Android saves the data of Bamboo in your Google account. Photos are not part of this backup.
-# Delete your data
-Uninstall Bamboo, or open the phone's settings, Apps, Bamboo, Storage, Clear storage. This deletes everything on the phone.
+Google Play handles payments. Bamboo learns only whether Bamboo Pro is active.
+Google ML Kit recognises push-ups, faces and speech on your phone. It sends Google technical data: the model and Android version of your phone, the name and version of the app, an identifier of this installation, how fast it worked, and errors.
+GitHub delivers short texts for the island. As with every download, it receives your internet address. Bamboo sends nothing about you.
+Android's backup: if it is on in your phone, Android saves Bamboo's data in your own Google account. Photos are not part of it.
+We don't sell your data or share it with advertisers.
+# How your data is protected
+Bamboo keeps its data in its own private storage, which other apps can't open. Downloads and technical data are sent encrypted.
+# How long it is kept, and how to delete it
+Your data stays until you delete it. Photos have a Delete button in Bamboo. To delete everything, uninstall Bamboo, or open the phone's settings, Apps, Bamboo, Storage, Clear storage. A copy in your Google backup is deleted in your Google account.
 # Children
 Bamboo is made for people aged 13 and older.
+# Changes
+If this policy changes, the new version appears at the same address with a new date.
 # Contact
 Write to the email address on Bamboo's page in the Play Store.

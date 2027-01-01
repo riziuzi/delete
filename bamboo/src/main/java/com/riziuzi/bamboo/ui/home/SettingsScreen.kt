@@ -158,7 +158,7 @@ fun SettingsScreen() {
         morningPhoto = com.riziuzi.bamboo.sleep.morningPhoto(),
         onMorningPhoto = { com.riziuzi.bamboo.sleep.MorningPhoto.set(ctx, it) },
         overOthers = overOthers,
-        onOverOthers = { com.riziuzi.bamboo.ui.FloatHelper.go(ctx, com.riziuzi.bamboo.ui.Trip.POP_UP) },
+        onOverOthers = { com.riziuzi.bamboo.phone.AskFirst.go(ctx, com.riziuzi.bamboo.phone.What.POP_UP) },
         // Round 14 (your note): a sound being tried stops when the Day card closes (or the focus sound is switched off).
         onDayClosed = { Ambience.endTaste() },
         batteryFree = batteryFree,

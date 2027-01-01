@@ -5,7 +5,6 @@ import com.riziuzi.bamboo.core.Analytics
 import com.riziuzi.bamboo.core.BlockStatus
 import com.riziuzi.bamboo.core.BlockType
 import com.riziuzi.bamboo.core.EndReason
-import com.riziuzi.bamboo.desk.DeskPhotos
 import com.riziuzi.bamboo.desk.DeskRules
 import com.riziuzi.bamboo.phone.AppGuard
 import com.riziuzi.bamboo.phone.Touches
@@ -69,7 +68,10 @@ object WhyBroke {
 
     /** What Kon found last; [Why.active] says whether its week still runs. */
     fun last(ctx: Context): Why? = Why.decode(Choices.text(ctx, KEY))
-    fun active(ctx: Context, today: LocalDate = LocalDate.now()): Why? = last(ctx)?.takeIf { it.active(today) }
+    fun active(ctx: Context, today: LocalDate = LocalDate.now()): Why? = last(ctx)?.takeIf { it.active(today) && it.k != ROOM }
+
+    /** "You left the desk" needs photos during a block. Bamboo takes them only at check-ins, so this finding waits. */
+    private const val ROOM = "room"
 
     fun seen(ctx: Context) { last(ctx)?.let { Choices.setText(ctx, KEY, it.copy(seen = true).encode()) } }
 
@@ -88,14 +90,12 @@ object WhyBroke {
         val chains = Traces.all(ctx)
         val pulls = Traces.pulls(ctx)
         val touches = Touches.all(ctx)
-        val desk = runCatching { DeskPhotos.all(ctx) }.getOrDefault(emptyList()).filter { it.blockId != null }.groupBy { it.blockId }
         return blocks.map { b ->
             val end = b.endedAtUtc!!
             val hand = Touches.between(touches, b.startedAtUtc, end)
             // Nobody answered: when the person left is only known when the phone was in the hand.
             val left = if (b.endReason == EndReason.STOPPED_BY_STUDENT.name) end else hand.firstOrNull()?.at
-            val looks = desk[b.clientEventId].orEmpty().filter { it.result == "yes" || it.result == "no" }.sortedBy { it.timeMs }.takeLast(2)
-            Broke(titleOf(b), left?.let { ((it - b.startedAtUtc) / 60_000L).toInt() } ?: -1, chains[b.clientEventId].orEmpty(), b.clientEventId in pulls, hand.isNotEmpty(), looks.size == 2 && looks.all { it.result == "no" })
+            Broke(titleOf(b), left?.let { ((it - b.startedAtUtc) / 60_000L).toInt() } ?: -1, chains[b.clientEventId].orEmpty(), b.clientEventId in pulls, hand.isNotEmpty())
         }
     }
 

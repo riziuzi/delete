@@ -178,9 +178,10 @@ fun VoiceScreen(onBack: () -> Unit = {}) {
         }
     }
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) startTest() }
+    var askPage by remember { mutableStateOf(false) }
     fun test() {
         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startTest()
-        else askMic.launch(Manifest.permission.RECORD_AUDIO)
+        else askPage = true
     }
     val heard = (pieces + listOf(partial)).filter { it.isNotBlank() }.let { if (it.isEmpty()) "" else VoiceSettings.note(ctx, it) }
 
@@ -195,6 +196,7 @@ fun VoiceScreen(onBack: () -> Unit = {}) {
         onCheckToday = { goTo(Tab.CHECK_TODAY) },
         menu = { BackButton(onBack) },
     )
+    if (askPage) com.riziuzi.bamboo.ui.AskPage(com.riziuzi.bamboo.phone.What.MIC, onYes = { askPage = false; askMic.launch(Manifest.permission.RECORD_AUDIO) }, onNo = { askPage = false })
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -241,8 +243,10 @@ private fun VoiceContent(
                 PackRow("English (India)", packs.getOrNull(0)) { onDownload(0) }
                 Divider()
                 PackRow("हिंदी", packs.getOrNull(1)) { onDownload(1) }
-                Divider()
-                SwitchRow(Icons.Rounded.Public, "Google voice when online", "if the phone's own voice misses", s.googleVoice, "voice-google") { v -> onSet { it.copy(googleVoice = v) } }
+                if (!com.riziuzi.bamboo.web.Choices.store(androidx.compose.ui.platform.LocalContext.current)) {
+                    Divider()
+                    SwitchRow(Icons.Rounded.Public, "Google voice when online", "Google then receives the sound", s.googleVoice, "voice-google") { v -> onSet { it.copy(googleVoice = v) } }
+                }
             }
 
             Lbl("Mic test")

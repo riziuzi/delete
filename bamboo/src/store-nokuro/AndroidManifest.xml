@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The build for the Play Store (see src/store) without the watcher that brings Kuro to Instagram: -Pstore=true -Pkuro=false. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" tools:node="remove" />
+    <application>
+        <service android:name="com.riziuzi.bamboo.phone.KuroWatch" tools:node="remove" />
+        <receiver android:name="com.riziuzi.bamboo.phone.KuroWatch$Again" tools:node="remove" />
+        <service android:name="com.riziuzi.bamboo.sleep.TestAlarmService" tools:node="remove" />
+    </application>
+</manifest>

@@ -37,7 +37,8 @@ object VoiceSettings {
     private fun read(ctx: Context): State = prefs(ctx).let { p ->
         State(
             lang = runCatching { VoiceLang.valueOf(p.getString("lang", null) ?: "ENGLISH") }.getOrDefault(VoiceLang.ENGLISH),
-            googleVoice = p.getBoolean("google", false),
+            // Sound that leaves the phone is not part of the build for the Play Store.
+            googleVoice = p.getBoolean("google", false) && !com.riziuzi.bamboo.web.Choices.store(ctx),
             hinglishWriting = p.getBoolean("hinglish", true),
             soundAlikes = p.getBoolean("alikes", true),
             punctuation = p.getBoolean("punct", true),

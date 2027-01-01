@@ -337,7 +337,7 @@ private fun ColumnScope.CardBody(
             Label("Most productive time")
             Mid(hourSpan(card.best, card.best + 2))
             card.weakest?.let { Spacer(Modifier.height(24.dp)); Label("Least productive time"); Mid(hourSpan(it, it + 1)) }
-            card.deskShare?.takeIf { it > 0f }?.let { Spacer(Modifier.height(24.dp)); Small("Seen at the desk: ${(it * 100).toInt()}%") }
+            card.deskShare?.takeIf { it > 0f }?.let { Spacer(Modifier.height(24.dp)); Small("In the check-in photo: ${(it * 100).toInt()}%") }
         }
         is Card.Words -> {
             Label("Topics named most often")
@@ -395,7 +395,7 @@ private fun ColumnScope.CardBody(
             }
         }
         is Card.Photos -> {
-            Label("Photos at your desk")
+            Label("Your check-in photos")
             Spacer(Modifier.height(16.dp))
             val cols = if (card.cadence == Cadence.YEAR) 4 else 7
             val days: List<LocalDate?> = when (card.cadence) {

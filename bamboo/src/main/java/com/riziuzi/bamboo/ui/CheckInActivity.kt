@@ -58,6 +58,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,6 +91,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.riziuzi.bamboo.core.BlockStatus
 import com.riziuzi.bamboo.core.EndReason
 import com.riziuzi.bamboo.data.BambooDb
+import com.riziuzi.bamboo.desk.CheckCamera
+import com.riziuzi.bamboo.desk.CheckPhoto
 import com.riziuzi.bamboo.focus.CheckIns
 import com.riziuzi.bamboo.focus.DayProgress
 import com.riziuzi.bamboo.focus.FocusEngine
@@ -117,6 +120,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Utho's check-in pop-up, in Bamboo's colours. Ways in:
@@ -234,6 +238,8 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Bo
     var typeHint by remember { mutableStateOf<String?>(null) }
     var stopping by remember { mutableStateOf(false) }
     var askedAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    /** The time of this check-in, also when its page opened later. */
+    var dueAt by remember { mutableLongStateOf(askedAt) }
 
     var text by remember { mutableStateOf("") }
     var guessed by remember { mutableStateOf<String?>(null) }
@@ -253,6 +259,13 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Bo
         mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
     }
     var micOpen by remember { mutableStateOf(false) }
+    var askPage by remember { mutableStateOf(false) }
+    // The one photo of this check-in. Nothing waits for it, except the closing page, and that one second at most.
+    var taking by remember { mutableStateOf(false) }
+    val closing = rememberCoroutineScope()
+    fun done() {
+        if (!taking) onDone() else closing.launch { withTimeoutOrNull(1_000L) { while (taking) delay(50) }; onDone() }
+    }
     var classifier by remember { mutableStateOf<TopicClassifier?>(null) }
     LaunchedEffect(Unit) {
         subjects = withContext(Dispatchers.Default) { Subjects.list(app) }
@@ -284,6 +297,7 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Bo
         CheckIns.shownKey = key
         progress = runCatching { DayProgress.read(app, blockId, index, about) }.getOrNull()
         askedAt = System.currentTimeMillis()
+        dueAt = minOf(a.sessionEndsAtUtc, askedAt)
         stage = Stage.LISTENING
     }
 
@@ -325,7 +339,7 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Bo
         saved = true
         resolved = true
         if (test || blockId == null) {
-            onDone()
+            done()
             return
         }
         val answer = Heard.Words(
@@ -341,7 +355,7 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Bo
             if (stopNow) BambooDb.get(app).dao().block(blockId)?.takeIf { it.status == BlockStatus.IN_PROGRESS.name }?.let {
                 FocusEngine.end(app, blockId, EndReason.STOPPED_BY_STUDENT)
             }
-            withContext(Dispatchers.Main) { onDone() }
+            withContext(Dispatchers.Main) { done() }
         }
     }
 
@@ -533,12 +547,32 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Bo
         return true
     }
 
+    // "Photo at check-ins": one photo as soon as the page asks. The camera is open only while this page is.
+    val asks = stage != Stage.CHECKING && !test && blockId != null
+    LaunchedEffect(asks) {
+        if (!asks || blockId == null || resolved || AlarmLoud.calls(app) || !CheckPhoto.begin(app, blockId, index)) return@LaunchedEffect
+        var shot: CheckCamera.Shot? = null
+        taking = true
+        try {
+            shot = CheckCamera.shoot(ctx, owner)
+            // Long enough to be seen.
+            if (shot != null) delay(400)
+        } finally {
+            taking = false
+            val s = shot
+            if (s == null) CheckPhoto.failed(blockId, index, "no picture") else CheckIns.scope.launch {
+                val seen = runCatching { CheckCamera.examine(s) }.getOrNull()
+                if (seen == null) CheckPhoto.failed(blockId, index, "not examined") else CheckPhoto.taken(app, blockId, index, dueAt, seen.first, s.photo, seen.second)
+            }
+        }
+    }
+
     // One listening round: wait for the mic to open, then listen until a pause after speech or the time is up. Somebody who
     // is still speaking when the time is up is not cut off: the sentence may be finished, for ten more seconds at most.
     LaunchedEffect(round, stage == Stage.LISTENING) {
         if (stage != Stage.LISTENING || madeRoom()) return@LaunchedEffect
         if (!micOk) {
-            if (test) askMic.launch(Manifest.permission.RECORD_AUDIO) else {
+            if (test) askPage = true else {
                 // Chose to type: that is no fault, and nothing has to be said about it.
                 if (!typesOnly(ctx)) {
                     problem = "Microphone permission is off. Open Bamboo to allow it."
@@ -589,11 +623,11 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Bo
             }
             Stage.CANCELLED, Stage.ENDED -> {
                 delay((closeAt - System.currentTimeMillis()).coerceAtLeast(0L))
-                onDone()
+                done()
             }
             Stage.STOPPED, Stage.COUNTED -> {
                 delay(6_000)
-                onDone()
+                done()
             }
             Stage.TYPING -> if (!test) {
                 // A timed pop-up left open does not keep the screen on forever.
@@ -647,10 +681,12 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Bo
                 Stage.LISTENING -> if (asking) asker.hush() else if (test && live.isBlank()) onDone() else stopListening()
                 Stage.TYPING -> if (test) onDone() else noAnswer()
                 Stage.RESULT -> { touched = true; save() }
-                else -> onDone()
+                else -> done()
             }
         },
+        photo = taking,
     )
+    if (askPage) AskPage(com.riziuzi.bamboo.phone.What.MIC, onYes = { askPage = false; askMic.launch(Manifest.permission.RECORD_AUDIO) }, onNo = { askPage = false; stage = Stage.TYPING })
 }
 
 @Composable

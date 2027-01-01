@@ -48,6 +48,8 @@ class MainActivity : android.app.Activity()
 class PushupGateActivity : android.app.Activity() { companion object {
     fun intent(c: Context) = Intent(c, PushupGateActivity::class.java); fun test(c: Context) = intent(c).putExtra("test", true); fun only(c: Context, w: String) = test(c).putExtra("only", w) } }
 class SleepTestActivity : android.app.Activity() { companion object { fun intent(c: Context) = Intent(c, SleepTestActivity::class.java) } }
+/** The page that says what will be read. The test says Agree or Not now, and what Android's own question gets. */
+class AskFirstActivity : android.app.Activity()
 class GoOnActivity : android.app.Activity() { companion object { fun intent(c: Context, id: String, i: Int) = Intent(c, GoOnActivity::class.java).putExtra("block", id).putExtra("index", i) } }
 
 /** The check-in page. Whether it opens is written down; what is answered comes from the test. */

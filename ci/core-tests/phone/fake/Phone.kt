@@ -118,8 +118,9 @@ object Phone {
     fun stopSelf(s: Service) { val k = s.javaClass; stopping += k; Queue.soon { if (k in stopping && services[k] === s) { services.remove(k); stopping -= k; s.onDestroy() } } }
     fun stopService(k: Class<*>): Boolean { val s = services[k] ?: return false; stopSelf(s); return true }
     private val foreground = HashMap<Class<*>, Int>()
-    fun foreground(s: Service, id: Int, n: Notification) { foreground[s.javaClass] = id; note(id, n) }
-    fun stopForeground(s: Service) { foreground.remove(s.javaClass)?.let { notes.cancel(it) } }
+    /** As in Android: a service that takes another note lets go of the old one, and a note that two services share stays until both let go. */
+    fun foreground(s: Service, id: Int, n: Notification) { if (foreground[s.javaClass]?.let { it != id } == true) stopForeground(s); foreground[s.javaClass] = id; note(id, n) }
+    fun stopForeground(s: Service) { foreground.remove(s.javaClass)?.let { if (it !in foreground.values) notes.cancel(it) } }
 
     fun fire(p: PendingIntent) {
         when (p.kind) {

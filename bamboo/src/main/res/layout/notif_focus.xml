@@ -49,24 +49,6 @@
                 android:layout_marginStart="14dp"
                 android:src="@drawable/ic_n_mic"
                 android:contentDescription="Voice check on" />
-
-            <ImageView
-                android:id="@+id/n_cam"
-                android:layout_width="16dp"
-                android:layout_height="16dp"
-                android:layout_marginStart="12dp"
-                android:src="@drawable/ic_n_camera"
-                android:contentDescription="Desk camera on" />
-
-            <ImageView
-                android:id="@+id/n_dot"
-                android:layout_width="6dp"
-                android:layout_height="6dp"
-                android:layout_marginStart="3dp"
-                android:layout_gravity="top"
-                android:layout_marginTop="2dp"
-                android:src="@drawable/n_dot_green"
-                android:importantForAccessibility="no" />
         </LinearLayout>
 
         <ProgressBar

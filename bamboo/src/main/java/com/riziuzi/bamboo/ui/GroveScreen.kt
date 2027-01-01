@@ -90,7 +90,7 @@ import com.riziuzi.bamboo.core.Rules
 import com.riziuzi.bamboo.data.BambooDb
 import com.riziuzi.bamboo.data.BlockRow
 import com.riziuzi.bamboo.data.SessionRow
-import com.riziuzi.bamboo.desk.DeskCheck
+import com.riziuzi.bamboo.desk.CheckPhoto
 import com.riziuzi.bamboo.desk.DeskPhotos
 import com.riziuzi.bamboo.focus.Attendance
 import com.riziuzi.bamboo.focus.CheckIns
@@ -230,7 +230,7 @@ fun GroveScreen(
     var showTags by rememberSaveable { mutableStateOf(false) }
     // Today's desk photos, opened from the camera bubble while a block runs (round 15: the Desk section went).
     var showPhotos by rememberSaveable { mutableStateOf(false) }
-    var deskWanted by remember { mutableStateOf(DeskCheck.wanted(ctx)) }
+    var deskWanted by remember { mutableStateOf(CheckPhoto.wanted(ctx)) }
     val chosenRow = tags?.firstOrNull { it.name == chosenTag }
     // A quiet 2-second note at the top ("Cancelled · nothing was counted").
     var pill by remember { mutableStateOf<String?>(null) }
@@ -303,7 +303,7 @@ fun GroveScreen(
 
     // Start focus (Ch 18.3): a firm haptic and a soft chime at the tap; the view dives into the land (G1–G3).
     // One block grows one plant: the picked slot's, or the one chosen in the plant sheet (C10).
-    fun begin(m: Int, desk: Boolean = DeskCheck.wanted(ctx), picked: com.riziuzi.bamboo.data.PlanItem? = slot) {
+    fun begin(m: Int, picked: com.riziuzi.bamboo.data.PlanItem? = slot) {
         minutes = m
         prefs.edit().putInt("minutes", m).apply()
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -322,8 +322,6 @@ fun GroveScreen(
             }
             PlantShop.markUsed(ctx, plant)
             FocusService.start(ctx)
-            // The desk camera has to start now, while Bamboo is on screen (Android's rule for the camera).
-            if (desk) DeskCheck.start(ctx, id)
         }
     }
 
@@ -332,7 +330,7 @@ fun GroveScreen(
         val t = SystemClock.uptimeMillis()
         if (t - lastStartTap < 250) return // a quick double tap starts once (step 31)
         lastStartTap = t
-        val purpose = if (DeskCheck.wanted(ctx)) GatePurpose.FOCUS_DESK else GatePurpose.FOCUS
+        val purpose = if (CheckPhoto.wanted(ctx)) GatePurpose.FOCUS_DESK else GatePurpose.FOCUS
         if (gateReady(ctx, purpose)) begin(m, picked = picked) else {
             pendingStart = m
             gate = purpose
@@ -642,11 +640,7 @@ fun GroveScreen(
                     val left = if (paused) pause?.leftMs ?: len else sessionEnd - now
                     (1f - left.toFloat() / len).coerceIn(0f, 1f)
                 },
-                cam = if (DeskCheck.blockId(ctx) != hud.clientEventId) null else when (DeskCheck.log(ctx).lastOrNull()?.result) {
-                    "yes" -> CamMark.SEEN
-                    "no" -> CamMark.MISSED
-                    else -> CamMark.WAITING
-                },
+                cam = null,
                 pausedLeft = if (paused) clock(FocusEngine.PAUSE_LIMIT_MS - (now - (pause?.pausedAtUtc ?: now))) else null,
                 listening = listening,
                 onListen = { a?.let { CheckIns.reopen(ctx, it.blockId, it.sessionIndex) } },
@@ -774,7 +768,7 @@ fun GroveScreen(
             desk = deskWanted,
             onDesk = {
                 deskWanted = it
-                DeskCheck.setWanted(ctx, it)
+                if (it) com.riziuzi.bamboo.phone.AskFirst.go(ctx, com.riziuzi.bamboo.phone.What.PHOTO) else CheckPhoto.setWanted(ctx, false)
             },
         )
     }
@@ -855,9 +849,9 @@ fun GroveScreen(
             },
             onWithoutDesk = {
                 gate = null
-                pendingStart?.let { begin(it, desk = false) }
+                pendingStart?.let { begin(it) }
                 pendingStart = null
-                pill = "Desk camera off for this block"
+                pill = "No photos in this block"
             },
         )
     }

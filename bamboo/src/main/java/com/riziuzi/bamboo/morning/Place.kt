@@ -115,25 +115,3 @@ object Place {
         }
     }
 }
-
-/** Android's own question for the rough place, and nothing else. Refused: the switch goes back. */
-class AskPlaceActivity : ComponentActivity() {
-    private val ask = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (intent.getBooleanExtra(WEATHER, false)) {
-            if (ok) com.riziuzi.bamboo.focus.CheckIns.scope.launch { com.riziuzi.bamboo.phone.Weather.here(applicationContext) }
-        } else Choices.set(this, "place", ok)
-        Place.changed.value++
-        finish()
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-    }
-
-    companion object {
-        private const val WEATHER = "weather"
-
-        fun intent(ctx: Context, weather: Boolean = false) = Intent(ctx, AskPlaceActivity::class.java).putExtra(WEATHER, weather).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-}

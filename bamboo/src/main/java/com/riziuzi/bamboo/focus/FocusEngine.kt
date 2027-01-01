@@ -296,9 +296,9 @@ object FocusEngine {
         val planned = Rules.pieceMinutes(block.plannedMinutes, index, block.gap)
         // A stopwatch that was stopped: its last piece is as long as it ran.
         val minutes = if (test || Worked.pieceMs(block, index) != Rules.sessionLengthMs(block.plannedMinutes, index, block.sessionMs, block.gap)) Worked.pieceMinutes(block, index) else planned
-        val seen = com.riziuzi.bamboo.desk.DeskCheck.sessionVerdict(ctx, blockId)
-        // Neither asked nor seen: the minutes count, for half the coins (like those confirmed in the evening).
-        val half = heard is Heard.Unasked && !seen
+        val seen = com.riziuzi.bamboo.desk.CheckPhoto.seen(ctx, blockId, index)
+        // Not asked: the minutes count, for half the coins (like those confirmed in the evening).
+        val half = heard is Heard.Unasked
         val before = dao.sessionsOf(blockId)
         val full0 = before.filter { !it.half }.sumOf { it.minutes }
         val half0 = before.filter { it.half }.sumOf { it.minutes }
@@ -345,11 +345,12 @@ object FocusEngine {
             if (complete) add(Letters.blockEnded(updated, now))
         }
         if (!dao.recordSession(session, coin, updated, letters)) return null
+        // The photo was examined while this was written down.
+        if (!seen && com.riziuzi.bamboo.desk.CheckPhoto.seen(ctx, blockId, index)) dao.markSeen(blockId, index)
         // The widget's pinhole shows how much of today is done.
         runCatching { com.riziuzi.bamboo.rest.RestWidget.refresh(ctx) }
 
         if (complete) {
-            if (Loop.goesOn(ctx, updated)) com.riziuzi.bamboo.desk.DeskCheck.rest(ctx, blockId) else com.riziuzi.bamboo.desk.DeskCheck.stopFor(ctx, blockId)
             dao.clearActive()
             Alarms.cancelBoundary(ctx)
             Attendance.blockEnded(ctx, now)
@@ -367,6 +368,7 @@ object FocusEngine {
         val dao = BambooDb.get(ctx).dao()
         val index = active.sessionIndex
         val len = Worked.pieceMs(block, index)
+        com.riziuzi.bamboo.desk.CheckPhoto.cancelled(ctx, block.clientEventId, index)
         if (!isTest(ctx, block.clientEventId)) Attendance.cancelled(ctx, block.clientEventId, index, active.sessionEndsAtUtc - len, active.sessionEndsAtUtc)
         if (index + 1 >= block.targetSessions) return Outcome(end(ctx, block.clientEventId, EndReason.ALL_SESSIONS_DONE) ?: return null, null, 0)
         val nextEnd = active.sessionEndsAtUtc + Worked.pieceMs(block, index + 1)
@@ -396,7 +398,6 @@ object FocusEngine {
         val now = System.currentTimeMillis()
         // Two seconds of slack for the tap travelling to the service.
         if (now - block.startedAtUtc > FocusTiming.graceMs(ctx) + 2_000L) return false
-        com.riziuzi.bamboo.desk.DeskCheck.stopFor(ctx, blockId)
         dao.discardBlock(blockId, now)
         Alarms.cancelBoundary(ctx)
         setPause(ctx, null)
@@ -427,7 +428,6 @@ object FocusEngine {
      */
     suspend fun end(ctx: Context, blockId: String, reason: EndReason): BlockRow? {
         val dao = BambooDb.get(ctx).dao()
-        com.riziuzi.bamboo.desk.DeskCheck.stopFor(ctx, blockId)
         val pause = pauseState(ctx).value?.takeIf { it.blockId == blockId }
         if (pause != null) setPause(ctx, null)
         val block = dao.block(blockId) ?: return null
