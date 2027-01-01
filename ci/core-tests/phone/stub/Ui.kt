@@ -33,7 +33,7 @@ fun minuteOfDayLabel(m: Int): String = com.riziuzi.bamboo.plan.DayPlan.label(m)
 enum class Trip { POP_UP, LOCK_SCREEN, NOTIFICATIONS, USAGE, MIC, CAMERA, SCROLL, DND }
 object FloatHelper { fun go(ctx: Context, t: Trip) { fake.Phone.log("settings:$t") } }
 object FrontBar { var dark = false }
-object UiSounds { fun start(c: Context) {}; fun cancel(c: Context) {}; fun end(c: Context) {}; fun coin(c: Context) {}; fun bowl(c: Context) {} }
+object UiSounds { fun start(c: Context) { fake.Phone.log("bowl:dnd=" + (c.getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter != 1)) }; fun cancel(c: Context) {}; fun end(c: Context) {}; fun coin(c: Context) {}; fun bowl(c: Context) {} }
 object Backdrop { enum class Kind { PAPER, WOVEN }; var kind = Kind.PAPER; val woven = false; fun set(c: Context, k: Kind) { kind = k } }
 object AppLook {
     enum class Mode { TIME, DAY, NIGHT }

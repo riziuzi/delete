@@ -104,12 +104,6 @@ fun planCases() = area("Schedule") {
     case("P-41", "A skipped block does not begin today, and it does tomorrow") { phone("08:00"); plan(study("a", "09:00", "10:00")); act("skip", "id" to "a"); go("09:30"); yes(running == null); go("08:59"); go("09:01"); yes(running != null) { "it is gone for good" } }
     case("P-42", "Skipped, then taken back: it begins") { phone("08:00"); plan(study("a", "09:00", "10:00")); act("skip", "id" to "a"); act("unskip", "id" to "a"); go("09:01"); yes(running != null) }
     case("P-43", "'Make today free': the rest of today's study is skipped, the night stays") { phone("08:00"); plan(study("a", "09:00", "10:00"), study("b", "15:00", "16:00"), sleep("22:00", "06:00")); act("freeday"); go("15:30"); yes(running == null); go("22:01"); yes(night != null) { "the night is gone too" } }
-    case("P-44", "Android rings the start a few minutes late: up to ten minutes the block still begins, later it does not") {
-        for ((late, begins) in listOf(3 to true, 9 to true, 12 to false)) { phone("08:00"); plan(study("a", "09:00", "10:00")); val at = at(Day.MON, "09:00"); Clock.ms = at + late * 60_000L; run { DayPlan.onStart(app, "a", at) }; seconds(2); same(begins, running != null, "$late minutes late:") }
-    }
-    ask("P-48", "The phone was switched off at a block's time and is on again five minutes later. Does the block still begin? Decided on 31 December (T102): a note asks whether to begin, and only the studied minutes count.") {
-        phone("08:00"); plan(study("a", "09:00", "10:00")); go("08:50"); restart(15); wait(2); if (running != null) "Yes, it begins at once." else "No. It begins only tomorrow, and no note says that it was missed."
-    }
     case("P-45", "Two blocks that lie on each other never come from the pages, and an old plan with such a pair does not stop the other alarms") {
         phone("08:00"); plan(study("a", "09:00", "10:00"), study("b", "09:30", "10:30"), study("c", "12:00", "13:00")); go("12:01"); yes(runOf("c") != null) { "c did not begin" }
     }
@@ -117,11 +111,6 @@ fun planCases() = area("Schedule") {
     case("P-47", "What the pages are told after each change: the same plan as in the phone") {
         phone("08:00"); plan(study("a", "09:00", "10:00"), sleep("22:00", "06:00")); act("time", "id" to "a", "a" to m("11:00"), "b" to m("11:45")); val p = state().getJSONArray("plan"); same(2, p.length()); val a = (0 until 2).map { p.getJSONObject(it) }.first { it.getString("id") == "a" }; same("660 705", "${a.getInt("a")} ${a.getInt("b")}")
     }
-    ask("P-49", "It is 9:02 and a block from 9:00 to 10:00 is added. Does it begin now? Decided on 31 December (T102): a note asks whether to begin.") { phone("09:02"); plan(); act("add", "a" to m("09:00"), "b" to m("10:00"), "tag" to "Maths"); wait(5); if (running != null) "Yes." else "No, it begins tomorrow at 9:00. Today it can be started by hand." }
-    ask("P-50", "The plan of a block is moved or made longer while it runs. What does the running block do? Decided on 31 December (T102): a running block must be stopped before it is changed.") {
-        phone("08:59"); plan(study("a", "09:00", "10:00")); go("09:10"); act("time", "id" to "a", "a" to m("09:00"), "b" to m("10:30")); val r = running; "The running block keeps its ${r?.plannedMinutes} minutes; the new length counts from the next day on."
-    }
-    ask("P-51", "The plan of a block is removed while it runs. What does the running block do? Decided on 31 December (T102, T104): stop it first. A deleted block stays in the numbers, in grey.") { phone("08:59"); plan(study("a", "09:00", "10:00")); go("09:10"); act("remove", "id" to "a"); wait(2); if (running != null) "It runs on to its end." else "It ends." }
     case("P-52", "A day that is full from midnight to midnight: every block begins in its turn, and nothing more fits in") {
         phone("20:30"); plan(sleep("22:00", "06:00"), study("a", "06:00", "14:00"), study("b", "14:00", "22:00")); act("add", "a" to m("12:00"), "b" to m("12:05"), "tag" to "Polity"); same(3, db.plan.size); yes(toasts.any { "Not possible" in it })
     }

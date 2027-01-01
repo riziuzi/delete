@@ -106,9 +106,9 @@ object Loop {
         val run = if (n.test) FocusEngine.startTest(ctx, n.plant, 15_000L) ?: return else FocusEngine.start(ctx, n.minutes, plant = n.plant, title = n.title, subject = n.title?.takeIf { it in Subjects.list(ctx) } ?: Subjects.chosen(ctx))
         prefs(ctx).edit().putString("block", run).apply()
         n.title?.let { t -> if (t in Subjects.list(ctx)) Subjects.choose(ctx, t) }
+        BeginSound.play(ctx)
         FocusService.start(ctx)
         DeskCheck.goOn(ctx, run)
-        com.riziuzi.bamboo.ui.UiSounds.start(ctx)
         VoiceLog.add("loop:round:${n.round}")
     }
 

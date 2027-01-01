@@ -164,7 +164,7 @@ object Notes {
     private fun hide(ctx: Context, id: Int) { runCatching { ctx.getSystemService(NotificationManager::class.java).cancel(id) } }
 
     /** While the widget is on the home screen it says all this, so these notes stay away, unless somebody wants both. */
-    private fun inWidget(ctx: Context) = NextWidget.ids(ctx).isNotEmpty() && !Choices.on(ctx, "nboth")
+    internal fun inWidget(ctx: Context) = NextWidget.ids(ctx).isNotEmpty() && !Choices.on(ctx, "nboth")
 
     /** Without the widget every one of these notes can be exchanged for it. */
     private fun NotificationCompat.Builder.exchange(ctx: Context): NotificationCompat.Builder {
@@ -263,16 +263,22 @@ object Notes {
     private fun endNote(ctx: Context, words: Pair<String, String>, complete: Boolean): Notification =
         base(ctx, END, words.first, words.second, "home", END_ID).dressed(ctx, if (complete) Pal.KON_CHEER else Pal.KON_TEA, if (complete) R.drawable.n_end else R.drawable.n_early, words.second).build()
 
-    /** A block was stopped, or waits: whether to continue until its planned end. Without a sound. */
-    private fun goOnNote(ctx: Context, name: String, end: Long): Notification {
-        val text = "Planned until ${com.riziuzi.bamboo.sleep.SleepService.timeText(end)}."
-        fun tap(action: String, code: Int) = PendingIntent.getBroadcast(ctx, code, Intent(ctx, GoOnTap::class.java).setAction(action), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        return base(ctx, END, "Continue $name?", text, "home", END_ID).dressed(ctx, Pal.KON_WAVE, null, text).setOnlyAlertOnce(true).setSilent(true)
-            .addAction(0, "Continue", tap(GoOnTap.GO, 6311)).addAction(0, "Not today", tap(GoOnTap.NOT_TODAY, 6312))
+    /** The time of a block runs, and nobody studies: whether to continue until its planned end. [why]: how its last run ended, null if there was none. After a stop by hand without a sound. */
+    private fun goOnNote(ctx: Context, name: String, end: Long, why: String?): Notification {
+        val reason = when (why) { "NO_VOICE_REPLY" -> "No answer at the check-in. "; "APP_STOPPED" -> "Android closed the app. "; else -> "" }
+        val text = "${reason}Planned until ${com.riziuzi.bamboo.sleep.SleepService.timeText(end)}."
+        fun tap(action: String, code: Int) = GoOnTap.tap(ctx, action, code)
+        val begun = why != null && why != "BLOCK_RUNNING"
+        return base(ctx, if (why == "STOPPED_BY_STUDENT") END else BACK, if (begun) "Continue $name?" else "Start $name now?", text, "home", END_ID).dressed(ctx, Pal.KON_WAVE, null, text).setOnlyAlertOnce(true)
+            .apply { if (why == "STOPPED_BY_STUDENT") setSilent(true) }
+            .addAction(0, if (begun) "Continue" else "Start", tap(GoOnTap.GO, 6311)).addAction(0, "Not today", tap(GoOnTap.NOT_TODAY, 6312))
             .setTimeoutAfter((end - GoOn.LEAST_MINUTES * 60_000L - System.currentTimeMillis()).coerceAtLeast(1_000L)).build()
     }
 
-    fun goOn(ctx: Context, name: String, end: Long) = post(ctx, END_ID, goOnNote(ctx, name, end))
+    fun goOn(ctx: Context, name: String, end: Long, why: String?) = post(ctx, END_ID, goOnNote(ctx, name, end, why))
+
+    /** Its time is over, or something runs: the question goes. */
+    fun hideGoOn(ctx: Context) = hide(ctx, END_ID)
 
     private const val PASS_LINE = "Blocked again when the time is over."
 
@@ -361,7 +367,8 @@ object Notes {
                 post(app, MORNING_ID, morningNote(app, b.wakeDelaySeconds ?: 0, next))
                 return@launch
             }
-            if (b.endReason == "STOPPED_BY_STUDENT" && GoOn.ask(app)) return@launch
+            // Its time still runs: one notification asks whether to continue. With the widget, silence is asked about by the button first ([GoOn.watch]).
+            if ((b.endReason == "STOPPED_BY_STUDENT" || !inWidget(app)) && b.status != BlockStatus.COMPLETED.name && GoOn.ask(app)) return@launch
             if (!Choices.on(app, "nend") || shown || inWidget(app)) return@launch
             val dao = BambooDb.get(app).dao()
             val ui = app.getSharedPreferences("ui", Context.MODE_PRIVATE)

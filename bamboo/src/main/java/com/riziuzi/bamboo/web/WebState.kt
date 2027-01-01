@@ -13,8 +13,11 @@ import com.riziuzi.bamboo.data.SessionRow
 import com.riziuzi.bamboo.data.TagRow
 import com.riziuzi.bamboo.desk.DeskCheck
 import com.riziuzi.bamboo.focus.Attendance
+import com.riziuzi.bamboo.focus.Evening
 import com.riziuzi.bamboo.focus.Back
+import com.riziuzi.bamboo.focus.BeginSound
 import com.riziuzi.bamboo.focus.Gap
+import com.riziuzi.bamboo.focus.GoOn
 import com.riziuzi.bamboo.focus.Loop
 import com.riziuzi.bamboo.focus.FocusEngine
 import com.riziuzi.bamboo.focus.FocusService
@@ -32,6 +35,7 @@ import com.riziuzi.bamboo.sleep.AlarmGuard
 import com.riziuzi.bamboo.sleep.AlarmSounds
 import com.riziuzi.bamboo.sleep.MorningPhoto
 import com.riziuzi.bamboo.sleep.WakePushups
+import com.riziuzi.bamboo.text.SameName
 import com.riziuzi.bamboo.text.Subjects
 import com.riziuzi.bamboo.ui.AppLook
 import com.riziuzi.bamboo.ui.Backdrop
@@ -175,7 +179,7 @@ internal object WebState {
 
     fun gaps(misses: List<Attendance.Miss>, title: (String) -> String, dayStart: Long): List<Map<String, Any?>> =
         misses.filter { it.answer != "yes" && it.fromMs >= dayStart && it.fromMs < dayStart + 86_400_000L }.sortedBy { it.fromMs }.map {
-            mapOf("a" to ((it.fromMs - dayStart) / 60_000L).toInt(), "b" to ((it.toMs - dayStart) / 60_000L).toInt(), "key" to it.key, "n" to title(it.blockId), "no" to (it.answer == "no"))
+            mapOf("a" to ((it.fromMs - dayStart) / 60_000L).toInt(), "b" to ((it.toMs - dayStart) / 60_000L).toInt(), "key" to it.key, "n" to it.name.ifBlank { title(it.blockId) }, "no" to (it.answer == "no"), "q" to if (Evening.on) Evening.question(it, it.name.ifBlank { title(it.blockId) }) else null)
         }
 
     // ------------------------------------------------------------------ Habit Analytics
@@ -221,7 +225,14 @@ internal object WebState {
         return mapOf(
             "today" to today.dayOfWeek.value - 1, "dom" to today.dayOfMonth, "mname" to today.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH), "month" to part(dates, dates),
             "dow1" to today.withDayOfMonth(1).dayOfWeek.value - 1, "dim" to today.lengthOfMonth(),
-            "subj" to names.map { n -> listOf(n, tone(n, tags).second) },
+            // Its name and colour, whether its blocks were all deleted from the plan, and what counts in it when that is more than one name.
+            "subj" to names.map { n ->
+                val all = i.names.firstOrNull { it.name == n }?.all.orEmpty()
+                val inPlan = i.plan.any { p -> p.subject?.let { it == n || SameName.same(it, n) } == true }
+                val was = i.focus.any { b -> b.planRef != null && (b.subject == n || i.sessions.any { it.blockId == b.clientEventId && it.subjectTag == n }) && i.plan.none { it.id == b.planRef.substringBefore("@") } }
+                listOf(n, tone(n, tags).second, if (was && !inPlan) 1 else 0, if (all.size > 1) all.map { listOf(it.first, it.second) } else emptyList())
+            },
+            "names" to i.names.map { it.name },
             "wk" to week.minutes.map(::h1), "lw" to week.lastMinutes.map(::h1), "mo" to month.days.map { h1(it.coerceAtLeast(0)) },
             "day" to part(listOf(today), listOf(today)) + mapOf(
                 "longest" to Worked.longest(mine),
@@ -402,10 +413,23 @@ internal object WebState {
     suspend fun input(ctx: Context, now: Long = System.currentTimeMillis(), since: LocalDate = LocalDate.now().minusMonths(2).withDayOfMonth(1).minusDays(8)): Analytics.Input {
         val dao = BambooDb.get(ctx).dao()
         val from = since.toString()
-        return Analytics.Input(
+        return joined(ctx, Analytics.Input(
             dao.blocksSince(from).first(), dao.sessionsSince(from).first(),
-            Attendance.all(ctx).map { Analytics.Miss(it.fromMs, it.toMs, it.answer == "yes") }, DayPlan.real(ctx, dao.plan()), ZoneId.systemDefault(), now,
-        )
+            Attendance.all(ctx).filter { Evening.checkIn(it.kind) }.map { Analytics.Miss(it.fromMs, it.toMs, it.answer == "yes") }, DayPlan.real(ctx, dao.plan()), ZoneId.systemDefault(), now,
+        ))
+    }
+
+    /** What the student joined and separated by hand. */
+    fun ownNames(ctx: Context) = SameName.Own.of(Choices.text(ctx, "names", ""))
+
+    /** The same with every subject under the name of its group: "Maths", "maths" and "Math" count together. */
+    private fun joined(ctx: Context, i: Analytics.Input): Analytics.Input {
+        val minutes = i.stretches.filter { !it.subject.isNullOrBlank() }.groupBy { it.subject!! }.mapValues { (_, l) -> l.sumOf { it.minutes } }
+        val groups = SameName.groups(minutes, ownNames(ctx))
+        val to = groups.flatMap { g -> g.all.map { it.first to g.name } }.filter { it.first != it.second }.toMap()
+        if (to.isEmpty()) return Analytics.Input(i.blocks, i.sessions, i.misses, i.plan, i.zone, i.now, groups)
+        fun n(s: String?) = s?.let { to[it] ?: it }
+        return Analytics.Input(i.blocks.map { it.copy(subject = n(it.subject)) }, i.sessions.map { it.copy(subjectTag = n(it.subjectTag)) }, i.misses, i.plan.map { it.copy(subject = n(it.subject)) }, i.zone, i.now, groups)
     }
 
     /** What a run is called: its planned block's name, or the subject heard most in it, or its title. */
@@ -550,6 +574,9 @@ internal object WebState {
                 put("why", mapOf("k" to w.k, "n" to w.n, "a" to if (w.k == "door") AppGuard.name(ctx, w.a) else w.a, "b" to if (w.k == "door") AppGuard.name(ctx, w.b) else w.b, "m" to w.m, "to" to w.to, "len" to w.length, "until" to w.from!!.plusDays(WhyRule.DAYS - 1L).toString(), "seen" to if (w.seen) 1 else 0))
             }
             put("morn", morn(ctx)); put("sounds", sounds(ctx)); put("place", Place.say(ctx))
+            // The time of a block runs and nobody studies: Home offers to continue, until its planned end.
+            GoOn.offer(ctx, now)?.let { o -> put("goon", mapOf("id" to o.item.id, "n" to DayPlan.title(o.item), "m" to o.minutes, "to" to minuteOf(o.endUtc), "ran" to (dao.runsForPlan(o.ref).lastOrNull()?.endReason.let { it != null && it != "BLOCK_RUNNING" }))) }
+            put("onwidget", com.riziuzi.bamboo.rest.NextWidget.ids(ctx).isNotEmpty())
             // Off on the widget: until when it stays quiet, and whether the alarm is off too.
             if (com.riziuzi.bamboo.rest.Rest.resting(ctx, now)) put("rest", mapOf("until" to com.riziuzi.bamboo.rest.Rest.until(ctx).let { if (it == com.riziuzi.bamboo.rest.Rest.UNTIL_ON) 0L else it }, "alarm" to !Choices.on(ctx, "offalarm")))
             put("wx", mapOf("k" to com.riziuzi.bamboo.phone.Weather.now(ctx, now)))
@@ -559,7 +586,10 @@ internal object WebState {
                 mapOf("on" to com.riziuzi.bamboo.phone.Videos.wanted(ctx), "active" to (com.riziuzi.bamboo.phone.Videos.activeSince(ctx) > 0L), "n" to (v?.n ?: 0), "min" to ((v?.ms ?: 0L) / 60_000L).toInt(), "over" to android.provider.Settings.canDrawOverlays(ctx), "count" to com.riziuzi.bamboo.phone.Videos.counts(ctx),
                     "minutes" to com.riziuzi.bamboo.phone.Videos.minutesOnly(ctx), "can" to com.riziuzi.bamboo.phone.Videos.canCount(ctx), "usage" to AppGuard.allowed(ctx), "stop" to com.riziuzi.bamboo.phone.KuroOverlay.stoppedAt(ctx), "app" to com.riziuzi.bamboo.phone.Videos.app(ctx)?.let { AppGuard.name(ctx, it) }, "before" to b?.let { (d, x) -> listOf(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH), x.n) })
             })
-            put("widget", !Choices.flag(ctx, "widgetasked") && inp.blocks.any { it.blockType == BlockType.FOCUS.name && it.completedSessions > 0 } && com.riziuzi.bamboo.rest.NextWidget.canOffer(ctx))
+            // Neither widget nor notifications: blocks start in silence. Bamboo says so once, also to somebody who did not want the widget before.
+            val mute = !ctx.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled() && !Choices.flag(ctx, "mutesaid")
+            put("mute", mute)
+            put("widget", (mute || !Choices.flag(ctx, "widgetasked")) && inp.blocks.any { it.blockType == BlockType.FOCUS.name && it.completedSessions > 0 } && com.riziuzi.bamboo.rest.NextWidget.canOffer(ctx))
             put("touch", mapOf("free" to free, "today" to focusToday.sumOf { b -> Touches.between(touches, b.startedAtUtc, b.endedAtUtc ?: now).size }))
             put("world", world(first, today, dao.blocksBetween(w.firstDay, today.toString()), sky, coins) + ("away" to away(sky, ClimateSeen.seenThrough(ctx), today) { d -> inp.minutesOn(d) }))
             // The island of the World tab: its days, and how many of them had passed when it was last looked at.
@@ -619,7 +649,7 @@ internal object WebState {
             "over" to android.provider.Settings.canDrawOverlays(ctx), "clear" to (AlarmGuard.batteryFree(ctx) && AlarmGuard.forceStoppedAt(ctx) == 0L),
             "snd" to if (hs.soundOn) hs.sound.label else "Off", "voicelang" to when (VoiceSettings.now(ctx).lang) { VoiceLang.ENGLISH -> "English"; VoiceLang.HINDI -> "Hindi"; VoiceLang.MIX -> "Hindi and English" },
             "aloud" to on("aloud"), "cam" to DeskCheck.wanted(ctx), "block" to on("block"), "dnd" to com.riziuzi.bamboo.phone.Quiet.wanted(ctx), "dndok" to com.riziuzi.bamboo.phone.Quiet.allowed(ctx), "blockall" to AppGuard.every(ctx), "blocksleep" to on("blocksleep"), "apps" to AppGuard.label(ctx), "usage" to AppGuard.allowed(ctx),
-            "nplan" to on("nplan"), "nend" to on("nend"), "nworld" to on("nworld"), "nday" to on("nday"), "nback" to on("nback"), "nboth" to on("nboth"), "voicecheck" to on("voicecheck"), "gap" to Gap.now(ctx), "loop" to Loop.on(ctx), "loopbreak" to Loop.breakMinutes(ctx),
+            "nplan" to on("nplan"), "nend" to on("nend"), "nworld" to on("nworld"), "nday" to on("nday"), "nback" to on("nback"), "nboth" to on("nboth"), "voicecheck" to on("voicecheck"), "gap" to Gap.now(ctx), "startsound" to on(BeginSound.KEY), "loop" to Loop.on(ctx), "loopbreak" to Loop.breakMinutes(ctx),
             "home" to hs.dayView.name, "sfx" to on("sfx"), "look" to AppLook.mode.name.lowercase(), "bg" to Backdrop.kind.name, "weave" to Choices.text(ctx, "weave", "tapestry"), "pan" to on("pan"), "steps" to com.riziuzi.bamboo.phone.Steps.on(ctx), "stepcan" to com.riziuzi.bamboo.phone.Steps.can(ctx), "tests" to on("tests"), "offalarm" to on("offalarm"), "softset" to if (on("soft")) Morning.softSet(ctx).name else "off", "readtext" to if (Morning.reads(ctx)) 1 else 0, "game" to on("game"), "place" to Place.on(ctx), "weather" to com.riziuzi.bamboo.phone.Weather.town(ctx), "exam" to Choices.text(ctx, "exam"), "examname" to Choices.text(ctx, "examname"), "perms" to gateMissing(ctx), "bed" to bed, "wake" to wake,
         )
     }

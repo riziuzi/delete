@@ -21,6 +21,7 @@ import com.riziuzi.bamboo.data.BambooDb
 import com.riziuzi.bamboo.focus.CheckIns
 import com.riziuzi.bamboo.focus.FocusEngine
 import com.riziuzi.bamboo.focus.FocusService
+import com.riziuzi.bamboo.focus.GoOn
 import com.riziuzi.bamboo.core.EndReason
 import com.riziuzi.bamboo.plan.DayPlan
 import com.riziuzi.bamboo.sleep.SleepEngine
@@ -63,7 +64,7 @@ object Rest {
     fun tookNight(ctx: Context, start: Long, now: Long): Boolean {
         if (alarmStays(ctx)) return false
         val end = maxOf(prefs(ctx).getLong("until", 0L), prefs(ctx).getLong("over", 0L))
-        return end in (start + 1)..now && nextMorning(end - 1) == end
+        return end in (start + 1)..now && (prefs(ctx).getLong("morning", 0L) == end || nextMorning(end - 1) == end)
     }
 
     /** The next 6 am after [now]. */
@@ -76,6 +77,28 @@ object Rest {
         }
     }
 
+    /** Off until tomorrow: until the morning alarm of the coming night, so that a block right after it begins. Without a planned night until 6 am. */
+    suspend fun morning(ctx: Context, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): Long {
+        val at = SleepEngine.state(ctx)?.takeIf { !it.nap && it.wakeAtUtc > now }?.wakeAtUtc ?: run {
+            val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+            val nights = BambooDb.get(ctx).dao().plan().filter { it.blockType == BlockType.SLEEP_WAKE.name && !it.nap }
+            // A night that was ended already is over, although its time still runs: then the next one counts.
+            val over = DayPlan.nightOverAt(ctx)
+            (-1L..2L).flatMap { d ->
+                val day = today.plusDays(d)
+                nights.filter { DayPlan.runsOn(it, day) }.map { n -> day.atStartOfDay(zone).plusMinutes(n.startMinute.toLong()).toInstant().toEpochMilli().let { s -> s to s + n.minutes * 60_000L } }
+            }.filter { (s, e) -> e > now && !(over in s..e) && e - now < 36 * 3_600_000L }.minOfOrNull { it.second }
+        } ?: nextMorning(now, zone)
+        prefs(ctx).edit().putLong("morning", at).apply()
+        return at
+    }
+
+    /** The alarm rings: an Off until tomorrow is over, whatever time the alarm had in the end. */
+    suspend fun rang(ctx: Context, now: Long = System.currentTimeMillis()) { if (resting(ctx, now) && prefs(ctx).getLong("morning", 0L) == until(ctx)) { mark(ctx, now); on(ctx) } }
+
+    /** After a restart of the phone: Off still ends by itself. */
+    suspend fun recover(ctx: Context, now: Long = System.currentTimeMillis()) { val u = until(ctx); if (u > now) wakeAt(ctx, u) else if (u > 0L) on(ctx) }
+
     /** Off: rest until [until], or until On. */
     suspend fun off(ctx: Context, until: Long = UNTIL_ON) {
         mark(ctx, until)
@@ -83,6 +106,8 @@ object Rest {
         CheckIns.cancel(ctx)
         val dao = BambooDb.get(ctx).dao()
         val running = dao.runningBlockOf("FOCUS")
+        // A check-in waits: Off is no way around it. It counts as not answered.
+        if (running != null && dao.active()?.let { it.blockId == running.clientEventId && it.awaitingVoiceReply } == true) FocusEngine.end(ctx, running.clientEventId, EndReason.NO_VOICE_REPLY)
         if (running != null) {
             // The service ends it and shows the result; if Android won't start it now, end the block here.
             runCatching { FocusService.stop(ctx) }.onFailure {
@@ -121,7 +146,7 @@ object Rest {
         VoiceLog.add("rest:on")
         wakeAt(ctx, UNTIL_ON)
         // On by hand also turns on a night that was ended by hand.
-        if (!over) DayPlan.nightAgain(ctx)
+        if (!over) { DayPlan.nightAgain(ctx); GoOn.turnedOn(ctx) }
         DayPlan.reschedule(ctx)
         RestWidget.refresh(ctx)
     }
@@ -186,7 +211,7 @@ class RestWidget : AppWidgetProvider() {
                             ACTION_ON -> false
                             else -> !Rest.resting(app)
                         }
-                        if (off) Rest.off(app) else Rest.on(app)
+                        if (off) Rest.off(app, Rest.morning(app)) else Rest.on(app)
                     } finally {
                         pending.finish()
                     }

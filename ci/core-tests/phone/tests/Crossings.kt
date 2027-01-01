@@ -14,9 +14,6 @@ fun crossingCases() = area("Two things at once") {
     case("X-03", "The alarm rings into the first block of the morning: the block begins right after the push-ups") {
         phone("20:00"); plan(sleep("22:00", "06:00"), study("early", "06:05", "06:35")); go("22:06"); putDown(); go("06:07"); yes(night?.ringing == true); SleepService.firstRep(app); seconds(20); SleepService.done(app); seconds(20); same("early", running?.planRef?.substringBefore("@"))
     }
-    case("X-04", "The alarm is answered 30 minutes late: the block of that time is not begun in the middle, and no two blocks run") {
-        phone("20:00"); plan(sleep("22:00", "06:00"), study("early", "06:00", "06:20"), study("next", "06:30", "07:00")); go("22:06"); putDown(); go("06:31"); wait(2); yes(db.blocks.values.count { it.status == "IN_PROGRESS" } <= 1) { "two blocks run" }; same("next", running?.planRef?.substringBefore("@"))
-    }
     case("X-05", "A nap started by hand runs when a planned block begins: the block waits for no one, one of them runs, and a note says it") {
         phone("14:00"); plan(study("a", "14:15", "14:45")); openBamboo(); act("sleep", "nap" to 1, "napm" to 40); leaveBamboo(); putDown(); go("14:20"); same("SLEEP_WAKE", running?.blockType); yes(notes().any { "did not start" in it.title }) { "nothing says that the block did not start: ${notes().map { it.title }}" }
     }
@@ -37,17 +34,20 @@ fun crossingCases() = area("Two things at once") {
     case("X-27", "Exact alarms are not allowed: blocks begin all the same (Android may be late)") { phone("08:50"); Phone.exactAlarms = false; plan(study("a", "09:00", "09:30")); go("09:05"); yes(running != null) }
     case("X-28", "Notifications are off: a block still runs, asks and ends") { phone("08:50"); Phone.notesAllowed = false; plan(study("a", "09:00", "09:30")); go("09:30"); asked(); say("maths"); same("COMPLETED", runOf("a")?.status) }
     // ------------------------------------------------------------ the widget's Off
-    case("X-30", "The app is switched off for the day with the widget: nothing begins, tomorrow everything does") { phone("08:00"); plan(study("a", "09:00", "09:30")); act("rest", "on" to 0); go("09:05"); yes(running == null); go("08:59"); go("09:02"); yes(running != null) { "nothing on the next day" } }
-    case("X-31", "Off, and On again before the block: it begins") { phone("08:00"); plan(study("a", "09:00", "09:30")); act("rest", "on" to 0); wait(10); act("rest", "on" to 1); go("09:01"); yes(running != null) }
     case("X-32", "Off for one hour: what lies in it does not begin, what comes after does") { phone("08:30"); plan(study("a", "09:00", "09:30"), study("b", "10:00", "10:30")); act("rest", "on" to 0, "hour" to 1); go("09:05"); yes(running == null); go("10:01"); yes(running != null) { "b did not begin" } }
-    ask("X-33", "The widget is slid to Off while a block runs. What happens to the block? Decided on 31 December: it ends at once, and Bamboo asks whether to go on when it is opened again in the time of the block. Part of the new block design.") { phone("08:59"); plan(study("a", "09:00", "10:00"), study("b", "12:00", "12:30")); go("09:10"); act("rest", "on" to 0); seconds(5); val r = runOf("a")!!; "It ${if (running == null) "ends at once (${r.endReason}), its ${r.partMs / 60_000} minutes are kept" else "goes on"}, without a question." }
     ask("X-34", "Which alarm does the phone show in its status bar in the afternoon, with a block at 6 pm, bedtime at 10 pm and the alarm at 6 am?") { phone("15:00"); plan(study("a", "18:00", "19:00"), sleep("22:00", "06:00")); val n = nextAlarm(); go("22:10"); "In the afternoon $n (the reminder of the block), at night ${nextAlarm()}. Blocks are set as alarm clocks too." }
     // ------------------------------------------------------------ a whole day
-    case("X-40", "A whole day: alarm, push-ups, a session with a break, a nap, a late block, the night. Everything in its order, nothing twice") {
+    case("X-40", "A whole day: alarm, push-ups, a session with a break and one cancelled check-in, a nap, a block that nobody answers and that is continued, the night. Everything in its order, nothing twice, nothing lost") {
         phone("20:00"); plan(sleep("22:00", "06:00"), study("m1", "07:00", "08:00", "Maths"), study("m2", "08:10", "09:00", "Polity", brk = 10), nap("13:00", "13:30"), study("e", "20:00", "21:00", "History"))
-        putDown(); go("06:01"); SleepService.firstRep(app); seconds(20); SleepService.done(app); val end = at(Day.TUE, "22:10")
-        while (fake.Clock.ms < end) { seconds(10); if (asking) say("maths"); if (night?.ringing == true) { SleepService.firstRep(app); seconds(15); SleepService.done(app); seconds(2) } }
-        val l = db.blocks.values.sortedBy { it.startedAtUtc }.map { "${it.planRef?.substringBefore("@")}:${it.status}" }; same(listOf("night:COMPLETED", "m1:COMPLETED", "m2:COMPLETED", "nap:COMPLETED", "e:COMPLETED", "night:IN_PROGRESS"), l); same("06:00", alarmAt())
+        putDown(); go("06:01"); SleepService.firstRep(app); seconds(20); SleepService.done(app); val end = at(Day.TUE, "22:10"); var n = 0
+        while (fake.Clock.ms < end) {
+            seconds(10)
+            if (asking) { n++; if (n == 2) cancelCheckIn() else if (running?.planRef?.startsWith("e@") == true && db.blocks.values.count { it.planRef?.startsWith("e@") == true } == 1) { silence(); wait(5); goOn() } else say("maths") }
+            if (night?.ringing == true) { SleepService.firstRep(app); seconds(15); SleepService.done(app); seconds(2) }
+        }
+        val l = db.blocks.values.sortedBy { it.startedAtUtc }.map { "${it.planRef?.substringBefore("@")}:${it.status}" }; same(listOf("night:COMPLETED", "m1:PARTIAL", "m2:COMPLETED", "nap:COMPLETED", "e:MISSED", "e:COMPLETED", "night:IN_PROGRESS"), l); same("06:00", alarmAt())
+        // Counted: 30 of m1, 50 of m2, and what was left of e when it was continued. A coin for each minute group of a counted check-in, and none twice.
+        val mine = db.blocks.values.filter { it.blockType == "FOCUS" }.associateWith { b -> db.sessions.values.filter { it.blockId == b.clientEventId } }; same(30, mine.entries.first { it.key.planRef!!.startsWith("m1") }.let { (b, l) -> l.sumOf { com.riziuzi.bamboo.core.Worked.minutes(b, it) } }); yes(mine.values.flatten().groupBy { it.blockId to it.sessionIndex }.all { it.value.size == 1 }) { "a check-in twice" }
     }
     case("X-41", "The same day seven times: seven days, and still nothing twice or lost") {
         phone("20:00"); plan(sleep("22:00", "06:00"), study("a", "09:00", "10:00", "Maths"), study("b", "15:00", "15:45", "Polity")); putDown(); val end = at(Day.MON, "20:00") + 7 * 86_400_000L

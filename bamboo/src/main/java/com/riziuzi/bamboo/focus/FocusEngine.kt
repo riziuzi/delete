@@ -456,6 +456,14 @@ object FocusEngine {
                 Attendance.miss(ctx, blockId, a.sessionIndex, a.sessionEndsAtUtc - len, a.sessionEndsAtUtc)
             }
         }
+        if (Evening.on && !test) {
+            // Android closed Bamboo over a check-in: asked about like one without an answer.
+            if (reason == EndReason.APP_STOPPED) active?.takeIf { it.sessionEndsAtUtc <= now }?.let { a ->
+                Attendance.unclear(ctx, blockId, a.sessionIndex, a.sessionEndsAtUtc - Worked.pieceMs(block, a.sessionIndex), a.sessionEndsAtUtc, Evening.OFF)
+            }
+            // Stopped by hand: the minutes since the last check-in.
+            if (reason == EndReason.STOPPED_BY_STUDENT && active != null && !stopwatch && part >= Evening.STOP_MS) Attendance.unclear(ctx, blockId, active.sessionIndex, now - part, now, Evening.STOP)
+        }
         dao.clearActive()
         Alarms.cancelBoundary(ctx)
         Attendance.blockEnded(ctx, now)

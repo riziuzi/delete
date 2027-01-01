@@ -11,7 +11,11 @@ focus/BoundaryReceiver.kt
 focus/CheckIns.kt
 focus/FocusEngine.kt
 focus/Gap.kt
+focus/BeginSound.kt
+rest/NextRule.kt
+text/SameName.kt
 focus/GoOn.kt
+focus/Evening.kt
 focus/FocusService.kt
 focus/Loop.kt
 focus/Attendance.kt

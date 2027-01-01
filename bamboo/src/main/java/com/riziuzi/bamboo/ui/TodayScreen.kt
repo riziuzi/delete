@@ -86,6 +86,7 @@ import com.riziuzi.bamboo.data.PlanItem
 import com.riziuzi.bamboo.data.SessionRow
 import com.riziuzi.bamboo.desk.DeskPhotos
 import com.riziuzi.bamboo.focus.Attendance
+import com.riziuzi.bamboo.focus.Evening
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -117,6 +118,8 @@ data class DayBlock(
 data class DayGap(
     val key: String, val name: String, val color: Color, val day: LocalDate, val from: Int, val to: Int,
     val photo: DeskPhotos.Photo?, val coins: Int,
+    /** The evening question about it; null: only its time is shown, as before. [part]: "Part of it" is an answer too. */
+    val question: String? = null, val part: Boolean = false,
 ) {
     /** Whether the desk photo saw someone: true, false, or null with no photo. */
     val seen: Boolean? get() = photo?.let { it.result != "no" }
@@ -180,12 +183,13 @@ internal fun buildToday(
         val b = rows[m.blockId]
         val gapDay = Instant.ofEpochMilli(m.fromMs).atZone(zone).toLocalDate()
         val dayStart = gapDay.atStartOfDay(zone).toInstant().toEpochMilli()
-        val name = nameOf(b, byBlock[m.blockId].orEmpty())
+        val name = nameOf(b, byBlock[m.blockId].orEmpty(), m.name.ifBlank { null })
         DayGap(
             m.key, name, colors[name] ?: Bamboo.Emerald, gapDay,
             ((m.fromMs - dayStart) / 60_000L).toInt(), ((m.toMs - dayStart) / 60_000L).toInt(),
             photoFor(m.blockId, m.fromMs, m.toMs),
             Attendance.halfCoins(((m.toMs - m.fromMs) / 60_000L).toInt().coerceAtLeast(1)),
+            question = if (Evening.on) Evening.question(m, name, zone) else null, part = Evening.on && Evening.part(m.kind),
         )
     }
     return TodayDay(date, now, (done + planned).sortedBy { it.from }, gaps)
@@ -256,6 +260,12 @@ fun TodayScreen() {
                 version++
             }
         },
+        onPart = { key ->
+            scope.launch {
+                withContext(Dispatchers.IO) { Attendance.answer(ctx, key, yes = true, part = true) }
+                version++
+            }
+        },
         menu = { MenuButton(tint = Bamboo.Ink) },
         onSkies = { goTo(Tab.SKIES) },
         onPlan = { goTo(Tab.SCHEDULE) },
@@ -271,6 +281,7 @@ internal fun TodayContent(
     onSkies: () -> Unit = {},
     onPlan: () -> Unit = {},
     startViewer: Boolean = false,
+    onPart: (key: String) -> Unit = {},
 ) {
     val settled = remember { mutableStateListOf<String>() }
     val gaps = day.gaps.filter { it.key !in settled }
@@ -334,6 +345,12 @@ internal fun TodayContent(
                 g, index = (gaps.indexOfFirst { it.key == g.key }).coerceAtLeast(0), count = gaps.size.coerceAtLeast(1), today = day.date,
                 goingRight = lastYes,
                 onPhoto = { viewer = g.photo },
+                onPart = {
+                    lastYes = true
+                    settled += g.key
+                    if (picked == g.key) picked = null
+                    onPart(g.key)
+                },
             ) { yes ->
                 lastYes = yes
                 settled += g.key
@@ -513,7 +530,7 @@ private fun EmptyDay(fromH: Int, now: Int, onPlan: () -> Unit) {
 /** The sheet: "1 of 3", the desk photo big, the block and its half hour, what the photo saw, and ✕ / ✓. */
 @Composable
 private fun SettleSheet(
-    g: DayGap, index: Int, count: Int, today: LocalDate, goingRight: Boolean, onPhoto: () -> Unit, onAnswer: (Boolean) -> Unit,
+    g: DayGap, index: Int, count: Int, today: LocalDate, goingRight: Boolean, onPhoto: () -> Unit, onPart: () -> Unit = {}, onAnswer: (Boolean) -> Unit,
 ) {
     val top = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     Column(
@@ -559,8 +576,9 @@ private fun SettleSheet(
                                 "  ·  " + gap.day.format(DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)), fontSize = 13.sp, color = TD.Faint,
                             )
                         }
-                        Text("${clock(gap.from)} – ${clock(gap.to)}", fontSize = 22.sp, fontWeight = FontWeight.Light, color = Bamboo.Ink, modifier = Modifier.padding(top = 2.dp))
-                        Text(
+                        if (gap.question != null) Text(gap.question, fontSize = 18.sp, lineHeight = 24.sp, color = Bamboo.Ink, modifier = Modifier.padding(top = 4.dp).testTag("today-question"))
+                        else Text("${clock(gap.from)} – ${clock(gap.to)}", fontSize = 22.sp, fontWeight = FontWeight.Light, color = Bamboo.Ink, modifier = Modifier.padding(top = 2.dp))
+                        if (gap.question == null || gap.seen != null) Text(
                             when (gap.seen) {
                                 true -> "no answer · you were at the desk"
                                 false -> "no answer · no one at the desk"
@@ -576,8 +594,9 @@ private fun SettleSheet(
         }
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            WidePill(Icons.Rounded.Close, "I wasn't", TD.Red, TD.RedPale, Modifier.weight(1f).testTag("today-no")) { onAnswer(false) }
-            WidePill(Icons.Rounded.Check, "I was studying", Color.White, TD.Green, Modifier.weight(1.4f).testTag("today-yes")) { onAnswer(true) }
+            WidePill(Icons.Rounded.Close, if (g.question != null) "No" else "I wasn't", TD.Red, TD.RedPale, Modifier.weight(1f).testTag("today-no")) { onAnswer(false) }
+            if (g.part) WidePill(null, "Part of it", Bamboo.Ink, TD.Line, Modifier.weight(1f).testTag("today-part")) { onPart() }
+            WidePill(Icons.Rounded.Check, if (g.question != null) "Yes" else "I was studying", Color.White, TD.Green, Modifier.weight(if (g.part) 1f else 1.4f).testTag("today-yes")) { onAnswer(true) }
         }
     }
 }
@@ -598,13 +617,15 @@ private fun NoPhoto() {
 }
 
 @Composable
-private fun WidePill(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, fg: Color, bg: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun WidePill(icon: androidx.compose.ui.graphics.vector.ImageVector?, label: String, fg: Color, bg: Color, modifier: Modifier, onClick: () -> Unit) {
     Row(
         modifier.height(48.dp).clip(RoundedCornerShape(24.dp)).background(bg).clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
+        if (icon != null) {
+            Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+        }
         Text(label, fontSize = 15.sp, color = fg, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
@@ -645,6 +666,17 @@ private fun TodayContentPreview() {
     CompositionLocalProvider(LocalSamplePhotos provides true) {
         TodayContent(sampleToday(), onAnswer = { _, _ -> }, menu = { MenuButton(tint = Bamboo.Ink) })
     }
+}
+
+/** The evening questions: each one in words, with its ready answers. */
+@Preview(widthDp = 400, heightDp = 860)
+@Composable
+private fun TodayQuestionPreview() {
+    val d = sampleToday()
+    TodayContent(
+        d.copy(gaps = d.gaps.map { it.copy(question = "Polity, 10:00 to 10:30 am. Did you study?", part = true, photo = null) }),
+        onAnswer = { _, _ -> }, menu = { MenuButton(tint = Bamboo.Ink) },
+    )
 }
 
 /** Everything settled: no sheet, no red ring; the day as it went. */

@@ -50,6 +50,7 @@ object Serve {
             "open" -> d.openBamboo()
             "kill" -> d.killed()
             "down" -> d.putDown()
+            "tap" -> d.tapCircle()
             "say" -> d.say(o.getString("w"))
             "push" -> {}
         }

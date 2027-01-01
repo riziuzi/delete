@@ -29,8 +29,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import kotlinx.coroutines.delay
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,23 +95,20 @@ internal fun StatesScreen(pct: Int, placed: Boolean, pick: (NextKind) -> Unit, g
 @Composable
 internal fun LidPicture(pct: Int, up: NextUp, on: Boolean, k: Float, turn: () -> Unit, open: () -> Unit) {
     val ctx = LocalContext.current
-    val well = remember(up) { NextFace.well(ctx, 3f * k, up, still = false).asImageBitmap() }
-    val film = remember(up) { NextFace.film(ctx, 2f * k, up).map { it.asImageBitmap() } }
-    var at by remember { mutableIntStateOf(0) }
-    LaunchedEffect(up) { while (true) { delay((NextFace.ROUND * 1000 / NextFace.PICTURES).toLong()); at = (at + 1) % NextFace.PICTURES } }
+    val well = remember(up) { NextFace.well(ctx, 3f * k, up).asImageBitmap() }
     val lid = remember(pct, on) { NextFace.lid(ctx, 3f * k, pct, on).asImageBitmap() }
     val x by animateDpAsState((if (on) 3f else NextFace.WELL_W - NextFace.LID_W - 3f).dp * k, label = "lid")
     val still = remember { MutableInteractionSource() }
     Box(Modifier.size(NextFace.WELL_W.dp * k, NextFace.WELL_H.dp * k).clickable(still, null) { if (on) open() else turn() }) {
         Image(well, up.word, Modifier.fillMaxSize())
-        if (on) Image(film[at], null, Modifier.offset((NextFace.WELL_W - NextFace.FILM_W - 12f).dp * k, 1.dp * k).size(NextFace.FILM_W.dp * k, NextFace.FILM_H.dp * k))
         Image(lid, if (on) "On, $pct percent" else "Off", Modifier.offset(x, 3.dp * k).size(NextFace.LID_W.dp * k, NextFace.LID_H.dp * k).clickable(still, null, onClick = turn))
     }
 }
 
 private val STATE_NAMES = listOf(
     NextKind.NEXT to "A block comes later", NextKind.ASK to "A check-in waits", NextKind.SOON to "A block starts soon", NextKind.RUN to "A block is running", NextKind.BACK to "A friend has a message", NextKind.RED to "Half hours have no answer", NextKind.SLEEP to "It is time to sleep",
-    NextKind.LOOK to "The phone was used too much", NextKind.STORY to "A story is ready", NextKind.PLAN to "Nothing is planned",
+    NextKind.LOOK to "The phone was used too much", NextKind.STORY to "A story is ready", NextKind.PLAN to "Nothing is planned yet",
+    NextKind.GO to "Study time runs without you", NextKind.DONE to "The day is done", NextKind.FOCUS to "Nothing more today", NextKind.NIGHT to "You are asleep", NextKind.WAKE to "The alarm rings",
 )
 
 @Preview(widthDp = 390, heightDp = 780)

@@ -1,6 +1,8 @@
 package tests
 
+import com.riziuzi.bamboo.focus.Attendance
 import com.riziuzi.bamboo.focus.CheckIns
+import com.riziuzi.bamboo.focus.Evening
 import com.riziuzi.bamboo.focus.Heard
 import com.riziuzi.bamboo.voice.CheckInCommands
 import fake.Phone
@@ -34,8 +36,34 @@ fun checkInCases() = area("Check-in answers") {
     case("C-15", "The check-in opens by itself on the dark, locked phone (their wish)") { block(); yes(page("CheckInActivity").isNotEmpty()) { "no page opened" }; yes(Phone.screenOn) { "the screen stayed dark" } }
     case("C-16", "…also while another app is in the hand") { phone("08:58"); plan(study("Maths", "09:00", "10:00")); Phone.unlock(); use("com.android.chrome"); wait(33); yes(page("CheckInActivity").isNotEmpty()) }
     case("C-17", "If the page cannot open (no 'Display over other apps', phone in the hand), a note with sound asks to tap") { phone("08:58"); Phone.overlay = false; plan(study("Maths", "09:00", "10:00")); Phone.unlock(); use("com.android.launcher"); wait(33); yes(notes().any { "What did you study" in it.title && Phone.noticed(it) }) { "${notes().map { "${it.title} ${it.channel}" }}" } }
-    case("C-18", "The last block of the day had no answer: half an hour later one question asks whether it was studied; Yes gives half the coins") {
-        block(); wait(12); val before = db.coins.values.sumOf { it.amount }; go("10:40"); val m = com.riziuzi.bamboo.focus.Attendance.open(app); same(1, m.size, "open questions"); act("gap", "key" to m[0].key, "ok" to 1); same(5, db.coins.values.sumOf { it.amount } - before, "coins")
+    case("C-18", "Evening questions: every unclear time is asked about once, in one notification and one place; the red mark goes when it is answered; Yes gives half the coins, Part of it half of that") {
+        // As long as the questions are switched off: one check-in without an answer, as before.
+        block(); wait(12); val before = db.coins.values.sumOf { it.amount }; go("10:40"); val m = Attendance.open(app); same(1, m.size, "open questions"); act("gap", "key" to m[0].key, "ok" to 1); same(5, db.coins.values.sumOf { it.amount } - before, "coins")
+        try {
+            fake.Memory.then = { Evening.on = true }
+            phone("08:58"); plan(study("Maths", "09:00", "10:00"), study("Polity", "11:00", "12:00"), study("Essay", "13:00", "14:00"), study("Art", "15:00", "15:30"), study("Chess", "16:00", "16:30"), study("Late", "18:00", "19:00"), sleep("22:00", "06:00"))
+            act("skip", "id" to "Chess"); putDown(); go("09:31"); asked(); silence()                            // nobody answered
+            go("11:31"); asked(); say("polity"); go("11:50"); act("stop")                                       // stopped after 20 minutes
+            go("13:25"); restart(10); wait(1)                                                                   // the phone was off at the check-in
+            go("14:58"); act("rest", "on" to 0); go("15:32"); act("rest", "on" to 1)                            // Off: it never began
+            go("18:31"); asked(); say("late"); go("19:00"); asked(); say("late"); val since = fake.Clock.ms
+            go("19:28"); same(0, notes(since).count { "about today" in it.title }, "asked too early"); go("19:33")
+            val asks = notes(since).filter { "about today" in it.title }; same(listOf("4 questions about today"), asks.map { it.title })
+            same(listOf("" to "Maths, 9:00 to 9:30 am. Did you study?", "stop" to "You stopped at 11:50 am. Did the last 20 minutes count?", "off" to "Bamboo was off at 1:30 pm. Did you study?", "gone" to "Art at 3:00 pm did not run. Did you study without Bamboo?"),
+                Attendance.open(app).sortedBy { it.fromMs }.map { it.kind to Evening.question(it, it.name.ifBlank { "Maths" }) })
+            go("21:30"); same(1, notes(since).count { "about today" in it.title }, "asked twice")
+            val open = Attendance.open(app).sortedBy { it.fromMs }
+            fun coins() = db.coins.values.sumOf { it.amount }
+            fun red() = state().getJSONArray("gaps").length()
+            same(4, red(), "red marks"); var c = coins()
+            run { Attendance.answer(app, open[0].key, yes = true, part = true) }; same(3, coins() - c, "part of half an hour"); same(15, db.sessions.values.single { it.blockId == open[0].blockId }.minutes); c = coins()
+            run { Attendance.answer(app, open[1].key, true) }; same(4, coins() - c, "20 minutes"); same("PARTIAL 50", db.blocks.values.single { it.clientEventId == open[1].blockId }.let { "${it.status} ${it.kept}" }); c = coins()
+            run { Attendance.answer(app, open[2].key, false) }; same(0, coins() - c, "No")
+            run { Attendance.answer(app, open[3].key, true); Attendance.answer(app, open[3].key, true) }; same(5, coins() - c, "without Bamboo"); same("COMPLETED 30", runOf("Art")!!.let { "${it.status} ${it.kept}" })
+            same(0, Attendance.open(app).size); same(1, red(), "only the No stays, as answered"); same("1", state().getJSONArray("gaps").getJSONObject(0).get("no").toString())
+            // A cancelled check-in, a stop after three minutes and a day without anything are no questions.
+            phone("08:58"); plan(study("Maths", "09:00", "10:00")); go("09:31"); asked(); cancelCheckIn(); go("09:33"); act("stop"); go("22:00"); same(0, Attendance.open(app).size); same(0, notes().count { "about today" in it.title })
+        } finally { fake.Memory.then = {}; Evening.on = false }
     }
     case("C-19", "A cancelled check-in is not asked about in the evening") { block("09:00", "09:30"); cancelCheckIn(); go("22:00"); same(0, com.riziuzi.bamboo.focus.Attendance.open(app).size) }
     case("C-20", "'Cancel' and 'stop' said aloud are words like all others and count. 'Start over' and a closing 'done' are still understood") {
@@ -106,7 +134,7 @@ fun exampleCases() = area("Examples of blocks") {
         same(x.minutes, db.blocks.values.filter { it.clientEventId in runs }.sumOf { com.riziuzi.bamboo.core.Worked.keptMinutes(it) }, "minutes"); same(x.coins, db.coins.values.sumOf { it.amount }, "coins")
         when (x.next) {
             "begins" -> { wait(1); same("History", running?.subject, "the next block") }
-            "waits" -> { wait(5); yes(running == null) { "the next block began by itself" }; same("Continue History?", notes(end - 6 * 60_000).joinToString { it.title }, "the notifications after the stop") }
+            "waits" -> { wait(5); yes(running == null) { "the next block began by itself" }; same("Start History now?", notes(end - 6 * 60_000).joinToString { it.title }, "the notifications after the stop") }
             "tapped" -> { go("07:05"); yes(goOn() != null) { "nothing to continue" }; same(55, running?.plannedMinutes); go("07:35"); asked(); say("history"); go("08:00"); asked(); say("history"); val b = runOf("History")!!; same("55 18", "${com.riziuzi.bamboo.core.Worked.keptMinutes(b)} ${db.coins.values.sumOf { it.amount } - x.coins}") }
         }
     }

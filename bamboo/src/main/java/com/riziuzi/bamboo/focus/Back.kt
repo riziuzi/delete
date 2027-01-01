@@ -111,7 +111,8 @@ object Back {
         val free = plan.filter { it.blockType == BlockType.FOCUS.name }.let { l -> l.isNotEmpty() && l.all { it.id in skipped } }
         val next = DayPlan.upcoming(ctx, plan.filter { it.blockType == BlockType.FOCUS.name && it.id !in skipped }, now)?.startUtc?.let(::minute)?.takeIf { it < 1440 }
         return Facts(
-            minute(now), busy = free || dao.runningBlock() != null || Rest.resting(ctx, now) || Loop.next(ctx) != null,
+            // While the time of a block still runs, this block is offered, and not ten minutes of something ([GoOn]).
+            minute(now), busy = free || GoOn.offer(ctx, now) != null || dao.runningBlock() != null || Rest.resting(ctx, now) || Loop.next(ctx) != null,
             broke = blocks.filter { it.startedAtUtc >= start && it.endedAtUtc != null && it.status != BlockStatus.COMPLETED.name && it.status != BlockStatus.MISSED.name }.maxOfOrNull { minute(it.endedAtUtc!!) },
             done = dao.sessionsSince(LocalDate.now(zone).minusDays(1).toString()).first().filter { it.completedAtUtc >= start }.maxOfOrNull { minute(it.completedAtUtc) },
             next = next, shown = shown(ctx), wake = night?.let(DayPlan::endMinute) ?: 390, bed = night?.startMinute?.takeIf { it > 720 } ?: 1380,

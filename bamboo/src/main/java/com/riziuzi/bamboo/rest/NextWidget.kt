@@ -12,83 +12,14 @@ import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
 import com.riziuzi.bamboo.R
-import com.riziuzi.bamboo.core.BlockStatus
-import com.riziuzi.bamboo.core.BlockType
 import com.riziuzi.bamboo.data.BambooDb
-import com.riziuzi.bamboo.focus.Attendance
 import com.riziuzi.bamboo.focus.CheckIns
-import com.riziuzi.bamboo.focus.FocusEngine
-import com.riziuzi.bamboo.phone.Touches
-import com.riziuzi.bamboo.plan.DayPlan
+import com.riziuzi.bamboo.focus.GoOnTap
+import com.riziuzi.bamboo.focus.HelpRule
 import com.riziuzi.bamboo.ui.AppLook
 import com.riziuzi.bamboo.ui.MainActivity
 import com.riziuzi.bamboo.web.Choices
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import org.json.JSONObject
-import java.time.LocalDate
-import java.time.ZoneId
-
-/** What the right button of the widget can say, the most important thing first. */
-enum class NextKind { ASK, RUN, SOON, BACK, RED, SLEEP, LOOK, STORY, PLAN, NEXT }
-
-/** One thing: its sign, one word below it, how far a running thing is (0..1), and the page it opens. */
-data class NextUp(val kind: NextKind, val word: String, val share: Float = 0f, val route: String)
-
-/** Picks the one thing that matters now. Pure, tested in NextRuleTest. */
-object NextRule {
-    /** Everything it is chosen from. [minute]: now, after midnight. */
-    data class Facts(
-        val minute: Int,
-        /** A check-in waits for its answer. */
-        val asking: Boolean = false,
-        /** Minutes left of the running block and its share done; null when none runs (0 minutes: a stopwatch). */
-        val running: Pair<Int, Float>? = null,
-        /** When the next focus block of today begins, after midnight. */
-        val next: Int? = null,
-        /** Half hours of the day that nobody has settled yet. */
-        val open: Int = 0,
-        /** Something goes badly today, and it was not looked at yet. */
-        val badly: Boolean = false,
-        /** A story of the day is ready and was not heard. */
-        val story: Boolean = false,
-        /** Nothing at all is planned. */
-        val empty: Boolean = false,
-        /** Somebody is offered a way back to work: the word, and the page it opens. */
-        val back: Pair<String, String>? = null,
-        /** The plan's name of the next block, so that a tap can start exactly this one. */
-        val nextId: String = "",
-        /** When the night of the plan begins, after midnight; null when there is none, or when the student sleeps already. */
-        val bed: Int? = null,
-    )
-
-    const val SOON = 10
-    const val EVENING = 20 * 60
-    /** So many minutes before bedtime the widget leads to the page for the night. */
-    const val BED = 30
-
-    fun time(m: Int): String {
-        val h = (m / 60 % 24).let { if (it % 12 == 0) 12 else it % 12 }
-        return "$h" + (if (m % 60 == 0) "" else ":${(m % 60).toString().padStart(2, '0')}") + if (m / 60 % 24 < 12) " am" else " pm"
-    }
-
-    fun of(f: Facts): NextUp = when {
-        f.asking -> NextUp(NextKind.ASK, "Answer", route = "home")
-        f.running != null -> NextUp(NextKind.RUN, if (f.running.first > 0) "${f.running.first} min" else "Running", f.running.second, "home")
-        f.next != null && f.next - f.minute in 0..SOON -> NextUp(NextKind.SOON, "Start", 1f - (f.next - f.minute) / SOON.toFloat(), "begin:${f.nextId}")
-        f.back != null -> NextUp(NextKind.BACK, f.back.first, route = f.back.second)
-        f.minute >= EVENING && f.open > 0 -> NextUp(NextKind.RED, "Answer ${f.open}", route = "today")
-        f.bed != null && f.minute in (f.bed - BED)..(f.bed + 180) -> NextUp(NextKind.SLEEP, "Sleep", route = "home/evening")
-        f.badly -> NextUp(NextKind.LOOK, "Phone", route = "coach/kuro")
-        f.story -> NextUp(NextKind.STORY, "Story", route = "stories")
-        f.next != null && f.next > f.minute -> NextUp(NextKind.NEXT, time(f.next), route = "schedule")
-        // Nothing comes any more today, or nothing is planned at all: the plan is the next thing.
-        else -> NextUp(NextKind.PLAN, "Plan", route = "schedule")
-    }
-
-    /** At which minute the answer can change by itself, so that the widget is drawn again then. */
-    fun changesAt(f: Facts): Int = listOfNotNull(f.next?.minus(SOON), f.next?.plus(1), f.bed?.minus(BED), EVENING, 21 * 60, 24 * 60).filter { it > f.minute }.min()
-}
 
 /**
  * The 2 × 1 widget: on the right a button that always leads to the next thing, on the left "On" with today's share. A finger
@@ -110,7 +41,7 @@ class NextWidget : AppWidgetProvider() {
         Rest.mark(app, until)
         turned(app)
         val pending = goAsync()
-        CheckIns.scope.launch { try { if (off) Rest.off(app, until) else Rest.on(app) } finally { pending.finish() } }
+        CheckIns.scope.launch { try { if (off) Rest.off(app, Rest.morning(app)) else Rest.on(app) } finally { pending.finish() } }
     }
 
     companion object {
@@ -123,6 +54,7 @@ class NextWidget : AppWidgetProvider() {
 
         fun refresh(ctx: Context) {
             val app = ctx.applicationContext
+            OffTile.refresh(app)
             val m = AppWidgetManager.getInstance(app) ?: return
             val ids = ids(app)
             if (ids.isEmpty()) return
@@ -136,10 +68,9 @@ class NextWidget : AppWidgetProvider() {
             ids(ctx).forEach { runCatching { m.partiallyUpdateAppWidget(it, v) } }
         }
 
-        /** What is different while everything is off: the way into the app is closed, and nothing moves. */
+        /** What is different while everything is off: the way into the app is closed. */
         private fun RemoteViews.sides(on: Boolean) {
             setViewVisibility(R.id.next_go, if (on) View.VISIBLE else View.GONE)
-            setInt(R.id.next_film, "setFlipInterval", if (on) 110 else 3_600_000)
             if (Build.VERSION.SDK_INT < 31) {
                 setViewVisibility(R.id.next_lid_on, if (on) View.VISIBLE else View.GONE)
                 setViewVisibility(R.id.next_lid_off, if (on) View.GONE else View.VISIBLE)
@@ -164,42 +95,8 @@ class NextWidget : AppWidgetProvider() {
 
         fun canOffer(ctx: Context): Boolean = runCatching { AppWidgetManager.getInstance(ctx).isRequestPinAppWidgetSupported }.getOrDefault(false) && ids(ctx).isEmpty()
 
-        suspend fun facts(ctx: Context, now: Long = System.currentTimeMillis()): NextRule.Facts {
-            val dao = BambooDb.get(ctx).dao()
-            val zone = ZoneId.systemDefault()
-            val today = LocalDate.now(zone)
-            val minute = AppLook.nowMinute().toInt()
-            val start = today.atStartOfDay(zone).toInstant().toEpochMilli()
-            val active = dao.active()
-            val run = dao.runningBlockOf(BlockType.FOCUS.name)
-            val plan = DayPlan.real(ctx, dao.plan())
-            val skipped = DayPlan.skippedToday(ctx, plan, zone)
-            val soon = DayPlan.upcoming(ctx, plan.filter { it.blockType == BlockType.FOCUS.name && it.id !in skipped }, now, zone)
-            val next = soon?.startUtc?.let { ((it - start) / 60_000L).toInt() }?.takeIf { it in minute until 1440 }
-            val blocks = dao.blocksSince(today.minusDays(7).toString()).first().filter { it.blockType == BlockType.FOCUS.name && it.endedAtUtc != null && it.status != BlockStatus.MISSED.name }
-            val touches = Touches.all(ctx)
-            fun picks(d: LocalDate) = blocks.filter { it.habitDay == d.toString() }.takeIf { it.isNotEmpty() }?.sumOf { Touches.between(touches, it.startedAtUtc, it.endedAtUtc!!).size }
-            val usual = (1L..7L).mapNotNull { picks(today.minusDays(it)) }
-            val mine = picks(today) ?: 0
-            val seen = runCatching { JSONObject(Choices.text(ctx, "storyseenat", "{}")).optString("evening") }.getOrDefault("")
-            return NextRule.Facts(
-                minute, asking = active?.awaitingVoiceReply == true,
-                running = run?.let { b ->
-                    val ms = FocusEngine.focusedMs(b, active, FocusEngine.pauseState(ctx).value, now)
-                    if (b.plannedMinutes <= 0) 0 to 0f else ((b.plannedMinutes - ms / 60_000L).toInt().coerceAtLeast(1) to (ms / (b.plannedMinutes * 60_000f)).coerceIn(0f, 1f))
-                },
-                next = next, open = Attendance.open(ctx, now).count { it.fromMs >= start },
-                // Once a day: more pick-ups than on any usual day.
-                badly = usual.size >= 3 && mine >= 5 && mine > usual.average() * 1.5 && Choices.text(ctx, "badseen") != today.toString(),
-                story = blocks.any { it.habitDay == today.toString() && it.completedSessions > 0 } && (next == null || minute >= 21 * 60) && seen != today.toString(),
-                empty = plan.none { it.blockType == BlockType.FOCUS.name }, nextId = if (next == null) "" else soon?.item?.id.orEmpty(),
-                bed = if (dao.runningBlockOf(BlockType.SLEEP_WAKE.name) != null) null else plan.firstOrNull { it.blockType == BlockType.SLEEP_WAKE.name && !it.nap && it.id !in skipped }?.startMinute,
-                back = if (run != null) null else runCatching { com.riziuzi.bamboo.focus.Help.look(ctx, com.riziuzi.bamboo.web.WebState.input(ctx, now)) }.getOrNull()?.let { it.m.short to "help" },
-            )
-        }
-
         private suspend fun draw(ctx: Context, m: AppWidgetManager, ids: IntArray) {
-            val f = runCatching { facts(ctx) }.getOrDefault(NextRule.Facts(AppLook.nowMinute().toInt()))
+            val f = runCatching { NextRule.facts(ctx) }.getOrDefault(NextRule.Facts(AppLook.nowMinute().toInt()))
             val shown = test(ctx) ?: NextRule.of(f)
             val waiting = if (shown.kind == NextKind.ASK) BambooDb.get(ctx).dao().active()?.takeIf { it.awaitingVoiceReply } else null
             val v = views(ctx, runCatching { DayShare.today(ctx) }.getOrDefault(0), shown, waiting?.let { CheckIns.page(ctx, it.blockId, it.sessionIndex) })
@@ -216,15 +113,20 @@ class NextWidget : AppWidgetProvider() {
         fun sample(k: NextKind): NextUp = NextRule.of(
             when (k) {
                 NextKind.ASK -> NextRule.Facts(700, asking = true)
-                NextKind.RUN -> NextRule.Facts(700, running = 24 to .6f)
-                NextKind.SOON -> NextRule.Facts(700, next = 704)
+                NextKind.RUN -> NextRule.Facts(700, running = 24 to .6f, letter = "M")
+                NextKind.SOON -> NextRule.Facts(700, next = 704, nextLetter = "M")
                 NextKind.RED -> NextRule.Facts(1260, open = 1)
                 NextKind.LOOK -> NextRule.Facts(700, badly = true)
                 NextKind.STORY -> NextRule.Facts(1290, story = true)
-                NextKind.PLAN -> NextRule.Facts(1290, empty = true)
-                NextKind.NEXT -> NextRule.Facts(700, next = 900)
+                NextKind.PLAN -> NextRule.Facts(1290, empty = true, known = false)
+                NextKind.NEXT -> NextRule.Facts(700, next = 900, nextLetter = "M")
                 NextKind.SLEEP -> NextRule.Facts(1370, bed = 1380)
-                NextKind.BACK -> NextRule.Facts(700, back = "10 min" to "help")
+                NextKind.BACK -> NextRule.Facts(700, back = HelpRule.TEN to "help")
+                NextKind.GO -> NextRule.Facts(700, go = 35 to .58f, letter = "M")
+                NextKind.WAKE -> NextRule.Facts(360, ringing = true)
+                NextKind.NIGHT -> NextRule.Facts(1400, night = 360)
+                NextKind.DONE -> NextRule.Facts(1000, done = true)
+                NextKind.FOCUS -> NextRule.Facts(1000, empty = true)
             },
         )
 
@@ -241,13 +143,10 @@ class NextWidget : AppWidgetProvider() {
         fun views(ctx: Context, pct: Int, up: NextUp, answer: Intent? = null): RemoteViews {
             val on = !Rest.resting(ctx)
             val d = ctx.resources.displayMetrics.density
-            val go = answer ?: Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP).setAction("next:${up.route}").putExtra("open", up.route)
+            val go = answer ?: if (up.route == NextUp.WAKE) com.riziuzi.bamboo.ui.PushupGateActivity.intent(ctx).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP).setAction("next:${up.route}").putExtra("open", up.route)
             val said = (if (on) "On. Slide right to turn everything off." else "Off. Slide left to turn everything on.") + " $pct percent of today."
             return RemoteViews(ctx.packageName, R.layout.widget_next).apply {
-                setImageViewBitmap(R.id.next_well, NextFace.well(ctx, 3f.coerceAtMost(d), up, still = false))
-                // A widget cannot run a program, but it can turn over pictures by itself.
-                removeAllViews(R.id.next_film)
-                NextFace.film(ctx, 2.5f.coerceAtMost(d), up).forEach { p -> addView(R.id.next_film, RemoteViews(ctx.packageName, R.layout.widget_picture).apply { setImageViewBitmap(R.id.picture, p) }) }
+                setImageViewBitmap(R.id.next_well, NextFace.well(ctx, 3f.coerceAtMost(d), up))
                 if (Build.VERSION.SDK_INT >= 31) {
                     // Both faces lie in one drawable, chosen by the switch itself. A picture sent from here would only change
                     // after the app has answered, and that was the long wait after every push.
@@ -265,7 +164,9 @@ class NextWidget : AppWidgetProvider() {
                 }
                 sides(on)
                 setContentDescription(R.id.next_go, up.word)
-                setOnClickPendingIntent(R.id.next_go, PendingIntent.getActivity(ctx, 4606, go, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                // Continue and Resume are done at once, and no page opens.
+                val act = when (up.route) { NextUp.DO_GO -> GoOnTap.GO; NextUp.DO_RESUME -> GoOnTap.RESUME; else -> null }
+                setOnClickPendingIntent(R.id.next_go, if (act != null) GoOnTap.tap(ctx, act, 4609) else PendingIntent.getActivity(ctx, 4606, go, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             }
         }
     }

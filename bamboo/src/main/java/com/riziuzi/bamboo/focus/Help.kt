@@ -150,6 +150,9 @@ object HelpRule {
 
     // ------------------------------------------------------------------ what it says
 
+    /** The word on the widget for the small start. */
+    const val TEN = "Just 10"
+
     fun clock(m: Int): String { val t = Math.floorMod(m, 1440); val h = t / 60; val x = if (h % 12 == 0) 12 else h % 12; return (if (t % 60 == 0) "$x" else "$x:${(t % 60).toString().padStart(2, '0')}") + if (h < 12) " am" else " pm" }
     private fun span(m: Int) = com.riziuzi.bamboo.web.Coaches.span(m)
     private fun times(n: Int) = if (n == 1) "1 time" else "$n times"
@@ -158,7 +161,7 @@ object HelpRule {
     private const val ASKS = "After 10 minutes you decide whether to continue."
 
     private fun ten(k: String, who: String, s: String, why: String, get: String, title: String = "10 minutes of $s", what: String = "Start $s for 10 minutes. $ASKS") =
-        Message(k, who, title, why, what, get, "Start 10 minutes", "10 min", Act.TEN, s, minutes = 10)
+        Message(k, who, title, why, what, get, "Start 10 minutes", TEN, Act.TEN, s, minutes = 10)
 
     private fun nap(why: String, next: Open?) = Message(
         "night", "fuku", "Sleep for 20 minutes first", why, "Lie down now. An alarm wakes you after 20 minutes.",
@@ -330,6 +333,9 @@ object Help {
         if (put == null) HelpRule.message(HelpRule.read(days, today), n)?.let { return Shown(it, HelpRule.week(days, it.k), HelpRule.unit(it.k)) }
         return Back.offer(ctx)?.let { Shown(HelpRule.of(it, Back.facts(ctx).broke), HelpRule.week(days, "today"), "") }
     }
+
+    /** "Not today" was tapped today. */
+    fun put(ctx: Context): Boolean = today(ctx, NO) == "no"
 
     /** "Not today": nothing more until tomorrow. */
     fun away(ctx: Context) { if (isTest(ctx)) Choices.setText(ctx, TEST, "") else note(ctx, NO, "no") }

@@ -63,8 +63,6 @@ fun studyCases() = area("Study block") {
     }
     case("F-33", "A paused block is still paused after the phone closed Bamboo, and goes on") { phone("09:00"); plan(study("a", "09:01", "09:31")); go("09:11"); act("pause"); wait(1); killed(); wait(1); openBamboo(); yes(FocusEngine.pauseState(app).value != null) { "the pause is lost" }; act("resume"); wait(20); asked() }
     // ------------------------------------------------------------ "10 minutes" after a broken block
-    case("F-40", "After a block that broke in its second half hour, a way back is offered 20 minutes later (their rule: gentle, no blame)") { phone("09:00"); plan(study("Maths", "09:01", "10:31")); go("09:31"); asked(); say("maths"); go("09:50"); act("stop"); go("10:12"); yes(notes(at(Day.MON, "09:51")).isNotEmpty()) { "no note" } }
-    ask("F-42", "A block is stopped before its first check-in. Is a way back offered 20 minutes later too? Decided on 31 December: yes. Part of the new block design.") { phone("09:00"); plan(study("Maths", "09:01", "10:31")); go("09:15"); act("stop"); val t = fake.Clock.ms + 1000; go("10:00"); if (notes(t).isNotEmpty()) "Yes." else "No. Such a block counts as missed, not as broken, so an offer comes only from 4 pm on." }
     case("F-41", "Test block of one minute: no coins, nothing in the history afterwards (their rule)") {
         phone("09:00"); plan(); openBamboo(); run { FocusEngine.startTest(app, 0) }; FocusService.start(app); wait(1); asked(); say("maths"); val id = FocusEngine.testBlock(app)!!; same(0, coins()); act("dismiss", "id" to id); same(0, db.blocks.size)
     }

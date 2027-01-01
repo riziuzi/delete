@@ -91,6 +91,7 @@ object Phone {
         NotificationManager::class.java -> notes
         android.media.AudioManager::class.java -> audio
         android.app.KeyguardManager::class.java -> keyguard
+        android.os.Vibrator::class.java -> android.os.Vibrator()
         android.os.PowerManager::class.java -> power
         android.os.UserManager::class.java -> users
         android.os.BatteryManager::class.java -> android.os.BatteryManager()

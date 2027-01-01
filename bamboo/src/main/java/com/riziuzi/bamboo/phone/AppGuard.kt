@@ -35,7 +35,7 @@ import java.time.ZoneId
 /**
  * The closed apps. While a focus block runs (and, with its own switch, while a sleep runs) every app is closed, except
  * the ones that a phone cannot do without ([never]) and the ones the student allows. Somebody can also choose single
- * apps instead. A closed app is covered by the plant ([HoldActivity]): hold it for twenty seconds, breathe, then choose. The first five minutes in a
+ * apps instead. A closed app is covered by the plant ([HoldActivity]): hold it for ten seconds, breathe, then choose. The first five minutes in a
  * block are free; more cost [PRICE] coins for five minutes. Only the name of the app in front is read, and only then.
  */
 object AppGuard {

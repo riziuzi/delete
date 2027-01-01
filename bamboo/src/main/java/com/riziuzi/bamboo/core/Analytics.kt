@@ -36,6 +36,8 @@ object Analytics {
         val plan: List<PlanItem>,
         val zone: ZoneId,
         val now: Long,
+        /** Which names of subjects count together. In [sessions], [blocks] and [plan] each has the name of its group already. */
+        val names: List<com.riziuzi.bamboo.text.SameName.Group> = emptyList(),
     ) {
         internal val byId = blocks.associateBy { it.clientEventId }
         internal val focus = blocks.filter { it.blockType == BlockType.FOCUS.name }

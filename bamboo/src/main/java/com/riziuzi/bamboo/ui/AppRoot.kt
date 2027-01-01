@@ -146,6 +146,7 @@ fun AppRoot() {
             w == "STATS" -> { outside = true; page = PageOf.STORIES }
             // From the widget or a note: ten minutes begin at once, and Android asks where the widget may go.
             w == "ten" -> { page = null; web.js("APP.go('home')"); scope.launch { web.acts.ten() } }
+            w.startsWith("ten:") -> { page = null; web.js("APP.go('home')"); scope.launch { web.acts.ten(w.removePrefix("ten:").ifBlank { null }) } }
             // From the widget, just before a planned block: this block starts at once.
             w.startsWith("begin:") -> { page = null; web.js("APP.go('home')"); scope.launch { web.acts.now(w.removePrefix("begin:")) } }
             w == "widget" -> { page = null; if (!com.riziuzi.bamboo.rest.NextWidget.offer(ctx)) web.js("APP.toast&&APP.toast('Hold your home screen and choose Widgets',1)") }

@@ -28,15 +28,6 @@ class WidgetFrames {
             Canvas(b).drawBitmap(lid, if (on) 3 * px else b.width - lid.width - 3 * px, (b.height - lid.height) / 2f, null)
             File(root, "${kind.name.lowercase()}-${if (on) "open" else "closed"}.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
-        // Every film as one strip, six of its pictures side by side.
-        for (kind in NextKind.entries) {
-            val up = NextWidget.sample(kind)
-            val film = NextFace.film(ctx, px, up)
-            val w = NextFace.well(ctx, px, up, still = false)
-            val o = Bitmap.createBitmap(w.width / 2 * 6, w.height, Bitmap.Config.ARGB_8888)
-            Canvas(o).apply { repeat(6) { i -> drawBitmap(w, android.graphics.Rect(w.width / 2, 0, w.width, w.height), android.graphics.Rect(i * w.width / 2, 0, (i + 1) * w.width / 2, w.height), null); drawBitmap(film[i * 3], i * w.width / 2 + 10 * px, px, null) } }
-            File(root, "film-${kind.name.lowercase()}.png").outputStream().use { o.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }
     }
 
     /** Not a check: the pictures of res/drawable-nodpi/widget_button_*.webp come from here (then bamboo/tools/widget_buttons.py). */
@@ -68,24 +59,17 @@ class WidgetFrames {
         org.junit.Assert.assertEquals(101, (0..100).map { NextWidget.button(ctx, it) }.filter { it != 0 }.toSet().size)
     }
 
-    /** On the home screen the sign moves by itself, and nothing moves while everything is off. */
-    @Test fun theSignMoves() {
+    /** The widget is calm: no part of it moves, and every state says its one word, also to a screen reader. */
+    @Test fun nothingMoves() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         com.riziuzi.bamboo.web.Choices.setTime(ctx, "offuntil", 0L)
+        fun all(v: android.view.View): List<android.view.View> = listOf(v) + ((v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).flatMap { all(g.getChildAt(it)) } } ?: emptyList())
         for (kind in NextKind.entries) {
-            val v = NextWidget.views(ctx, 40, NextWidget.sample(kind)).apply(ctx, android.widget.FrameLayout(ctx))
-            val f = v.findViewById<android.widget.ViewFlipper>(com.riziuzi.bamboo.R.id.next_film)
-            org.junit.Assert.assertEquals(NextFace.PICTURES, f.childCount)
-            org.junit.Assert.assertTrue(f.isAutoStart)
-            val film = NextFace.film(ctx, 2f, NextWidget.sample(kind))
-            // Never the same picture three times in a row: whoever looks at the widget sees it move at once.
-            film.indices.forEach { i ->
-                val next = List(2) { film[(i + 1 + it) % film.size] }
-                org.junit.Assert.assertTrue("$kind stands still at picture $i", next.any { !it.sameAs(film[i]) })
-            }
+            val up = NextWidget.sample(kind)
+            org.junit.Assert.assertEquals(kind, up.kind)
+            val v = NextWidget.views(ctx, 40, up).apply(ctx, android.widget.FrameLayout(ctx))
+            org.junit.Assert.assertTrue(all(v).none { it is android.widget.ViewFlipper })
+            org.junit.Assert.assertEquals(up.word, v.findViewById<android.view.View>(com.riziuzi.bamboo.R.id.next_go).contentDescription)
         }
-        // Android refuses pictures that are larger than one and a half screens together.
-        val all = NextFace.film(ctx, 2.5f, NextWidget.sample(NextKind.ASK)).sumOf { it.byteCount }
-        org.junit.Assert.assertTrue("$all bytes", all < 3_000_000)
     }
 }

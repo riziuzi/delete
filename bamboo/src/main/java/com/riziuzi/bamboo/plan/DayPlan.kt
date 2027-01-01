@@ -26,6 +26,7 @@ import com.riziuzi.bamboo.focus.FocusEngine
 import com.riziuzi.bamboo.focus.FocusService
 import com.riziuzi.bamboo.focus.FocusTiming
 import com.riziuzi.bamboo.focus.Gap
+import com.riziuzi.bamboo.focus.BeginSound
 import com.riziuzi.bamboo.focus.GoOn
 import com.riziuzi.bamboo.sleep.LockedWake
 import com.riziuzi.bamboo.sleep.NightAlarm
@@ -307,8 +308,16 @@ object DayPlan {
     /** Tests: keep the plan's alarms off so a planned block never starts in the middle of a test. */
     @Volatile var alarmsOff = false
 
-    /** Sets the reminder and start alarms for the next planned block (and clears the old ones). */
+    /** Sets the reminder and start alarms for the next planned block (and clears the old ones), and looks whether a block is missed now. */
     suspend fun reschedule(ctx: Context) {
+        alarms(ctx)
+        if (!alarmsOff && !com.riziuzi.bamboo.sandbox.Sandbox.isOn(ctx)) runCatching { GoOn.watch(ctx); com.riziuzi.bamboo.focus.Attendance.planned(ctx) }
+    }
+
+    /** When the last night ended. */
+    internal fun nightOverAt(ctx: Context): Long = prefs(ctx).getLong("nightover", 0L)
+
+    private suspend fun alarms(ctx: Context) {
         val dao = BambooDb.get(ctx).dao()
         val am = ctx.getSystemService(AlarmManager::class.java)
         OneDay.turn(ctx)
@@ -551,9 +560,9 @@ object DayPlan {
         // Stopped by hand at its last check-in: the rest of the session waits for the student ([GoOn]).
         if (ended != null && GoOn.holds(ctx, queueId)) { GoOn.ask(ctx); return false }
         if (ended == null || ended.endReason == EndReason.ALARM_TIMEOUT.name || now - startUtc > 3_600_000L || prefs(ctx).getBoolean("taken:$queueId", false) || dao.planned(queueId) != null || dao.runningBlock() != null) return false
-        // It waited while nobody answered the check-in before it: it still ends at its planned end, so the blocks after it keep their own times.
+        // It waited for the block before it, or for the push-ups: it still ends at its planned end, so the blocks after it keep their own times.
         val left = Math.round((startUtc + item.minutes * 60_000L - now) / 60_000.0).toInt()
-        val late = ended.blockType == BlockType.FOCUS.name && now - startUtc > LATE_MS
+        val late = now - startUtc > LATE_MS
         begin(ctx, item, queueId, startUtc, now, missed = late && left < 1, minutes = if (late) left else item.minutes)
         return true
     }
@@ -592,6 +601,7 @@ object DayPlan {
         if (focus) {
             // The block grows its own plant, and its subject is the check-in's first guess.
             item.subject?.let { com.riziuzi.bamboo.text.Subjects.choose(ctx, it) }
+            BeginSound.play(ctx, now)
             FocusEngine.start(ctx, minutes, queueId, plant = item.plant, title = null, subject = item.subject, gap = Gap.of(ctx, item))
             com.riziuzi.bamboo.ui.plants.PlantShop.markUsed(ctx, item.plant)
             FocusService.start(ctx)

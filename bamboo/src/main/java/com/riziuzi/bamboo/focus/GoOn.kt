@@ -43,7 +43,7 @@ object GoOn {
     }
 
     /** The planned study block whose time [now] is, not finished and not left out; also one that began before midnight. */
-    private suspend fun at(ctx: Context, now: Long, zone: ZoneId): Offer? {
+    private suspend fun at(ctx: Context, now: Long, zone: ZoneId, skipped: Boolean = false): Offer? {
         val dao = BambooDb.get(ctx).dao()
         val p = prefs(ctx)
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
@@ -54,12 +54,15 @@ object GoOn {
                 val end = start + item.minutes * 60_000L
                 if (!DayPlan.runsOn(item, day) || now < start || now >= end) continue
                 val ref = DayPlan.ref(item.id, day)
-                if (p.getBoolean("skip:$ref", false) || dao.runsForPlan(ref).any { it.endReason == EndReason.ALL_SESSIONS_DONE.name }) continue
+                if ((!skipped && p.getBoolean("skip:$ref", false)) || dao.runsForPlan(ref).any { it.endReason == EndReason.ALL_SESSIONS_DONE.name }) continue
                 return Offer(item, ref, start, end, Math.round((end - now) / 60_000.0).toInt())
             }
         }
         return null
     }
+
+    /** The same for one block that is started by hand in Bamboo, also in its last minutes. Null: its time does not run. */
+    suspend fun left(ctx: Context, id: String, now: Long = System.currentTimeMillis()): Offer? = at(ctx, now, ZoneId.systemDefault(), skipped = true)?.takeIf { it.item.id == id && it.minutes >= 1 }
 
     /** Studies on with the block whose time it is, until its planned end. Null if nothing can be continued any more. */
     suspend fun go(ctx: Context, now: Long = System.currentTimeMillis()): String? {
@@ -73,6 +76,7 @@ object GoOn {
         val run = FocusEngine.start(ctx, o.minutes, plant = o.item.plant, title = null, planRef = o.ref, subject = o.item.subject, gap = Gap.of(ctx, o.item))
         com.riziuzi.bamboo.ui.plants.PlantShop.markUsed(ctx, o.item.plant)
         Notes.hideEnd(ctx)
+        BeginSound.play(ctx)
         FocusService.start(ctx)
         DayPlan.reschedule(ctx)
         return run
@@ -107,15 +111,48 @@ object GoOn {
         e.apply()
     }
 
-    /** One notification, without a sound: the block whose time it is now. False: there is nothing to continue. */
+    /** One notification: the block whose time it is now. Without a sound after a stop by hand. False: there is nothing to continue. */
     suspend fun ask(ctx: Context): Boolean {
         val o = offer(ctx) ?: return false
-        Notes.goOn(ctx, DayPlan.title(o.item), o.endUtc)
+        val last = BambooDb.get(ctx).dao().runsForPlan(o.ref).lastOrNull()
+        prefs(ctx).edit().putString("goask", key(o, last)).apply()
+        Notes.goOn(ctx, DayPlan.title(o.item), o.endUtc, last?.endReason)
         return true
     }
+
+    /** One missed time: this block at these hours, after this run. Another stop, or another time for the block, is a new one. */
+    private fun key(o: Offer, last: BlockRow?) = "${o.ref}|${o.item.startMinute}|${o.item.minutes}|${last?.clientEventId.orEmpty()}"
+
+    /** On was tapped: Continue stands right there, so the notification waits. */
+    fun turnedOn(ctx: Context, now: Long = System.currentTimeMillis()) = prefs(ctx).edit().putLong("goon", now).apply()
+
+    /**
+     * Looks whether study time runs while nobody studies: after silence, when the phone was off at the start, when the block
+     * was added or moved into the present. Then one notification asks, once for each such time. With the widget, and after
+     * On, the button asks first, and the notification comes only if nobody has tapped it for ten minutes.
+     */
+    suspend fun watch(ctx: Context, now: Long = System.currentTimeMillis()) {
+        val p = prefs(ctx)
+        val am = ctx.getSystemService(android.app.AlarmManager::class.java)
+        am.cancel(GoOnTap.tap(ctx, GoOnTap.LOOK, LOOK_CODE))
+        // While the plan is being changed nothing is asked about it: the change may not be finished.
+        if (com.riziuzi.bamboo.plan.OneDay.editing(ctx)) return
+        val o = offer(ctx, now)
+        if (o == null) { if (p.getString("goask", "") != "") { p.edit().remove("goask").remove("gokey").apply(); Notes.hideGoOn(ctx) }; return }
+        val k = key(o, BambooDb.get(ctx).dao().runsForPlan(o.ref).lastOrNull())
+        if (p.getString("goask", "") == k) return
+        if (p.getString("gokey", "") != k) p.edit().putString("gokey", k).putLong("gosince", now).apply()
+        val on = p.getLong("goon", 0L)
+        val due = if (Notes.inWidget(ctx)) maxOf(p.getLong("gosince", now), on) + WAIT_MS else if (now - on < WAIT_MS) on + WAIT_MS else now
+        if (now >= due) { ask(ctx); return }
+        runCatching { am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, due + 500L, GoOnTap.tap(ctx, GoOnTap.LOOK, LOOK_CODE)) }
+    }
+
+    private const val WAIT_MS = 10 * 60_000L
+    private const val LOOK_CODE = 6313
 }
 
-/** The buttons of that notification. */
+/** The buttons of that notification, and the smart button of the widget. */
 class GoOnTap : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext
@@ -123,7 +160,9 @@ class GoOnTap : BroadcastReceiver() {
         CheckIns.scope.launch {
             try {
                 when (intent.action) {
-                    GO -> if (GoOn.go(app) == null) Notes.hideEnd(app)
+                    GO -> if (GoOn.go(app) == null) { Notes.hideEnd(app); com.riziuzi.bamboo.rest.NextWidget.refresh(app) }
+                    RESUME -> FocusService.resume(app)
+                    LOOK -> GoOn.watch(app)
                     NOT_TODAY -> {
                         GoOn.offer(app)?.let { o -> DayPlan.skipOn(app, o.item, LocalDate.parse(o.ref.substringAfter("@"))) }
                         Notes.hideEnd(app)
@@ -137,5 +176,10 @@ class GoOnTap : BroadcastReceiver() {
     companion object {
         const val GO = "com.riziuzi.bamboo.GO_ON"
         const val NOT_TODAY = "com.riziuzi.bamboo.NOT_TODAY"
+        const val RESUME = "com.riziuzi.bamboo.GO_RESUME"
+        const val LOOK = "com.riziuzi.bamboo.GO_LOOK"
+
+        fun tap(ctx: Context, action: String, code: Int): android.app.PendingIntent =
+            android.app.PendingIntent.getBroadcast(ctx, code, Intent(ctx, GoOnTap::class.java).setAction(action), android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
     }
 }

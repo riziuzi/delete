@@ -31,4 +31,5 @@ class UserManager { val isUserUnlocked get() = Phone.unlockedOnce }
 class BatteryManager { fun getIntProperty(p: Int) = Phone.battery; val isCharging get() = Phone.charging
     companion object { const val BATTERY_PROPERTY_CAPACITY = 4; const val EXTRA_LEVEL = "level"; const val EXTRA_SCALE = "scale"; const val EXTRA_PLUGGED = "plugged"; const val EXTRA_STATUS = "status"; const val BATTERY_STATUS_CHARGING = 2; const val BATTERY_STATUS_FULL = 5 } }
 class CancellationSignal { fun cancel() {} }
-open class Vibrator { fun vibrate(o: Any?) {}; fun hasVibrator() = true }
+class VibrationEffect { companion object { const val DEFAULT_AMPLITUDE = -1; fun createOneShot(ms: Long, a: Int) = VibrationEffect() } }
+open class Vibrator { fun vibrate(o: Any?) { Phone.log("buzz") }; fun hasVibrator() = true }

@@ -12,10 +12,10 @@ class AudioManager {
     fun isStreamMute(s: Int) = false
     fun adjustStreamVolume(s: Int, a: Int, f: Int) {}
     fun generateAudioSessionId() = 1
-    val ringerMode = 2
+    var ringerMode = 2
     companion object {
         const val STREAM_ALARM = 4; const val STREAM_MUSIC = 3; const val STREAM_RING = 2; const val ADJUST_MUTE = -100; const val ADJUST_UNMUTE = 100
-        const val MODE_NORMAL = 0; const val MODE_RINGTONE = 1; const val MODE_IN_CALL = 2; const val MODE_IN_COMMUNICATION = 3
+        const val MODE_NORMAL = 0; const val MODE_RINGTONE = 1; const val MODE_IN_CALL = 2; const val MODE_IN_COMMUNICATION = 3; const val RINGER_MODE_SILENT = 0; const val RINGER_MODE_VIBRATE = 1; const val RINGER_MODE_NORMAL = 2
     }
 }
 class AudioAttributes { class Builder { fun setUsage(i: Int) = this; fun setContentType(i: Int) = this; fun build() = AudioAttributes() }

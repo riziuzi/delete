@@ -31,6 +31,9 @@ object Memory {
     }
     private val CLEAR = Any()
 
+    /** For a case that tests a part of the app which is still switched off: it is switched on again in the new memory. */
+    var then: () -> Unit = {}
+
     fun forget() {
         kept?.forEach { k ->
             runCatching {
@@ -41,5 +44,6 @@ object Memory {
                 }
             }
         }
+        then()
     }
 }

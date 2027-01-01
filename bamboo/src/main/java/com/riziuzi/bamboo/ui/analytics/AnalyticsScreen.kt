@@ -169,7 +169,7 @@ fun AnalyticsScreen(startTab: Int = 0, startStory: Boolean = false, startPhotos:
     val input = remember(blocks?.value, sessions?.value, plan?.value) {
         if (blocks == null || sessions == null) null else Analytics.Input(
             blocks.value, sessions.value,
-            Attendance.all(ctx).map { Analytics.Miss(it.fromMs, it.toMs, it.answer == "yes") },
+            Attendance.all(ctx).filter { com.riziuzi.bamboo.focus.Evening.checkIn(it.kind) }.map { Analytics.Miss(it.fromMs, it.toMs, it.answer == "yes") },
             plan?.value ?: emptyList(), zone, System.currentTimeMillis(),
         )
     }

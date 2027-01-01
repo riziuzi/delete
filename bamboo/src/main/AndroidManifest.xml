@@ -165,6 +165,21 @@
             android:name=".focus.GoOnTap"
             android:exported="false" />
 
+        <!-- On and Off in Android's quick panel, for a phone without the widget. -->
+        <service
+            android:name=".rest.OffTile"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_bamboo"
+            android:label="Bamboo"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
         <!-- "Write" on the check-in's notification. -->
         <receiver
             android:name=".focus.CheckInReply"

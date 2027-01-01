@@ -143,7 +143,11 @@ class FocusService : Service() {
         blockId = block.clientEventId
         val pause = FocusEngine.pauseState(this).value?.takeIf { it.blockId == block.clientEventId }
         // Kuro's part of the block: Do Not Disturb while the clock runs, and not in a pause.
-        com.riziuzi.bamboo.phone.Quiet.let { if (pause == null && com.riziuzi.bamboo.sleep.SleepEngine.state(this)?.ringing != true) it.start(this) else it.stop(this) }
+        com.riziuzi.bamboo.phone.Quiet.let { if (pause == null && com.riziuzi.bamboo.sleep.SleepEngine.state(this)?.ringing != true) {
+            // The sound of the beginning is heard first.
+            val wait = BeginSound.left()
+            if (wait <= 0L) it.start(this) else scope.launch { delay(wait + 100L); refresh() }
+        } else it.stop(this) }
         val item = com.riziuzi.bamboo.web.WebState.itemOf(block) { getSharedPreferences("ui", Context.MODE_PRIVATE).getString("slot:$it", null) }?.let { dao.planItem(it) }
         val name = item?.let(com.riziuzi.bamboo.web.WebState::name) ?: block.title?.takeIf { it.isNotBlank() } ?: com.riziuzi.bamboo.text.Subjects.chosen(this)
         Notifications.update(this, Notifications.focus(this, block, dao.active(), listening, pause, name, call))

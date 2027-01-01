@@ -10,6 +10,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.riziuzi.bamboo.R
+import com.riziuzi.bamboo.core.BlockStatus
 import com.riziuzi.bamboo.core.Ids
 import com.riziuzi.bamboo.core.Rules
 import com.riziuzi.bamboo.data.BambooDb
@@ -45,9 +46,12 @@ object Attendance {
 
     /**
      * One unanswered check-in: session [index] of [blockId], from [fromMs] to [toMs]; [answer] yes / no / null;
-     * [asked] once the night notification has shown it.
+     * [asked] once the night notification has shown it. [kind]: what was unclear ([Evening]); [name]: the block's, when none ran.
      */
-    data class Miss(val blockId: String, val index: Int, val fromMs: Long, val toMs: Long, val answer: String?, val asked: Boolean = false) {
+    data class Miss(
+        val blockId: String, val index: Int, val fromMs: Long, val toMs: Long, val answer: String?, val asked: Boolean = false,
+        val kind: String = Evening.CHECK, val name: String = "",
+    ) {
         val key get() = "$blockId#$index"
     }
 
@@ -57,7 +61,7 @@ object Attendance {
         val a = JSONArray(prefs(ctx).getString("list", "[]"))
         (0 until a.length()).map { i ->
             val o = a.getJSONObject(i)
-            Miss(o.getString("b"), o.getInt("i"), o.getLong("f"), o.getLong("t"), o.optString("a").ifEmpty { null }, o.optBoolean("k", false))
+            Miss(o.getString("b"), o.getInt("i"), o.getLong("f"), o.getLong("t"), o.optString("a").ifEmpty { null }, o.optBoolean("k", false), o.optString("w"), o.optString("n"))
         }
     }.getOrDefault(emptyList())
 
@@ -65,7 +69,7 @@ object Attendance {
         val keep = list.filter { it.toMs > System.currentTimeMillis() - 14 * 24 * 3_600_000L }.takeLast(200)
         val a = JSONArray()
         keep.forEach { m ->
-            a.put(JSONObject().put("b", m.blockId).put("i", m.index).put("f", m.fromMs).put("t", m.toMs).put("k", m.asked).apply { m.answer?.let { put("a", it) } })
+            a.put(JSONObject().put("b", m.blockId).put("i", m.index).put("f", m.fromMs).put("t", m.toMs).put("k", m.asked).put("w", m.kind).put("n", m.name).apply { m.answer?.let { put("a", it) } })
         }
         prefs(ctx).edit().putString("list", a.toString()).apply()
     }
@@ -83,11 +87,14 @@ object Attendance {
     }
 
     /** Silence ended session [index] of [blockId]: keep the mark and set the night question. */
-    fun miss(ctx: Context, blockId: String, index: Int, fromMs: Long, toMs: Long) {
+    fun miss(ctx: Context, blockId: String, index: Int, fromMs: Long, toMs: Long) = unclear(ctx, blockId, index, fromMs, toMs, Evening.CHECK)
+
+    /** Something that Bamboo cannot judge ([kind]): the mark is kept until the question about it is answered. */
+    fun unclear(ctx: Context, blockId: String, index: Int, fromMs: Long, toMs: Long, kind: String, name: String = "") {
         synchronized(this) {
             val list = all(ctx)
             if (list.any { it.blockId == blockId && it.index == index }) return
-            write(ctx, list + Miss(blockId, index, fromMs, toMs, null))
+            write(ctx, list + Miss(blockId, index, fromMs, toMs, null, kind = kind, name = name))
         }
         schedule(ctx)
     }
@@ -110,9 +117,28 @@ object Attendance {
     /** Sets the alarm for the night question (the latest miss not yet asked about, and the last block, decide). */
     fun schedule(ctx: Context) {
         ctx.getSystemService(AlarmManager::class.java).cancel(alarm(ctx))
+        val now = System.currentTimeMillis()
         val waiting = all(ctx).filter { it.answer == null && !it.asked }
-        if (waiting.isEmpty()) return
-        set(ctx, maxOf(askAt(waiting.maxOf { it.toMs }, prefs(ctx).getLong("lastEnd", 0)), System.currentTimeMillis() + 5_000L))
+        // Also without an open question: in the evening Bamboo looks for blocks that never began.
+        if (waiting.isEmpty()) { if (Evening.on) planEnd(ctx).takeIf { it + AFTER_LAST_MS > now }?.let { set(ctx, it + AFTER_LAST_MS) }; return }
+        set(ctx, maxOf(askAt(waiting.maxOf { it.toMs }, dayEnd(ctx, now)), now + 5_000L))
+    }
+
+    private fun planEnd(ctx: Context) = if (Evening.on) prefs(ctx).getLong("planEnd", 0) else 0L
+
+    /** The end of the day's last block: of those that ran, and (for the evening questions) of those still planned today. */
+    private fun dayEnd(ctx: Context, now: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
+        fun day(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+        return maxOf(prefs(ctx).getLong("lastEnd", 0), planEnd(ctx).takeIf { day(it) == day(now) } ?: 0L)
+    }
+
+    /** The plan has changed: the evening questions come after its last study block, today's or else tomorrow's. */
+    suspend fun planned(ctx: Context, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()) {
+        if (!Evening.on) return
+        val day = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val end = Evening.lastEnd(ctx, day, zone)?.takeIf { it + AFTER_LAST_MS > now } ?: Evening.lastEnd(ctx, day.plusDays(1), zone) ?: 0L
+        prefs(ctx).edit().putLong("planEnd", end).apply()
+        schedule(ctx)
     }
 
     private fun alarm(ctx: Context) = PendingIntent.getBroadcast(
@@ -152,14 +178,15 @@ object Attendance {
         .putExtra("open", "NIGHT_CHECK")
 
     /** The alarm went off: one night notification for every miss not yet asked about. Each is asked only once. */
-    fun ask(ctx: Context) {
+    suspend fun ask(ctx: Context) {
         ensureChannel(ctx)
         val now = System.currentTimeMillis()
         // Somebody sleeps: a question makes a sound, so it waits until half an hour after the alarm.
         com.riziuzi.bamboo.sleep.SleepEngine.state(ctx)?.let { return set(ctx, maxOf(it.wakeAtUtc, now) + AFTER_LAST_MS) }
+        runCatching { Evening.gather(ctx, now) }
         val due = synchronized(this) {
             val list = all(ctx)
-            val due = list.filter { it.answer == null && !it.asked && askAt(it.toMs, prefs(ctx).getLong("lastEnd", 0)) <= now + 60_000L }
+            val due = list.filter { it.answer == null && !it.asked && askAt(it.toMs, dayEnd(ctx, now)) <= now + 60_000L }
             if (due.isEmpty()) return schedule(ctx)
             val keys = due.map { it.key }.toSet()
             write(ctx, list.map { if (it.key in keys) it.copy(asked = true) else it })
@@ -174,7 +201,14 @@ object Attendance {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val open = PendingIntent.getActivity(ctx, NOTE_ID + 3, openNight(ctx), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val n = note(ctx, due.joinToString("  ·  ") { span(it) }).setContentIntent(open)
+        val single = due.singleOrNull()
+        val n = if (Evening.on) {
+            // One question is answered right here. More than one are answered one by one on the page Today.
+            val text = if (single != null) Evening.question(single, nameOf(ctx, single)) else due.joinToString("  ·  ") { span(it) }
+            note(ctx, text, if (single != null) "One question about today" else "${due.size} questions about today").setContentIntent(open).apply {
+                if (single != null) addAction(0, "Yes", act(ACTION_YES, 1)).addAction(0, "No", act(ACTION_NO, 2)) else addAction(0, "Answer", open)
+            }.build()
+        } else note(ctx, due.joinToString("  ·  ") { span(it) }).setContentIntent(open)
             .addAction(0, "Yes, I was", act(ACTION_YES, 1))
             .addAction(0, "No", act(ACTION_NO, 2))
             .addAction(0, "Review", open)
@@ -183,9 +217,12 @@ object Attendance {
         schedule(ctx)
     }
 
-    private fun note(ctx: Context, spans: String) = with(com.riziuzi.bamboo.notify.Notes) {
+    private suspend fun nameOf(ctx: Context, m: Miss): String =
+        m.name.ifBlank { BambooDb.get(ctx).dao().block(m.blockId)?.let { b -> b.title?.ifBlank { null } ?: b.subject } ?: "Study" }
+
+    private fun note(ctx: Context, spans: String, title: String = "Were you studying at this time?") = with(com.riziuzi.bamboo.notify.Notes) {
         NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat_bamboo).setColor(0xFF2BA379.toInt())
-            .setContentTitle("Were you studying at this time?").setContentText(spans).dressed(ctx, com.riziuzi.bamboo.ui.Pal.KON_THINK, R.drawable.n_ask, spans)
+            .setContentTitle(title).setContentText(spans).dressed(ctx, com.riziuzi.bamboo.ui.Pal.KON_THINK, R.drawable.n_ask, spans)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setCategory(NotificationCompat.CATEGORY_REMINDER).setAutoCancel(true)
     }
 
@@ -204,27 +241,30 @@ object Attendance {
     /**
      * The student answered for [key]. ✓ counts the session after all, for half its coins, and the block's tally
      * and status (which can turn a stopped block into a partial or complete one). ✕ keeps the red mark.
-     * Returns the coins given (0 for ✕ or when it was already answered).
+     * Returns the coins given (0 for ✕ or when it was already answered). [part]: only half of the time was studied.
      */
-    suspend fun answer(ctx: Context, key: String, yes: Boolean): Int {
+    suspend fun answer(ctx: Context, key: String, yes: Boolean, part: Boolean = false): Int {
         val m = synchronized(this) {
             val list = all(ctx)
             val m = list.firstOrNull { it.key == key && it.answer == null } ?: return 0
             write(ctx, list.map { if (it.key == key) it.copy(answer = if (yes) "yes" else "no") else it })
             m
         }
-        VoiceLog.add("attendance:${m.key}:${if (yes) "yes" else "no"}")
+        VoiceLog.add("attendance:${m.key}:${if (part) "part" else if (yes) "yes" else "no"}")
         if (!yes) return 0
         val dao = BambooDb.get(ctx).dao()
-        val block = dao.block(m.blockId) ?: return 0
-        if (dao.sessionsOf(m.blockId).any { it.sessionIndex == m.index }) return 0
+        val block = (if (m.kind == Evening.GONE || m.kind == Evening.LATE) Evening.write(ctx, m) else dao.block(m.blockId)) ?: return 0
+        if (block.clientEventId == m.blockId && dao.sessionsOf(m.blockId).any { it.sessionIndex == m.index }) return 0
         val now = System.currentTimeMillis()
-        val minutes = Math.round((m.toMs - m.fromMs).toDouble() / 60_000.0).toInt().coerceAtLeast(1)
+        val whole = Math.round((m.toMs - m.fromMs).toDouble() / 60_000.0).toInt().coerceAtLeast(1)
+        val minutes = if (part) (whole / 2).coerceAtLeast(1) else whole
         val coins = halfCoins(minutes)
         val done = block.completedSessions + 1
-        val updated = block.copy(completedSessions = done, kept = if (block.kept >= 0) block.kept + minutes else block.kept, status = Rules.finalStatus(done, block.targetSessions).name)
+        // A piece that was not studied in full does not complete the block.
+        val short = (part || m.kind == Evening.STOP) && done >= block.targetSessions && (block.kept < 0 || block.kept + minutes < block.plannedMinutes)
+        val updated = block.copy(completedSessions = done, kept = if (block.kept >= 0) block.kept + minutes else block.kept, status = if (short) BlockStatus.PARTIAL.name else Rules.finalStatus(done, block.targetSessions).name)
         val session = SessionRow(
-            blockId = m.blockId, sessionIndex = m.index, subjectTag = null, heardText = "✓ at night",
+            blockId = block.clientEventId, sessionIndex = if (block.clientEventId == m.blockId) m.index else 0, subjectTag = if (block.clientEventId == m.blockId) null else block.subject, heardText = "✓ at night",
             responseLatencyMs = null, cameraVerified = false, mood = null, subjectConfirmed = false, coinsAwarded = coins,
             completedAtUtc = now, schemaVersion = Rules.SCHEMA_VERSION, ruleVersion = Rules.VERSION, minutes = minutes, half = true,
         )
@@ -244,7 +284,10 @@ object Attendance {
 class AttendanceReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            Attendance.ACTION_ASK -> Attendance.ask(context)
+            Attendance.ACTION_ASK -> {
+                val pending = goAsync()
+                CheckIns.scope.launch { try { Attendance.ask(context.applicationContext) } finally { pending.finish() } }
+            }
             Attendance.ACTION_YES, Attendance.ACTION_NO -> {
                 val keys = intent.getStringExtra(Attendance.EXTRA_KEYS)?.split(',')?.filter { it.isNotBlank() }
                     ?: listOfNotNull(intent.getStringExtra(Attendance.EXTRA_KEY))

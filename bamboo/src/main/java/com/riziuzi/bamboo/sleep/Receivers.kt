@@ -78,6 +78,7 @@ class BootReceiver : BroadcastReceiver() {
                 }
                 // A study block that still runs gets its service back: the notification, the check-ins and the blocked apps.
                 if (FocusEngine.recover(context) != null && started) runCatching { com.riziuzi.bamboo.focus.FocusService.start(context) }
+                com.riziuzi.bamboo.rest.Rest.recover(context)
                 com.riziuzi.bamboo.plan.DayPlan.reschedule(context)
                 com.riziuzi.bamboo.focus.Attendance.schedule(context)
                 com.riziuzi.bamboo.notify.Notes.daily(context)

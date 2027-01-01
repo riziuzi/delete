@@ -14,7 +14,9 @@ import com.riziuzi.bamboo.focus.Attendance
 import com.riziuzi.bamboo.focus.CheckIns
 import com.riziuzi.bamboo.focus.FocusEngine
 import com.riziuzi.bamboo.focus.FocusService
+import com.riziuzi.bamboo.focus.BeginSound
 import com.riziuzi.bamboo.focus.Gap
+import com.riziuzi.bamboo.focus.GoOn
 import com.riziuzi.bamboo.focus.Help
 import com.riziuzi.bamboo.focus.HelpRule
 import com.riziuzi.bamboo.focus.WhyBroke
@@ -44,6 +46,7 @@ import com.riziuzi.bamboo.sleep.SleepEngine
 import com.riziuzi.bamboo.sleep.SleepService
 import com.riziuzi.bamboo.sleep.TestAlarm
 import com.riziuzi.bamboo.sleep.WakePushups
+import com.riziuzi.bamboo.text.SameName
 import com.riziuzi.bamboo.text.Subjects
 import com.riziuzi.bamboo.ui.AppLook
 import com.riziuzi.bamboo.ui.Backdrop
@@ -102,10 +105,30 @@ internal class WebActs(
     suspend fun act(name: String, arg: JSONObject) {
         val a = named(arg)
         if (name !in planned) return did(name, a)
+        locked(name, a)?.let { say(it); truth(); return }
         val was = night()
         OneDay.always(ctx) { did(name, a) }
         // A night that was ended by hand has a new time, or is back in the plan: the sleep is turned on again.
         if (night().let { it != null && it != was }) { DayPlan.nightAgain(ctx); DayPlan.reschedule(ctx) }
+    }
+
+    /**
+     * What runs cannot be changed, moved or deleted: first it is stopped. The distance of its check-ins may be, because it
+     * counts from the next block on. Null: nothing that runs is touched.
+     */
+    private suspend fun locked(name: String, a: JSONObject): String? {
+        val b = dao.runningBlock() ?: return null
+        val sleep = b.blockType == BlockType.SLEEP_WAKE.name
+        val id = WebState.itemOf(b) { ui.getString("slot:$it", null) } ?: if (sleep && SleepEngine.state(ctx)?.nap == false) night()?.first else null
+        val i = id?.let { dao.planItem(it) } ?: return null
+        val touched = when (name) {
+            "move", "resize", "time", "retag", "replant", "days" -> a.optString("id") == i.id
+            "remove" -> a.optJSONArray("ids")?.let { l -> (0 until l.length()).any { l.getString(it) == i.id } } ?: (a.optString("id") == i.id)
+            "lay" -> a.getJSONArray("l").let { l -> (0 until l.length()).map { l.getJSONObject(it) }.any { o -> o.getString("id") == i.id && WebState.moved(i, o.getInt("a"), o.getInt("b")).let { it.startMinute != i.startMinute || it.minutes != i.minutes } } }
+            "set" -> sleep && !i.nap && a.getString("k") in setOf("bed", "wake")
+            else -> false
+        }
+        return if (!touched) null else if (!sleep) "Stop the block first" else if (i.nap) "End the nap first" else "End the sleep first"
     }
 
     /** The night of the plan: which one, when it begins, and how long it is. */
@@ -115,7 +138,7 @@ internal class WebActs(
         when (name) {
             // Schedule: the pencil, and Done with its answer ("today" or "every").
             "edit" -> { if (a.optInt("on") == 1) OneDay.begin(ctx) else OneDay.finish(ctx, a.optString("only") == "today"); truth() }
-            "start" -> start(a.optString("id"), a.optInt("min", 60))
+            "start" -> { own = a.optInt("own") == 1; start(a.optString("id"), a.optInt("min", 60)) }
             "cancel" -> cancel()
             "pause" -> FocusService.pause(ctx)
             "resume" -> FocusService.resume(ctx)
@@ -151,13 +174,19 @@ internal class WebActs(
             "join" -> { dao.planItem(a.getString("id"))?.let { dao.putPlanItem(it.copy(brk = 0)) }; settled() }
             "sname" -> { Sessions.with(dao.plan(), a.getString("id")).firstOrNull()?.let { dao.putPlanItem(it.copy(sname = a.optString("n").trim().take(40).ifBlank { null })) }; settled() }
             // The block sheet: another subject, or another plant on it.
-            "retag" -> dao.planItem(a.getString("id"))?.let { i -> if (a.optInt("new") == 1) subject(a.optString("tag")); put(i.copy(subject = a.optString("tag").takeIf { it.isNotBlank() && it != "Focus" })) }
+            "retag" -> dao.planItem(a.getString("id"))?.let { i -> if (a.optInt("new") == 1) subject(a.optString("tag")); put(i.copy(subject = spelled(a.optString("tag")).takeIf { it.isNotBlank() && it != "Focus" })) }
+            // Habit Analytics: two names count together, or one of them stands for itself again.
+            "namejoin", "nameapart" -> {
+                val g = WebState.input(ctx).names
+                val own = WebState.ownNames(ctx)
+                Choices.setText(ctx, "names", (if (name == "namejoin") SameName.join(g, own, a.getString("a"), a.getString("b")) else SameName.apart(g, own, a.getString("n"))).text()); truth()
+            }
             "replant" -> dao.planItem(a.getString("id"))?.let { i -> a.getInt("i").takeIf { it in PlantShop.now(ctx).ownedAt.keys }?.let { put(i.copy(plant = it)) } }
             "skip" -> dao.planItem(a.getString("id"))?.let { DayPlan.skipToday(ctx, it); DayPlan.reschedule(ctx) }
             // "Make today free": what is left of today's work is skipped, once. The night and tomorrow stay as they are.
             "freeday" -> { freeToday(); truth() }
             "unskip" -> dao.planItem(a.getString("id"))?.let { DayPlan.unskip(ctx, it); if (it.blockType == BlockType.SLEEP_WAKE.name && !it.nap) DayPlan.nightAgain(ctx); DayPlan.reschedule(ctx) }
-            "add" -> { if (a.optInt("new") == 1) subject(a.optString("tag")); add(a.getInt("a"), a.getInt("b"), a.optString("tag"), a.optString("kind", "focus")); ready(asked = true) }
+            "add" -> { if (a.optInt("new") == 1) subject(a.optString("tag")); add(a.getInt("a"), a.getInt("b"), spelled(a.optString("tag")), a.optString("kind", "focus")); ready(asked = true) }
             "remove" -> remove(a.optJSONArray("ids")?.let { l -> List(l.length()) { l.getString(it) } } ?: listOf(a.getString("id")))
             "restore" -> restore()
             "comeback" -> DayPlan.goneToday(ctx).firstOrNull { it.id == a.getString("id") }?.let { put(it.copy(createdAtUtc = System.currentTimeMillis())) }
@@ -199,7 +228,7 @@ internal class WebActs(
             "best" -> best()
             "book" -> { val t = Book.refresh(ctx, now = true); js("APP.S.world&&APP.S.world.book&&APP.S.world.book(${Json.of(t)})") }
             // The widget is offered once, after the first finished block; the button in Settings can offer it again.
-            "widget" -> { Choices.setFlag(ctx, "widgetasked", true); if (a.optInt("no") != 1 && !NextWidget.offer(ctx)) js("APP.toast&&APP.toast('Touch and hold the home screen, then choose Widgets')") }
+            "widget" -> { Choices.setFlag(ctx, "widgetasked", true); if (!ctx.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()) Choices.setFlag(ctx, "mutesaid", true); if (a.optInt("no") != 1 && !NextWidget.offer(ctx)) js("APP.toast&&APP.toast('Touch and hold the home screen, then choose Widgets')") }
             // Kuro on the short videos: her page asks for each step, and nothing starts by itself.
             "videos" -> {
                 if (a.has("on")) { Choices.set(ctx, "videos", a.optInt("on") == 1); if (a.optInt("on") == 0) KuroOverlay.leave() }
@@ -210,7 +239,7 @@ internal class WebActs(
                     if (p == null) ctx.startActivity(VideoTestActivity.intent(ctx)) else { ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(p)); if (Videos.minutesOnly(ctx)) KuroOverlay.sitMinutes(ctx, p) }
                 }
             }
-            "rest" -> if (a.optInt("on") == 1) Rest.on(ctx) else Rest.off(ctx, if (a.optInt("hour") == 1) t0() + 3_600_000L else Rest.nextMorning(t0()))
+            "rest" -> if (a.optInt("on") == 1) Rest.on(ctx) else Rest.off(ctx, if (a.optInt("hour") == 1) t0() + 3_600_000L else Rest.morning(ctx))
             "open" -> open(a.getString("w"), a.optString("id"))
             // The pre-alarm music: its volume (0: the app finds it again by itself), and a short listen.
             "softvol" -> { val v = a.optInt("v"); Morning.setVolume(ctx, v); if (v > 0) SoftTaste.play(ctx, Morning.softSet(ctx), v); SleepEngine.nightsChanged(ctx) }
@@ -243,20 +272,30 @@ internal class WebActs(
         if (gateReady(ctx, purpose)) begin(id, min) else over(Over.Gate(purpose, Over.Then.Focus(id, min)))
     }
 
+    /** The length was set by hand for a block whose time runs: then it is not cut to the planned end. */
+    private var own = false
+
     /** Starts now. [id]: a planned block pulled down early, or late ("": a free one, or a stopwatch with [min] 0). */
     suspend fun begin(id: String, min: Int, desk: Boolean = DeskCheck.wanted(ctx)) {
         if (dao.runningBlock() != null) return
         val s = id.takeIf { it.isNotEmpty() }?.let { dao.planItem(it) }?.takeIf { it.blockType == BlockType.FOCUS.name }
-        val m = min.coerceAtLeast(0)
+        // Its time runs already: it ends at its planned end, and only what is really studied counts.
+        val left = s?.let { GoOn.left(ctx, it.id) }
+        val byHand = own.also { own = false }
+        val m = left?.minutes?.takeIf { !byHand } ?: min.coerceAtLeast(0)
+        left?.let { if (dao.planned(it.ref) == null) dao.putPlanned(DayPlan.planned(ctx, it.item, it.ref, it.startUtc, t0())) }
         if (s == null) ui.edit().putInt("minutes", m).apply()
-        UiSounds.start(ctx)
+        BeginSound.play(ctx)
         val plant = s?.plant ?: PlantShop.now(ctx).chosen
         val title = ui.getString("title", "")!!.trim().ifEmpty { s?.let { DayPlan.title(it) } ?: "" }.ifEmpty { null }
         if (s != null) {
             DayPlan.unskip(ctx, s)
             s.subject?.let { Subjects.choose(ctx, it) }
         }
-        val run = FocusEngine.start(ctx, m, plant = plant, title = title, planRef = s?.let { DayPlan.ref(it.id) }, subject = if (s != null) s.subject else Subjects.chosen(ctx))
+        val run = FocusEngine.start(ctx, m, plant = plant, title = title, planRef = left?.ref ?: s?.let { DayPlan.ref(it.id) }, subject = if (s != null) s.subject else Subjects.chosen(ctx),
+            gap = s?.let { Gap.of(ctx, it) } ?: Gap.now(ctx))
+        left?.let { GoOn.release(ctx, it.ref) }
+        Notes.hideGoOn(ctx)
         if (s != null) {
             ui.edit().putString("slot:$run", s.id).apply()
             DayPlan.takeByHand(ctx, s)
@@ -299,8 +338,8 @@ internal class WebActs(
         if (!gateReady(ctx, GatePurpose.TEN)) { over(Over.Gate(GatePurpose.TEN, Over.Then.Ten)); return }
         val b = if (subject == null) com.riziuzi.bamboo.focus.Back.offer(ctx) ?: com.riziuzi.bamboo.focus.Back.offer(ctx, com.riziuzi.bamboo.focus.Back.Step.EASY) else null
         com.riziuzi.bamboo.focus.Loop.stop(ctx)
+        BeginSound.play(ctx)
         com.riziuzi.bamboo.focus.Back.start(ctx, subject ?: b?.subject, minutes)
-        UiSounds.start(ctx)
     }
 
     /** In the first seconds: as if it never started, and a planned block is given back to its own time. */
@@ -394,6 +433,9 @@ internal class WebActs(
             dao.putTag(com.riziuzi.bamboo.data.TagRow(Ids.new(), name, (0 until 8).minByOrNull { used[it] ?: 0 } ?: 0, archived = false, sortOrder = (all.maxOfOrNull { it.sortOrder } ?: 0) + 1, createdAtUtc = System.currentTimeMillis()))
         }
     }
+
+    /** A name that the list has already, in other capitals, is written as it stands there. */
+    private suspend fun spelled(n: String): String = n.trim().let { t -> dao.allTags().firstOrNull { it.name.equals(t, true) }?.name ?: t }
 
     private suspend fun settled() {
         val plan = dao.plan()
@@ -549,7 +591,7 @@ internal class WebActs(
             "dnd" -> { Choices.set(ctx, k, on); val s = SleepEngine.state(ctx); if (!on) { com.riziuzi.bamboo.phone.Quiet.stop(ctx); com.riziuzi.bamboo.phone.Quiet.stop(ctx, night = true) } else if (dao.runningBlockOf(BlockType.FOCUS.name) != null) FocusService.refresh(ctx) else if (s != null && !s.nap && !s.ringing) com.riziuzi.bamboo.phone.Quiet.start(ctx, night = true) }
             "examneed" -> { val m = com.riziuzi.bamboo.core.ExamHours; val n = v.substringBeforeLast('=').trim(); v.substringAfterLast('=').trim().toIntOrNull()?.let { h -> Choices.setText(ctx, "examneed", m.write(m.read(Choices.text(ctx, "examneed")) + (n to h.coerceIn(0, 3000)))) } }
             "gap" -> Choices.setInt(ctx, Gap.KEY, Gap.fit(v.toFloatOrNull()?.toInt() ?: Rules.GAP))
-            "tests", "game", "offalarm", "aloud", "block", "blockall", "blocksleep", "nplan", "nend", "nworld", "nday", "nback", "nboth", "voicecheck", "voicefree", "pan" -> { Choices.set(ctx, k, on); if (k == "nworld" || k == "nday") Notes.daily(ctx) }
+            "tests", "game", "offalarm", "aloud", "block", "blockall", "blocksleep", "startsound", "nplan", "nend", "nworld", "nday", "nback", "nboth", "voicecheck", "voicefree", "pan" -> { Choices.set(ctx, k, on); if (k == "nworld" || k == "nday") Notes.daily(ctx) }
         }
     }
 

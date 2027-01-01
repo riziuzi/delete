@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -51,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -58,7 +60,9 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -104,7 +108,7 @@ import kotlin.math.sin
 
 /**
  * What covers a closed app (your close of "Hold to think": Your plant, with the slide and the thought clouds). Slide
- * the knob to the right and keep holding for 20 seconds while six clouds breathe; let go and you are back at the
+ * the knob to the right and keep holding for 10 seconds while six clouds breathe; let go and you are back at the
  * plant. At the end the page flies up and the choice rises: back to the book, or five minutes.
  */
 class HoldActivity : ComponentActivity() {
@@ -208,10 +212,20 @@ class HoldActivity : ComponentActivity() {
     }
 }
 
+/** How high each plant reaches in its box as a seed, young and grown, from the top (0) to the ground. */
+private val TOPS = listOf(floatArrayOf(.82f, .51f, .06f), floatArrayOf(.85f, .63f, .22f), floatArrayOf(.79f, .67f, .40f), floatArrayOf(.89f, .52f, .52f), floatArrayOf(.89f, .64f, .41f), floatArrayOf(.85f, .63f, .22f))
+
+/** The middle of what is drawn of [plant], grown to [g] percent, in its box. */
+private fun middle(plant: Int, g: Float): Float {
+    val t = TOPS[plant.coerceIn(0, TOPS.lastIndex)]
+    val top = when { g < 15f -> t[0]; g < 30f -> t[0] + (t[1] - t[0]) * (g - 15f) / 15f; g < 50f -> t[1]; g < 75f -> t[1] + (t[2] - t[1]) * (g - 50f) / 25f; else -> t[2] }
+    return (top + .95f) / 2f
+}
+
 /** What runs while the app is closed: [name] and [time], the plant that grows, and whether five minutes are free. */
 internal data class HoldWhat(val name: String, val time: String, val line: String, val plant: Int, val grown: Float, val free: Boolean, val coins: Int, val sleep: Boolean)
 
-private const val HOLD_S = 20f
+private const val HOLD_S = HoldRule.SECONDS
 private val CloudA = Color(0xFF6FD0A6)
 private val CloudB = Color(0xFF5AA9D6)
 private val Accent = Color(0xFF2BA379)
@@ -227,6 +241,7 @@ internal fun HoldScreen(w: HoldWhat, app: String, icon: ImageBitmap?, startHeld:
     val haptic = LocalHapticFeedback.current
     val knob = remember { Animatable(if (startHeld > 0f) 1f else 0f) }
     var finger by remember { mutableStateOf(startHeld > 0f) }
+    val rule = remember { HoldRule().apply { if (startHeld > 0f) { drag(1f); hold(startHeld) } } }
     var held by remember { mutableFloatStateOf(startHeld) }
     var time by remember { mutableFloatStateOf(0f) }
     var done by remember { mutableStateOf(startDone) }
@@ -240,7 +255,7 @@ internal fun HoldScreen(w: HoldWhat, app: String, icon: ImageBitmap?, startHeld:
         var last = withFrameNanos { it }
         var phase = -1
         while (held < HOLD_S) {
-            withFrameNanos { n -> held = (held + (n - last) / 1e9f).coerceAtMost(HOLD_S); last = n }
+            withFrameNanos { n -> rule.hold((n - last) / 1e9f); held = rule.held; last = n }
             val p = (held / 10f).toInt() * 2 + if (held % 10f < 4f) 0 else 1
             if (p != phase) { phase = p; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
         }
@@ -252,7 +267,7 @@ internal fun HoldScreen(w: HoldWhat, app: String, icon: ImageBitmap?, startHeld:
 
     fun letGo() {
         finger = false
-        if (!done) { held = 0f; scope.launch { knob.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 260f)) } }
+        if (!done) { rule.letGo(); held = 0f; scope.launch { knob.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 260f)) } }
     }
 
     val bg = Brush.verticalGradient(listOf(dayNight(Color(0xFFE3F2E7), Color(0xFF1B3B30)), dayNight(Color(0xFFCDE6D5), Color(0xFF12291F))))
@@ -266,22 +281,22 @@ internal fun HoldScreen(w: HoldWhat, app: String, icon: ImageBitmap?, startHeld:
         val tall = maxHeight > 700.dp
         if (up.value < 0.999f) Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(if (tall) 40.dp else 18.dp))
-            Box(Modifier.fillMaxWidth().height(116.dp).graphicsLayer { translationY = -H * up.value }, contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.fillMaxWidth().height(if (tall) 172.dp else 138.dp).graphicsLayer { translationY = -H * up.value }, contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.graphicsLayer { alpha = calm }, horizontalAlignment = Alignment.CenterHorizontally) {
                     T(w.time, 52, ink, FontWeight.Light)
                     T(if (w.sleep) w.line else "${w.line} in ${w.name}", 16, ink.copy(alpha = 0.7f))
                 }
                 Column(Modifier.graphicsLayer { alpha = think * (1f - up.value.coerceIn(0f, 1f)); translationY = (1f - think) * 14.dp.toPx() }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(Modifier.height(8.dp))
-                    T(if (w.sleep) "Is it worth your morning?" else "Is it worth your plant?", 24, ink, FontWeight.Medium)
-                    Spacer(Modifier.height(10.dp))
+                    T(if (w.sleep) "Is it worth your morning?" else "Is it worth your plant?", 22, ink, FontWeight.Medium)
+                    T("${ceil(HOLD_S - held).toInt().coerceAtLeast(1)}", if (tall) 84 else 60, ink, FontWeight.Light, Modifier.testTag("hold-left"))
                     T(if (held % 10f < 4f) "breathe in" else "breathe out", 16, ink.copy(alpha = 0.6f))
                 }
             }
             Box(Modifier.fillMaxWidth().weight(1f).graphicsLayer { translationY = -H * up.value * 1.08f }, contentAlignment = Alignment.Center) {
                 // At rest only the plant; around a small sprout the clouds would look like the crown of another tree.
                 Canvas(Modifier.fillMaxWidth().height(330.dp).graphicsLayer { alpha = knob.value.coerceIn(0f, 1f) }) { clouds(breath, time) }
-                GrowingPlant(PlantSpecies.of(w.plant), w.grown, Modifier.size(170.dp), settled = true, touch = false)
+                // A plant stands on the ground of its box. Here it is lifted, so that its own middle is the middle of the cloud.
+                GrowingPlant(PlantSpecies.of(w.plant), w.grown, Modifier.offset(y = 170.dp * (.5f - middle(w.plant, w.grown))).size(170.dp), settled = true, touch = false)
                 Friend(if (w.sleep) Pal.FUKU_SLEEP else Pal.KURO_LIE, Modifier.align(Alignment.BottomEnd).size(116.dp))
                 Row(Modifier.align(Alignment.BottomStart).padding(bottom = 30.dp).width(180.dp).graphicsLayer { alpha = calm }, verticalAlignment = Alignment.CenterVertically) {
                     if (icon != null) Image(icon, null, Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)), alpha = 0.75f, colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }))
@@ -295,7 +310,7 @@ internal fun HoldScreen(w: HoldWhat, app: String, icon: ImageBitmap?, startHeld:
                 Spacer(Modifier.height(16.dp))
                 YesSlider(
                     knob.value, held, holding || done, done, ink,
-                    onDrag = { dx -> if (!done) scope.launch { knob.snapTo((knob.value + dx).coerceIn(0f, 1f)) } },
+                    onDrag = { dx -> if (!done) { rule.drag(dx); held = rule.held; scope.launch { knob.snapTo(rule.at) } } },
                     onDown = { finger = true }, onUp = ::letGo,
                 )
                 Spacer(Modifier.height(if (tall) 30.dp else 14.dp))
@@ -312,6 +327,8 @@ internal fun HoldScreen(w: HoldWhat, app: String, icon: ImageBitmap?, startHeld:
                 T("Open $app?", 27, ink, FontWeight.Medium)
                 Spacer(Modifier.height(8.dp))
                 T(if (w.sleep) "Alarm: ${w.time}" else "${w.name}: ${w.time} ${w.line}", 16, ink.copy(alpha = 0.65f))
+                Spacer(Modifier.height(4.dp))
+                T("All blocked apps open for 5 minutes.", 16, ink.copy(alpha = 0.65f))
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     GrowingPlant(PlantSpecies.of(w.plant), w.grown, Modifier.size(150.dp), settled = true, touch = false)
                     Friend(if (w.sleep) Pal.FUKU_TEA else Pal.KURO_LIE, Modifier.align(Alignment.BottomEnd).size(116.dp))
@@ -348,35 +365,49 @@ private fun Btn(s: String, bg: Color, ink: Color, modifier: Modifier, onClick: (
     }
 }
 
-/** "Yes": a knob to slide right and hold at the end; the seconds count down on it. [onDrag] gets parts of the way. */
+/** "Yes": a knob to slide right and hold at the end; a ring goes round the slider while it is held. [onDrag] gets parts of the way. */
 @Composable
 private fun YesSlider(at: Float, held: Float, holding: Boolean, done: Boolean, ink: Color, onDrag: (Float) -> Unit, onDown: () -> Unit, onUp: () -> Unit) {
     val knob = 54.dp
     BoxWithConstraints(Modifier.fillMaxWidth().height(62.dp)) {
         val way = maxWidth - knob - 8.dp
         val wayPx = with(LocalDensity.current) { way.toPx() }
+        // The finger is measured on the slider, which stands still; on the moving knob a part of its way would be lost.
+        val grip by rememberUpdatedState { x: Float -> x / wayPx <= at + (knob + 20.dp) / way }
         Canvas(Modifier.fillMaxSize()) {
             val r = size.height / 2f
             drawRoundRect(ink.copy(alpha = 0.06f), cornerRadius = CornerRadius(r))
             drawRoundRect(Accent.copy(alpha = 0.16f + 0.18f * held / HOLD_S), size = Size(size.height + (size.width - size.height) * at, size.height), cornerRadius = CornerRadius(r))
-            if (holding) drawRoundRect(Accent.copy(alpha = 0.5f), size = Size(size.height + (size.width - size.height) * held / HOLD_S, size.height), cornerRadius = CornerRadius(r), style = Stroke(2.5.dp.toPx()))
             drawRoundRect(ink.copy(alpha = 0.22f), cornerRadius = CornerRadius(r), style = Stroke(1.2.dp.toPx()))
+            if (held > 0f) {
+                // Once round the slider, from the middle of its upper edge, like a clock.
+                val w = size.width
+                val h = size.height
+                val round = Path().apply {
+                    moveTo(w / 2f, 0f); lineTo(w - r, 0f); arcTo(Rect(w - h, 0f, w, h), -90f, 180f, false); lineTo(r, h); arcTo(Rect(0f, 0f, h, h), 90f, 180f, false); lineTo(w / 2f, 0f)
+                }
+                val m = PathMeasure().apply { setPath(round, false) }
+                val part = Path().also { m.getSegment(0f, m.length * (held / HOLD_S).coerceAtMost(1f), it, true) }
+                drawPath(part, Accent, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
+            }
         }
         T("Slide and hold to open", 16, ink.copy(alpha = 0.75f * (1f - at)), modifier = Modifier.align(Alignment.Center).offset(x = 22.dp))
         if (holding) T("Keep holding", 15, ink.copy(alpha = 0.65f), modifier = Modifier.align(Alignment.CenterStart).padding(start = 24.dp))
         Box(
-            Modifier.align(Alignment.CenterStart).offset(x = 4.dp + way * at).size(knob).clip(CircleShape).background(Accent).testTag("hold-knob")
-                .pointerInput(wayPx) {
-                    detectHorizontalDragGestures(onDragStart = { onDown() }, onDragEnd = onUp, onDragCancel = onUp) { c, dx -> c.consume(); onDrag(dx / wayPx) }
-                },
+            Modifier.align(Alignment.CenterStart).offset(x = 4.dp + way * at).size(knob).clip(CircleShape).background(Accent).testTag("hold-knob"),
             contentAlignment = Alignment.Center,
         ) {
             when {
                 done -> Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(26.dp))
-                holding -> T("${ceil(HOLD_S - held).toInt()}", 20, Color.White, FontWeight.Medium)
                 else -> T("›", 28, Color.White, FontWeight.Light)
             }
         }
+        Box(
+            Modifier.fillMaxSize().pointerInput(wayPx) {
+                var mine = false
+                detectHorizontalDragGestures(onDragStart = { mine = grip(it.x); if (mine) onDown() }, onDragEnd = { if (mine) onUp() }, onDragCancel = { if (mine) onUp() }) { c, dx -> if (mine) { c.consume(); onDrag(dx / wayPx) } }
+            },
+        )
     }
 }
 
@@ -435,6 +466,10 @@ private val sampleWhat = HoldWhat("Maths", "25 min", "to go", 0, 62f, true, 240,
 @Preview(widthDp = 411, heightDp = 891)
 @Composable
 private fun HoldScreenPreview() { BambooTheme { HoldScreen(sampleWhat, "Instagram", null, onBack = {}) {} } }
+
+@Preview(widthDp = 411, heightDp = 891)
+@Composable
+private fun HoldScreenHeldPreview() { BambooTheme { HoldScreen(sampleWhat, "Instagram", null, startHeld = 3.5f, onBack = {}) {} } }
 
 @Preview(widthDp = 411, heightDp = 891)
 @Composable

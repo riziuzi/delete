@@ -23,12 +23,12 @@ fun blockingCases() = area("App blocking") {
     case("B-06", "No block runs: nothing is covered") { phone("08:00"); plan(study("Maths", "09:00", "10:00")); Phone.unlock(); yes(!open(INSTA)) }
     case("B-07", "Somebody who leaves the page and opens the app again is covered again") { studying(); yes(open(INSTA)); use("com.android.launcher"); seconds(3); yes(open(INSTA)) { "the second time it stayed open" } }
     case("B-08", "The app was already open when the block begins: it is covered too") { phone("08:58"); plan(study("Maths", "09:00", "10:00")); Phone.unlock(); use(INSTA); wait(2); seconds(10); yes(covers() > 0) { "Instagram stayed open" } }
-    case("B-10", "Five minutes out: free the first time in a block, then covered again") { studying(); yes(open(INSTA)); val t = fake.Clock.ms; run { AppGuard.pass(app, INSTA, running!!.clientEventId) }; use(INSTA); wait(4); same(0, covers(t + 1), "covered within the five minutes"); wait(2); yes(covers(t + 1) > 0) { "still open after six minutes" } }
-    case("B-11", "The second five minutes in the same block cost 20 coins; without 20 coins they are refused") {
+    case("B-10", "After ten seconds of holding, the blocked apps are open for five minutes, free the first time in a block; then covered again") { studying(); yes(open(INSTA)); val t = fake.Clock.ms; run { AppGuard.pass(app, INSTA, running!!.clientEventId) }; use(INSTA); wait(4); same(0, covers(t + 1), "covered within the five minutes"); wait(2); yes(covers(t + 1) > 0) { "still open after six minutes" } }
+    case("B-11", "The second five minutes in the same block cost 20 coins, without 20 coins they are refused; in the next block the first are free again") {
         studying(); val b = running!!.clientEventId; run { AppGuard.pass(app, INSTA, b) }; yes(!run { AppGuard.pass(app, INSTA, b) }) { "given without coins" }
         run { db.insertCoin(com.riziuzi.bamboo.data.CoinRow("x", 50, "test", null, Day.MON, fake.Clock.ms, 1)) }; yes(run { AppGuard.pass(app, INSTA, b) }); same(30, db.coins.values.sumOf { it.amount })
+        studying(30); run { AppGuard.pass(app, INSTA, running!!.clientEventId) }; go("09:30"); asked(); say("maths"); yes(AppGuard.freeLeft(app, "another")) { "the next block" }
     }
-    case("B-12", "In the next block the first five minutes are free again") { studying(30); run { AppGuard.pass(app, INSTA, running!!.clientEventId) }; go("09:30"); asked(); say("maths"); yes(AppGuard.freeLeft(app, "another")) }
     case("B-13", "In a pause nothing is covered; after it everything is again") { studying(); act("pause"); seconds(3); yes(!open(INSTA)) { "covered in the pause" }; use("com.android.launcher"); act("resume"); seconds(4); yes(open(INSTA)) { "open after the pause" } }
     case("B-14", "After the block all apps are open") { studying(); act("stop"); seconds(3); yes(!open(INSTA)) }
     case("B-15", "In the check-in nothing covers Bamboo's own page") { studying(30); go("09:30"); asked(); yes(!open("com.riziuzi.bamboo")) }

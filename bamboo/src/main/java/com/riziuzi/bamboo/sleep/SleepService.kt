@@ -296,6 +296,8 @@ class SleepService : Service() {
         watch?.stop()
         SleepEngine.markRinging(this)
         ringingNow = true
+        // Off lasts until the morning alarm, also when that was moved.
+        com.riziuzi.bamboo.focus.CheckIns.scope.launch { if (SleepEngine.state(this@SleepService)?.nap == false) com.riziuzi.bamboo.rest.Rest.rang(applicationContext) }
         rings = true
         AlarmGuard.ringing(this, true)
         update(ringing = true)
