@@ -33,15 +33,22 @@ jobs:
         with:
           cache-read-only: false
 
+      # The unit tests fetch a copy of Android from Maven, which sometimes refuses GitHub's machines (429). Once is enough.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('bamboo/build.gradle.kts') }}
+          restore-keys: robolectric-
+
       - name: Build and run unit tests
         id: build
         run: |
           chmod +x gradlew
           set -o pipefail
-          for try in 1 2; do
+          for try in 1 2 3 4; do
             if ./gradlew :bamboo:testDebugUnitTest :bamboo:assembleDebug :bamboo:assembleDebugAndroidTest :bamboo:assembleRelease --stacktrace 2>&1 | tee build.log; then break; fi
-            if [ "$try" = 2 ] || ! grep -q "status code 429" build.log; then exit 1; fi
-            echo "Download refused (429), trying again in 60 s"; sleep 60
+            if [ "$try" = 4 ] || ! grep -qE "status code 429|MavenArtifactFetcher" build.log; then exit 1; fi
+            echo "Download refused (429), trying again in 2 minutes"; sleep 120
           done
 
       - name: Show errors
