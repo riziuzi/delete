@@ -49,7 +49,6 @@ fun crossingCases() = area("Two things at once") {
         val mine = db.blocks.values.filter { it.blockType == "FOCUS" }.associateWith { b -> db.sessions.values.filter { it.blockId == b.clientEventId } }; same(30, mine.entries.first { it.key.planRef!!.startsWith("m1") }.let { (b, l) -> l.sumOf { com.riziuzi.bamboo.core.Worked.minutes(b, it) } }); yes(mine.values.flatten().groupBy { it.blockId to it.sessionIndex }.all { it.value.size == 1 }) { "a check-in twice" }
     }
     case("X-41", "Seven whole days of a new student with everything switched on: first screens, photos, Kuro, start sound, a silent check-in with Continue, evening questions. Nothing twice, nothing lost") {
-        try { com.riziuzi.bamboo.focus.Evening.on = true; fake.Memory.then = { com.riziuzi.bamboo.focus.Evening.on = true }
         newPhone("18:00"); firstDay(wake = "06:00", study = "09:00", bed = "22:00"); act("card", "k" to "kuro", "yes" to 0); act("set", "k" to "cam", "v" to 1); agree(com.riziuzi.bamboo.phone.What.PHOTO); kuro(); act("set", "k" to "startsound", "v" to 1)
         run { db.putPlanItem(study("b", "15:00", "15:30", "Polity")); com.riziuzi.bamboo.plan.DayPlan.reschedule(app) }; putDown()
         val a = db.plan.values.first { it.subject == "NEET" }.id; val n = db.plan.values.first { it.blockType == "SLEEP_WAKE" }.id; val end = at(Day.MON, "20:00") + 7 * 86_400_000L; var lazy = false; var insta = ""
@@ -66,6 +65,5 @@ fun crossingCases() = area("Two things at once") {
         val kept = com.riziuzi.bamboo.phone.Videos.all(app).values.map { it.ms / 60_000 }; yes(kept.size == 7 && kept.all { it in 9..11 }) { "minutes of Instagram: $kept" }
         yes(com.riziuzi.bamboo.desk.DeskPhotos.all(app).size >= 14) { "photos: ${com.riziuzi.bamboo.desk.DeskPhotos.all(app).size}" }
         killed(); openBamboo(); same(3, db.plan.size)
-        } finally { fake.Memory.then = {}; com.riziuzi.bamboo.focus.Evening.on = false }
     }
 }

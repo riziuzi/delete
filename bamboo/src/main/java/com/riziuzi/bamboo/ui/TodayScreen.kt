@@ -435,9 +435,9 @@ private fun CalBlock(b: DayBlock, fromH: Int, now: Int, open: Set<String>, curre
                 when (h.kind) {
                     HalfKind.GAP -> {
                         Hatch(Modifier.weight(1f).height(HOUR / 2 - 4.dp), h.key == current)
-                        Spacer(Modifier.width(6.dp))
-                        Box(Modifier.size(15.dp, 19.dp).clip(RoundedCornerShape(3.dp))) {
-                            if (h.photo != null) DeskPhotoImage(h.photo, Modifier.fillMaxSize(), sample = 8) else Box(Modifier.fillMaxSize().background(TD.RedPale))
+                        if (h.photo != null) {
+                            Spacer(Modifier.width(6.dp))
+                            DeskPhotoImage(h.photo, Modifier.size(15.dp, 19.dp).clip(RoundedCornerShape(3.dp)), sample = 8)
                         }
                     }
                     else -> {
@@ -560,13 +560,13 @@ private fun SettleSheet(
         ) { gap ->
             Column {
                 Row {
-                    Box(
-                        Modifier.size(84.dp, 110.dp).clip(RoundedCornerShape(12.dp)).let { if (gap.photo != null) it.clickable(onClick = onPhoto) else it }
-                            .testTag("today-sheet-photo"),
-                    ) {
-                        if (gap.photo != null) DeskPhotoImage(gap.photo, Modifier.fillMaxSize(), sample = 2) else NoPhoto()
+                    // Photos are a choice: without one the words have the whole width.
+                    if (gap.photo != null) {
+                        Box(Modifier.size(84.dp, 110.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onPhoto).testTag("today-sheet-photo")) {
+                            DeskPhotoImage(gap.photo, Modifier.fillMaxSize(), sample = 2)
+                        }
+                        Spacer(Modifier.width(14.dp))
                     }
-                    Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(gap.color))
@@ -597,21 +597,6 @@ private fun SettleSheet(
             WidePill(Icons.Rounded.Close, if (g.question != null) "No" else "I wasn't", TD.Red, TD.RedPale, Modifier.weight(1f).testTag("today-no")) { onAnswer(false) }
             if (g.part) WidePill(null, "Part of it", Bamboo.Ink, TD.Line, Modifier.weight(1f).testTag("today-part")) { onPart() }
             WidePill(Icons.Rounded.Check, if (g.question != null) "Yes" else "I was studying", Color.White, TD.Green, Modifier.weight(if (g.part) 1f else 1.4f).testTag("today-yes")) { onAnswer(true) }
-        }
-    }
-}
-
-/** No desk photo for this half hour (the camera was off): a soft red card with a closed camera, not a blank. */
-@Composable
-private fun NoPhoto() {
-    val red = TD.Red
-    Box(Modifier.fillMaxSize().background(TD.RedPale), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(30.dp, 24.dp)) {
-            val w = size.width
-            val h = size.height
-            drawRoundRect(red.copy(alpha = 0.55f), androidx.compose.ui.geometry.Offset(0f, h * 0.22f), androidx.compose.ui.geometry.Size(w, h * 0.78f), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()), style = Stroke(1.6.dp.toPx()))
-            drawCircle(red.copy(alpha = 0.55f), h * 0.22f, Offset(w / 2f, h * 0.6f), style = Stroke(1.6.dp.toPx()))
-            drawLine(red.copy(alpha = 0.7f), Offset(w * 0.08f, h * 0.06f), Offset(w * 0.92f, h * 0.98f), 1.8.dp.toPx(), StrokeCap.Round)
         }
     }
 }

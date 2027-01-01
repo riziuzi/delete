@@ -21,8 +21,8 @@ import java.util.Locale
  * A cancelled check-in is never asked about. A Yes gives half the coins, like every answer given later.
  */
 object Evening {
-    /** Off until the owner has approved the list of questions. Off: only check-ins without an answer are asked about, as before. */
-    @Volatile var on = false
+    /** The owner approved the list of questions on 1 January 2027. Off: only check-ins without an answer are asked about, as before. */
+    @Volatile var on = true
 
     /** What was unclear. [CHECK] is a check-in nobody answered, the only one that existed before. */
     const val CHECK = ""

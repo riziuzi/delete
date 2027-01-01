@@ -82,8 +82,7 @@ internal fun AppsPage(onBack: () -> Unit) {
     // Both are needed: to see which app is open, and to cover it.
     fun missing() = if (!AppGuard.allowed(ctx)) Trip.USAGE else if (!Trip.POP_UP.isOn(ctx)) Trip.POP_UP else null
     var need by remember { mutableStateOf(missing()) }
-    val visible = rememberStarted()
-    LaunchedEffect(visible) { if (visible) need = missing() }
+    OnSeen { if (it) need = missing() }
     AppsList(
         all, if (every) all.orEmpty().map { it.first }.toSet() - free else chosen, every, need, onBack, onAllow = { need?.let { com.riziuzi.bamboo.phone.AskFirst.go(ctx, if (it == Trip.USAGE) com.riziuzi.bamboo.phone.What.USAGE else com.riziuzi.bamboo.phone.What.POP_UP) } },
         onEvery = { every = it; AppGuard.setEvery(ctx, it) },
@@ -199,8 +198,7 @@ internal fun GuardPage(onBack: () -> Unit) {
     val ctx = LocalContext.current
     var free by remember { mutableStateOf(AlarmGuard.batteryFree(ctx)) }
     val stopped = remember { AlarmGuard.forceStoppedAt(ctx) > 0L }
-    val visible = rememberStarted()
-    LaunchedEffect(visible) { if (visible) free = AlarmGuard.batteryFree(ctx) }
+    OnSeen { if (it) free = AlarmGuard.batteryFree(ctx) }
     GuardRows(free, stopped, onBack, onBattery = { AlarmGuard.askBattery(ctx) }) { AlarmGuard.seen(ctx); AlarmGuard.openAppInfo(ctx) }
 }
 

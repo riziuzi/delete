@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,6 +92,14 @@ internal fun canAsk(a: android.app.Activity, permission: String): Boolean {
 @Composable
 internal fun AskPage(what: What, onYes: () -> Unit, onNo: () -> Unit) {
     val ctx = LocalContext.current
+    // The clock and the signs at the top: dark on this light page, and as they were when it goes.
+    DisposableEffect(AppLook.night) {
+        val w = (ctx as? android.app.Activity)?.window ?: return@DisposableEffect onDispose { }
+        val bar = androidx.core.view.WindowCompat.getInsetsController(w, w.decorView)
+        val before = bar.isAppearanceLightStatusBars
+        bar.isAppearanceLightStatusBars = !AppLook.night
+        onDispose { bar.isAppearanceLightStatusBars = before }
+    }
     AskPage(what, AskFirst.text(ctx, what), Choices.friends(ctx), onYes = { AskFirst.agree(ctx, what); onYes() }, onNo = onNo)
 }
 

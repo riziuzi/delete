@@ -197,9 +197,8 @@ fun AppRoot() {
     LaunchedEffect(playing, sound.sound) { if (playing) Ambience.play(ctx, sound.sound) else Ambience.stop() }
 
     // Shown and hidden with the app: hidden, the screens rest (no drawing, no timers).
-    val visible = rememberStarted()
-    LaunchedEffect(visible, web) {
-        if (visible) { web.view.onResume(); web.shown(); if (over == null && page == null) { if (com.riziuzi.bamboo.plan.FirstDay.came(ctx)) kotlinx.coroutines.delay(700); if (!com.riziuzi.bamboo.plan.FirstDay.next(ctx)) web.acts.ready(asked = false) } } else { web.hidden(); web.view.onPause() }
+    OnSeen(web) { seen ->
+        if (seen) { web.view.onResume(); web.shown(); if (over == null && page == null) { if (com.riziuzi.bamboo.plan.FirstDay.came(ctx)) kotlinx.coroutines.delay(700); if (!com.riziuzi.bamboo.plan.FirstDay.next(ctx)) web.acts.ready(asked = false) } } else { web.hidden(); web.view.onPause() }
     }
     val covered = page != null || asleep
     LaunchedEffect(covered, web) {
@@ -209,7 +208,7 @@ fun AppRoot() {
 
     // The bars: light signs over the green, dark ones over the phone's light pages.
     val view = LocalView.current
-    val dark = !AppLook.night && !asleep && if (page == null) FrontBar.dark else page !in setOf(PageOf.STORIES, PageOf.SKIES)
+    val dark = !AppLook.night && !asleep && if (over is Over.Gate) true else if (page == null) FrontBar.dark else page !in setOf(PageOf.STORIES, PageOf.SKIES)
     LaunchedEffect(dark) {
         val w = activity?.window ?: return@LaunchedEffect
         WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = dark; isAppearanceLightNavigationBars = dark }

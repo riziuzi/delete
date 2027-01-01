@@ -37,33 +37,34 @@ fun checkInCases() = area("Check-in answers") {
     case("C-16", "…also while another app is in the hand") { phone("08:58"); plan(study("Maths", "09:00", "10:00")); Phone.unlock(); use("com.android.chrome"); wait(33); yes(page("CheckInActivity").isNotEmpty()) }
     case("C-17", "If the page cannot open (no 'Display over other apps', phone in the hand), a note with sound asks to tap") { phone("08:58"); Phone.overlay = false; plan(study("Maths", "09:00", "10:00")); Phone.unlock(); use("com.android.launcher"); wait(33); yes(notes().any { "What did you study" in it.title && Phone.noticed(it) }) { "${notes().map { "${it.title} ${it.channel}" }}" } }
     case("C-18", "Evening questions: every unclear time is asked about once, in one notification and one place; the red mark goes when it is answered; Yes gives half the coins, Part of it half of that") {
-        // As long as the questions are switched off: one check-in without an answer, as before.
-        block(); wait(12); val before = db.coins.values.sumOf { it.amount }; go("10:40"); val m = Attendance.open(app); same(1, m.size, "open questions"); act("gap", "key" to m[0].key, "ok" to 1); same(5, db.coins.values.sumOf { it.amount } - before, "coins")
-        try {
-            fake.Memory.then = { Evening.on = true }
-            phone("08:58"); plan(study("Maths", "09:00", "10:00"), study("Polity", "11:00", "12:00"), study("Essay", "13:00", "14:00"), study("Art", "15:00", "15:30"), study("Chess", "16:00", "16:30"), study("Late", "18:00", "19:00"), sleep("22:00", "06:00"))
-            act("skip", "id" to "Chess"); putDown(); go("09:31"); asked(); silence()                            // nobody answered
-            go("11:31"); asked(); say("polity"); go("11:50"); act("stop")                                       // stopped after 20 minutes
-            go("13:25"); restart(10); wait(1)                                                                   // the phone was off at the check-in
-            go("14:58"); act("rest", "on" to 0); go("15:32"); act("rest", "on" to 1)                            // Off: it never began
-            go("18:31"); asked(); say("late"); go("19:00"); asked(); say("late"); val since = fake.Clock.ms
-            go("19:28"); same(0, notes(since).count { "about today" in it.title }, "asked too early"); go("19:33")
-            val asks = notes(since).filter { "about today" in it.title }; same(listOf("4 questions about today"), asks.map { it.title })
-            same(listOf("" to "Maths, 9:00 to 9:30 am. Did you study?", "stop" to "You stopped at 11:50 am. Did the last 20 minutes count?", "off" to "Bamboo was off at 1:30 pm. Did you study?", "gone" to "Art at 3:00 pm did not run. Did you study without Bamboo?"),
-                Attendance.open(app).sortedBy { it.fromMs }.map { it.kind to Evening.question(it, it.name.ifBlank { "Maths" }) })
-            go("21:30"); same(1, notes(since).count { "about today" in it.title }, "asked twice")
-            val open = Attendance.open(app).sortedBy { it.fromMs }
-            fun coins() = db.coins.values.sumOf { it.amount }
-            fun red() = state().getJSONArray("gaps").length()
-            same(4, red(), "red marks"); var c = coins()
-            run { Attendance.answer(app, open[0].key, yes = true, part = true) }; same(3, coins() - c, "part of half an hour"); same(15, db.sessions.values.single { it.blockId == open[0].blockId }.minutes); c = coins()
-            run { Attendance.answer(app, open[1].key, true) }; same(4, coins() - c, "20 minutes"); same("PARTIAL 50", db.blocks.values.single { it.clientEventId == open[1].blockId }.let { "${it.status} ${it.kept}" }); c = coins()
-            run { Attendance.answer(app, open[2].key, false) }; same(0, coins() - c, "No")
-            run { Attendance.answer(app, open[3].key, true); Attendance.answer(app, open[3].key, true) }; same(5, coins() - c, "without Bamboo"); same("COMPLETED 30", runOf("Art")!!.let { "${it.status} ${it.kept}" })
-            same(0, Attendance.open(app).size); same(1, red(), "only the No stays, as answered"); same("1", state().getJSONArray("gaps").getJSONObject(0).get("no").toString())
-            // A cancelled check-in, a stop after three minutes and a day without anything are no questions.
-            phone("08:58"); plan(study("Maths", "09:00", "10:00")); go("09:31"); asked(); cancelCheckIn(); go("09:33"); act("stop"); go("22:00"); same(0, Attendance.open(app).size); same(0, notes().count { "about today" in it.title })
-        } finally { fake.Memory.then = {}; Evening.on = false }
+        phone("08:58"); plan(study("Maths", "09:00", "10:00"), study("Polity", "11:00", "12:00"), study("Essay", "13:00", "14:00"), study("Art", "15:00", "15:30"), study("Chess", "16:00", "16:30"), study("Late", "18:00", "19:00"), sleep("22:00", "06:00"))
+        act("skip", "id" to "Chess"); putDown(); go("09:31"); asked(); silence()                            // nobody answered
+        go("11:31"); asked(); say("polity"); go("11:50"); act("stop")                                       // stopped after 20 minutes
+        go("13:25"); restart(10); wait(1)                                                                   // the phone was off at the check-in
+        go("14:58"); act("rest", "on" to 0); go("15:32"); act("rest", "on" to 1)                            // Off: it never began
+        go("18:31"); asked(); say("late"); go("19:00"); asked(); say("late"); val since = fake.Clock.ms
+        go("19:28"); same(0, notes(since).count { "about today" in it.title }, "asked too early"); go("19:33")
+        val asks = notes(since).filter { "about today" in it.title }; same(listOf("4 questions about today"), asks.map { it.title })
+        same(listOf("" to "Maths, 9:00 to 9:30 am. Did you study?", "stop" to "You stopped at 11:50 am. Did the last 20 minutes count?", "off" to "Bamboo was off at 1:30 pm. Did you study?", "gone" to "Art at 3:00 pm did not run. Did you study without Bamboo?"),
+            Attendance.open(app).sortedBy { it.fromMs }.map { it.kind to Evening.question(it, it.name.ifBlank { "Maths" }) })
+        go("21:30"); same(1, notes(since).count { "about today" in it.title }, "asked twice")
+        val open = Attendance.open(app).sortedBy { it.fromMs }
+        fun coins() = db.coins.values.sumOf { it.amount }
+        fun red() = state().getJSONArray("gaps").length()
+        same(4, red(), "red marks"); var c = coins()
+        run { Attendance.answer(app, open[0].key, yes = true, part = true) }; same(3, coins() - c, "part of half an hour"); same(15, db.sessions.values.single { it.blockId == open[0].blockId }.minutes); c = coins()
+        run { Attendance.answer(app, open[1].key, true) }; same(4, coins() - c, "20 minutes"); same("PARTIAL 50", db.blocks.values.single { it.clientEventId == open[1].blockId }.let { "${it.status} ${it.kept}" }); c = coins()
+        run { Attendance.answer(app, open[2].key, false) }; same(0, coins() - c, "No")
+        run { Attendance.answer(app, open[3].key, true); Attendance.answer(app, open[3].key, true) }; same(5, coins() - c, "without Bamboo"); same("COMPLETED 30", runOf("Art")!!.let { "${it.status} ${it.kept}" })
+        same(0, Attendance.open(app).size); same(1, red(), "only the No stays, as answered"); same("1", state().getJSONArray("gaps").getJSONObject(0).get("no").toString())
+        // A cancelled check-in, a stop after three minutes and a day without anything are no questions.
+        phone("08:58"); plan(study("Maths", "09:00", "10:00")); go("09:31"); asked(); cancelCheckIn(); go("09:33"); act("stop"); go("22:00"); same(0, Attendance.open(app).size); same(0, notes().count { "about today" in it.title })
+    }
+    case("C-18b", "A block that began 20 minutes late asks about the time before; one that began 4 minutes late does not") {
+        for ((off, want) in listOf(20 to 1, 4 to 0)) {
+            phone("16:58"); plan(study("Maths", "17:00", "18:00"), sleep("23:00", "06:00")); putDown(); restart(off + 2); wait(1); if (running == null) goOn(); yes(running != null) { "it did not begin" }; while (running != null) { seconds(20); if (asking) say("maths") }
+            go("22:00"); val q = Attendance.open(app).map { Evening.question(it, "Maths") }; same(want, q.size, q.toString()); if (want == 1) { yes(Regex("Maths began at 5:2\\d pm. Did you study before that\\?").matches(q[0])) { q[0] }; val c = db.coins.values.sumOf { it.amount }; run { Attendance.answer(app, Attendance.open(app)[0].key, true) }; yes(db.coins.values.sumOf { it.amount } - c in 1..5) { "coins" } }
+        }
     }
     case("C-19", "A cancelled check-in is not asked about in the evening") { block("09:00", "09:30"); cancelCheckIn(); go("22:00"); same(0, com.riziuzi.bamboo.focus.Attendance.open(app).size) }
     case("C-20", "'Cancel' and 'stop' said aloud are words like all others and count. 'Start over' and a closing 'done' are still understood") {

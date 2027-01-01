@@ -1,5 +1,5 @@
 Effective from 1 January 2027.
-This policy covers the Android app Bamboo. The developer is named on Bamboo's page in the Play Store, with an email address for questions about privacy.
+This policy covers the Android app Bamboo. The developer is riziuzi. Bamboo's page in the Play Store has an email address for questions about privacy.
 Bamboo is an alarm clock and study timer. It has no account and no advertising. We don't receive your study record, photos, voice or location. Your data stays on your phone, except where this page says otherwise.
 # What Bamboo keeps on your phone
 Your schedule, study blocks, sleep times, check-in answers as text, moods, subjects, coins and settings.

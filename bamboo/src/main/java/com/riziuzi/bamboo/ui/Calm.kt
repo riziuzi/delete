@@ -77,6 +77,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -195,6 +196,22 @@ fun Modifier.pressScale(source: MutableInteractionSource, pressed: Float = 0.97f
     return this.graphicsLayer {
         scaleX = scale
         scaleY = scale
+    }
+}
+
+/**
+ * Runs [then] with true each time the page is in front again, and with false when it is no longer seen. A page that lets the
+ * page behind it shine through (the explanations before Android's questions) only pauses Bamboo and never hides it, so "seen
+ * again" alone is not enough (1 Jan 2027: the first screens stood still after the question about notifications).
+ */
+@Composable
+fun OnSeen(vararg keys: Any?, then: suspend (Boolean) -> Unit) {
+    val owner = LocalLifecycleOwner.current
+    val now by androidx.compose.runtime.rememberUpdatedState(then)
+    androidx.compose.runtime.LaunchedEffect(owner, *keys) {
+        owner.lifecycle.currentStateFlow.collectLatest {
+            if (it == Lifecycle.State.RESUMED) now(true) else if (!it.isAtLeast(Lifecycle.State.STARTED)) now(false)
+        }
     }
 }
 

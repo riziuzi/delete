@@ -60,7 +60,7 @@ class PhotoCalendarTouchTest {
         val n = photos.getValue(day).size
         rule.onNodeWithTag("cal-21").performScrollTo().performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("$n photos on the half hours").assertIsDisplayed()
+        rule.onNodeWithText("$n photos").assertIsDisplayed()
         assertEquals(n, rule.onAllNodesWithTag("day-photo").fetchSemanticsNodes().size)
         rule.onAllNodesWithTag("day-photo")[0].performClick()
         rule.waitForIdle()
