@@ -14,6 +14,8 @@ const val MORNING = "morning"
 
 enum class GatePurpose { FOCUS, QUIET, FOCUS_DESK, SLEEP, REVIEW, PLANNED, TEN }
 fun gateReady(ctx: Context, p: GatePurpose): Boolean = p !in fake.Setup.gateMissing
+/** What was answered with a no on a card of Home. */
+fun goWithout(ctx: Context, needs: Set<String>) { fake.Setup.without += needs }
 fun gateMissing(ctx: Context): Int = fake.Setup.gateMissing.size
 fun typesOnly(ctx: Context) = fake.Setup.typesOnly
 

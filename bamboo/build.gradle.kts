@@ -65,9 +65,9 @@ android {
         if (store) getByName("release").manifest.srcFile(if (kuro) "src/store/AndroidManifest.xml" else "src/store-nokuro/AndroidManifest.xml")
     }
 
-    // Left out for now (27 December): the first minutes and their film. The files stay where they are.
+    // Left out for now (27 December): the film. The files stay where they are.
     androidResources {
-        ignoreAssetsPatterns += listOf("!film", "!ob.js", "!playfilm.js")
+        ignoreAssetsPatterns += listOf("!film", "!playfilm.js")
     }
 
     buildTypes {

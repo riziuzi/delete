@@ -51,11 +51,11 @@ export const nap = (from, to) => ({ id: 'nap', n: '', k: 'nap', ...span(from, to
 export class Hand {
   constructor(b, url) { this.b = b; this.url = url; this.phone = new Phone(); this.errors = []; this.toasts = []; this.acts = []; this.last = null; }
 
-  /** A phone at [time] with this plan, and Bamboo open. */
-  async start(time, plan, { page = 'schedule', day = '2026-12-28', view = 'house', width = 300, height = 650 } = {}) {
+  /** A phone at [time] with this plan, and Bamboo open. [first]: just installed ([bare]: also without the two switches that Kuro needs), without a plan; the page opens where the app opens it. */
+  async start(time, plan, { page = 'schedule', day = '2026-12-28', view = 'house', width = 300, height = 650, first = 0, bare = 0 } = {}) {
     this.view = view; this.size = { width, height };
-    await this.took(await this.phone.ask({ c: 'new', time, day, plan })); if (view !== 'house') await this.took(await this.phone.ask({ c: 'act', n: 'note', a: { k: 'dayview', v: view } }));
-    await this.open(page); return this;
+    await this.took(await this.phone.ask({ c: 'new', time, day, plan, first: first ? 1 : 0, bare })); if (view !== 'house') await this.took(await this.phone.ask({ c: 'act', n: 'note', a: { k: 'dayview', v: view } }));
+    await this.open(first ? 'home' : page); return this;
   }
 
   took(r) { this.r = r; this.off = r.now - Date.now(); for (const l of r.js) if (/toast\((['"])(.*?)\1/.test(l)) this.toasts.push(/toast\((['"])(.*?)\1/.exec(l)[2]); return r; }

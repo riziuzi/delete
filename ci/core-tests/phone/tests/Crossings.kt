@@ -48,9 +48,24 @@ fun crossingCases() = area("Two things at once") {
         // Counted: 30 of m1, 50 of m2, and what was left of e when it was continued. A coin for each minute group of a counted check-in, and none twice.
         val mine = db.blocks.values.filter { it.blockType == "FOCUS" }.associateWith { b -> db.sessions.values.filter { it.blockId == b.clientEventId } }; same(30, mine.entries.first { it.key.planRef!!.startsWith("m1") }.let { (b, l) -> l.sumOf { com.riziuzi.bamboo.core.Worked.minutes(b, it) } }); yes(mine.values.flatten().groupBy { it.blockId to it.sessionIndex }.all { it.value.size == 1 }) { "a check-in twice" }
     }
-    case("X-41", "The same day seven times: seven days, and still nothing twice or lost") {
-        phone("20:00"); plan(sleep("22:00", "06:00"), study("a", "09:00", "10:00", "Maths"), study("b", "15:00", "15:45", "Polity")); putDown(); val end = at(Day.MON, "20:00") + 7 * 86_400_000L
-        while (fake.Clock.ms < end) { seconds(20); if (asking) say("maths"); if (night?.ringing == true) { SleepService.firstRep(app); seconds(15); SleepService.done(app); seconds(2) } }
-        same("night=7 a=7 b=7", listOf("night", "a", "b").joinToString(" ") { id -> "$id=${db.blocks.values.count { it.planRef?.startsWith("$id@") == true && it.status == "COMPLETED" }}" })
+    case("X-41", "Seven whole days of a new student with everything switched on: first screens, photos, Kuro, start sound, a silent check-in with Continue, evening questions. Nothing twice, nothing lost") {
+        try { com.riziuzi.bamboo.focus.Evening.on = true; fake.Memory.then = { com.riziuzi.bamboo.focus.Evening.on = true }
+        newPhone("18:00"); firstDay(wake = "06:00", study = "09:00", bed = "22:00"); act("card", "k" to "kuro", "yes" to 0); act("set", "k" to "cam", "v" to 1); agree(com.riziuzi.bamboo.phone.What.PHOTO); kuro(); act("set", "k" to "startsound", "v" to 1)
+        run { db.putPlanItem(study("b", "15:00", "15:30", "Polity")); com.riziuzi.bamboo.plan.DayPlan.reschedule(app) }; putDown()
+        val a = db.plan.values.first { it.subject == "NEET" }.id; val n = db.plan.values.first { it.blockType == "SLEEP_WAKE" }.id; val end = at(Day.MON, "20:00") + 7 * 86_400_000L; var lazy = false; var insta = ""
+        while (fake.Clock.ms < end) {
+            seconds(20); val day = fake.Clock.date().dayOfWeek.value
+            // Every day ten minutes of Instagram at noon; on Wednesday nobody answers the first check-in, and the block is continued.
+            if (clock >= "12:00" && clock < "12:10" && insta != "$day") { insta = "$day"; fake.Phone.unlock(); use("com.instagram.android"); wait(10); use("com.android.launcher"); putDown() }
+            if (asking) { if (day == 3 && !lazy && running?.planRef?.startsWith(a) == true) { lazy = true; silence(); wait(2); goOn() } else { photo(); if (asking) say("maths") } }
+            if (night?.ringing == true) { SleepService.firstRep(app); seconds(15); SleepService.done(app); seconds(2) }
+        }
+        val l = db.blocks.values.filter { it.status != "IN_PROGRESS" }; fun count(id: String, s: String) = l.count { it.planRef?.startsWith("$id@") == true && it.status == s }
+        same("nights 7, mornings 7, afternoons 7, missed 1", "nights ${count(n, "COMPLETED")}, mornings ${count(a, "COMPLETED")}, afternoons ${count("b", "COMPLETED")}, missed ${l.size - count(n, "COMPLETED") - count(a, "COMPLETED") - count("b", "COMPLETED")}", l.groupBy { it.status }.mapValues { it.value.size }.toString())
+        yes(db.sessions.values.groupBy { it.blockId to it.sessionIndex }.all { it.value.size == 1 }) { "a check-in twice" }
+        val kept = com.riziuzi.bamboo.phone.Videos.all(app).values.map { it.ms / 60_000 }; yes(kept.size == 7 && kept.all { it in 9..11 }) { "minutes of Instagram: $kept" }
+        yes(com.riziuzi.bamboo.desk.DeskPhotos.all(app).size >= 14) { "photos: ${com.riziuzi.bamboo.desk.DeskPhotos.all(app).size}" }
+        killed(); openBamboo(); same(3, db.plan.size)
+        } finally { fake.Memory.then = {}; com.riziuzi.bamboo.focus.Evening.on = false }
     }
 }

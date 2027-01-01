@@ -84,6 +84,7 @@ import com.riziuzi.bamboo.core.BlockType
 import com.riziuzi.bamboo.core.Rules
 import com.riziuzi.bamboo.data.BambooDb
 import com.riziuzi.bamboo.focus.FocusEngine
+import com.riziuzi.bamboo.plan.FirstDay
 import com.riziuzi.bamboo.sleep.SleepEngine
 import com.riziuzi.bamboo.sleep.SleepService
 import com.riziuzi.bamboo.ui.AppLook
@@ -97,6 +98,7 @@ import com.riziuzi.bamboo.ui.home.CoinGlyph
 import com.riziuzi.bamboo.ui.plants.GrowingPlant
 import com.riziuzi.bamboo.ui.plants.PlantSpecies
 import com.riziuzi.bamboo.voice.VoiceLog
+import com.riziuzi.bamboo.web.Choices
 import com.riziuzi.bamboo.web.WebState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -171,10 +173,13 @@ class HoldActivity : ComponentActivity() {
         val name = id?.let { dao.planItem(it) }?.let(WebState::name) ?: run.title?.takeIf { it.isNotBlank() } ?: com.riziuzi.bamboo.text.Subjects.chosen(this) ?: "Focus"
         val timed = run.plannedMinutes > 0
         val min = if (timed) ceil((run.plannedMinutes * 60_000.0 - ms) / 60_000.0).toInt().coerceAtLeast(1) else (ms / 60_000L).toInt()
-        return HoldWhat(name, span(min), if (timed) "left" else "completed", run.plant, Rules.growth(run.plannedMinutes, ms, run.sessionMs).toFloat(), free, coins, false)
+        return HoldWhat(name, span(min), if (timed) "left" else "completed", run.plant, Rules.growth(run.plannedMinutes, ms, run.sessionMs).toFloat(), free, coins, false, hello(test))
     }
 
     /** Not back into the closed app: to the phone's home screen (a test: back to Bamboo). */
+    private var hello: Boolean? = null
+    private fun hello(test: Boolean): Boolean = hello ?: (!test && FirstDay.came(this) && !Choices.flag(this, "metkuro")).also { hello = it; if (it) Choices.setFlag(this, "metkuro", true) }
+
     private fun away() {
         val to = if (intent.getBooleanExtra(TEST, false)) Intent(this, com.riziuzi.bamboo.ui.MainActivity::class.java) else Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         runCatching { startActivity(to.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -223,7 +228,7 @@ private fun middle(plant: Int, g: Float): Float {
 }
 
 /** What runs while the app is closed: [name] and [time], the plant that grows, and whether five minutes are free. */
-internal data class HoldWhat(val name: String, val time: String, val line: String, val plant: Int, val grown: Float, val free: Boolean, val coins: Int, val sleep: Boolean)
+internal data class HoldWhat(val name: String, val time: String, val line: String, val plant: Int, val grown: Float, val free: Boolean, val coins: Int, val sleep: Boolean, /** The first closed app of a new student: Kuro says who he is. */ val hello: Boolean = false)
 
 private const val HOLD_S = HoldRule.SECONDS
 private val CloudA = Color(0xFF6FD0A6)
@@ -301,7 +306,7 @@ internal fun HoldScreen(w: HoldWhat, app: String, icon: ImageBitmap?, startHeld:
                 Row(Modifier.align(Alignment.BottomStart).padding(bottom = 30.dp).width(180.dp).graphicsLayer { alpha = calm }, verticalAlignment = Alignment.CenterVertically) {
                     if (icon != null) Image(icon, null, Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)), alpha = 0.75f, colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }))
                     Spacer(Modifier.width(10.dp))
-                    T(if (w.sleep) "$app is blocked until the alarm." else "$app is blocked until this block ends.", 15, ink.copy(alpha = 0.8f), align = TextAlign.Start)
+                    T(if (w.hello) "I am Kuro. This app waits." else if (w.sleep) "$app is blocked until the alarm." else "$app is blocked until this block ends.", 15, ink.copy(alpha = 0.8f), align = TextAlign.Start)
                 }
             }
             Column(Modifier.graphicsLayer { translationY = -H * up.value * 1.16f }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -466,6 +471,10 @@ private val sampleWhat = HoldWhat("Maths", "25 min", "to go", 0, 62f, true, 240,
 @Preview(widthDp = 411, heightDp = 891)
 @Composable
 private fun HoldScreenPreview() { BambooTheme { HoldScreen(sampleWhat, "Instagram", null, onBack = {}) {} } }
+
+@Preview(widthDp = 390, heightDp = 844)
+@Composable
+private fun HoldScreenHelloPreview() { BambooTheme { HoldScreen(sampleWhat.copy(hello = true), "Instagram", null, onBack = {}) {} } }
 
 @Preview(widthDp = 411, heightDp = 891)
 @Composable

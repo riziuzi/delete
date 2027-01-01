@@ -197,6 +197,9 @@ private fun key(n: Need, purpose: GatePurpose) = if (n == Need.CAMERA && purpose
 private fun gatePrefs(ctx: Context) = ctx.getSharedPreferences("gate", Context.MODE_PRIVATE)
 private fun without(ctx: Context): Set<String> = gatePrefs(ctx).getStringSet(WITHOUT, emptySet()).orEmpty()
 
+/** A no that was said on a card of Home, kept like a no on the page itself. [needs]: names of [Need]. */
+internal fun goWithout(ctx: Context, needs: Set<String>) { gatePrefs(ctx).edit().putStringSet(WITHOUT, without(ctx) + needs).apply() }
+
 /** The student went on without the microphone: check-ins are typed from now on. */
 internal fun typesOnly(ctx: Context): Boolean = Need.MIC.name in without(ctx)
 

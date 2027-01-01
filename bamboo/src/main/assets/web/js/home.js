@@ -106,7 +106,9 @@ const makeHome = S => {
   // the loop rests: the big number counts the break down, the large button goes on at once, and the small one ends the loop
   const brk = () => LV && H.next && !asleep() && idle() && H.next.at > Date.now() ? H.next : null;
   const rest = x => { const s = Math.ceil((x.at - Date.now()) / 1000); num.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; un.textContent = ''; $('[data-sub] span').textContent = 'Break'; $('[data-by]').textContent = `then ${x.n} again`; $('[data-sub] i').style.background = '#FFD76B'; $('[data-sleep]').innerHTML = icon('x', 26); $('[data-sleep]').setAttribute('aria-label', 'No more rounds'); go.textContent = 'Go on now'; H.wasBrk = 1; };
-  if (LV) setInterval(() => { if (document.hidden) return; if (brk()) rest(H.next); else if (H.wasBrk && idle()) label(); }, 500);
+  if (LV) setInterval(() => { if (document.hidden) return; if (brk()) { rest(H.next);
+    // the first break: Yuzu comes, says who she is, and stays until it is over
+    if (MEET.can('yuzu') && !H.sw) { MEET.did('yuzu'); H.yz = 1; shift('yuzu', 'idle'); } else if (H.yz === 1 && !H.sw && pan.who === 'yuzu') { H.yz = 2; S.say(pan, 'I am Yuzu. Rest a little.', 4600); } } else { if (H.wasBrk && idle()) label(); if (H.yz && idle() && !H.sw) { H.yz = 0; if (pan.who === 'yuzu') shift('pan', 'idle'); } } }, 500);
   // the time of a block runs and nobody studies: the big number is what is left of it, and the large button continues until its planned end
   const GOON = () => { const g = LV && BB.s.goon; if (!g) return null; const d = new Date(), m = (g.to - d.getHours() * 60 - d.getMinutes() - d.getSeconds() / 60 + 2880) % 1440; return m >= 9.5 && m < g.m + 1.5 ? { ...g, m: Math.round(m) } : null; }, goes = () => { const g = H.mode === 'ready' && GOON(); return g && H.sub === g.id && !H.own2 ? g : null; };
   const label = () => { const gn = goes(); if (gn && gn.m !== H.min) { H.min = gn.m; if (!H.hold) { H.ri = near(gn.m); H.rv = 0; } } if (brk()) { rest(H.next); return; } if (H.wasBrk) { H.wasBrk = 0; $('[data-sleep]').setAttribute('aria-label', 'Sleep'); } const ev = asleep(), h = H.wake / 60 | 0; roll(num, ev ? (H.nap ? String(H.napm) : `${h % 12 || 12}:${String(H.wake % 60).padStart(2, '0')}`) : H.min >= 135 || (H.min > 60 && H.min % 30 === 0) ? `${Math.floor(H.min / 60)}:${String(H.min % 60).padStart(2, '0')}` : H.min ? String(H.min) : '0:00', H.min > (H.pm || 0)); H.pm = H.min; un.textContent = ev ? (H.nap ? 'min' : H.wake < 720 ? 'am' : 'pm') : !H.min ? '' : H.min >= 135 || (H.min > 60 && H.min % 30 === 0) ? 'h' : 'min'; const c2 = cur(), mt = H.mode === 'empty' && H.sub !== 'free';
@@ -138,7 +140,7 @@ const makeHome = S => {
     if (m === 'evening') { H.now = 1330; H.done = { maths: 1, polity: 1, nap: 1, history: 1, dsa: 1 }; H.sub = 'sleep'; H.ri = H.wake / 5; mood('tea', at.fx, GY + 2, .52, ['Four blocks. What a day.', 'Slide the time if you want to sleep longer.']); if (H.dn) { Object.assign(H, kp, { nap: 1, napm: 30, sub: 'sleep' }); H.ri = nearNap(30); lines = NAPS; } }
     if (m === 'alarm') { H.mode = 'night'; alarm(); }
     if (m === 'empty') { H.min = 25; H.grow = 12; H.miss = 0; H.done = {}; H.bl = []; mood('lead', at.fx, GY + 2, .53, ['Shall we plan your first block?', 'Tap the line at the time you want.']); }
-    if (m === 'first') { H.story = 0; H.str = 0; H.gshow = 0; H.done = {}; H.miss = 0; H.now = 520; H.grow = 100; showLow(false); pan.set('walk'); pan.go(-70, GY + 2, .56, true); S.any = () => { H.fast = true; }; H.fast = false; }
+    if (m === 'first') { H.pops = {}; H.story = 0; H.str = 0; H.gshow = 0; H.done = {}; H.miss = 0; H.now = 520; H.grow = 100; showLow(false); pan.set('walk'); pan.go(-70, GY + 2, .56, true); S.any = () => { H.fast = true; }; H.fast = false; }
     if (kp && m === 'ready') { Object.assign(H, kp); if (!H.bl.some(b => b.k === 'focus')) H.mode = 'empty'; else { const n = H.bl.find(b => b.k === 'focus' && !H.done[b.id] && !H.skip[b.id] && b.b > H.now); H.sub = n ? n.id : H.bl.find(b => b.k === 'focus').id; lines = n ? [n.a > H.now ? `${n.n} starts by itself at ${clock(n.a)}.` : `${n.n} is waiting.`, 'You can put me down.', 'I will wake you when it is time.'] : ['That was the last one. Well done.']; } }
     if (LV) liveMode(m); label(); back2 ? shift('pan', 'idle') : turn('pan');
   }
@@ -237,10 +239,10 @@ const makeHome = S => {
 
   // first visit: Pan walks along and hangs the day, one lantern at a time
   function story() {
-    if (H.story < 0) return; H.story += S.dt * (H.fast ? 3 : 1); const t = H.story, w = C((t - 1.6) / 9.4), px = L(-70, 470, w);
-    if (t < 1.6) { if (!H.s0) { H.s0 = 1; say(['This is your day.', 'You just made it.']); } H.str = ease(t / 1.6); pan.go(-70, GY + 2, .56, true); }
+    if (H.story < 0) return; H.story += S.dt * (H.fast ? 3 : LV ? 1.8 : 1); const t = H.story, w = C((t - 1.6) / 9.4), px = L(-70, 470, w);
+    if (t < 1.6) { if (!H.s0) { H.s0 = 1; say(['This is your day.', LV ? '' : 'You just made it.']); } H.str = ease(t / 1.6); pan.go(-70, GY + 2, .56, true); }
     else if (w < 1) { pan.go(px, GY + 2, .56, true); H.bl.forEach(b => { const x = X((b.a + b.b) / 2); if (H.pops[b.id] == null && px > x - 16) { H.pops[b.id] = 0; say([b.n, b.k === 'sleep' ? `${clock(b.a)}, and up at ${clock(b.b)}` : `${clock(b.a)} to ${clock(b.b)}`]); } }); }
-    else if (t < 13.2) { if (!H.s1) { H.s1 = 1; say(['It all starts by itself.', 'This one grows while you work.']); pan.set('idle'); pan.go(470, GY + 2, .52, true); pan.go(side(H.spot).fx, GY + 2, .52); } H.gshow = back((t - 11) / .8); }
+    else if (t < (LV ? 17 : 13.2)) { if (!H.s1) { H.s1 = 1; say(LV ? ['Put me down.', 'It starts by itself.'] : ['It all starts by itself.', 'This one grows while you work.']); pan.set('idle'); pan.go(470, GY + 2, .52, true); pan.go(side(H.spot).fx, GY + 2, .52); } H.gshow = back((t - 11) / .8); }
     else { H.s0 = H.s1 = 0; H.story = -1; H.gshow = 1; say(null); showLow(true); if (LV) { BB.act('storyseen'); liveMode('ready'); S.any = null; H.fast = false; label(); return; } H.mode = 'ready'; H.sub = 'maths'; label(); lines = ['Maths starts by itself at 9.', 'You can put me down.']; li = 0; S.any = null; H.fast = false; }
   }
 

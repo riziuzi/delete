@@ -99,6 +99,7 @@ object Phone {
         android.app.usage.UsageStatsManager::class.java -> android.app.usage.UsageStatsManager()
         android.hardware.SensorManager::class.java -> android.hardware.SensorManager()
         android.app.ActivityManager::class.java -> android.app.ActivityManager()
+        android.telephony.TelephonyManager::class.java -> android.telephony.TelephonyManager()
         else -> null
     }
     private val keyguard = android.app.KeyguardManager()

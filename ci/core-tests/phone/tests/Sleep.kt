@@ -148,7 +148,8 @@ fun sleepCases() = area("Sleep") {
     case("L-36", "The app is off and 'Stop the alarm when the app is off' is on: no alarm") {
         phone("20:00"); Choices.set(app, "offalarm", true); plan(sleep("22:00", "06:00")); run { Rest.off(app, Rest.nextMorning(Clock.ms)) }; putDown(); go("06:01"); yes(night?.ringing != true) { "it rings" }
     }
-    case("L-37", "The first plan of a new phone is only an example: no night begins") {
-        Phone.fresh(at(Day.MON, "20:00")); com.riziuzi.bamboo.focus.Notifications.ensureChannels(app); run { com.riziuzi.bamboo.plan.DayPlan.seedIfNew(app); com.riziuzi.bamboo.plan.DayPlan.reschedule(app) }; same(2, db.plan.size); go("23:30"); yes(night == null) { "it began" }
+    case("L-37", "A new phone: before the last of the first screens nothing rings and nothing starts; from then on the plan is real, also with exactly the times of the old example") {
+        newPhone("18:00"); same(0, db.plan.size); putDown(); go("23:30"); yes(night == null && running == null && nextAlarm() == null) { "something began" }
+        for ((w, s, b) in listOf(Triple("06:30", "09:00", "22:30"), Triple("07:00", "19:00", "23:00"))) { newPhone("18:00"); firstDay(wake = w, study = s, bed = b); same(false, Phone.prefs["plan"]?.getBoolean("example", false)); putDown(); go(w); seconds(5); yes(night?.ringing == true) { "no alarm at $w" } }
     }
 }

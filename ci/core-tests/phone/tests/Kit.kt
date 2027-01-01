@@ -58,6 +58,15 @@ class Day {
         run { Subjects.seedIfNew(app); if (db.allTags().none { it.name == "Maths" }) db.putTag(com.riziuzi.bamboo.data.TagRow("maths", "Maths", 3, archived = false, sortOrder = 20, createdAtUtc = Clock.ms)) }
     }
 
+    /** A phone on which Bamboo was just installed: nothing is set, and Bamboo is opened for the first time. */
+    fun newPhone(time: String, day: String = MON) {
+        fake.Setup.fresh()
+        Phone.fresh(at(day, time))
+        Phone.onPage = { i -> if (i.target == com.riziuzi.bamboo.phone.HoldActivity::class.java) { com.riziuzi.bamboo.phone.HoldActivity.shown = true; Phone.use("com.riziuzi.bamboo") } }
+        com.riziuzi.bamboo.focus.Notifications.ensureChannels(app)
+        openBamboo()
+    }
+
     /** Goes on to the next [time] of the day. */
     fun go(time: String) {
         var t = LocalDateTime.of(Clock.date(), LocalTime.parse(time)).atZone(zone)
@@ -79,7 +88,7 @@ class Day {
     }
 
     // ---------------------------------------------------------------- the plan
-    private fun min(t: String) = LocalTime.parse(t).let { it.hour * 60 + it.minute }
+    internal fun min(t: String) = LocalTime.parse(t).let { it.hour * 60 + it.minute }
     private fun len(a: String, b: String) = Math.floorMod(min(b) - min(a) + 1440 - 1, 1440) + 1
     fun study(id: String, from: String, to: String, subject: String? = id, brk: Int = 0, days: Int = 127) = PlanItem(id, "FOCUS", min(from), len(from, to), false, 1L, subject = subject, brk = brk, days = days)
     fun sleep(from: String, to: String, days: Int = 127) = PlanItem("night", "SLEEP_WAKE", min(from), len(from, to), false, 1L, days = days)
@@ -88,7 +97,7 @@ class Day {
     /** The plan as it lies on the phone, and its alarms set. */
     fun plan(vararg l: PlanItem) { run { db.plan.clear(); l.forEach { db.putPlanItem(it) }; DayPlan.reschedule(app) } }
     fun item(id: String) = db.plan[id] ?: throw Wrong("$id is not in the plan any more")
-    private fun hm(m: Int) = "%02d:%02d".format(Math.floorMod(m, 1440) / 60, Math.floorMod(m, 1440) % 60)
+    internal fun hm(m: Int) = "%02d:%02d".format(Math.floorMod(m, 1440) / 60, Math.floorMod(m, 1440) % 60)
     fun times(id: String) = item(id).let { "${hm(it.startMinute)}-${hm(it.startMinute + it.minutes)}" }
     fun plans() = db.plan.values.sortedBy { it.startMinute }.joinToString(" ") { "${it.id}=${hm(it.startMinute)}-${hm(it.startMinute + it.minutes)}${if (it.brk == -1) "|alone" else if (it.brk > 0) "|brk${it.brk}" else ""}" }
 
@@ -107,7 +116,7 @@ class Day {
     }
     fun openBamboo() {
         Phone.unlock(); com.riziuzi.bamboo.ui.shown = true; Phone.use("com.riziuzi.bamboo")
-        run { FocusEngine.recover(app)?.let { com.riziuzi.bamboo.focus.FocusService.start(app) }; SleepEngine.recover(app)?.let { com.riziuzi.bamboo.sleep.SleepService.start(app) }; DayPlan.seedIfNew(app); DayPlan.reschedule(app) }
+        run { FocusEngine.recover(app)?.let { com.riziuzi.bamboo.focus.FocusService.start(app) }; SleepEngine.recover(app)?.let { com.riziuzi.bamboo.sleep.SleepService.start(app) }; if (!com.riziuzi.bamboo.plan.FirstDay.due(app)) DayPlan.seedIfNew(app); DayPlan.reschedule(app); com.riziuzi.bamboo.plan.FirstDay.next(app) }
         Queue.idle()
     }
     /** The person opens another app (and leaves the page of a blocked one, if that lay there). */

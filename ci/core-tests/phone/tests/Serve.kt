@@ -41,8 +41,8 @@ object Serve {
         d.truth = false
         when (o.getString("c")) {
             "new" -> {
-                Memory.forget(); fake.zone("Asia/Kolkata"); d = Day(); d.phone(o.getString("time"), o.optString("day", Day.MON))
-                val l = o.getJSONArray("plan"); d.plan(*Array(l.length()) { item(l.getJSONObject(it)) }); d.openBamboo(); from = 0
+                Memory.forget(); fake.zone("Asia/Kolkata"); d = Day(); if (o.optInt("first") == 1) { d.newPhone(o.getString("time"), o.optString("day", Day.MON)); if (o.optInt("bare") == 1) { Phone.usageAccess = false; Phone.overlay = false }; from = 0; Queue.idle() } else d.phone(o.getString("time"), o.optString("day", Day.MON))
+                if (o.optInt("first") != 1) { val l = o.getJSONArray("plan"); d.plan(*Array(l.length()) { item(l.getJSONObject(it)) }); d.openBamboo(); from = 0 }
             }
             "act" -> d.act(o.getString("n"), *o.getJSONObject("a").let { a -> a.keys().asSequence().map { k -> k to a.get(k) }.toList().toTypedArray() })
             "pass" -> Queue.runTo(Clock.ms + o.getLong("ms"))

@@ -174,9 +174,10 @@ fun AppRoot() {
     LaunchedEffect(Unit) {
         if (FocusEngine.recover(ctx) != null) FocusService.start(ctx)
         if (SleepEngine.recover(ctx) != null) SleepService.start(ctx)
-        // The first minutes are left out for now, so the app counts as begun from its first opening.
-        if (!Choices.flag(ctx, "onboarded")) { Choices.setFlag(ctx, "onboarded", true); Choices.setFlag(ctx, "storyseen", true); Choices.setTime(ctx, "onboarded", System.currentTimeMillis()) }
-        DayPlan.seedIfNew(ctx)
+        // A new phone begins with the six first screens: nothing is planned before the last of them (plan/FirstDay.kt).
+        val first = com.riziuzi.bamboo.plan.FirstDay.due(ctx)
+        if (!first && !Choices.flag(ctx, "onboarded")) { Choices.setFlag(ctx, "onboarded", true); Choices.setFlag(ctx, "storyseen", true); Choices.setTime(ctx, "onboarded", System.currentTimeMillis()) }
+        if (!first) DayPlan.seedIfNew(ctx)
         DayPlan.reschedule(ctx)
         DayPlan.linkOldRuns(ctx, ctx.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE))
         Subjects.seedIfNew(ctx)
@@ -198,7 +199,7 @@ fun AppRoot() {
     // Shown and hidden with the app: hidden, the screens rest (no drawing, no timers).
     val visible = rememberStarted()
     LaunchedEffect(visible, web) {
-        if (visible) { web.view.onResume(); web.shown(); if (over == null && page == null) web.acts.ready(asked = false) } else { web.hidden(); web.view.onPause() }
+        if (visible) { web.view.onResume(); web.shown(); if (over == null && page == null) { if (com.riziuzi.bamboo.plan.FirstDay.came(ctx)) kotlinx.coroutines.delay(700); if (!com.riziuzi.bamboo.plan.FirstDay.next(ctx)) web.acts.ready(asked = false) } } else { web.hidden(); web.view.onPause() }
     }
     val covered = page != null || asleep
     LaunchedEffect(covered, web) {

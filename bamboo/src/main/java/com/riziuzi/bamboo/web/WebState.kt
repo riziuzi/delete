@@ -548,7 +548,7 @@ internal object WebState {
         val week = (6 downTo 0).map { today.minusDays(it.toLong()) }
         val next = DayPlan.upcoming(ctx, DayPlan.real(ctx, items), now, zone)
         return buildMap {
-            put("coins", coins); put("onboarded", Choices.flag(ctx, "onboarded")); put("storyseen", Choices.flag(ctx, "storyseen")); put("name", PlantSpecies.of(shelf.chosen).name)
+            put("coins", coins); put("onboarded", Choices.flag(ctx, "onboarded")); com.riziuzi.bamboo.plan.FirstDay.map(ctx, items, now)?.let { f -> put("first", if (f["on"] == 1) f + ("exams" to com.riziuzi.bamboo.plan.FirstDay.exams(ctx)) else f + ("fin" to inp.blocks.any { it.blockType == BlockType.FOCUS.name && it.completedSessions > 0 })) }; put("storyseen", Choices.flag(ctx, "storyseen")); put("name", PlantSpecies.of(shelf.chosen).name)
             put("pro", Choices.flag(ctx, "pro")); put("pay", com.riziuzi.bamboo.pay.Pro.state(ctx)); put("store", if (Choices.store(ctx)) 1 else 0); put("woven", Backdrop.woven); put("weave", Choices.text(ctx, "weave", "tapestry")); put("night", AppLook.night)
             put("plan", plan(items, gone, runs, skipped, tags, today, (items - DayPlan.real(ctx, items).toSet()).map { it.id }.toSet(), Gap.now(ctx), ::minuteOf)); put("mine", if (items.none { !DayPlan.untouched(it) }) 0 else 1)
             // The minutes of a week that the student has planned: the plan of a new phone does not count.

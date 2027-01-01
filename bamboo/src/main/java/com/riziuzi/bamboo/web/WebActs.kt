@@ -39,6 +39,7 @@ import com.riziuzi.bamboo.rest.Rest
 import com.riziuzi.bamboo.phone.AppGuard
 import com.riziuzi.bamboo.phone.HoldActivity
 import com.riziuzi.bamboo.plan.DayPlan
+import com.riziuzi.bamboo.plan.FirstDay
 import com.riziuzi.bamboo.plan.OneDay
 import com.riziuzi.bamboo.plan.Sessions
 import com.riziuzi.bamboo.sleep.AlarmPreview
@@ -218,8 +219,11 @@ internal class WebActs(
             "snd" -> sound(a.optString("key"), a.optInt("taste") == 1)
             "set" -> set(a.getString("k"), a.opt("v")?.toString().orEmpty())
             "storyseen" -> Choices.setFlag(ctx, "storyseen", true)
-            "onboarded" -> { Choices.setFlag(ctx, "onboarded", true); if (Choices.time(ctx, "onboarded") == 0L) Choices.setTime(ctx, "onboarded", System.currentTimeMillis()); Notes.daily(ctx) }
-            "firstplan" -> firstPlan(a.getInt("a"))
+            // The first minutes: what was set so far, and at the end all three times together.
+            "firstdraft" -> FirstDay.keep(ctx, a.getJSONObject("d").toString())
+            "firstday" -> if (FirstDay.save(ctx, a.getInt("wake"), a.getInt("study"), a.getInt("min"), a.getInt("bed"), a.optString("exam"), a.getInt("push"))) { settled(); Notes.daily(ctx) }
+            "card" -> FirstDay.answer(ctx, a.getString("k"), a.optInt("yes") == 1)
+            "met" -> Choices.setFlag(ctx, "met" + a.getString("k"), true)
             "note" -> Choices.setText(ctx, a.getString("k"), a.optString("v"))
             "bar" -> com.riziuzi.bamboo.ui.FrontBar.dark = a.optInt("dark") == 1
             // Bamboo Pro: free as a preview, unless the app came from the Play Store. There Google's window opens.
@@ -469,6 +473,7 @@ internal class WebActs(
      */
     suspend fun ready(asked: Boolean) {
         if (!Choices.flag(ctx, "onboarded") || dao.runningBlock() != null) return
+        if (FirstDay.waits(ctx)) return
         val plan = DayPlan.real(ctx, dao.plan())
         val need = when {
             plan.any { it.blockType == BlockType.FOCUS.name } && !gateReady(ctx, GatePurpose.PLANNED) -> GatePurpose.PLANNED
@@ -526,16 +531,6 @@ internal class WebActs(
         if (l.any { DayPlan.overlap(plan, it) != null }) { say("No free time for this change"); truth(); return }
         l.forEach { dao.putPlanItem(it) }
         settled()
-    }
-
-    /** The first block of a new student, at the hour they gave. A plan somebody made is never touched. */
-    private suspend fun firstPlan(at: Int) {
-        val l = dao.plan().filter { it.blockType == BlockType.FOCUS.name }
-        val starter = l.firstOrNull { it.id == "starter-focus" }
-        when {
-            starter != null && l.size == 1 -> put(starter.copy(startMinute = Math.floorMod(at, 1440), minutes = 60))
-            l.isEmpty() -> add(at, at + 60, Subjects.chosen(ctx).orEmpty())
-        }
     }
 
     /** Kon's button: a block of an hour at the best hour, or the nearest free one. */
@@ -618,6 +613,8 @@ internal class WebActs(
             "usage" -> AppGuard.ask(ctx)
             "dnd" -> AskFirst.go(ctx, What.DND)
             "kurousage" -> AskFirst.go(ctx, What.KURO)
+            // The first screens: an alarm needs its notification. Where nothing has to be asked, the way goes on at once.
+            "notes1" -> if (AskFirst.question(ctx, What.NOTIFICATIONS) == null) js("APP.S.hello&&APP.S.hello.resumed()") else AskFirst.go(ctx, What.NOTIFICATIONS)
             "checkin" -> ctx.startActivity(CheckInActivity.test(ctx).putExtra(CheckInActivity.EXTRA_FIRST, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             else -> go(w)
         }

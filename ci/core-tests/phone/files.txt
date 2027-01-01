@@ -79,3 +79,4 @@ phone/AskFirst.kt
 phone/KuroWatch.kt
 desk/CheckPhoto.kt
 desk/DeskPhotos.kt
+plan/FirstDay.kt
