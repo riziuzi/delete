@@ -76,6 +76,9 @@ class SleepService : Service() {
 
     private val armLock = Runnable { arm() }
 
+    /** Do Not Disturb for the night, a moment after bedtime was said, so that its soft sound is heard to the end. */
+    private val quietNight = Runnable { if (SleepEngine.state(this)?.let { !it.nap && !it.ringing } == true) com.riziuzi.bamboo.phone.Quiet.start(this, night = true) }
+
     /** Little of the night is left, and the phone is still in use ([LateRule]). */
     private val stillAwake = Runnable { askLater() }
     /** The bubbles made the alarm silent, and no push-up came: it rings again, and the game is back on the screen. */
@@ -175,6 +178,8 @@ class SleepService : Service() {
                     main.removeCallbacks(armLock)
                     main.postDelayed(armLock, (s.windDownEndsAtUtc - System.currentTimeMillis()).coerceAtLeast(0))
                     com.riziuzi.bamboo.notify.Notes.hideNoAlarm(this)
+                    main.removeCallbacks(quietNight)
+                    main.postDelayed(quietNight, QUIET_NIGHT_MS)
                     // Started again in the middle of the music: it goes on where it was.
                     if (s.softAtUtc in 1..System.currentTimeMillis()) softStart()
                 }
@@ -195,6 +200,11 @@ class SleepService : Service() {
         }.also { watch = it }
         w.start()
         askLater()
+        // Bedtime once more, for somebody who has not put the phone down. Not twice, and not beside the question about the alarm.
+        if (SleepEngine.bed(this)) {
+            SleepEngine.markBed(this, false)
+            if (w.inUseNow() && SleepEngine.state(this)?.asked == false) com.riziuzi.bamboo.notify.Notes.bed(this)
+        }
         update(ringing = false)
     }
 
@@ -400,6 +410,7 @@ class SleepService : Service() {
 
     companion object {
         private const val NOTIF_ID = 51
+        private const val QUIET_NIGHT_MS = 5_000L
 
         /** The page of the alarm or of the soft music has opened: its banner goes away, the note stays in the drawer. */
         fun pageOpen(ctx: Context) {

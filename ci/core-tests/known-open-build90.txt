@@ -1,0 +1,69 @@
+# Known open bugs. Each line: the number of a case, then the number of the problem in the list of problems (T…, or a code of the review) and a few words.
+# The state of the unchanged build 90. To test it, copy this file over known-open.txt.
+# These cases run every time. They are shown as "known" and do not stop anything.
+# A fix is in: take the line away. From then on the case has to stay right, and the run fails when it breaks again.
+L-10   T7  no sound, buzz or page at bedtime when the phone is in the hand
+L-11   T7  nothing is said a second time
+L-12   T7  no reminder while Bamboo is open
+L-15   T6  bedtime moved to a time that has passed, pencil open: no night
+L-16   T6  the same, and the phone closes Bamboo: no alarm in the morning
+L-19   T7  a night that begins late is silent
+L-27   T7  the battery warning is silent
+L-41   T12  sleep turned on again after it was ended: no night and no alarm
+L-42   T12  sleep turned on again after it was ended: no night and no alarm
+L-43   T12  sleep turned on again after it was ended: no night and no alarm
+L-44   T12  sleep turned on again after it was ended: no night and no alarm
+L-45   T12  sleep turned on again after it was ended: no night and no alarm
+L-46   T12  sleep turned on again after it was ended: no night and no alarm
+L-47   T12  sleep turned on again after it was ended: no night and no alarm
+L-48   T12  sleep turned on again after it was ended: no night and no alarm
+L-49   T12  sleep turned on again after it was ended: no night and no alarm
+L-52   T12  sleep turned on again after it was ended: no night and no alarm
+L-53   T22  sleep at the times of the example plan never begins late
+L-54   T22  the same after the phone was off
+L-55   T23  a night taken out "Only today" begins at 4 am
+L-56   T23  the same for a night from 1 am
+L-58   T24  a night held back by Off begins at 6 am
+L-61   T25  the phone was off over the whole night: not a word about the alarm
+L-70   T7   the bedtime signal and Do Not Disturb in the night
+L-71   T7   the bedtime signal and Do Not Disturb in the night
+L-73   T7   the bedtime signal and Do Not Disturb in the night
+L-74   T7   the bedtime signal and Do Not Disturb in the night
+L-75   T7   the bedtime signal and Do Not Disturb in the night
+L-77   T7   the bedtime signal and Do Not Disturb in the night
+L-78   T7   the bedtime signal and Do Not Disturb in the night
+L-79   T7   the bedtime signal and Do Not Disturb in the night
+L-80   T7   the bedtime signal and Do Not Disturb in the night
+L-83   T7   the bedtime signal and Do Not Disturb in the night
+L-85   T7   the bedtime signal and Do Not Disturb in the night
+L-86   T12  sleep turned on again after it was ended: no night and no alarm
+L-87   T7   the bedtime signal and Do Not Disturb in the night
+P-26   T6  the pencil still counts as open after Bamboo was closed
+W-11   T1  the plus finds no free time after bedtime
+W-12   T5  the plus makes a block of a few minutes just before sleep
+W-17   T103 the new block lands at 10:30, far from now
+W-18   T103 the new block touches its neighbours
+W-19   T103 the same after a tap on free time
+W-29a  T103 the same while a block runs
+W-31   T4  the chosen length jumps back while the sheet is open
+W-46   T6  the same with a finger on the real page
+W-47   T3   dragging a block moves its whole session
+W-48   T3   dragging a block moves its whole session
+W-49   T3   dragging a block moves its whole session
+W-52   T2  the second block after Ungroup cannot be tapped
+W-53   T2  the second block after Ungroup cannot be dragged
+W-55   T2  the block after a break cannot be tapped
+W-57   T3  a wish: dragging a block takes it out of its session
+W-58   T9  Undo brings back only the last block of a session that was dropped into the bin
+W-61   T4  the same in the sheet of a session
+W-67a  T3   dragging a block moves its whole session
+W-67b  T3   dragging a block moves its whole session
+W-67c  T3   dragging a block moves its whole session
+W-68   T3   dragging a block moves its whole session
+W-72   T2  the same in the list
+X-06   T8  a nap right after a study block never begins
+C-21a  T101 "no confidence motion" is taken for a no, until the new check-in page is built
+C-21b  T101 "nai shiksha niti" is taken for a no
+C-21c  T101 "no first use policy" is taken for a no
+C-21d  T101 "no doubts left in algebra" is taken for a no
+P-32   S1   (review) two blocks at the same hour on different days of the week are refused

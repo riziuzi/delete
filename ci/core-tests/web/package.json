@@ -1,0 +1,7 @@
+{
+  "name": "bamboo-core-tests",
+  "private": true,
+  "type": "module",
+  "description": "Bamboo's own pages in a real browser, joined to Bamboo's own Kotlin code on a pretended phone.",
+  "devDependencies": { "playwright": "1.66.1" }
+}

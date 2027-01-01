@@ -16,7 +16,9 @@ import kotlinx.coroutines.launch
 class WakeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            ACTION -> SleepService.wake(context)
+            // Without a night it can only be the alarm that waited for one (it also rang before the first PIN).
+            ACTION -> if (SleepEngine.state(context) == null && NightAlarm.ref(context) != null) waits(context) else SleepService.wake(context)
+            ACTION_WAITS -> waits(context)
             ACTION_SOFT -> if (SleepEngine.state(context)?.ringing == false) SleepService.soft(context)
             RingWatch.ACTION -> if (SleepEngine.state(context)?.ringing == true) SleepService.wake(context) else RingWatch.cancel(context, false)
             RingWatch.ACTION_TEST -> TestAlarm.restart(context)
@@ -33,8 +35,16 @@ class WakeReceiver : BroadcastReceiver() {
         }
     }
 
+    private fun waits(context: Context) {
+        val pending = goAsync()
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { try { NightAlarm.ring(context) } finally { pending.finish() } }
+    }
+
     companion object {
         const val ACTION = "com.riziuzi.bamboo.WAKE"
+
+        /** The alarm of a night that could not begin yet ([NightAlarm]). */
+        const val ACTION_WAITS = "com.riziuzi.bamboo.WAKE_WAITS"
 
         /** The night begins again, with the alarm where it was. */
         const val ACTION_AGAIN = "com.riziuzi.bamboo.SLEEP_AGAIN"
@@ -57,11 +67,14 @@ class BootReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             try {
+                val none = SleepEngine.state(context) == null
                 val s = SleepEngine.recover(context)
                 if (started) {
                     LockedWake.handOver(context)
                     // The phone is watched again, and an alarm that was ringing rings.
                     if (s != null) SleepService.start(context)
+                    // No night ran before the phone went off: was it off over a whole planned night?
+                    else if (none && intent.action == Intent.ACTION_BOOT_COMPLETED) runCatching { com.riziuzi.bamboo.plan.DayPlan.sayLostNight(context, System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()) }
                 }
                 // A study block that still runs gets its service back: the notification, the check-ins and the blocked apps.
                 if (FocusEngine.recover(context) != null && started) runCatching { com.riziuzi.bamboo.focus.FocusService.start(context) }

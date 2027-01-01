@@ -206,6 +206,16 @@ class AlarmCasesTest {
         DayPlan.onStart(app, "n", start)
         assertNull("the study block goes on", SleepEngine.state(app))
         assertNull("and the night is not counted as missed", dao.planned("n@$day"))
+        val off = DayPlan.alarmsOff
+        DayPlan.alarmsOff = false
+        try {
+            DayPlan.nightAlarm(app, now)
+            assertEquals("its alarm is set all the same", start + n.minutes * 60_000L, NightAlarm.at(app))
+            prefs("plan").edit().putBoolean("skip:n@$day", true).commit()
+            DayPlan.nightAlarm(app, now)
+            assertNull("left out tonight: no alarm", NightAlarm.ref(app))
+            prefs("plan").edit().remove("skip:n@$day").commit()
+        } finally { DayPlan.alarmsOff = off }
         val running = dao.runningBlock()!!
         FocusEngine.end(app, running.clientEventId, EndReason.STOPPED_BY_STUDENT)
         assertEquals("then the night begins", "n", DayPlan.openNight(app, dao.plan(), now)?.item?.id)

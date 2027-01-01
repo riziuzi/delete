@@ -55,6 +55,16 @@ object Rest {
     fun holds(ctx: Context, item: com.riziuzi.bamboo.data.PlanItem, now: Long = System.currentTimeMillis()) =
         resting(ctx, now) && !(item.blockType != BlockType.FOCUS.name && !item.nap && alarmStays(ctx))
 
+    /**
+     * With "Off stops the alarm too", an Off "until tomorrow" also takes the night that began at [start]. Off ends by itself
+     * in the morning, and then that night is not made up with its last minutes. After an Off of an hour, or after On, it is.
+     */
+    fun tookNight(ctx: Context, start: Long, now: Long): Boolean {
+        if (alarmStays(ctx)) return false
+        val end = maxOf(prefs(ctx).getLong("until", 0L), prefs(ctx).getLong("over", 0L))
+        return end in (start + 1)..now && nextMorning(end - 1) == end
+    }
+
     /** The next 6 am after [now]. */
     fun nextMorning(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
         var day = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
@@ -102,9 +112,15 @@ object Rest {
 
     /** On: back to the plan. */
     suspend fun on(ctx: Context) {
+        val until = until(ctx)
+        // Ended by itself, or by the student.
+        val over = until <= System.currentTimeMillis()
+        prefs(ctx).edit().putLong("over", if (over) until else 0L).apply()
         mark(ctx, 0L)
         VoiceLog.add("rest:on")
         wakeAt(ctx, UNTIL_ON)
+        // On by hand also turns on a night that was ended by hand.
+        if (!over) DayPlan.nightAgain(ctx)
         DayPlan.reschedule(ctx)
         RestWidget.refresh(ctx)
     }

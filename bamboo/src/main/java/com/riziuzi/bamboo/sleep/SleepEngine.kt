@@ -134,7 +134,11 @@ object SleepEngine {
         )
     }
 
-    private fun clearState(ctx: Context) = prefs(ctx).edit().clear().apply()
+    private fun clearState(ctx: Context) {
+        prefs(ctx).edit().clear().apply()
+        com.riziuzi.bamboo.phone.Quiet.stop(ctx, night = true)
+        com.riziuzi.bamboo.notify.Notes.hideBed(ctx)
+    }
 
     /** Starts a sleep block now that ends with the alarm at [wakeAtUtc]. Returns the block id. */
     suspend fun start(ctx: Context, wakeAtUtc: Long, nap: Boolean, queueId: String? = null): String {
@@ -174,7 +178,9 @@ object SleepEngine {
             .putInt("planned", dao.plan().firstOrNull { it.blockType == BlockType.SLEEP_WAKE.name && !it.nap }?.minutes ?: LateRule.NIGHT)
             .apply()
         plan(ctx, now, wakeAtUtc, nap)
-        scheduleWake(ctx, wakeAtUtc, block.clientEventId)
+        if (!nap) NightAlarm.clear(ctx)
+        // Its time is here already ([NightAlarm.ring]): then the caller lets it ring.
+        if (wakeAtUtc > now) scheduleWake(ctx, wakeAtUtc, block.clientEventId)
         return block.clientEventId
     }
 
@@ -189,8 +195,9 @@ object SleepEngine {
 
     /** The pause was changed while a night runs: the alarm of this night follows at once. */
     suspend fun nightsChanged(ctx: Context) {
-        val s = state(ctx) ?: return
-        if (s.ringing || s.soft) return
+        val s = state(ctx)
+        if (s == null || s.nap) com.riziuzi.bamboo.plan.DayPlan.nightAlarm(ctx)
+        if (s == null || s.ringing || s.soft) return
         plan(ctx, s.startedAtUtc, s.wakeAtUtc, s.nap)
         scheduleWake(ctx, s.wakeAtUtc, s.blockId)
     }
@@ -246,6 +253,9 @@ object SleepEngine {
 
     /** The student has slept in this night ([slept]), or was asked about a later alarm. */
     fun markSlept(ctx: Context) = prefs(ctx).edit().putBoolean("slept", true).apply()
+    /** Bedtime was said ([com.riziuzi.bamboo.notify.Notes.bed]), and is said once more if the phone is still in use when the wind-down ends. */
+    fun markBed(ctx: Context, oncemore: Boolean) = prefs(ctx).edit().putBoolean("bed", oncemore).apply()
+    fun bed(ctx: Context) = prefs(ctx).getBoolean("bed", false)
     fun markAsked(ctx: Context) = prefs(ctx).edit().putBoolean("asked", true).apply()
 
     /**
@@ -308,6 +318,9 @@ object SleepEngine {
     fun markRinging(ctx: Context) {
         if (state(ctx)?.ringing == true) return
         prefs(ctx).edit().putLong("ringingSince", System.currentTimeMillis()).apply()
+        com.riziuzi.bamboo.phone.Quiet.stop(ctx, night = true)
+        // A study block that still runs has its own, which would keep the page of the alarm from opening.
+        com.riziuzi.bamboo.phone.Quiet.stop(ctx)
     }
 
     fun setReps(ctx: Context, n: Int) {
@@ -342,11 +355,12 @@ object SleepEngine {
         cancelWake(ctx)
         clearState(ctx)
         if (s.nap) lately(ctx).edit().putString("nap", s.blockId).apply()
-        if (!s.nap) com.riziuzi.bamboo.plan.DayPlan.nightOver(ctx)
+        if (!s.nap) com.riziuzi.bamboo.plan.DayPlan.nightOver(ctx, byHand = reason == EndReason.STOPPED_BY_STUDENT && !s.ringing && System.currentTimeMillis() < s.wakeAtUtc)
         if (b == null || b.status != BlockStatus.IN_PROGRESS.name) return null
         val now = System.currentTimeMillis()
         val done = reason == EndReason.PUSHUPS_DONE || reason == EndReason.ALL_SESSIONS_DONE
-        if (reason == EndReason.PUSHUPS_DONE && !s.nap) runCatching { learn(ctx, s, now, touched) }
+        // An alarm after a night that never began ([NightAlarm]) teaches nothing about getting up.
+        if (reason == EndReason.PUSHUPS_DONE && !s.nap && s.startedAtUtc < s.wakeAtUtc) runCatching { learn(ctx, s, now, touched) }
         val ended = b.copy(
             completedSessions = if (done) 1 else 0,
             status = if (done) BlockStatus.COMPLETED.name else BlockStatus.MISSED.name,

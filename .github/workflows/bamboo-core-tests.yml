@@ -1,0 +1,78 @@
+name: Bamboo core tests
+
+# Schedule, sessions, study blocks, app blocking, check-ins, alarm and sleep: Bamboo's own code and pages, a whole day in a moment.
+# This is a workflow of its own on purpose: whatever it finds, the APK of "Build Bamboo" still comes out.
+# How it works, and how to switch a known open bug on: ci/core-tests/README.md
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - bamboo/src/main/**
+      - gradle/**
+      - ci/core-tests/**
+      - .github/workflows/bamboo-core-tests.yml
+  workflow_dispatch:
+    inputs:
+      strict:
+        description: "Known open bugs fail the run too"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bamboo-core-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      KNOWN: ${{ inputs.strict && 'strict' || 'list' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # Only Gradle itself: the Kotlin compiler lies inside its folder. No Android build takes place here.
+      - name: Get Gradle
+        run: chmod +x gradlew && ./gradlew --version
+
+      - name: Pretended phone
+        id: phone
+        run: bash ci/core-tests/phone/run.sh
+
+      # Also when a case of the pretended phone failed, but not when the app could not be compiled for it.
+      - name: Get the browser
+        id: browser
+        if: always() && hashFiles('build/core-tests/phone/classpath') != ''
+        working-directory: ci/core-tests/web
+        run: npm install --no-audit --no-fund --no-package-lock && npx playwright install --with-deps chromium
+
+      - name: Real pages, with a finger
+        id: web
+        if: always() && steps.browser.outcome == 'success'
+        working-directory: ci/core-tests/web
+        run: node run.mjs
+
+      - name: Summary
+        if: always()
+        run: node ci/core-tests/summary.mjs
+
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bamboo-core-tests
+          path: build/core-tests/phone/report
+          if-no-files-found: ignore

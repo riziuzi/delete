@@ -111,7 +111,7 @@ private enum class Need(val title: String, val why: String, val icon: ImageVecto
     NOTIFICATIONS("Notifications", "Shows the timer, check-ins and reminders.", Icons.Rounded.Notifications, "need-notifications"),
     LOCK_SCREEN("Open over the lock screen", "Opens the alarm and check-ins on a locked phone.", Icons.Rounded.Lock, "need-lock-screen"),
     POP_UP("Open by itself", "Opens check-ins automatically. Android calls it “Display over other apps”.", Icons.Rounded.Layers, "need-pop-up"),
-    DND("Do Not Disturb", "Silences notifications during study blocks. Alarms still ring.", Icons.Rounded.DoNotDisturbOn, "need-dnd"),
+    DND("Do Not Disturb", "Silences notifications during study blocks and at night. Alarms still ring.", Icons.Rounded.DoNotDisturbOn, "need-dnd"),
     USAGE("App usage access", "Shows Bamboo which app is open, to block it during study blocks.", Icons.Rounded.Block, "need-usage"),
     BATTERY("Unrestricted battery", "Prevents the phone from closing Bamboo during a block.", Icons.Rounded.BatteryChargingFull, "need-battery"),
 }

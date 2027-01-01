@@ -98,7 +98,16 @@ internal class WebActs(
     /** What changes the plan: outside the pencil of Schedule it counts for every day, also while today is different. */
     private val planned = setOf("move", "resize", "time", "lay", "days", "ungroup", "join", "sname", "retag", "replant", "add", "remove", "restore", "comeback", "set", "best", "firstplan")
 
-    suspend fun act(name: String, a: JSONObject) = if (name in planned) OneDay.always(ctx) { did(name, a) } else did(name, a)
+    suspend fun act(name: String, a: JSONObject) {
+        if (name !in planned) return did(name, a)
+        val was = night()
+        OneDay.always(ctx) { did(name, a) }
+        // A night that was ended by hand has a new time, or is back in the plan: the sleep is turned on again.
+        if (night().let { it != null && it != was }) { DayPlan.nightAgain(ctx); DayPlan.reschedule(ctx) }
+    }
+
+    /** The night of the plan: which one, when it begins, and how long it is. */
+    private suspend fun night() = dao.plan().firstOrNull { it.blockType == BlockType.SLEEP_WAKE.name && !it.nap }?.let { Triple(it.id, it.startMinute, it.minutes) }
 
     private suspend fun did(name: String, a: JSONObject) {
         when (name) {
@@ -138,9 +147,9 @@ internal class WebActs(
             "skip" -> dao.planItem(a.getString("id"))?.let { DayPlan.skipToday(ctx, it); DayPlan.reschedule(ctx) }
             // "Make today free": what is left of today's work is skipped, once. The night and tomorrow stay as they are.
             "freeday" -> { freeToday(); truth() }
-            "unskip" -> dao.planItem(a.getString("id"))?.let { DayPlan.unskip(ctx, it); DayPlan.reschedule(ctx) }
+            "unskip" -> dao.planItem(a.getString("id"))?.let { DayPlan.unskip(ctx, it); if (it.blockType == BlockType.SLEEP_WAKE.name && !it.nap) DayPlan.nightAgain(ctx); DayPlan.reschedule(ctx) }
             "add" -> { if (a.optInt("new") == 1) subject(a.optString("tag")); add(a.getInt("a"), a.getInt("b"), a.optString("tag"), a.optString("kind", "focus")); ready(asked = true) }
-            "remove" -> remove(a.getString("id"))
+            "remove" -> remove(a.optJSONArray("ids")?.let { l -> List(l.length()) { l.getString(it) } } ?: listOf(a.getString("id")))
             "restore" -> restore()
             "comeback" -> DayPlan.goneToday(ctx).firstOrNull { it.id == a.getString("id") }?.let { put(it.copy(createdAtUtc = System.currentTimeMillis())) }
             "gap" -> Attendance.answer(ctx, a.getString("key"), a.optInt("ok") == 1)
@@ -414,19 +423,25 @@ internal class WebActs(
         DayPlan.reschedule(ctx)
     }
 
-    private var removed: PlanItem? = null
+    /** What went into the bin last: one block, or a whole session. Undo brings all of it back. */
+    private var removed: List<PlanItem> = emptyList()
 
-    private suspend fun remove(id: String) {
-        val i = dao.planItem(id) ?: return
-        removed = i
-        DayPlan.keepGoneToday(ctx, i)
-        dao.dropPlanItem(id)
+    private suspend fun remove(ids: List<String>) {
+        val l = ids.mapNotNull { dao.planItem(it) }
+        if (l.isEmpty()) return
+        removed = l
+        l.forEach { DayPlan.keepGoneToday(ctx, it); dao.dropPlanItem(it.id) }
         settled()
     }
 
     private suspend fun restore() {
-        removed?.let { put(it) }
-        removed = null
+        val l = removed
+        removed = emptyList()
+        if (l.size < 2) { l.forEach { put(it) }; return }
+        val plan = dao.plan()
+        if (l.any { DayPlan.overlap(plan, it) != null }) { say("No free time for this change"); truth(); return }
+        l.forEach { dao.putPlanItem(it) }
+        settled()
     }
 
     /** The first block of a new student, at the hour they gave. A plan somebody made is never touched. */
@@ -496,7 +511,7 @@ internal class WebActs(
             "examname" -> Choices.setText(ctx, "examname", v.take(24))
             "steps" -> com.riziuzi.bamboo.phone.Steps.set(ctx, on)
             // Also in the middle of a block: the phone follows at once.
-            "dnd" -> { Choices.set(ctx, k, on); if (!on) com.riziuzi.bamboo.phone.Quiet.stop(ctx) else if (dao.runningBlockOf(BlockType.FOCUS.name) != null) FocusService.refresh(ctx) }
+            "dnd" -> { Choices.set(ctx, k, on); val s = SleepEngine.state(ctx); if (!on) { com.riziuzi.bamboo.phone.Quiet.stop(ctx); com.riziuzi.bamboo.phone.Quiet.stop(ctx, night = true) } else if (dao.runningBlockOf(BlockType.FOCUS.name) != null) FocusService.refresh(ctx) else if (s != null && !s.nap && !s.ringing) com.riziuzi.bamboo.phone.Quiet.start(ctx, night = true) }
             "examneed" -> { val m = com.riziuzi.bamboo.core.ExamHours; val n = v.substringBeforeLast('=').trim(); v.substringAfterLast('=').trim().toIntOrNull()?.let { h -> Choices.setText(ctx, "examneed", m.write(m.read(Choices.text(ctx, "examneed")) + (n to h.coerceIn(0, 3000)))) } }
             "tests", "game", "offalarm", "aloud", "block", "blockall", "blocksleep", "nplan", "nend", "nworld", "nday", "nback", "nboth", "voicecheck", "voicefree", "pan" -> { Choices.set(ctx, k, on); if (k == "nworld" || k == "nday") Notes.daily(ctx) }
         }

@@ -86,15 +86,20 @@ object OneDay {
         prefs(ctx).edit().putString("day", day.toString()).putString("plan", write(plan)).putStringSet("here", now.map { it.id }.toSet()).apply()
     }
 
-    fun editing(ctx: Context): Boolean = prefs(ctx).contains("before")
+    /** The pencil is in the hand now. After the phone has closed Bamboo it is not, also if Done was never touched. */
+    @Volatile private var inHand = false
+
+    fun editing(ctx: Context): Boolean = inHand && prefs(ctx).contains("before")
 
     /** The pencil was touched. A change that was never finished (Bamboo was closed) counts for every day. */
     suspend fun begin(ctx: Context) {
-        if (editing(ctx)) finish(ctx, only = false)
+        if (prefs(ctx).contains("before")) finish(ctx, only = false)
+        inHand = true
         prefs(ctx).edit().putString("before", write(BambooDb.get(ctx).dao().plan())).apply()
     }
 
     suspend fun finish(ctx: Context, only: Boolean) {
+        inHand = false
         val before = prefs(ctx).getString("before", null)?.let(::read) ?: return
         prefs(ctx).edit().remove("before").apply()
         val after = BambooDb.get(ctx).dao().plan()
@@ -122,12 +127,16 @@ object OneDay {
         val day = p.getString("day", null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return
         if (!dayOf(now).isAfter(day)) return
         val plan = read(p.getString("plan", "")!!)
+        val here = p.getStringSet("here", emptySet()).orEmpty()
         p.edit().remove("day").remove("plan").remove("here").apply()
         if (plan.isEmpty()) return
         val dao = BambooDb.get(ctx).dao()
         val ids = plan.map { it.id }.toSet()
         dao.plan().filter { it.id !in ids }.forEach { dao.dropPlanItem(it.id) }
         plan.forEach { dao.putPlanItem(it) }
+        // A night taken out "only today" belongs to the evening that is over: it must not begin now, with what is left of it.
+        plan.filter { it.id !in here && it.blockType == com.riziuzi.bamboo.core.BlockType.SLEEP_WAKE.name && !it.nap }
+            .forEach { DayPlan.skipOn(ctx, it, if (it.startMinute >= TURN_HOUR * 60) day else day.plusDays(1)) }
     }
 
     /** Wakes the phone's plan at four in the morning, if today is different from the other days. */

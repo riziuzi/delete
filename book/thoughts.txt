@@ -1,0 +1,842 @@
+// Bamboo, the book of thoughts. Number 1
+//
+// What the people on the island think when somebody taps them. To give everybody new thoughts, add talks at the end, raise the
+// number in the first line by one, run "python book/check.py" and push this file. No new version of the app is needed: each phone
+// looks for a newer number once a day, as soon as it is online, and then picks by itself, by chance, what fits best.
+//
+// One talk is a line that begins with #, and below it one sentence for each tap. An empty line ends the talk.
+//     # who | how the world is | what they are doing or where they are
+// Several words with a comma between them: one of them is enough. Words with a + between them: all of them have to be true.
+// A part that stays empty fits always. A talk with a word the app does not know is left out.
+//
+// who     man, woman, grandpa, grandma, boy, girl, toddler, tourist, rich man, lady, farmer, monk, moon brother, nurse, scientist, teacher,
+//         builder, fisher, swimmer, ranger, artist, seller, musician, thinker
+//         groups: adults, kids, old, guests (toddlers and the thinker only say what is written for them)
+// world   how it is: golden, ordinary, signs, hard, disaster, boats, exodus, last
+//         groups: good (golden, ordinary), bad (signs, hard, disaster), leaving (boats, exodus)
+//         what is wrong: cold (missed mornings), dry (missed blocks), hot (too little sleep), lonely (nobody was here)
+//         also: better (it is getting better), mourning (somebody died), rain, day, night
+//         how old: first home, new, village, town, grown
+//         the temple: altar, temple rising, temple, temple falling
+// doing   walking, sitting, reading, fishing, music, dancing, painting, building, sweeping, washing, cooking, shopping, selling, swimming,
+//         sunbathing, yoga, meditating, kite, sand castle, telescope, animals, talking, tea, suffering, looking, chess, football, school,
+//         volleyball, stone bear, festival, camp, boat building, sick, praying, fountain, field, grave, packing, last, first home
+//         places: pier, beach, market, temple, lake, forest, mountain, shrine, clinic
+
+# man | good, signs, hard |
+My roof leaks. I have known it since spring.
+Every sunny day I think: why repair a roof when it is sunny?
+Every rainy day I think: who repairs a roof in the rain?
+My wife says there are two kinds of days, and I use neither.
+
+# man | good, signs, hard |
+I am carrying this to my cousin.
+My cousin will carry it to my brother.
+My brother will bring it back to me.
+We could stop. But then we would never visit each other.
+
+# man | good, signs, hard |
+Do you know what I like about work?
+The moment after it.
+But I tried a day with only the moment after. It did not taste of anything.
+
+# woman | good, signs, hard |
+The bread is best when nobody waits for it.
+As soon as somebody waits, it burns.
+So I tell everybody that I am washing.
+That is why the washing always smells of bread.
+
+# woman | good, signs, hard |
+Did you hear? The school wants a second bell.
+The first one is for the children. The second one is for the teacher.
+He was late four times.
+The children wrote it on the board. In very good handwriting.
+
+# woman | good, signs, hard |
+I water the flowers before I drink my tea.
+If I drink first, I forget them. If I water first, I have never forgotten the tea.
+That is the whole secret of my garden.
+
+# grandpa | good, signs, hard |
+When I was young, this island was a stone.
+One stone, and I sat on it.
+Well, half a stone. The other half was my brother.
+He says it was his stone. He is ninety-one and still wrong.
+
+# grandpa | good, signs, hard |
+I do not sleep much any more.
+But I lie down at ten. It is a matter of respect.
+The night comes all this way. Somebody should be in bed for it.
+
+# grandpa | good, signs, hard |
+Slowly, slowly.
+People run past me every morning.
+I meet them again at the top. They are always out of breath, and I have seen the flowers.
+
+# grandma | good, signs, hard |
+Have you eaten?
+You look as if you have not eaten.
+I say that to everybody. It is right four times out of five.
+The fifth one eats too.
+
+# grandma | good, signs, hard |
+These children! They grow while I look away.
+So I tried not to look away.
+They grew anyway. Now I only have dry eyes.
+
+# grandma | good, signs, hard |
+My husband says he is not asleep. He is only listening with his eyes closed.
+Yesterday he listened to the whole sermon.
+And to the whole walk home. We had to carry him.
+
+# boy | good, signs, hard |
+I can jump over the river!
+I did not do it yet.
+But I can.
+I am waiting until it is a bit smaller.
+
+# boy | good, signs, hard |
+I am the king of this hill.
+Yesterday Mia was the king.
+Tomorrow it is the dog.
+The dog is the best king. He does not make rules.
+
+# boy | good, signs, hard |
+Do you know how many stones there are on the beach?
+Four hundred and twelve.
+Then I had to eat.
+
+# girl | good, signs, hard |
+I have a secret.
+I told it to Ben, and Ben told it to the duck.
+The duck told nobody.
+From now on I only tell the duck.
+
+# girl | good, signs, hard |
+When I grow up I want to be a doctor, a fisher and a horse.
+Mother says I have to choose.
+So: a horse.
+
+# girl | good, signs, hard |
+Hihi. You are very big up there.
+Can you see my house from there?
+Can you see under my bed? Is there somebody?
+Then I can sleep today.
+
+# toddler | good, signs, hard |
+Ball!
+No. Moon!
+Ball?
+Moonball!
+
+# toddler | good, signs, hard |
+Mine.
+Mine.
+Yours. Here.
+Mine again.
+
+# tourist | good, signs, hard |
+Excuse me, where is the famous view?
+Oh. It is behind me.
+I took forty pictures of my own hat.
+
+# tourist | good, signs, hard |
+We only planned to stay for one day.
+Then the boat left without us.
+Then we helped it leave without us a second time.
+
+# tourist | good, signs, hard |
+In my country the temple opens at nine.
+Here somebody told me it opens when you arrive.
+I stood there for a while, very proud.
+
+# rich man | good, signs, hard |
+I would like to buy this mountain.
+They say it is not for sale. Everything is for sale!
+They asked what I would do with it. I said: look at it.
+They said I am already doing that, and it is free.
+I have never been so angry at a good bargain.
+
+# rich man | good, signs, hard |
+Where I live, the towers are so high that nobody sees the ground.
+I came here to see some ground.
+It is brown. I like it more than I expected.
+
+# lady | good, signs, hard |
+Darling, is this the shopping street?
+There is one stall. It sells tomatoes.
+I have bought all of them.
+Now I am the shopping street.
+
+# lady | good, signs, hard |
+My phone does not work here.
+On the first day I was furious.
+On the second day I read a book. A whole one.
+Please do not repair anything.
+
+# farmer | good, signs, hard |
+Wheat does not grow faster if you pull it.
+I know because I tried.
+It comes out very fast. But then it is finished.
+
+# farmer | good, signs, hard |
+My field knows when you study.
+Do not ask me how. An hour of work up there is an hour of rain down here.
+Last week you did three hours. I had to buy boots.
+
+# farmer | good, signs, hard |
+The scarecrow scares nobody.
+The birds bring him berries.
+I think they pity him. I bring him something too.
+
+# monk | good, signs, hard |
+I have been silent for eleven years.
+Well. Until now.
+And yesterday, when I hit my toe.
+And the day before. The silence is long, but it has holes.
+
+# monk | good, signs, hard |
+A pupil asked me how long the way to the top is.
+I said: one step.
+He walked one step and said: I am not there.
+I said: exactly. One step.
+
+# monk | good, signs, hard |
+We ring the bell for the one who gets up in the morning.
+On days when nobody gets up, we ring it anyway.
+But then it sounds like a question.
+
+# moon brother | good, signs, hard |
+We are the Brothers of the Round Moon.
+We believe that the moon is round.
+Other people also believe it. But we believe it with hats.
+
+# moon brother | good, signs, hard |
+Tonight we dance around the bear.
+Nobody knows who built the bear.
+We asked the bear. The bear waits for the right question.
+We have a list. We are at number three hundred and six.
+
+# moon brother | good, signs, hard |
+There was an argument in our order.
+Some say the moon goes away. Some say it only turns around.
+We have split into two groups. The other group has better biscuits.
+
+# nurse | good, signs, hard |
+Say aah.
+Aah is fine. Say ooh.
+That was not medical. I just like it.
+
+# nurse | good, signs, hard |
+Most people who come here are only tired.
+I give them a bed and a stern look.
+The stern look is the stronger medicine.
+It has no side effects, except that they come back to say thank you.
+
+# nurse | good, signs, hard |
+Somebody asked me for a pill for getting up.
+I gave him an alarm clock and told him to put it at the other end of the room.
+He said it tasted horrible. But it works.
+
+# scientist | good, signs, hard |
+If I mix the green one with the blue one, it will either glow or explode.
+It glows! I was right!
+If it had exploded, I would also have been right.
+That is why I like the word "or".
+
+# scientist | good, signs, hard |
+I am measuring the sky.
+It is one sky wide.
+My assistant says that this is not a unit.
+My assistant has no imagination, and a very good ruler.
+
+# scientist | good, signs, hard |
+We found out what makes the land grow.
+It is not magic. It is one finished block after another.
+I had hoped for magic. It would have been less work for you.
+
+# teacher | good, signs, hard |
+Who can tell me what seven times eight is?
+Not you. You always know it.
+And not me. I am asking.
+Good. Then today we find it out together.
+
+# teacher | good, signs, hard |
+I do not say "wrong" in my class.
+I say "not yet".
+One pupil is "not yet" with everything. He is the happiest child I know.
+
+# builder | good, signs, hard |
+The plan says left. The wall says right.
+I listen to the wall. The plan does not have to stand here in winter.
+
+# builder | good, signs, hard |
+One stone a day, that is my rule.
+People laugh at one stone.
+Then they come back in a year and ask who built the tower.
+
+# fisher | good, signs, hard |
+Ssh.
+They can hear us.
+I have not caught anything for six years. That is because of the talking.
+Before that I was quiet and also caught nothing. But then it was the weather.
+
+# fisher | good, signs, hard |
+There is a big one down there. I call him Harold.
+Every year I almost catch him.
+One day I did catch him. We looked at each other.
+What would I do all day without Harold? I let him go.
+
+# swimmer | good, signs, hard |
+The water is wonderful!
+It is terrible for the first minute.
+Everything that is wonderful is terrible for the first minute.
+I should tell this to the people who still lie in bed.
+
+# swimmer | good, signs, hard |
+I saw a dolphin!
+It saw me too.
+I think it told its friends.
+
+# ranger | good, signs, hard |
+We sleep in tents so that we can hear the forest.
+At night the forest is very loud.
+I have not slept for three days. I hear everything.
+
+# ranger | good, signs, hard |
+A marshmallow needs patience.
+Too close, and it burns. Too far away, and it stays cold.
+I am still talking about marshmallows.
+Mostly.
+
+# artist | good, signs, hard |
+I have been painting this tree for a week.
+When I started, it had no blossoms.
+Now the picture is wrong, because the tree went on without me.
+I am painting the tree that will be here tomorrow. Let it catch up with me.
+
+# artist | good, signs, hard |
+Everybody asks what it means.
+It means that I had blue left over.
+
+# seller | good, signs, hard |
+Tomatoes! Fresh tomatoes!
+They were fresh when I started shouting.
+Now they are experienced tomatoes. Half price.
+
+# seller | good, signs, hard |
+The coins in the temple come from all of us.
+When you are there, we give gladly.
+When you are gone for long, people go up at night and take them back.
+I do not say who. I only say: many.
+
+# musician | good, signs, hard |
+This song is about somebody who got up in the morning.
+It has forty verses, one for each time the alarm rang.
+In the last verse they stand up. People always cry there.
+
+# musician | good, signs, hard |
+I only know three chords.
+With the first one people dance, with the second one they cry.
+With the third one they go home. I play it late.
+
+# thinker |  |
+Why do I sit here every evening?
+Because the sky is bigger from this cliff. That is the reason. Good.
+But the sky is the same size everywhere. So it is me who gets smaller here.
+And I like being small. When I am small, my worries are small too.
+But if my worries shrink with me, they are still as big as I am.
+Then being small does not help at all. It only feels like it helps.
+Is feeling like it helps not the same as helping?
+A blanket does not stop the winter. It only stops my winter. And that is enough.
+So the world does not have to change. Only my side of it has to.
+But who is this "me" that has a side?
+It is the one who sits here. That is simple.
+Yesterday somebody sat here too. He had my scarf and other thoughts.
+If the thoughts change and the scarf stays, then I am mostly a scarf.
+I gave the scarf to a friend once, for a day. I did not become my friend.
+So I am not the scarf. I am what remembers giving it away.
+But I forgot the whole summer when I was three. Did nobody live that summer?
+My mother remembers it. So a part of me lives in my mother.
+Then people are not inside their heads. They are spread over everybody who knows them.
+That would explain why it hurts when somebody leaves on a boat.
+It also means that nobody leaves completely. That is a nice thought. I will keep it.
+Wait. If a part of me lives in others, who lives in the one up there, who looks at us?
+We do. We are here because somebody up there gets up in the morning.
+And why does somebody up there get up in the morning?
+Perhaps to look after us. Then they need us as much as we need them.
+So who is holding whom?
+It is like two people on a seesaw. If one gets off, both stop playing.
+And who built the seesaw?
+Somebody who had a free afternoon. Everything good was built on a free afternoon.
+But an afternoon is only free if the morning was used.
+So everything begins in the morning. I should get up early and think about this.
+And in the evening I would come here and see if I was right.
+That is it! That is why I sit here every evening.
+But then why do I sit here every evening, if I already know why?
+
+# | good, signs, hard | chess
+He has been thinking about his move since Tuesday.
+I am not thinking. I am waiting for you to make a mistake.
+But it is your turn.
+Exactly. That is your mistake.
+We have played like this for thirty years. Nobody has ever won.
+Once I almost won. Then lunch was ready.
+
+# | good, signs, hard | football
+Pass! Pass!
+Nobody ever passes to me.
+Once somebody passed to me. I was so surprised that I caught it.
+It was football.
+
+# kids | good, signs, hard | school
+If I raise my hand very high, the teacher thinks that I know it.
+If I raise it a little, she thinks I do not know it and asks me.
+So I always raise it very high.
+Today she asked me anyway. Now I have to learn it.
+
+# | good, signs, hard | volleyball
+Mine! Mine!
+I shouted "mine" and it was yours.
+It is the only word I shout. I should learn a second one.
+
+# | good, signs, hard | stone bear
+O big bear, tell us the hour.
+The bear says nothing. That means that it is not late.
+On the day he answers, we will all be terribly late.
+
+# | good, signs, hard | festival
+Tonight nobody has to be clever!
+The lanterns are for the days you did not give up.
+There are a lot of them. I counted, and then I danced.
+
+# | good, signs, hard | camp
+Do you hear that?
+That is an owl.
+And that?
+That is also an owl, but in a tent. We should not have eaten beans.
+
+# | boats, exodus | boat building
+This plank is for the front.
+I have never built a boat for so many people.
+I hope that we do not need it. I hammer very slowly.
+If you come back, I will make a playground out of it.
+
+# |  | sick
+Everything turns a little.
+The doctor says it is the weather.
+And who makes the weather? You do. No offence.
+A quiet night would help me more than the medicine.
+
+# | good, signs, hard | praying
+We tell you about our day.
+Sometimes you listen. Then the wind stops for a moment.
+We noticed that. We notice everything about you.
+
+# | good, signs, hard | fountain
+If you throw in a coin, you may wish for something.
+I wished that the wish of the next person comes true.
+The next person wished for my hat.
+So now I have no hat. But I believe in it.
+
+# | good, signs, hard | field
+One more row.
+After this row I say: one more row.
+That is how a field gets finished. Nobody ever decided to do the whole field.
+
+# | cold+signs |
+The sun came up late again.
+We think it waits for somebody who is still in bed.
+We made a little noise with the pots. Did you hear it?
+
+# | cold+hard, cold+disaster |
+My fingers do not work before noon.
+The sun shows only half of its face. It got up as badly as you did.
+One good morning, and it would stop. We talk about nothing else.
+
+# | cold+hard, cold+disaster |
+The milk is frozen inside the cow.
+She looks at me as if it was my idea.
+I pointed upwards. Now she looks at you.
+
+# | cold+disaster |
+We burn the chairs now.
+First the ugly ones. Then the ones from the family.
+Yesterday there was no morning at all. It went from night to grey.
+If you cannot get up for yourself, then get up for the old people here.
+
+# | dry+signs |
+The clouds pass by and do not stop.
+They stop where somebody studies.
+It would not have to be long. One block is a good shower.
+
+# | dry+hard, dry+disaster |
+The well has an echo now. It never had one.
+I called down: is there water? It answered: water, water.
+So it is asking too.
+
+# | dry+hard, dry+disaster |
+Look at my field. This was wheat.
+I tell it stories about rain.
+My stories are getting shorter, because I forget what it sounded like.
+
+# | dry+disaster |
+The river stopped in the night. We woke up because it was so quiet.
+Now we count cups. Three for the children, one for us.
+All those empty blocks up there. Each one was a rain that did not come.
+
+# | hot+signs |
+The night was so short that my pillow stayed warm on both sides.
+When you do not sleep, nothing down here cools down.
+Go to bed. That is not advice. That is a request from a whole island.
+
+# | hot+hard, hot+disaster |
+Nobody can sleep in this heat, and nobody can work after it.
+The sun does not go down because you do not lie down.
+My grandfather fans the chickens. The chickens fan my grandfather.
+
+# | hot+hard, hot+disaster |
+We have started to argue about shade.
+It is only shade! But there is so little of it.
+
+# | hot+disaster |
+The wood on the hill burned down in one hour.
+There was no night to put it out.
+You were awake. We could see your light. Why were you awake?
+
+# | lonely+signs |
+Did you see somebody up there today?
+No. Not yesterday either.
+Perhaps they have a lot to do. We should not disturb them.
+I will just look up once more.
+
+# adults | lonely+hard, lonely+disaster |
+We put flowers in the temple every morning.
+In the evening we take away the old ones. They are always untouched.
+My daughter asked if you are real. I said yes. I needed a moment.
+
+# adults | lonely+disaster |
+Some people say that there was never anybody up there.
+They painted over your picture at the temple.
+I painted it back at night. It is not a good likeness.
+Please come. I cannot paint.
+
+# | boats |
+We are building a boat. A big one.
+It is only in case.
+My mother is packing the photographs. That is not "only in case".
+If it gets better, we will unpack. We would love to unpack.
+
+# | boats |
+How many people fit in?
+Not all of us.
+We do not talk about it. We all counted.
+
+# | exodus |
+We are going to an island where somebody gets up in the morning.
+I do not even know if there is one.
+I took a stone from our garden. So that I know where the door was.
+Goodbye. You were good to us for a long time.
+
+# | exodus |
+My father did not want to come with us.
+He says somebody has to be here when you come back.
+He waved until we could not see him.
+
+# | last |
+We are the last ones.
+Grandmother says: a house with one light is still a house.
+So we leave the light on. Every night.
+You only have to come back once. We will tell the others.
+
+# | mourning | grave
+She was old, and the winter was hard.
+She always looked up in the evening and said good night to you.
+I do it now.
+
+# adults | better |
+The smoke is straight again. That is a good sign.
+Nobody dares to say it loudly.
+So I whisper it: I think they are back.
+
+# adults | better |
+We do not unpack everything yet.
+One good day is a good day. Ten good days are a life.
+I put one picture back on the wall. Only one.
+
+# adults | golden |
+I got up today and there was nothing to repair.
+I walked around the house twice.
+Then I sat down and was happy. It is unusual, but I could learn it.
+
+# adults | golden |
+Everything grows. Even my hat grew.
+No, that was a bird. She lives there now. We share it.
+
+# man, builder | first home | first home
+We came with one boat and one hammer.
+She brought the hammer. I brought the idea.
+The idea was: bring a hammer.
+
+# woman | first home | first home
+We rowed for three days, and then there was this green place.
+He asked what we would do if nobody lived here.
+I said: then we live here, and it is not nobody any more.
+
+# adults | new+good | walking, looking
+I know everybody on this island by name.
+There are not many of us yet, so it is not difficult.
+I have already practised a few names for the next ones.
+
+# adults | new+good |
+Yesterday there was water where I am standing now.
+I do not ask why the land grows. You do not ask a present why it came.
+
+# old | village+good | sitting
+In the first days we counted the people at dinner.
+Now I would need more fingers, and the grandchildren have lent me theirs.
+
+# man, woman, farmer | village+good |
+Somebody new moved in next door.
+I brought them bread, they brought me soup, and in the evening we had dinner.
+Nobody planned it. That is how a street begins.
+
+# adults | town+good | market, shopping
+I went out for two eggs.
+I met my cousin, my teacher and a man with a goat.
+It is evening now. I have the goat, and I still have no eggs.
+
+# seller | golden | selling
+Today I sold everything before noon.
+I did not know what to do with the afternoon, so I bought something from myself.
+I gave myself a very good price.
+
+# adults | golden |
+Even the scarecrow looks proud today.
+My mother says that good days are made of small things that somebody finished.
+I finished my soup. I am helping.
+
+# kids | golden+night | festival
+I am allowed to stay awake until the last lantern is gone!
+There are thirty lanterns, and I have closed my eyes only for a second.
+Now it is morning. Somebody stole the night.
+
+# musician | golden | festival, music
+They asked for a happy song.
+I only had one, so I am playing it for the ninth time.
+Nobody has noticed, because everybody is dancing.
+
+# adults | ordinary | cooking
+The secret of this soup is time.
+I once made it quickly, and it tasted of hurry.
+Now I stir, and I think about nothing. That is the second secret.
+
+# grandma, woman | good | cooking
+I always cook for one person more than there are.
+In forty years there was always one person more.
+
+# man, woman, grandma | good | washing
+Wind from the left means dry shirts at noon.
+Wind from the right means that my neighbour has dry shirts at noon.
+They are the same shirts. We have given up.
+
+# adults | ordinary | sweeping
+I sweep the leaves to the left, and the wind sweeps them to the right.
+We have worked together for years.
+He never takes a day off, so I do not either.
+
+# adults | good | reading
+I am at the best part of the book.
+I have been at the best part since yesterday, because I do not want it to be over.
+Please do not tell me who it was.
+
+# teacher, kids | good | reading, school
+This page has a hard word in it.
+I read around it three times, and then I went in.
+Inside, it was quite friendly.
+
+# fisher, grandpa | good | fishing
+Fishing is not about fish.
+It is about having an answer when somebody asks what you did all day.
+
+# fisher | dry+signs, dry+hard | fishing
+The water is lower than my line is long.
+I can see the fish now, and the fish can see me.
+It has become a very personal matter.
+
+# swimmer, guests | good | sunbathing
+I am not lazy. I am drying.
+I was not in the water yet, but I like to be early.
+
+# swimmer | good | swimming
+Under water it is so quiet that you hear yourself think.
+I thought: how long can I hold my breath?
+That was the only thought. It was also the last one down there.
+
+# kids, toddler | good | sand castle
+This is a castle, and that is the king's bathroom.
+The sea comes every evening and wants to live in it.
+I build it again every morning. The sea is a good customer.
+
+# kids | good | kite
+If the string breaks, the kite can go wherever it wants.
+But then it falls down after a minute.
+So the string is not what holds it back. It is what holds it up.
+
+# farmer, kids | good | animals
+This cow is called Thursday.
+She was born on a Monday, but she always looks as if the week was nearly over.
+
+# old | good | tea
+We meet here every day at four.
+Nobody remembers who had the idea.
+I think it was the tea.
+
+# monk | good | meditating
+I am thinking about nothing.
+It is harder than it looks, because nothing keeps bringing its friends.
+
+# monk, old | altar, temple rising |
+It is only a few stones so far.
+But I have seen what happens to a few stones when somebody comes back every day.
+
+# builder | temple rising | building
+You see a wall. I see the first forty mornings.
+Each morning is a stone, and nobody can carry two of them at once.
+Believe me, I tried. My back told everybody.
+
+# builder, adults | temple | praying
+We were afraid that we would be sad when the temple was finished.
+But something always needs a little repair.
+That is a relief. A finished thing has no use for us.
+
+# monk, old | temple falling |
+A stone fell out of the wall last night.
+Nobody pushed it. Nobody held it either.
+I put it on the step, so that it is easy to find when we begin again.
+
+# builder | temple falling |
+I know every stone in that wall, because I carried them up.
+They come down much faster than they went up.
+But I still know the way. I would carry them again.
+
+# scientist | good | telescope
+I have found a new star.
+Then I cleaned the lens, and it was gone.
+I have also found out how discoveries are lost.
+
+# scientist, teacher | grown+good |
+We made a map of the island in spring.
+The map is wrong again, and we are very happy about it.
+
+# ranger | night | camp
+The fire tells the same story every night.
+It begins loudly, it becomes quiet, and in the end everybody leans closer.
+I have never heard a better one.
+
+# ranger | hot+hard, hot+disaster |
+I carry two buckets now, one for the trees and one for me.
+In the evening both are empty, and the trees look at the second one.
+
+# adults | cold+signs |
+I met the sun this morning, and it was in a hurry.
+It said that it had been waiting for somebody.
+I said that I would pass it on.
+
+# kids | cold+hard, cold+disaster |
+I can write my name in the air with my breath.
+I have a long name, so I am warm at the end of it.
+Could you please wake up the sun?
+
+# farmer | dry+disaster | field, suffering
+I planted this row three times.
+The first time for the harvest, the second time for hope.
+The third time because my hands did not know what else to do.
+
+# adults | hot+disaster | suffering
+Nobody closes a door any more, because every room is the same oven.
+We sit outside at night and wait for it to become night.
+It only becomes dark.
+
+# adults | lonely+hard, lonely+disaster | praying, temple
+We used to argue about who may stand in the first row.
+Now there is a lot of room in the first row.
+I stand there anyway. Somebody should be able to see that we came.
+
+# kids | lonely+signs, lonely+hard, lonely+disaster |
+I waved for a whole hour.
+My arm says that nobody is there. My other arm says: my turn.
+
+# adults | boats | packing
+I packed three things, unpacked them, and packed three others.
+In the end I packed the first three again.
+You cannot fit a home into a bag. I only wanted to be sure.
+
+# old | exodus |
+I came here in a small boat when I was young.
+I did not think that I would need one again.
+Leave the door open behind you. A closed door makes a house old.
+
+# adults | mourning | grave
+We planted a tree here instead of a stone.
+A stone only remembers. A tree also goes on.
+
+# adults | better |
+This morning somebody was singing while they hung up the washing.
+The whole street went quiet, and then the whole street acted as if it had not listened.
+
+# farmer, builder | better |
+I have repaired the gate.
+There is no fence yet, but a gate is a beginning.
+
+# kids | better |
+The grown-ups are smiling, but they do it carefully, as if it could break.
+I showed them how I do it. You need the whole face.
+
+# adults | rain+good |
+Listen, that is the sound of somebody up there finishing something.
+I leave my umbrella at home on such days. It would be rude.
+
+# adults | night+good | sitting, looking
+At night I look for the light in your window.
+When it goes out early, I sleep well.
+When it stays on, I also stay awake for a while, so that you are not alone.
+
+# guests | grown+good |
+My brother asked me on a card what one can do here.
+I wrote back: in the morning you get up, and in the evening something is finished.
+He is coming on Friday, with all his children.
+
+# toddler | hard, disaster |
+Mama sad.
+I gave Mama my stone.
+Mama still sad. But she has a stone now.
+
+# toddler | boats, exodus |
+Boat!
+Big boat!
+Ball comes too?
+
+# toddler | last |
+Light on.
+Light stays on.
+
+# adults | disaster |
+Everybody shares now, even the ones who never did.
+My neighbour gave me half of his last candle.
+I gave him half of the light.
+
+# old | disaster |
+I have seen bad years before, and each of them told us that it would stay.
+Not one of them did.
+I say this mostly to myself, but you are welcome to listen.
+
+# kids | disaster |
+The grown-ups say that everything will be fine, but they say it to the floor.
+So I looked up and asked you.
+You can also answer tomorrow.
+
+# old, adults | last |
+We still set the table for everybody.
+It takes a long time, and we have time.
+If you come back, there is a plate for you too.

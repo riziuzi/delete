@@ -11,6 +11,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Rect
+import android.media.AudioAttributes
+import android.net.Uri
 import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.core.app.NotificationCompat
@@ -47,8 +49,8 @@ import java.time.ZoneId
 
 /**
  * Bamboo's notifications, each from the friend it belongs to: one short line, a picture where it says more, silent
- * unless something has to be answered. None comes while Bamboo itself is on the screen, and never more than one from
- * the village in a day. Settings › Notifications turns each kind off. The running block and the alarm draw theirs in
+ * unless something has to be answered or bedtime comes. Only bedtime is said while Bamboo itself is on the screen, and
+ * never more than one comes from the village in a day. Settings › Notifications turns each kind off. The running block and the alarm draw theirs in
  * their own services, with the pictures from here.
  */
 object Notes {
@@ -58,6 +60,7 @@ object Notes {
     private const val WORLD = "village"
     private const val APPS = "apps"
     private const val BACK = "back"
+    private const val BED = "bedtime"
 
     private const val SOON_ID = 61
     private const val END_ID = 62
@@ -71,6 +74,7 @@ object Notes {
     private const val LATE_ID = 70
     private const val NO_ALARM_ID = 71
     private const val PAY_ID = 72
+    private const val BED_ID = 73
     private const val TRY_ID = 9000
     private const val ALARM_CODE = 6200
 
@@ -111,6 +115,27 @@ object Notes {
         )
     }
 
+    /**
+     * Bedtime has a soft sound, without a banner over what is on the screen, and without a buzz. The sound is the closing bowl,
+     * by its name: a channel keeps the sound it was made with, and numbers change with every build. It is also heard while
+     * Bamboo's own Do Not Disturb of the night is on; while the student's own is on, the note is silent ([quietly]).
+     */
+    private fun bedChannel(ctx: Context) {
+        if (Build.VERSION.SDK_INT < 26) return
+        ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(BED, "Bedtime", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "5 minutes before bedtime, and when it begins. One soft sound."
+                setSound(Uri.parse("android.resource://${ctx.packageName}/raw/snd_bowl_close"), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                enableVibration(false)
+                setBypassDnd(true)
+                setShowBadge(false)
+            },
+        )
+    }
+
+    /** Bedtime is said in the drawer only, never on the lock screen, and without a sound if the student wants silence. */
+    private fun NotificationCompat.Builder.quietly(ctx: Context) = setVisibility(NotificationCompat.VISIBILITY_SECRET).setSilent(com.riziuzi.bamboo.phone.Quiet.silent(ctx))
+
     private fun open(ctx: Context, where: String?, code: Int): PendingIntent = PendingIntent.getActivity(
         ctx, code, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP).apply { if (where != null) putExtra("open", where) },
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
@@ -123,6 +148,7 @@ object Notes {
             DAY -> channel(ctx, DAY, "Morning and evening", "After the alarm, and when your daily story is ready.", NotificationManager.IMPORTANCE_LOW)
             WORLD -> channel(ctx, WORLD, "World", "When the state of your world changes.", NotificationManager.IMPORTANCE_LOW)
             BACK -> channel(ctx, BACK, "Missed blocks", "When a block was stopped or missed.", NotificationManager.IMPORTANCE_DEFAULT, buzz = true)
+            BED -> bedChannel(ctx)
             APPS -> channel(ctx, APPS, "Blocked apps", "While a blocked app is open for 5 minutes.", NotificationManager.IMPORTANCE_LOW)
         }
         return NotificationCompat.Builder(ctx, ch).setSmallIcon(R.drawable.ic_stat_bamboo).setColor(0xFF2BA379.toInt()).setContentTitle(title).setContentText(text)
@@ -166,14 +192,23 @@ object Notes {
             .addAction(0, "Start 10 minutes", open(ctx, "ten", BACK_ID + 100)).exchange(ctx).build()
     }
 
-    private fun soonNote(ctx: Context, name: String, sleep: Boolean, at: Long): Notification {
+    private fun soonNote(ctx: Context, name: String, sleep: Boolean, at: Long, night: Boolean = false): Notification {
         // Something is still off that the block needs: say it now, while there is time to turn it on.
         val ready = com.riziuzi.bamboo.ui.gateReady(ctx, if (sleep) com.riziuzi.bamboo.ui.GatePurpose.SLEEP else com.riziuzi.bamboo.ui.GatePurpose.PLANNED)
         val text = if (!ready) (if (sleep) "The alarm needs one more permission. Tap to allow it." else "Check-ins need one more permission. Tap to allow it.")
         else if (sleep) "Place the phone face down. The alarm is set." else "Starts automatically. Place the phone on the table."
-        return base(ctx, PLAN, if (sleep) "Sleep in ${DayPlan.REMIND_MINUTES} minutes" else "$name in ${DayPlan.REMIND_MINUTES} minutes", text, if (ready) null else if (sleep) "gate_sleep" else "gate_plan", SOON_ID).exchange(ctx)
+        return base(ctx, if (night) BED else PLAN, if (sleep) "Sleep in ${DayPlan.REMIND_MINUTES} minutes" else "$name in ${DayPlan.REMIND_MINUTES} minutes", text, if (ready) null else if (sleep) "gate_sleep" else "gate_plan", SOON_ID)
+            // The widget does not take the place of bedtime.
+            .run { if (night) quietly(ctx) else exchange(ctx) }
             .dressed(ctx, if (sleep) Pal.FUKU_TEA else Pal.KON_WAVE, if (sleep) R.drawable.n_sleep else R.drawable.n_soon, text)
             .setWhen(at).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).setTimeoutAfter((at - System.currentTimeMillis()).coerceIn(1_000L, 600_000L)).build()
+    }
+
+    /** The night has begun: put the phone down now, and this is when the alarm rings, or what keeps it from ringing. */
+    private fun bedNote(ctx: Context, wake: Long, off: Boolean): Notification {
+        val alarm = if (off) "No alarm this morning." else com.riziuzi.bamboo.sleep.AlarmCheck.first(ctx, wake)?.let { "${it.title}. ${it.text}" } ?: "The alarm rings at ${com.riziuzi.bamboo.sleep.SleepService.timeText(wake)}."
+        val text = "Place the phone face down. $alarm"
+        return base(ctx, BED, "Bedtime", text, null, BED_ID).quietly(ctx).dressed(ctx, Pal.FUKU_TEA, R.drawable.n_sleep, text).setTimeoutAfter(15 * 60_000L).build()
     }
 
     /** Still awake, and little of the night is left: does the student want the alarm later, only this once? */
@@ -181,7 +216,8 @@ object Notes {
         val at = com.riziuzi.bamboo.sleep.SleepService.timeText(wake)
         val text = "The alarm rings at $at. Sleep from now: ${com.riziuzi.bamboo.core.LateRule.span(com.riziuzi.bamboo.core.LateRule.left(now, wake))}."
         val page = PendingIntent.getActivity(ctx, LATE_ID, com.riziuzi.bamboo.sleep.LaterActivity.intent(ctx), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        return base(ctx, BACK, "Do you want to delay the alarm?", text, null, LATE_ID).dressed(ctx, Pal.FUKU_TEA, null, text).setContentIntent(page)
+        // Do Not Disturb is on in the night, and this note is for somebody who still uses the phone: it is heard like bedtime.
+        return base(ctx, BED, "Do you want to delay the alarm?", text, null, LATE_ID).quietly(ctx).dressed(ctx, Pal.FUKU_TEA, null, text).setContentIntent(page)
             .addAction(0, "Choose a time", page).setTimeoutAfter((wake - now).coerceIn(60_000L, 3 * 3_600_000L)).build()
     }
 
@@ -260,9 +296,11 @@ object Notes {
 
     // ------------------------------------------------------------------ when each one comes
 
-    /** Five minutes before a planned block. */
-    fun soon(ctx: Context, name: String, sleep: Boolean, at: Long) {
-        if (!Choices.on(ctx, "nplan") || shown) return
+    /** Five minutes before a planned block. [night]: before bedtime, which is also said while Bamboo is open, and beside the widget. */
+    fun soon(ctx: Context, name: String, sleep: Boolean, at: Long, night: Boolean = false) {
+        if (!Choices.on(ctx, "nplan")) return
+        if (night) return post(ctx, SOON_ID, soonNote(ctx, name, true, at, night = true))
+        if (shown) return
         // A missing permission is said in any case: the widget cannot.
         if (inWidget(ctx) && com.riziuzi.bamboo.ui.gateReady(ctx, if (sleep) com.riziuzi.bamboo.ui.GatePurpose.SLEEP else com.riziuzi.bamboo.ui.GatePurpose.PLANNED)) return
         post(ctx, SOON_ID, soonNote(ctx, name, sleep, at))
@@ -272,6 +310,18 @@ object Notes {
     /** A way back to work, when there is no widget to show it. */
     fun back(ctx: Context, o: Back.Offer, broke: Int? = null) { if (!shown) { post(ctx, BACK_ID, backNote(ctx, o, broke)); counted(ctx) } }
     fun hideBack(ctx: Context) = hide(ctx, BACK_ID)
+
+    /**
+     * Bedtime: the night of the plan has begun. Once more five minutes later, but only if somebody still uses the phone
+     * then ([com.riziuzi.bamboo.sleep.SleepService]): nobody who sleeps is woken by it.
+     */
+    fun bed(ctx: Context) {
+        val s = com.riziuzi.bamboo.sleep.SleepEngine.state(ctx) ?: return
+        if (s.nap || !Choices.on(ctx, "nplan") || Rest.resting(ctx)) return
+        hide(ctx, SOON_ID)
+        post(ctx, BED_ID, bedNote(ctx, s.wakeAtUtc, s.off))
+    }
+    fun hideBed(ctx: Context) = hide(ctx, BED_ID)
 
     fun late(ctx: Context, now: Long, wake: Long) = post(ctx, LATE_ID, lateNote(ctx, now, wake))
     fun hideLate(ctx: Context) = hide(ctx, LATE_ID)
@@ -382,7 +432,7 @@ object Notes {
         val now = System.currentTimeMillis()
         val n = when (k) {
             "soon" -> soonNote(ctx, "Polity", false, now + 300_000L)
-            "bed" -> soonNote(ctx, "Sleep", true, now + 300_000L)
+            "bed" -> soonNote(ctx, "Sleep", true, now + 300_000L, night = true)
             "skipped" -> skippedNote(ctx, "Maths")
             "ended" -> endNote(ctx, endWords(null, true, "Polity", 150, 50, 0)!!, true)
             "stopped" -> endNote(ctx, endWords("NO_VOICE_REPLY", false, "Maths", 60, 0, 2)!!, false)
@@ -402,7 +452,7 @@ object Notes {
     fun all(ctx: Context) {
         val now = System.currentTimeMillis()
         val l = listOf(
-            soonNote(ctx, "Polity", false, now + 300_000L), soonNote(ctx, "Sleep", true, now + 300_000L), skippedNote(ctx, "Maths"),
+            soonNote(ctx, "Polity", false, now + 300_000L), soonNote(ctx, "Sleep", true, now + 300_000L, night = true), bedNote(ctx, now + 7 * 3_600_000L, false), skippedNote(ctx, "Maths"),
             endNote(ctx, endWords(null, true, "Polity", 150, 50, 0)!!, true), endNote(ctx, endWords("NO_VOICE_REPLY", false, "Maths", 60, 0, 2)!!, false),
             passNote(ctx, "Instagram", now + 300_000L), morningNote(ctx, 130, "First block: Maths, 9:00 am"), storyNote(ctx, false), houseNote(ctx),
             villageNote(ctx, Village.PRAY, "First signs", "Cause: missed study. One completed block helps your island."), villageNote(ctx, Village.STORM, "They build boats", "Cause: missed mornings. One completed block helps your island."),

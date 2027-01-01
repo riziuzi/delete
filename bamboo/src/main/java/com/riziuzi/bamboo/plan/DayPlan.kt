@@ -25,6 +25,8 @@ import com.riziuzi.bamboo.data.PlannedBlock
 import com.riziuzi.bamboo.focus.FocusEngine
 import com.riziuzi.bamboo.focus.FocusService
 import com.riziuzi.bamboo.focus.FocusTiming
+import com.riziuzi.bamboo.sleep.LockedWake
+import com.riziuzi.bamboo.sleep.NightAlarm
 import com.riziuzi.bamboo.sleep.SleepEngine
 import com.riziuzi.bamboo.sleep.SleepService
 import com.riziuzi.bamboo.ui.MainActivity
@@ -295,8 +297,10 @@ object DayPlan {
         dao.dropAlarm(REMIND_CODE)
         dao.dropAlarm(START_CODE)
         // Test mode (a practice copy) never starts real blocks by itself.
+        nightAlarm(ctx)
         if (alarmsOff || com.riziuzi.bamboo.sandbox.Sandbox.isOn(ctx)) return
         val now = System.currentTimeMillis()
+        prefs(ctx).edit().putLong("seen", now).apply()
         runCatching { com.riziuzi.bamboo.rest.NextWidget.refresh(ctx) }
         // Resting (the widget's Off): nothing starts or reminds until On. Only the night keeps its alarm (see Rest).
         val resting = com.riziuzi.bamboo.rest.Rest.resting(ctx, now)
@@ -304,8 +308,10 @@ object DayPlan {
         val items = real(ctx, dao.plan()).filter { !com.riziuzi.bamboo.rest.Rest.holds(ctx, it, now) }
         // The night of the plan runs already, and its sleep did not begin: it begins in a minute, so that there is an alarm.
         openNight(ctx, items, now)?.let { o ->
-            setAt(ctx, now + 60_000L, pending(ctx, START_CODE, PlanReceiver.ACTION_START, o.item, o.startUtc))
-            dao.putAlarm(AlarmRow(START_CODE, null, null, now + 60_000L, "plan-start"))
+            // Turned on again from outside the app: nobody waits a minute for it.
+            val at = now + if (again(ctx, ref(o.item.id, Instant.ofEpochMilli(o.startUtc).atZone(ZoneId.systemDefault()).toLocalDate())) && !com.riziuzi.bamboo.ui.shown) 2_000L else 60_000L
+            setAt(ctx, at, pending(ctx, START_CODE, PlanReceiver.ACTION_START, o.item, o.startUtc))
+            dao.putAlarm(AlarmRow(START_CODE, null, null, at, "plan-start"))
             return
         }
         val n = upcoming(ctx, items, now) ?: return
@@ -318,32 +324,110 @@ object DayPlan {
         }
     }
 
-    /** A night is over (slept, or ended by hand). Until its next evening nothing begins it again. */
-    fun nightOver(ctx: Context, now: Long = System.currentTimeMillis()) = prefs(ctx).edit().putLong("nightover", now).apply()
+    /**
+     * A night is over (slept, or ended by hand). Until its next evening the app does not begin it again by itself. [byHand]:
+     * the student ended it before its alarm, and may turn the sleep on again ([nightAgain]).
+     */
+    fun nightOver(ctx: Context, now: Long = System.currentTimeMillis(), byHand: Boolean = false) =
+        prefs(ctx).edit().putLong("nightover", now).putBoolean("nightbyhand", byHand).remove("again").apply()
+
+    /**
+     * The student ended the night by hand and now turns the sleep on again: with On, by taking back "not today", or with a
+     * new time for it. Then the night counts as open once more. It begins now, if its time runs ([openNight]), or at its
+     * new time, and its alarm rings. A night that was slept to its alarm is over, whatever is changed afterwards.
+     */
+    suspend fun nightAgain(ctx: Context, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()) {
+        val p = prefs(ctx)
+        if (!p.getBoolean("nightbyhand", false) || now - p.getLong("nightover", 0L) > NIGHT_REST_MS || SleepEngine.state(ctx) != null) return
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val refs = BambooDb.get(ctx).dao().plan().filter { it.blockType == BlockType.SLEEP_WAKE.name && !it.nap }.flatMap { listOf(ref(it.id, today), ref(it.id, today.minusDays(1))) }
+        val e = p.edit().remove("nightover").remove("nightbyhand").putStringSet("again", refs.toSet())
+        refs.forEach { if (!p.getBoolean("skip:$it", false)) e.remove("taken:$it") }
+        e.apply()
+        VoiceLog.add("plan:night-again")
+    }
+
+    /** This day's copy of a planned block has had its turn, and it is not a night that was turned on again. */
+    private suspend fun had(ctx: Context, ref: String): Boolean = BambooDb.get(ctx).dao().planned(ref) != null && !again(ctx, ref)
+    private fun again(ctx: Context, ref: String) = ref in prefs(ctx).getStringSet("again", emptySet()).orEmpty()
 
     /**
      * The night of the plan that should be running at [now] and is not: the phone was off at its beginning, a study block
      * lasted longer, or the night was planned only after it had begun. Without this there was no alarm in the morning.
      */
-    internal suspend fun openNight(ctx: Context, items: List<PlanItem>, now: Long, zone: ZoneId = ZoneId.systemDefault()): Next? {
+    internal suspend fun openNight(ctx: Context, items: List<PlanItem>, now: Long, zone: ZoneId = ZoneId.systemDefault()): Next? =
+        if (BambooDb.get(ctx).dao().runningBlock() != null) null else notBegun(ctx, items, now, zone) { _, end -> now <= end - NIGHT_LEFT_MS }
+
+    /**
+     * Bedtime has passed and the night has not begun, because a study block or a nap still runs or Bamboo is in use: its alarm
+     * is set all the same, and the block goes on. Once set it stays, also when too little of the night is left to begin it.
+     * It goes when the night begins, is left out, or has no alarm on this day.
+     */
+    suspend fun nightAlarm(ctx: Context, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()) {
+        if (alarmsOff || com.riziuzi.bamboo.sandbox.Sandbox.isOn(ctx)) { NightAlarm.clear(ctx); return }
+        val was = NightAlarm.ref(ctx)
+        val at = NightAlarm.at(ctx)
+        // The night runs: it has its own alarm.
+        if (SleepEngine.state(ctx).let { it != null && !it.nap }) { NightAlarm.clear(ctx); return }
+        if (was != null && now > at + LockedWake.LATE_MS) NightAlarm.missed(ctx)
+        val items = real(ctx, BambooDb.get(ctx).dao().plan()).filter { !com.riziuzi.bamboo.rest.Rest.holds(ctx, it, now) }
+        val n = notBegun(ctx, items, now, zone) { ref, end ->
+            now <= end - NIGHT_LEFT_MS || (ref == was && (now < end || (end == at && now <= end + LockedWake.LATE_MS)))
+        }
+        val end = n?.let { it.startUtc + it.item.minutes * 60_000L } ?: 0L
+        if (n == null || runCatching { com.riziuzi.bamboo.morning.Morning.night(ctx, now, end, false).off }.getOrDefault(false)) NightAlarm.clear(ctx)
+        else NightAlarm.set(ctx, ref(n.item.id, Instant.ofEpochMilli(n.startUtc).atZone(zone).toLocalDate()), end)
+    }
+
+    /** The night of the plan whose bedtime has passed and that was neither slept nor left out. [inTime] says whether its end is still far enough away. */
+    private suspend fun notBegun(ctx: Context, items: List<PlanItem>, now: Long, zone: ZoneId, inTime: (ref: String, end: Long) -> Boolean): Next? {
         val p = prefs(ctx)
-        if (now - p.getLong("nightover", 0L) < NIGHT_REST_MS || OneDay.editing(ctx)) return null
+        if (now - p.getLong("nightover", 0L) < NIGHT_REST_MS) return null
         val dao = BambooDb.get(ctx).dao()
-        if (dao.runningBlock() != null) return null
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         for (item in items) {
-            // The plan of a new phone is only an example until somebody has touched it.
-            if (item.blockType == BlockType.FOCUS.name || item.nap || untouched(item)) continue
+            // The plan of a new phone, which is only an example, is not in [items] ([real]). A night that somebody sleeps at exactly its times is.
+            if (item.blockType == BlockType.FOCUS.name || item.nap) continue
             for (day in listOf(today, today.minusDays(1))) {
                 val start = day.atStartOfDay(zone).plusMinutes(item.startMinute.toLong()).toInstant().toEpochMilli()
-                if (!runsOn(item, day) || now < start || now > start + item.minutes * 60_000L - NIGHT_LEFT_MS) continue
                 val ref = ref(item.id, day)
-                if (p.getBoolean("skip:$ref", false) || p.getBoolean("taken:$ref", false) || dao.planned(ref) != null || dao.runForPlan(ref) != null) continue
+                if (!runsOn(item, day) || now < start || !inTime(ref, start + item.minutes * 60_000L)) continue
+                if (com.riziuzi.bamboo.rest.Rest.tookNight(ctx, start, now)) continue
+                if (p.getBoolean("skip:$ref", false) || p.getBoolean("taken:$ref", false) || had(ctx, ref) || dao.runForPlan(ref) != null) continue
                 return Next(item, start)
             }
         }
         return null
     }
+
+    /**
+     * The phone is on again since [bootUtc]. If it was off from before bedtime until after the alarm, no night was begun, and
+     * nothing else knows of it: it is said, as for a night in which the phone went off.
+     */
+    internal suspend fun sayLostNight(ctx: Context, bootUtc: Long, zone: ZoneId = ZoneId.systemDefault()) {
+        val p = prefs(ctx)
+        val dao = BambooDb.get(ctx).dao()
+        val today = Instant.ofEpochMilli(bootUtc).atZone(zone).toLocalDate()
+        for (item in real(ctx, dao.plan())) {
+            if (item.blockType == BlockType.FOCUS.name || item.nap) continue
+            for (day in listOf(today, today.minusDays(1))) {
+                val start = day.atStartOfDay(zone).plusMinutes(item.startMinute.toLong()).toInstant().toEpochMilli()
+                val end = start + item.minutes * 60_000L
+                // Bamboo was there after bedtime: then the phone was not off.
+                if (!runsOn(item, day) || end > bootUtc || bootUtc - end > LOST_MS || item.createdAtUtc > start || maxOf(p.getLong("nightover", 0L), p.getLong("seen", 0L)) >= start) continue
+                val ref = ref(item.id, day)
+                if (p.getBoolean("skip:$ref", false) || p.getBoolean("taken:$ref", false) || dao.planned(ref) != null || dao.runForPlan(ref) != null) continue
+                if (com.riziuzi.bamboo.rest.Rest.tookNight(ctx, start, bootUtc) || (!com.riziuzi.bamboo.rest.Rest.alarmStays(ctx) && com.riziuzi.bamboo.rest.Rest.resting(ctx, end))) continue
+                // Nothing would have rung on this morning (the alarm days, or away).
+                if (runCatching { com.riziuzi.bamboo.morning.Morning.night(ctx, start, end, false).off }.getOrDefault(false)) continue
+                com.riziuzi.bamboo.notify.Notes.phoneOff(ctx, end)
+                return
+            }
+        }
+    }
+
+    /** A night that was lost longer ago than this is no news any more. */
+    private const val LOST_MS = 12 * 3_600_000L
 
     /** A night is begun late only while this much of it is left, and not again so soon after one has ended. */
     private const val NIGHT_LEFT_MS = 20 * 60_000L
@@ -354,7 +438,7 @@ object DayPlan {
     suspend fun onRemind(ctx: Context, itemId: String?, startUtc: Long) {
         OneDay.turn(ctx)
         val item = itemId?.let { BambooDb.get(ctx).dao().planItem(it) } ?: return
-        com.riziuzi.bamboo.notify.Notes.soon(ctx, title(item), item.blockType != BlockType.FOCUS.name, startUtc)
+        com.riziuzi.bamboo.notify.Notes.soon(ctx, title(item), item.blockType != BlockType.FOCUS.name, startUtc, night = item.blockType != BlockType.FOCUS.name && !item.nap)
     }
 
     /**
@@ -370,11 +454,12 @@ object DayPlan {
             val night = item.blockType != BlockType.FOCUS.name && !item.nap
             if (startUtc - now > 60_000L || now - startUtc > if (night) item.minutes * 60_000L - NIGHT_LEFT_MS else LATE_LIMIT_MS) return
             // A night that begins late waits while somebody uses the app: it would cover the page in the middle of a word.
-            if (night && now - startUtc > LATE_LIMIT_MS && com.riziuzi.bamboo.ui.shown) return
+            // So does one whose bedtime was moved to a time that has just passed, while the pencil is still in the hand.
+            if (night && com.riziuzi.bamboo.ui.shown && (now - startUtc > LATE_LIMIT_MS || (OneDay.editing(ctx) && now - startUtc > 90_000L))) return
             val zone = ZoneId.systemDefault()
             val day = Instant.ofEpochMilli(startUtc).atZone(zone).toLocalDate()
             val queueId = "${item.id}@$day"
-            if (dao.planned(queueId) != null) return
+            if (had(ctx, queueId)) return
             // Started early by hand from the tag sheet's Today's slots: today's copy is done already.
             if (prefs(ctx).getBoolean("taken:$queueId", false)) return
             // Round 14: or the run says so itself (pulled off the arc early, on another phone's copy of the data...).
@@ -386,7 +471,7 @@ object DayPlan {
             }
             // The block before it still has its last check-in open, or is a little late: this one begins right after it.
             val before = dao.runningBlock()
-            if (focus && before != null && follows(ctx, before, item, now)) {
+            if ((focus || item.nap) && before != null && follows(ctx, before, item, now)) {
                 prefs(ctx).edit().putString("waiting", "${item.id}|$startUtc").apply()
                 VoiceLog.add("plan:wait:${item.id}")
                 return
@@ -398,7 +483,7 @@ object DayPlan {
                 VoiceLog.add("plan:wait-alarm:${item.id}")
                 return
             }
-            // Bedtime, and a study block or a nap still runs: the night begins when that is over ([openNight]), with its alarm.
+            // Bedtime, and a study block or a nap still runs: the night begins when that is over ([openNight]). Its alarm is set now ([nightAlarm]).
             if (night && before != null && (before.blockType == BlockType.FOCUS.name || s?.nap == true)) {
                 VoiceLog.add("plan:night-waits")
                 return
@@ -465,6 +550,8 @@ object DayPlan {
             return
         }
         VoiceLog.add("plan:start:${item.blockType}")
+        val again = !focus && again(ctx, queueId)
+        if (!focus) prefs(ctx).edit().remove("again").apply()
         if (focus) {
             // The block grows its own plant, and its subject is the check-in's first guess.
             item.subject?.let { com.riziuzi.bamboo.text.Subjects.choose(ctx, it) }
@@ -473,6 +560,8 @@ object DayPlan {
             FocusService.start(ctx)
         } else {
             SleepEngine.start(ctx, maxOf(endUtc, now + minOf(item.minutes, 10) * 60_000L), item.nap, queueId)
+            // Bedtime is said once. Somebody who has just turned the sleep on again knows it.
+            if (!item.nap && !again) { SleepEngine.markBed(ctx, true); com.riziuzi.bamboo.notify.Notes.bed(ctx) }
             SleepService.start(ctx)
         }
     }
