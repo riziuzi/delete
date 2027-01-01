@@ -4,6 +4,7 @@ import com.riziuzi.bamboo.core.BlockStatus
 import com.riziuzi.bamboo.core.BlockType
 import com.riziuzi.bamboo.core.EndReason
 import com.riziuzi.bamboo.core.Rules
+import com.riziuzi.bamboo.core.Worked
 import com.riziuzi.bamboo.data.BlockRow
 import com.riziuzi.bamboo.data.PlannedBlock
 import java.time.Instant
@@ -216,8 +217,21 @@ object ClimateMarks {
         // Round 14 (plan A): a planned copy marked missed at its time but done later (a grey lantern pulled down)
         // counts as done: the late run is its mark, and the missed note gives way to it.
         val doneLater = blocks.filter { it.status != BlockStatus.MISSED.name }.mapNotNull { it.planRef }.toHashSet()
+        // A continued block has more than one run: together they are one mark, by their minutes, on the day it was planned.
+        val more = blocks.filter { it.blockType == BlockType.FOCUS.name && it.gap > 0 && it.planRef != null && it.status != BlockStatus.IN_PROGRESS.name }.groupBy { it.planRef!! }
+        val length = planned.associate { it.id to ((it.plannedEndUtc - it.plannedStartUtc) / 60_000L).toInt() }
+        val seen = HashSet<String>()
         for (b in blocks) {
             if (b.status == BlockStatus.IN_PROGRESS.name) continue
+            val runs = b.planRef?.let(more::get)
+            if (b.gap > 0 && b.blockType == BlockType.FOCUS.name) {
+                if (runs != null && !seen.add(b.planRef)) continue
+                val all = runs ?: listOf(b)
+                val want = maxOf(length[b.planRef] ?: 0, all.maxOf { Worked.plannedMinutes(it) }, 1)
+                val kept = all.sumOf { Worked.keptMinutes(it) }.coerceAtMost(want)
+                out += Mark(b.habitDay, Habit.RAIN, kept.toDouble() / want, Worked.halves(want), Facts(sessionsDone = Worked.halves(kept), sessionsTarget = Worked.halves(want)))
+                continue
+            }
             if (b.status == BlockStatus.MISSED.name && b.queueId != null && b.queueId in doneLater) continue
             when (b.blockType) {
                 BlockType.FOCUS.name -> {

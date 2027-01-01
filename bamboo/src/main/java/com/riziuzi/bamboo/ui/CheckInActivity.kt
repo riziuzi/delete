@@ -120,9 +120,10 @@ import kotlinx.coroutines.withContext
 
 /**
  * Utho's check-in pop-up, in Bamboo's colours. Ways in:
- *  - TIMED: a 30-minute session ended. The pop-up opens by itself (also over the lock screen), plays the soft bowl
- *    when the mic is really listening and shows the words as they are heard. Something said: saved (subject and
- *    mood found automatically, tap to fix) and the block goes on. Nothing said: the block stops here (Ch 2).
+ *  - TIMED: the time of a check-in has come. The pop-up opens by itself (also over the lock screen), plays the soft bowl
+ *    when the mic is really listening and shows the words as they are heard. Any words count, and so does a tap on the
+ *    circle, with or without words. "Cancel the check-in" leaves out only this one, "Stop the block" ends the block.
+ *    No reaction at all: the block stops here.
  *  - TEST: the same pop-up from the side panel, to try it any time; nothing is saved.
  */
 class CheckInActivity : ComponentActivity() {
@@ -217,7 +218,6 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Bo
     val key = blockId?.let { CheckIns.key(it, index) }
 
     var stage by remember { mutableStateOf(if (test) Stage.LISTENING else Stage.CHECKING) }
-    var sessions by remember { mutableIntStateOf(0) }
     var resolved by remember { mutableStateOf(false) }
     var round by remember { mutableIntStateOf(0) }
     var ready by remember { mutableStateOf(false) }
@@ -240,16 +240,12 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Bo
     var topic by remember { mutableStateOf<String?>(null) }
     var mood by remember { mutableStateOf<Int?>(null) }
     var command by remember { mutableStateOf<VoiceCommands.Command?>(null) }
-    var closeIn by remember { mutableIntStateOf(3) }
     var closeAt by remember { mutableLongStateOf(0L) }
     var saved by remember { mutableStateOf(false) }
     var touched by remember { mutableStateOf(false) }
-    var fixing by remember { mutableStateOf<String?>(null) }
-    var endedText by remember { mutableStateOf("") }
-    // With "Ask me aloud" on it asks before the mic opens: what is asked, and whether the honest answer was no.
+    // With "Ask me aloud" on it asks before the mic opens.
     var about by remember { mutableStateOf(chosenTag ?: "work") }
     var asking by remember { mutableStateOf(false) }
-    var saidNo by remember { mutableStateOf(false) }
     val asker = remember { com.riziuzi.bamboo.voice.Asker(app) }
     DisposableEffect(Unit) { onDispose { asker.stop() } }
 
@@ -283,7 +279,6 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Bo
             onDone()
             return@LaunchedEffect
         }
-        sessions = b.targetSessions
         val item = com.riziuzi.bamboo.web.WebState.itemOf(b) { app.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE).getString("slot:$it", null) }?.let { dao.planItem(it) }
         about = item?.let(com.riziuzi.bamboo.web.WebState::name)?.takeIf { it != "Focus" } ?: b.title?.takeIf { it.isNotBlank() && !FocusEngine.isTest(app, b.clientEventId) } ?: chosenTag ?: "work"
         CheckIns.shownKey = key
@@ -308,13 +303,19 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Bo
         command = if (test || !VoiceSettings.now(ctx).commands) null else VoiceCommands.parse("$original $written", subjects).takeIf { it == VoiceCommands.StopForToday }
         guessed = found
         topic = found
-        val plain = com.riziuzi.bamboo.text.YesNo.of(original) ?: com.riziuzi.bamboo.text.YesNo.of(written)
-        saidNo = plain == com.riziuzi.bamboo.text.YesNo.Said.NO && command == null
-        // A plain yes is about what was planned.
-        if (plain == com.riziuzi.bamboo.text.YesNo.Said.YES) text = about
         mood = Moods.detect(written) ?: Moods.detect(original)
-        closeIn = 3
         // The done moment (2 s), then the fade (0.9 s), then it saves and closes.
+        closeAt = System.currentTimeMillis() + DONE_MS + FADE_MS
+        stage = Stage.RESULT
+    }
+
+    /** A tap on the circle without any words: it counts, and the chosen subject is the guess. */
+    fun countTap() {
+        text = ""
+        command = null
+        guessed = chosenTag?.takeIf { it in subjects }
+        topic = guessed
+        mood = null
         closeAt = System.currentTimeMillis() + DONE_MS + FADE_MS
         stage = Stage.RESULT
     }
@@ -335,9 +336,8 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Bo
             confirmed = touched || topic != guessed,
         )
         val stopNow = command == VoiceCommands.StopForToday
-        val heard = if (saidNo) Heard.No else answer
         CheckIns.scope.launch {
-            FocusEngine.onCheckIn(app, blockId, index, heard)
+            FocusEngine.onCheckIn(app, blockId, index, answer)
             if (stopNow) BambooDb.get(app).dao().block(blockId)?.takeIf { it.status == BlockStatus.IN_PROGRESS.name }?.let {
                 FocusEngine.end(app, blockId, EndReason.STOPPED_BY_STUDENT)
             }
@@ -354,36 +354,24 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Bo
         resolved = true
         if (test || blockId == null) {
             stage = Stage.STOPPED
-            endedText = "No answer. In a real check-in the block stops here."
             return
         }
         val failed = micFailed
         stage = if (failed != null) Stage.COUNTED else Stage.STOPPED
         CheckIns.scope.launch {
-            val out = FocusEngine.onCheckIn(app, blockId, index, if (failed != null) Heard.Failed(failed) else Heard.Silence)
-            val b = out?.block
-            if (failed == null && b != null) {
-                withContext(Dispatchers.Main) {
-                    endedText = "No answer. The block stopped at ${b.completedSessions} of ${b.targetSessions} half hours."
-                }
-            }
+            FocusEngine.onCheckIn(app, blockId, index, if (failed != null) Heard.Failed(failed) else Heard.Silence)
         }
     }
 
     fun afterListening() {
         closeMic()
         var heard = (raw + listOf(partial)).filter { it.isNotBlank() }
-        // Voice commands (☰ › Voice): "start over" listens again, "cancel" turns to typing, a closing "done" is dropped.
+        // Voice commands (☰ › Voice): "start over" listens again, a closing "done" is dropped.
         when (if (VoiceSettings.now(ctx).commands) com.riziuzi.bamboo.voice.CheckInCommands.of(heard) else null) {
             com.riziuzi.bamboo.voice.CheckInCommands.Cmd.START_OVER -> {
                 raw.clear(); partial = ""; problem = null; ready = false; typeHint = null; stopping = false; secondsLeft = listenSeconds
                 stage = Stage.LISTENING
                 round++
-                return
-            }
-            com.riziuzi.bamboo.voice.CheckInCommands.Cmd.CANCEL -> {
-                typed = ""
-                stage = Stage.TYPING
                 return
             }
             com.riziuzi.bamboo.voice.CheckInCommands.Cmd.DONE -> heard = com.riziuzi.bamboo.voice.CheckInCommands.withoutDone(heard)
@@ -453,6 +441,32 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Bo
         stopping = true
         // Keep what's already on screen and cut the mic now.
         if (micOk && problem == null) recognizer.cancel() else afterListening()
+    }
+
+    /** A tap on the middle of the circle: the check-in counts at once, with the words that are there, or without any. */
+    fun count() {
+        if (stage != Stage.LISTENING && stage != Stage.TYPING) return
+        val listening = stage == Stage.LISTENING
+        val heard = (if (listening) raw + listOf(partial) else listOf(typed)).filter { it.isNotBlank() }
+        val said = if (listening) com.riziuzi.bamboo.voice.CheckInCommands.withoutDone(heard).ifEmpty { heard } else heard
+        // The stage changes first: the microphone that closes must not be taken for silence.
+        if (said.isEmpty()) countTap() else analyse(said.joinToString(" "), VoiceSettings.note(ctx, said))
+        asker.hush()
+        if (listening) recognizer.cancel()
+        closeMic()
+    }
+
+    /** "Cancel the check-in" and "Stop the block": [end] is what the page shows, and [tell] does it. */
+    fun leave(end: Stage, tell: suspend () -> Unit) {
+        if (resolved || (stage != Stage.LISTENING && stage != Stage.TYPING)) return
+        val listening = stage == Stage.LISTENING
+        resolved = true
+        closeAt = System.currentTimeMillis() + DONE_MS + FADE_MS
+        stage = end
+        asker.hush()
+        if (listening) recognizer.cancel()
+        closeMic()
+        if (!test && blockId != null) CheckIns.scope.launch { tell() }
     }
 
     fun listenAgain() {
@@ -569,10 +583,13 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Bo
                 while (!saved) {
                     val left = closeAt - System.currentTimeMillis()
                     if (left <= 0) break
-                    closeIn = ((left + 999) / 1000).toInt()
                     delay(200)
                 }
                 save()
+            }
+            Stage.CANCELLED, Stage.ENDED -> {
+                delay((closeAt - System.currentTimeMillis()).coerceAtLeast(0L))
+                onDone()
             }
             Stage.STOPPED, Stage.COUNTED -> {
                 delay(6_000)
@@ -610,8 +627,7 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Bo
         open = ready && !asking && problem == null,
         level = level,
         seconds = secondsLeft,
-        good = !saidNo,
-        doneAt = if (stage == Stage.RESULT) closeAt - DONE_MS - FADE_MS else 0L,
+        doneAt = if (stage == Stage.RESULT || stage == Stage.CANCELLED || stage == Stage.ENDED) closeAt - DONE_MS - FADE_MS else 0L,
         typed = typed,
         onTyped = { typed = it },
         onType = {
@@ -622,7 +638,9 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Bo
             stage = Stage.TYPING
         },
         onSpeak = { listenAgain() },
-        onSave = { if (stage == Stage.LISTENING) stopListening() else if (typed.isNotBlank()) analyse(typed, VoiceSettings.note(ctx, listOf(typed))) },
+        onCount = { count() },
+        onCancel = { leave(Stage.CANCELLED) { FocusEngine.onCheckIn(app, blockId!!, index, Heard.Cancelled) } },
+        onStop = { leave(Stage.ENDED) { com.riziuzi.bamboo.focus.FocusService.stop(app) } },
         onClose = {
             when (stage) {
                 // While it still asks aloud, going back only skips the question.

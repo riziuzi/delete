@@ -85,5 +85,7 @@ const R20 = (() => {
   const shots = () => document.querySelectorAll('img[data-now]').forEach(i => { i.src = `now/${i.dataset.now}-${Kit.theme()}.webp`; }); window.addEventListener('themechange', shots); if (document.readyState !== 'loading') shots(); else document.addEventListener('DOMContentLoaded', shots);
   // sounds, where they are loaded: a screen on a design page stays quiet
   const sfx = (k, o) => { if (k && typeof SFX !== 'undefined') SFX.play(k, o); }, voice = (w, o) => { if (typeof SFX !== 'undefined') SFX.voice(w, o); };
-  return { oops, sfx, voice, tilt, C, L, ease, out, back, mix, rgba, clock, span, hash, icon, img, pic, lan, lampic, dark, grey, stage, stages, grad, cloud, stars, moon, hill, glow, coinRain, states };
+  // The check-ins of a block of `min` minutes, asked every `gap` minutes: the minute at the end of each piece. The same rule as Rules.pieces.
+  const pieces = (min, gap = 30) => { min = Math.max(1, Math.round(min)); if (min <= gap || (gap === 30 && min <= 40)) return [min]; const o = []; for (let m = gap; m < min; m += gap) o.push(m); o.push(min); return o; };
+  return { pieces, oops, sfx, voice, tilt, C, L, ease, out, back, mix, rgba, clock, span, hash, icon, img, pic, lan, lampic, dark, grey, stage, stages, grad, cloud, stars, moon, hill, glow, coinRain, states };
 })();

@@ -2,8 +2,4 @@
 # The state after the ten repairs of 1 January 2027 (for the unchanged build 90: known-open-build90.txt).
 # These cases run every time. They are shown as "known" and do not stop anything.
 # A fix is in: take the line away. From then on the case has to stay right, and the run fails when it breaks again.
-C-21a  T101 "no confidence motion" is taken for a no, until the new check-in page is built
-C-21b  T101 "nai shiksha niti" is taken for a no
-C-21c  T101 "no first use policy" is taken for a no
-C-21d  T101 "no doubts left in algebra" is taken for a no
 P-32   S1   (review) two blocks at the same hour on different days of the week are refused

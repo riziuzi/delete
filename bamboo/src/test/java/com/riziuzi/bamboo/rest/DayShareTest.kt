@@ -5,20 +5,20 @@ import org.junit.Test
 
 class DayShareTest {
     @Test
-    fun nothingPlannedIsZero() = assertEquals(0, DayShare.percent(0, 0, 3, 1))
+    fun nothingPlannedIsZero() = assertEquals(0, DayShare.percent(0, 0, 90, 1))
 
     @Test
-    fun checkInsAndSleepCountTogether() {
-        // 8 check-ins and a night's sleep planned; 4 check-ins and the sleep done: 5 of 9.
-        assertEquals(55, DayShare.percent(8, 1, 4, 1))
+    fun studyAndSleepCountTogether() {
+        // 4 hours and a night's sleep planned; 2 hours and the sleep done. A sleep weighs as much as 30 minutes.
+        assertEquals(55, DayShare.percent(240, 1, 120, 1))
     }
 
     @Test
-    fun extraCheckInsDoNotPassTheirShare() {
-        // 12 check-ins against 4 planned, no sleep yet: 4 of 5, not 100.
-        assertEquals(80, DayShare.percent(4, 1, 12, 0))
+    fun extraStudyDoesNotPassItsShare() {
+        // 6 hours against 2 planned, no sleep yet: 80, not 100.
+        assertEquals(80, DayShare.percent(120, 1, 360, 0))
     }
 
     @Test
-    fun allDoneIsHundred() = assertEquals(100, DayShare.percent(6, 2, 6, 2))
+    fun allDoneIsHundred() = assertEquals(100, DayShare.percent(180, 2, 180, 2))
 }

@@ -45,11 +45,14 @@ class SessionsTest {
 
     @Test fun otherDaysAreNoSession() = assertTrue(Sessions.of(listOf(b("Polity", 540, 60), b("Maths", 600, 60, days = 31))).isEmpty())
 
-    @Test fun threeOfSix() {
-        val s = listOf(b("Polity", 540, 90), b("Maths", 630, 90))
-        fun run(kept: Int) = BlockRow("r", null, BlockType.FOCUS.name, "2026-12-27", "MORNING", 90, 3, kept, BlockStatus.PARTIAL.name, "NO_VOICE_REPLY", 0L, 1L, "UTC", 1_800_000L, schemaVersion = 1, ruleVersion = 2)
-        assertEquals(Sessions.Part("Polity", 3, 6), Sessions.part(s) { if (it == "Polity") run(3) else run(0) })
-        assertEquals("a block that has not run counts with its length", Sessions.Part("Polity", 1, 6), Sessions.part(s) { if (it == "Polity") run(1) else null })
+    @Test fun aSessionGoesOnAfterMidnight() {
+        val late = b("Polity", 1380, 60); val early = b("Maths", 0, 60)
+        assertEquals(listOf("Polity", "Maths"), Sessions.with(listOf(early, late), "Maths").map { it.id })
+        assertEquals("the second one is on the next day", listOf("Polity" to 0, "Maths" to 1), Sessions.days(listOf(late, early), "Polity").map { it.first.id to it.second })
+        assertEquals("seen from the second one, the first was yesterday", listOf("Polity" to -1, "Maths" to 0), Sessions.days(listOf(late, early), "Maths").map { it.first.id to it.second })
+        // Monday's late block goes with Tuesday's early one, and not with Monday's.
+        assertEquals(1, Sessions.of(listOf(early.copy(days = 2), late.copy(days = 1))).size)
+        assertTrue(Sessions.of(listOf(early.copy(days = 1), late.copy(days = 1))).isEmpty())
     }
 
     @Test fun weekdays() {
@@ -64,10 +67,9 @@ class SessionsTest {
     }
 
     @Test fun theKeptPlanRemembersEverything() {
-        val l = listOf(b("Polity", 540, 60, "Art | Culture", 10, 31, "Morning"), b("x", 700, 45, null, Sessions.ALONE))
+        val l = listOf(b("Polity", 540, 60, "Art | Culture", 10, 31, "Morning"), b("x", 700, 45, null, Sessions.ALONE).copy(gap = 20))
         assertEquals(l, OneDay.read(OneDay.write(l)))
         // Written by build 87 and before.
         assertEquals(PlanItem("p", "FOCUS", 540, 60, false, 5L, "A|B", 3), OneDay.read("p|FOCUS|540|60|false|5|3|A|B").single())
-        assertEquals(Rules.sessionsFor(90), 3)
     }
 }

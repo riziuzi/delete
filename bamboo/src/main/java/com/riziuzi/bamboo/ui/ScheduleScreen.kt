@@ -599,7 +599,7 @@ private fun Stop(item: PlanItem, tone: Color, isOpen: Boolean, live: Boolean, on
                     Row(Modifier.alpha((k - 0.5f) * 2f), verticalAlignment = Alignment.CenterVertically) {
                         if (focus) {
                             // One small dot per check-in, and the plant it grows.
-                            repeat(Rules.sessionsFor(item.minutes)) {
+                            repeat(Rules.sessionsFor(item.minutes, Rules.GAP)) {
                                 Box(Modifier.padding(end = 4.dp).size(6.dp).clip(CircleShape).background(tone.copy(alpha = 0.7f)))
                             }
                             Spacer(Modifier.width(6.dp))

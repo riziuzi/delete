@@ -10,19 +10,15 @@ import java.time.ZonedDateTime
 
 class RulesTest {
 
-    @Test fun blocksSplitIntoThirtyMinuteSessions() {
-        assertEquals(1, Rules.sessionsFor(30))
-        assertEquals(2, Rules.sessionsFor(60))
-        assertEquals(4, Rules.sessionsFor(120))
-        assertEquals(8, Rules.sessionsFor(240))
-        assertEquals(24, Rules.sessionsFor(900))
-        // Short blocks are one session; a part-filled last half hour is a session of its own.
-        assertEquals(1, Rules.sessionsFor(1))
-        assertEquals(1, Rules.sessionsFor(5))
-        assertEquals(1, Rules.sessionsFor(10))
-        assertEquals(2, Rules.sessionsFor(45))
-        assertEquals(8, Rules.sessionsFor(240))
-        assertEquals(24, Rules.sessionsFor(900))
+    @Test fun aBlockAsksAtTheChosenDistanceAndAtItsEnd() {
+        for ((min, times) in listOf(1 to listOf(1), 10 to listOf(10), 30 to listOf(30), 31 to listOf(31), 40 to listOf(40), 41 to listOf(30, 11), 45 to listOf(30, 15), 60 to listOf(30, 30), 65 to listOf(30, 30, 5)))
+            assertEquals("$min minutes", times, Rules.pieces(min, 30))
+        assertEquals(listOf(20, 20, 20, 20, 10), Rules.pieces(90, 20))
+        assertEquals("the single check-in up to 40 minutes is only for 30 minutes", listOf(20, 15), Rules.pieces(35, 20))
+        assertEquals(listOf(45, 45, 30), Rules.pieces(120, 45))
+        // The longest block is 12 hours. A block from before version 4 keeps the pieces it had.
+        assertEquals(24, Rules.sessionsFor(900, 30))
+        assertEquals(listOf(30, 5), Rules.pieces(35, 0))
     }
 
     @Test fun lengthsSnapToTheTimersSteps() {
@@ -43,19 +39,19 @@ class RulesTest {
 
     @Test fun theLastSessionIsOnlyTheMinutesLeft() {
         val half = 30 * 60_000L
-        assertEquals(half, Rules.sessionLengthMs(45, 0, half))
-        assertEquals(15 * 60_000L, Rules.sessionLengthMs(45, 1, half))
-        assertEquals(5 * 60_000L, Rules.sessionLengthMs(5, 0, half))
-        assertEquals(60_000L, Rules.sessionLengthMs(1, 0, half))
-        assertEquals(60_000L, Rules.sessionLengthMs(31, 1, half))
-        assertEquals(half, Rules.sessionLengthMs(60, 1, half))
+        assertEquals(half, Rules.sessionLengthMs(45, 0, half, 30))
+        assertEquals(15 * 60_000L, Rules.sessionLengthMs(45, 1, half, 30))
+        assertEquals(5 * 60_000L, Rules.sessionLengthMs(5, 0, half, 30))
+        assertEquals(60_000L, Rules.sessionLengthMs(1, 0, half, 30))
+        assertEquals(60_000L, Rules.sessionLengthMs(61, 2, half, 30))
+        assertEquals(half, Rules.sessionLengthMs(60, 1, half, 30))
         assertEquals(45 * 60_000L, Rules.plannedMs(45, half))
         assertEquals(240 * 60_000L, Rules.plannedMs(240, half))
         assertEquals(720 * 60_000L, Rules.plannedMs(720, half))
         // Debug builds shrink sessions: the last one shrinks in proportion.
-        assertEquals(5_000L, Rules.sessionLengthMs(15, 0, 10_000L))
+        assertEquals(5_000L, Rules.sessionLengthMs(15, 0, 10_000L, 30))
         // A stopwatch has whole sessions and no planned end.
-        assertEquals(half, Rules.sessionLengthMs(0, 3, half))
+        assertEquals(half, Rules.sessionLengthMs(0, 3, half, 30))
         assertEquals(0L, Rules.plannedMs(0, half))
     }
 
@@ -65,7 +61,7 @@ class RulesTest {
         assertEquals(100f, Rules.growth(60, 3 * half, half), 0.01f)
         assertEquals(50f, Rules.growth(0, half / 2, half), 0.01f)
         assertEquals(100f, Rules.growth(0, 5 * half, half), 0.01f)
-        assertEquals(30 * 60_000L + 15 * 60_000L, Rules.focusedUntil(45, 1, half))
+        assertEquals(30 * 60_000L + 15 * 60_000L, Rules.focusedUntil(45, 1, half, 30))
     }
 
     @Test fun finalStatusFollowsSessionsDone() {
@@ -91,23 +87,11 @@ class RulesTest {
         assertEquals(SlotBucket.NIGHT, Rules.slotAt(start, ist))
     }
 
-    @Test fun boundariesAreAnchoredToTheBlockStart() {
-        val start = 1_000_000L
-        val ms = 30 * 60_000L
-        assertEquals(start + ms, Rules.boundaryAt(start, 0, ms))
-        assertEquals(start + 4 * ms, Rules.boundaryAt(start, 3, ms))
-    }
-
-    @Test fun coinsStayWithinTheHandbookMultiplier() {
-        assertEquals(10, Rules.coinsForSession())
-        assertEquals(10, Rules.coinsForSession(0.5)) // never below 1.0x
-        assertEquals(14, Rules.coinsForSession(1.35))
-        assertEquals(14, Rules.coinsForSession(3.0)) // never above 1.35x
-        // By the minute for a short session.
-        assertEquals(5, Rules.coinsForSession(minutes = 15))
-        assertEquals(2, Rules.coinsForSession(minutes = 5))
-        assertEquals(1, Rules.coinsForSession(minutes = 3))
-        assertEquals("a minute repeated again and again earns nothing", 0, Rules.coinsForSession(minutes = 1))
+    @Test fun coinsFollowTheCountedMinutesOfTheWholeBlock() {
+        for ((min, coins) in listOf(0 to 0, 1 to 0, 15 to 5, 30 to 10, 35 to 12, 50 to 17, 55 to 18, 75 to 25, 720 to 240)) assertEquals("$min minutes", coins, Rules.coinsFor(min))
+        // Minutes that count half: nobody was asked, or the answer came late.
+        assertEquals(5, Rules.coinsForBlock(0, 30))
+        assertEquals(15, Rules.coinsForBlock(30, 30))
     }
 
     @Test fun spokenSubjectsAreTidied() {

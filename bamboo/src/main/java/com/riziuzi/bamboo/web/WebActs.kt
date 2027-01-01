@@ -14,6 +14,7 @@ import com.riziuzi.bamboo.focus.Attendance
 import com.riziuzi.bamboo.focus.CheckIns
 import com.riziuzi.bamboo.focus.FocusEngine
 import com.riziuzi.bamboo.focus.FocusService
+import com.riziuzi.bamboo.focus.Gap
 import com.riziuzi.bamboo.focus.Help
 import com.riziuzi.bamboo.focus.HelpRule
 import com.riziuzi.bamboo.focus.WhyBroke
@@ -137,8 +138,15 @@ internal class WebActs(
             "time" -> dao.planItem(a.getString("id"))?.let { put(WebState.moved(it, a.getInt("a"), a.getInt("b"))) }
             // Several blocks at once: a session was moved, its break changed, or what lay in the way made room.
             "lay" -> lay(a.getJSONArray("l"))
-            // The days of the week a block runs on. A session has the same days everywhere.
-            "days" -> { val v = a.getInt("v") and 127; val plan = dao.plan(); Sessions.with(plan, a.getString("id")).forEach { dao.putPlanItem(it.copy(days = v)) }; settled() }
+            // The days of the week a block runs on. A session has the same evenings everywhere: after midnight it is the next day.
+            "days" -> {
+                val id = a.getString("id")
+                fun turn(v: Int, by: Int) = (1..Math.floorMod(by, 7)).fold(v) { d, _ -> Sessions.dayAfter(d) }
+                Sessions.days(Sessions.with(dao.plan(), id), id).forEach { (i, by) -> dao.putPlanItem(i.copy(days = turn(a.getInt("v") and 127, by))) }
+                settled()
+            }
+            // The distance of this block's check-ins. 0: as chosen in Settings.
+            "every" -> dao.planItem(a.getString("id"))?.let { dao.putPlanItem(it.copy(gap = a.getInt("v").takeIf { v -> v in Rules.GAPS } ?: 0)); settled() }
             "ungroup" -> { Sessions.with(dao.plan(), a.getString("id")).drop(1).forEach { dao.putPlanItem(it.copy(brk = Sessions.ALONE)) }; settled() }
             "join" -> { dao.planItem(a.getString("id"))?.let { dao.putPlanItem(it.copy(brk = 0)) }; settled() }
             "sname" -> { Sessions.with(dao.plan(), a.getString("id")).firstOrNull()?.let { dao.putPlanItem(it.copy(sname = a.optString("n").trim().take(40).ifBlank { null })) }; settled() }
@@ -540,6 +548,7 @@ internal class WebActs(
             // Also in the middle of a block: the phone follows at once.
             "dnd" -> { Choices.set(ctx, k, on); val s = SleepEngine.state(ctx); if (!on) { com.riziuzi.bamboo.phone.Quiet.stop(ctx); com.riziuzi.bamboo.phone.Quiet.stop(ctx, night = true) } else if (dao.runningBlockOf(BlockType.FOCUS.name) != null) FocusService.refresh(ctx) else if (s != null && !s.nap && !s.ringing) com.riziuzi.bamboo.phone.Quiet.start(ctx, night = true) }
             "examneed" -> { val m = com.riziuzi.bamboo.core.ExamHours; val n = v.substringBeforeLast('=').trim(); v.substringAfterLast('=').trim().toIntOrNull()?.let { h -> Choices.setText(ctx, "examneed", m.write(m.read(Choices.text(ctx, "examneed")) + (n to h.coerceIn(0, 3000)))) } }
+            "gap" -> Choices.setInt(ctx, Gap.KEY, Gap.fit(v.toFloatOrNull()?.toInt() ?: Rules.GAP))
             "tests", "game", "offalarm", "aloud", "block", "blockall", "blocksleep", "nplan", "nend", "nworld", "nday", "nback", "nboth", "voicecheck", "voicefree", "pan" -> { Choices.set(ctx, k, on); if (k == "nworld" || k == "nday") Notes.daily(ctx) }
         }
     }

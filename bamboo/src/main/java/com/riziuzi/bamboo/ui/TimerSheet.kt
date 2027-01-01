@@ -63,8 +63,8 @@ fun lengthLabel(minutes: Int): String {
 }
 
 fun sessionsLabel(minutes: Int): String {
-    val n = Rules.sessionsFor(minutes)
-    return if (n == 1) "Bamboo asks you once, at the end" else "Bamboo asks you every half hour, $n times"
+    val n = Rules.sessionsFor(minutes, Rules.GAP)
+    return if (n == 1) "Bamboo asks you once, at the end" else "Bamboo asks you $n times"
 }
 
 /** Bottom sheet to choose the focus length on a ruler (30-minute steps). */
@@ -113,7 +113,7 @@ fun TimerSheet(
             Spacer(Modifier.height(8.dp))
             var tip by remember { mutableStateOf<String?>(null) }
             androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(20.dp)) {
-                CheckIcon(on = true, tag = "check-voice", onTap = null, onHold = { tip = "Bamboo asks you every half hour" }) { MicGlyph() }
+                CheckIcon(on = true, tag = "check-voice", onTap = null, onHold = { tip = "Check-in by voice" }) { MicGlyph() }
                 CheckIcon(on = desk, tag = "desk-toggle", onTap = { onDesk(!desk) }, onHold = { tip = "Desk camera · a rarer plant" }, spark = desk) { FaceFrameGlyph(desk) }
             }
             LaunchedEffect(tip) { if (tip != null) { kotlinx.coroutines.delay(1800); tip = null } }

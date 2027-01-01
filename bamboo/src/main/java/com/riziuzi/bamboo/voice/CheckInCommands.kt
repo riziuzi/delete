@@ -2,9 +2,9 @@ package com.riziuzi.bamboo.voice
 
 /** The few words a check-in understands as commands rather than an answer (☰ › Voice › Voice commands). */
 object CheckInCommands {
-    enum class Cmd { START_OVER, CANCEL, DONE }
+    enum class Cmd { START_OVER, DONE }
 
-    val SAID = listOf("start over", "cancel", "… done", "stop for today")
+    val SAID = listOf("start over", "… done", "stop for today")
 
     private fun clean(s: String) = s.lowercase().replace(Regex("[^a-z ]"), " ").trim().replace(Regex(" +"), " ")
 
@@ -13,7 +13,6 @@ object CheckInCommands {
         val all = clean(pieces.joinToString(" "))
         return when {
             all == "start over" || all == "start again" -> Cmd.START_OVER
-            all == "cancel" -> Cmd.CANCEL
             all.endsWith(" done") && all.length > 5 -> Cmd.DONE
             else -> null
         }

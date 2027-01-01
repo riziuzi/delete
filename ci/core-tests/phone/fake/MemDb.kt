@@ -36,6 +36,7 @@ class MemDao : BambooDao() {
     override suspend fun runningBlock() = open().firstOrNull()
     override suspend fun runningBlockOf(type: String) = open().firstOrNull { it.blockType == type }
     override fun blocksOn(day: String) = live { blocks.values.filter { it.habitDay == day }.sortedBy { it.startedAtUtc } }
+    override suspend fun runsForPlan(ref: String) = blocks.values.filter { it.planRef == ref }.sortedBy { it.startedAtUtc }
     override suspend fun runForPlan(ref: String) = blocks.values.filter { it.planRef == ref && it.status != "MISSED" }.maxByOrNull { it.startedAtUtc }
     override suspend fun linkPlan(id: String, ref: String) { blocks[id]?.let { if (it.planRef == null) blocks[id] = it.copy(planRef = ref) }; touch() }
     override suspend fun putDayChange(c: DayChange) { changes[c.planRef to c.kind] = c; touch() }

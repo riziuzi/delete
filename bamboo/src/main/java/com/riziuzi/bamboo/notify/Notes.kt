@@ -24,6 +24,8 @@ import com.riziuzi.bamboo.data.BlockRow
 import com.riziuzi.bamboo.focus.Attendance
 import com.riziuzi.bamboo.focus.Back
 import com.riziuzi.bamboo.focus.CheckIns
+import com.riziuzi.bamboo.focus.GoOn
+import com.riziuzi.bamboo.focus.GoOnTap
 import com.riziuzi.bamboo.focus.Notifications
 import com.riziuzi.bamboo.phone.Touches
 import com.riziuzi.bamboo.plan.DayPlan
@@ -261,6 +263,17 @@ object Notes {
     private fun endNote(ctx: Context, words: Pair<String, String>, complete: Boolean): Notification =
         base(ctx, END, words.first, words.second, "home", END_ID).dressed(ctx, if (complete) Pal.KON_CHEER else Pal.KON_TEA, if (complete) R.drawable.n_end else R.drawable.n_early, words.second).build()
 
+    /** A block was stopped, or waits: whether to continue until its planned end. Without a sound. */
+    private fun goOnNote(ctx: Context, name: String, end: Long): Notification {
+        val text = "Planned until ${com.riziuzi.bamboo.sleep.SleepService.timeText(end)}."
+        fun tap(action: String, code: Int) = PendingIntent.getBroadcast(ctx, code, Intent(ctx, GoOnTap::class.java).setAction(action), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        return base(ctx, END, "Continue $name?", text, "home", END_ID).dressed(ctx, Pal.KON_WAVE, null, text).setOnlyAlertOnce(true).setSilent(true)
+            .addAction(0, "Continue", tap(GoOnTap.GO, 6311)).addAction(0, "Not today", tap(GoOnTap.NOT_TODAY, 6312))
+            .setTimeoutAfter((end - GoOn.LEAST_MINUTES * 60_000L - System.currentTimeMillis()).coerceAtLeast(1_000L)).build()
+    }
+
+    fun goOn(ctx: Context, name: String, end: Long) = post(ctx, END_ID, goOnNote(ctx, name, end))
+
     private const val PASS_LINE = "Blocked again when the time is over."
 
     private fun passNote(ctx: Context, app: String, until: Long): Notification = base(ctx, APPS, "$app is open", PASS_LINE, null, PASS_ID)
@@ -348,6 +361,7 @@ object Notes {
                 post(app, MORNING_ID, morningNote(app, b.wakeDelaySeconds ?: 0, next))
                 return@launch
             }
+            if (b.endReason == "STOPPED_BY_STUDENT" && GoOn.ask(app)) return@launch
             if (!Choices.on(app, "nend") || shown || inWidget(app)) return@launch
             val dao = BambooDb.get(app).dao()
             val ui = app.getSharedPreferences("ui", Context.MODE_PRIVATE)

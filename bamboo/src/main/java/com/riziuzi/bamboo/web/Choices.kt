@@ -23,6 +23,9 @@ object Choices {
     fun text(ctx: Context, key: String, otherwise: String = ""): String = prefs(ctx).getString("t:$key", null) ?: otherwise
     fun setText(ctx: Context, key: String, v: String) = prefs(ctx).edit().putString("t:$key", v).apply()
 
+    fun int(ctx: Context, key: String, otherwise: Int): Int = prefs(ctx).getInt("n:$key", otherwise)
+    fun setInt(ctx: Context, key: String, v: Int) = prefs(ctx).edit().putInt("n:$key", v).apply()
+
     fun time(ctx: Context, key: String): Long = prefs(ctx).getLong("at:$key", 0L)
     fun setTime(ctx: Context, key: String, v: Long) = prefs(ctx).edit().putLong("at:$key", v).apply()
 

@@ -7,6 +7,7 @@ import com.riziuzi.bamboo.core.BlockType
 import com.riziuzi.bamboo.core.EndReason
 import com.riziuzi.bamboo.core.Ids
 import com.riziuzi.bamboo.core.Rules
+import com.riziuzi.bamboo.core.Worked
 import com.riziuzi.bamboo.data.ActiveRow
 import com.riziuzi.bamboo.data.BambooDb
 import com.riziuzi.bamboo.data.BlockRow
@@ -34,9 +35,9 @@ object FocusTiming {
 /** What a check-in produced. */
 sealed interface Heard {
     /**
-     * The student answered (spoken, or typed in the check-in). [subject] is the tag it was filed under (null when
-     * none matched and none was picked), [mood] what was heard about the mood, [confirmed] whether the student
-     * tapped or fixed the subject.
+     * The student answered: spoken, typed, or with a tap on the circle, and then [text] can be empty. Any words count.
+     * [subject] is the tag it was filed under (null when none matched and none was picked), [mood] what was heard about
+     * the mood, [confirmed] whether the student tapped or fixed the subject.
      */
     data class Words(
         val text: String,
@@ -47,8 +48,8 @@ sealed interface Heard {
     ) : Heard
     /** Nothing was said before the listening window closed. */
     data object Silence : Heard
-    /** An honest "no": this half hour was not done. It is not counted, and the block goes on. */
-    data object No : Heard
+    /** "Cancel the check-in": only the minutes of this one do not count, and the block goes on. */
+    data object Cancelled : Heard
     /** Nobody was asked: the voice check-in is switched off. The camera may have seen the student. */
     data object Unasked : Heard
     /** The phone could not listen (no microphone access, no speech engine). Not the student's fault. */
@@ -135,8 +136,8 @@ object FocusEngine {
     /** Time focused so far in [block] (pauses and check-in pauses not counted). */
     fun focusedMs(block: BlockRow, active: ActiveRow?, pause: Pause?, now: Long): Long {
         val index = active?.sessionIndex ?: block.completedSessions
-        val before = if (index <= 0) 0L else Rules.focusedUntil(block.plannedMinutes, index - 1, block.sessionMs)
-        val length = Rules.sessionLengthMs(block.plannedMinutes, index, block.sessionMs)
+        val before = Worked.untilMs(block, index - 1)
+        val length = Worked.pieceMs(block, index)
         val left = when {
             pause != null && pause.blockId == block.clientEventId -> pause.leftMs
             active == null -> length
@@ -152,11 +153,12 @@ object FocusEngine {
 
     /**
      * Starts a focus block of [minutes] now (0 = a stopwatch, which counts up until the student stops it), growing
-     * [plant] and titled [title]. Returns the block id (or the one already running).
+     * [plant] and titled [title], with a check-in every [gap] minutes. Returns the block id (or the one already running).
      */
     suspend fun start(
         ctx: Context, minutes: Int, queueId: String? = null, plant: Int = 0, title: String? = null,
         sessionMs: Long = FocusTiming.sessionMs(ctx), test: Boolean = false, planRef: String? = queueId, subject: String? = null,
+        gap: Int = Gap.now(ctx),
     ): String {
         val dao = BambooDb.get(ctx).dao()
         dao.runningBlockOf(BlockType.FOCUS.name)?.let { return it.clientEventId }
@@ -167,12 +169,14 @@ object FocusEngine {
         val zone = ZoneId.systemDefault()
         val stopwatch = minutes <= 0
         val planned = if (stopwatch) 0 else minutes.coerceIn(Rules.MIN_FOCUS_MINUTES, Rules.MAX_FOCUS_MINUTES)
-        val target = if (stopwatch) Rules.STOPWATCH_SESSIONS else Rules.sessionsFor(planned)
+        // It counts on the day it was planned for, also when it is continued after midnight.
+        val day = planRef?.substringAfter("@", "")?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() } ?: Rules.habitDay(now, zone)
+        val target = if (stopwatch) Rules.stopwatchSessions(gap) else Rules.sessionsFor(planned, gap)
         val block = BlockRow(
             clientEventId = if (test) TEST_ID + Ids.new() else Ids.new(),
             queueId = queueId,
             blockType = BlockType.FOCUS.name,
-            habitDay = Rules.habitDay(now, zone).toString(),
+            habitDay = day.toString(),
             slotBucket = Rules.slotAt(now, zone).name,
             plannedMinutes = planned,
             targetSessions = target,
@@ -189,11 +193,13 @@ object FocusEngine {
             plant = plant,
             title = title?.trim()?.takeIf { it.isNotEmpty() }?.take(60),
             subject = subject?.trim()?.takeIf { it.isNotEmpty() },
+            gap = gap,
+            kept = 0,
         )
         if (test) focusPrefs(ctx).edit().putString(TEST_BLOCK, block.clientEventId).apply()
         dao.insertBlock(block)
         if (!test) dao.enqueue(Letters.blockStarted(block, now))
-        val firstEnd = now + Rules.sessionLengthMs(planned, 0, sessionMs)
+        val firstEnd = now + Worked.pieceMs(block, 0)
         dao.setActive(ActiveRow(blockId = block.clientEventId, sessionIndex = 0, sessionEndsAtUtc = firstEnd, awaitingVoiceReply = false))
         com.riziuzi.bamboo.rest.NextWidget.refresh(ctx)
         Alarms.scheduleBoundary(ctx, firstEnd, block.clientEventId, 0)
@@ -213,7 +219,7 @@ object FocusEngine {
             end(ctx, it.clientEventId, EndReason.STOPPED_BY_STUDENT)
         }
         discardTest(ctx)
-        return start(ctx, Rules.SESSION_MINUTES, plant = plant, title = testName(sessionMs), sessionMs = sessionMs, test = true)
+        return start(ctx, Rules.SESSION_MINUTES, plant = plant, title = testName(sessionMs), sessionMs = sessionMs, test = true, gap = Rules.GAP)
     }
 
     internal fun testName(ms: Long): String = if (ms < 60_000L) "${ms / 1000}-second test" else "${ms / 60_000L}-minute test"
@@ -264,8 +270,8 @@ object FocusEngine {
     data class Outcome(val block: BlockRow, val subject: String?, val coins: Int)
 
     /**
-     * Session [index] of [blockId] reached its 30-minute mark and the check-in returned [heard].
-     * Words or a phone problem count the session; silence stops the block (handbook Ch 2).
+     * Session [index] of [blockId] is over and its check-in returned [heard]. Words, a tap or a phone problem count its
+     * minutes; a cancelled one does not count; silence ends this block, and only this one.
      */
     suspend fun onCheckIn(ctx: Context, blockId: String, index: Int, heard: Heard): Outcome? {
         val dao = BambooDb.get(ctx).dao()
@@ -279,25 +285,35 @@ object FocusEngine {
         }
 
         val now = System.currentTimeMillis()
-        if (heard is Heard.No) return onNo(ctx, block, active, now)
+        if (heard is Heard.Cancelled) return onCancelled(ctx, block, active, now)
         val answer = heard as? Heard.Words
-        val words = answer?.text
+        val words = answer?.text?.ifBlank { null }
         val subject = Rules.cleanSubject(if (heard is Heard.Unasked) com.riziuzi.bamboo.text.Subjects.chosen(ctx) else answer?.subject)
         val done = block.completedSessions + 1
-        // The last session is over: with an honest "no" before it, the block ends here too, just not in full.
+        // The last session is over: with a cancelled check-in before it, the block ends here too, just not in full.
         val complete = done >= block.targetSessions || index + 1 >= block.targetSessions
-        val sessionMinutes = Math.round(
-            Rules.sessionLengthMs(block.plannedMinutes, index, block.sessionMs).toDouble() * Rules.SESSION_MINUTES / block.sessionMs.coerceAtLeast(1L),
-        ).toInt()
         val test = isTest(ctx, blockId)
+        val planned = Rules.pieceMinutes(block.plannedMinutes, index, block.gap)
+        // A stopwatch that was stopped: its last piece is as long as it ran.
+        val minutes = if (test || Worked.pieceMs(block, index) != Rules.sessionLengthMs(block.plannedMinutes, index, block.sessionMs, block.gap)) Worked.pieceMinutes(block, index) else planned
         val seen = com.riziuzi.bamboo.desk.DeskCheck.sessionVerdict(ctx, blockId)
-        // Neither asked nor seen: the half hour counts, for half the coins (like one that is confirmed in the evening).
-        val coins = if (test) 0 else if (heard is Heard.Unasked && !seen) Attendance.halfCoins(sessionMinutes) else Rules.coinsForSession(minutes = sessionMinutes)
+        // Neither asked nor seen: the minutes count, for half the coins (like those confirmed in the evening).
+        val half = heard is Heard.Unasked && !seen
+        val before = dao.sessionsOf(blockId)
+        val full0 = before.filter { !it.half }.sumOf { it.minutes }
+        val half0 = before.filter { it.half }.sumOf { it.minutes }
+        val coins = when {
+            test -> 0
+            // A block that began before the coins followed the whole block.
+            block.gap <= 0 -> if (half) Attendance.halfCoins(minutes) else Rules.coinsFor(minutes)
+            else -> Rules.coinsForBlock(full0 + if (half) 0 else minutes, half0 + if (half) minutes else 0) - Rules.coinsForBlock(full0, half0)
+        }
         val updated = block.copy(
             completedSessions = done,
             status = if (complete) Rules.finalStatus(done, block.targetSessions).name else BlockStatus.IN_PROGRESS.name,
             endReason = if (complete) EndReason.ALL_SESSIONS_DONE.name else null,
             endedAtUtc = if (complete) now else null,
+            kept = if (block.kept >= 0) block.kept + minutes else block.kept,
         )
         val session = SessionRow(
             blockId = blockId,
@@ -312,6 +328,8 @@ object FocusEngine {
             completedAtUtc = now,
             schemaVersion = Rules.SCHEMA_VERSION,
             ruleVersion = Rules.VERSION,
+            minutes = minutes,
+            half = half,
         )
         val coin = CoinRow(
             id = Ids.new(),
@@ -337,21 +355,21 @@ object FocusEngine {
             Attendance.blockEnded(ctx, now)
         } else {
             // The next session follows on from this one's planned end (so a pause moves everything after it).
-            val nextEnd = active.sessionEndsAtUtc + Rules.sessionLengthMs(block.plannedMinutes, index + 1, block.sessionMs)
+            val nextEnd = active.sessionEndsAtUtc + Worked.pieceMs(block, index + 1)
             dao.setActive(ActiveRow(blockId = blockId, sessionIndex = index + 1, sessionEndsAtUtc = nextEnd, awaitingVoiceReply = false))
             Alarms.scheduleBoundary(ctx, nextEnd, blockId, index + 1)
         }
         return Outcome(updated, subject, coins)
     }
 
-    /** "No": the half hour gets its red mark at once (nobody asks about it again), and the next one begins. */
-    private suspend fun onNo(ctx: Context, block: BlockRow, active: ActiveRow, now: Long): Outcome? {
+    /** Cancelled: these minutes get their red mark at once (nobody asks about them in the evening), and the next ones begin. */
+    private suspend fun onCancelled(ctx: Context, block: BlockRow, active: ActiveRow, now: Long): Outcome? {
         val dao = BambooDb.get(ctx).dao()
         val index = active.sessionIndex
-        val len = Rules.sessionLengthMs(block.plannedMinutes, index, block.sessionMs)
-        if (!isTest(ctx, block.clientEventId)) Attendance.saidNo(ctx, block.clientEventId, index, active.sessionEndsAtUtc - len, active.sessionEndsAtUtc)
+        val len = Worked.pieceMs(block, index)
+        if (!isTest(ctx, block.clientEventId)) Attendance.cancelled(ctx, block.clientEventId, index, active.sessionEndsAtUtc - len, active.sessionEndsAtUtc)
         if (index + 1 >= block.targetSessions) return Outcome(end(ctx, block.clientEventId, EndReason.ALL_SESSIONS_DONE) ?: return null, null, 0)
-        val nextEnd = active.sessionEndsAtUtc + Rules.sessionLengthMs(block.plannedMinutes, index + 1, block.sessionMs)
+        val nextEnd = active.sessionEndsAtUtc + Worked.pieceMs(block, index + 1)
         dao.setActive(ActiveRow(blockId = block.clientEventId, sessionIndex = index + 1, sessionEndsAtUtc = nextEnd, awaitingVoiceReply = false))
         Alarms.scheduleBoundary(ctx, maxOf(nextEnd, now + 1_000L), block.clientEventId, index + 1)
         return Outcome(block, null, 0)
@@ -386,8 +404,26 @@ object FocusEngine {
     }
 
     /**
-     * Ends the block now; sessions already answered are its score. Returns the ended block. A stopwatch has no
-     * planned end, so stopping it after at least one full session completes it (its plant is grown).
+     * A stopwatch has no planned end: its last check-in comes when it is stopped, for the minutes since the one before.
+     * Returns the number of that check-in; null if there is nothing to ask about, and the block just ends.
+     */
+    suspend fun closing(ctx: Context, blockId: String): Int? {
+        val dao = BambooDb.get(ctx).dao()
+        val block = dao.block(blockId)?.takeIf { it.status == BlockStatus.IN_PROGRESS.name && it.plannedMinutes <= 0 && it.gap > 0 } ?: return null
+        val a = dao.active()?.takeIf { it.blockId == blockId && !it.awaitingVoiceReply } ?: return null
+        val now = System.currentTimeMillis()
+        val part = focusedMs(block, a, pauseState(ctx).value, now) - Worked.untilMs(block, a.sessionIndex - 1)
+        if (part < 60_000L) return null
+        setPause(ctx, null)
+        Alarms.cancelBoundary(ctx)
+        dao.updateBlock(block.copy(targetSessions = a.sessionIndex + 1, partMs = part))
+        dao.setActive(a.copy(sessionEndsAtUtc = now))
+        return a.sessionIndex
+    }
+
+    /**
+     * Ends the block now; the check-ins already answered are its score, and the minutes after the last one do not count.
+     * Returns the ended block. Stopping a stopwatch after at least one check-in completes it (its plant is grown).
      */
     suspend fun end(ctx: Context, blockId: String, reason: EndReason): BlockRow? {
         val dao = BambooDb.get(ctx).dao()
@@ -397,9 +433,9 @@ object FocusEngine {
         val block = dao.block(blockId) ?: return null
         if (block.status != BlockStatus.IN_PROGRESS.name) return null
         val now = System.currentTimeMillis()
-        // Stopped by hand: the minutes since the last check-in were studied too.
+        // Stopped by hand: the minutes since the last check-in are kept with the block. They count only after a question about them.
         val active = dao.active()?.takeIf { it.blockId == blockId }
-        val before = active?.let { if (it.sessionIndex <= 0) 0L else Rules.focusedUntil(block.plannedMinutes, it.sessionIndex - 1, block.sessionMs) } ?: 0L
+        val before = active?.let { Worked.untilMs(block, it.sessionIndex - 1) } ?: 0L
         val part = if (reason == EndReason.STOPPED_BY_STUDENT && active != null && !active.awaitingVoiceReply) (focusedMs(block, active, pause, now) - before).coerceAtLeast(0L) else 0L
         val stopwatch = block.plannedMinutes <= 0
         val target = if (stopwatch) block.completedSessions.coerceAtLeast(1) else block.targetSessions
@@ -408,7 +444,7 @@ object FocusEngine {
             status = Rules.finalStatus(block.completedSessions, target).name,
             endReason = reason.name,
             endedAtUtc = now,
-            partMs = part,
+            partMs = if (stopwatch && block.gap > 0) block.partMs else part,
         )
         val test = isTest(ctx, blockId)
         dao.updateBlock(ended)
@@ -416,16 +452,16 @@ object FocusEngine {
         // An unanswered check-in: a red mark on the day, and one question about it in the evening (not for a test).
         if (reason == EndReason.NO_VOICE_REPLY && !test) {
             dao.active()?.takeIf { it.blockId == blockId }?.let { a ->
-                val len = Rules.sessionLengthMs(block.plannedMinutes, a.sessionIndex, block.sessionMs)
+                val len = Worked.pieceMs(block, a.sessionIndex)
                 Attendance.miss(ctx, blockId, a.sessionIndex, a.sessionEndsAtUtc - len, a.sessionEndsAtUtc)
             }
-            // The blocks after it in the same session do not run today.
-            runCatching { com.riziuzi.bamboo.plan.Sessions.silent(ctx, ended) }
         }
         dao.clearActive()
         Alarms.cancelBoundary(ctx)
         Attendance.blockEnded(ctx, now)
         if (!test && ended.status != BlockStatus.COMPLETED.name) Back.broke(ctx, now)
+        // Stopped by hand: its session waits with it, and a notification asks whether to continue.
+        if (!test && reason == EndReason.STOPPED_BY_STUDENT) runCatching { GoOn.stopped(ctx, ended) }
         runCatching { com.riziuzi.bamboo.rest.NextWidget.refresh(ctx) }
         return ended
     }

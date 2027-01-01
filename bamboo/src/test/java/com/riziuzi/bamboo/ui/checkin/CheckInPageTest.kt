@@ -41,8 +41,8 @@ import kotlin.math.abs
 import kotlin.math.sin
 
 /**
- * Your orders of 28 December for the check-in: very minimal, today's subjects, this session, the voice and the ten seconds as
- * one moving picture, and the words that were understood. With CHECK_FRAMES it saves pictures and a film of the real page.
+ * Your orders for the check-in: very minimal, today's subjects, this session, the voice and the ten seconds as one moving
+ * picture, the question and the words; a tap on the circle counts, and two words below cancel the check-in or stop the block. With CHECK_FRAMES it saves pictures and a film of the real page.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -52,7 +52,7 @@ class CheckInPageTest {
 
     private data class S(
         val name: String, val w: Int = 390, val h: Int = 844, val stage: CheckInStage = CheckInStage.LISTENING, val words: String = "", val note: String? = null, val open: Boolean = true,
-        val level: Float = 0f, val sec: Int = 10, val good: Boolean = true, val doneAt: Long = 0L, val typed: String = "", val p: DayProgress = DayProgress.EXAMPLE, val fs: Float = 1f,
+        val level: Float = 0f, val sec: Int = 10, val doneAt: Long = 0L, val typed: String = "", val p: DayProgress = DayProgress.EXAMPLE, val fs: Float = 1f,
     )
 
     private val said = "I read the fundamental rights and solved twenty questions"
@@ -68,7 +68,7 @@ class CheckInPageTest {
         S("4-hurry", sec = 3),
         S("5-finish", words = long, level = 0.7f, sec = 0),
         S("6-saved", stage = CheckInStage.RESULT, words = said),
-        S("7-no", stage = CheckInStage.RESULT, words = "No", good = false),
+        S("7-cancelled", stage = CheckInStage.CANCELLED),
         S("8-noanswer", stage = CheckInStage.STOPPED, note = "Block stopped"),
         S("9-typing", h = 520, stage = CheckInStage.TYPING, typed = "Fundamental rights"),
         S("a-small", w = 320, h = 568, words = said, level = 0.45f, sec = 5),
@@ -76,6 +76,7 @@ class CheckInPageTest {
         S("c-small-typing", w = 320, h = 300, stage = CheckInStage.TYPING, typed = long),
         S("d-session-only", w = 360, h = 700, sec = 9, p = DayProgress(emptyList(), DayProgress.Part("Maths", 60, 0), 30)),
         S("e-large-text", w = 360, h = 800, words = said, level = 0.45f, sec = 5, fs = 1.4f),
+        S("g-stopped", stage = CheckInStage.ENDED),
         S("f-problem", h = 520, stage = CheckInStage.TYPING, note = "Voice input is not available. Please type."),
     )
 
@@ -89,7 +90,7 @@ class CheckInPageTest {
         BambooTheme {
             key(if (film) 0 else s) {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, s.fs)) { Box(Modifier.size(s.w.dp, s.h.dp)) {
-                    CheckInPage(s.stage, s.p, s.words, s.note, s.open, s.level, s.sec, s.good, s.doneAt, s.typed, {}, { taps += "type" }, { taps += "speak" }, { taps += "save" }, { taps += "close" })
+                    CheckInPage(s.stage, s.p, s.words, s.note, s.open, s.level, s.sec, s.doneAt, s.typed, {}, { taps += "type" }, { taps += "speak" }, { taps += "count" }, { taps += "cancel" }, { taps += "stop" }, { taps += "close" })
                 } }
             }
         }
@@ -121,26 +122,27 @@ class CheckInPageTest {
         }
     }
 
-    @Test fun nothingIsWrittenExceptTheWords() {
+    @Test fun theQuestionTheWordsAndTwoWaysOut() {
         s = steps[2]; show()
-        rule.onNodeWithText(said).assertIsDisplayed()
+        listOf("What did you study?", said, "Cancel the check-in", "Stop the block").forEach { rule.onNodeWithText(it).assertIsDisplayed() }
         // Today, the session and the seconds are drawn; a screen reader still gets them.
         rule.onNodeWithContentDescription("Today 40 percent completed, this session 67 percent completed, 5 seconds to answer").assertIsDisplayed()
-        assertEquals(1, rule.onAllNodes(hasText("", substring = true)).fetchSemanticsNodes().size)
-        s = steps[1]; rule.waitForIdle()
-        assertEquals(0, rule.onAllNodes(hasText("", substring = true)).fetchSemanticsNodes().size)
-        assertEquals(1, rule.onAllNodesWithTag("checkin-type-instead").fetchSemanticsNodes().size)
+        assertEquals(4, rule.onAllNodes(hasText("", substring = true)).fetchSemanticsNodes().size)
+        // Once it is decided, only the words stay.
+        for ((step, texts) in listOf("6-saved" to 1, "7-cancelled" to 0, "g-stopped" to 0)) { s = steps.first { it.name == step }; rule.waitForIdle(); assertEquals(step, texts, rule.onAllNodes(hasText("", substring = true)).fetchSemanticsNodes().size) }
     }
 
-    @Test fun theSymbolsDoWhatTheyShow() {
+    @Test fun eachTapDoesWhatItShows() {
+        fun step(n: String) { s = steps.first { it.name == n }; rule.waitForIdle() }
         s = steps[1]; show()
-        rule.onNodeWithContentDescription("Type").performClick()
-        s = steps[2]; rule.waitForIdle()
-        rule.onNodeWithTag("checkin-voice").performClick(); rule.onNodeWithContentDescription("Edit").performClick()
-        s = steps[14]; rule.waitForIdle(); rule.onNodeWithContentDescription("Speak").performClick()
-        s = steps[8]; rule.waitForIdle(); rule.onNodeWithContentDescription("Save").performClick()
+        rule.onNodeWithTag("checkin-voice").performClick(); rule.onNodeWithContentDescription("Type").performClick(); rule.onNodeWithText("Cancel the check-in").performClick(); rule.onNodeWithText("Stop the block").performClick()
+        step("3-receiving"); rule.onNodeWithTag("checkin-voice").performClick(); rule.onNodeWithContentDescription("Edit").performClick()
+        step("f-problem"); rule.onNodeWithContentDescription("Speak").performClick()
+        step("9-typing"); rule.onNodeWithContentDescription("Save").performClick()
+        // After the decision the circle does nothing more.
+        step("7-cancelled"); rule.onNodeWithTag("checkin-voice").performClick()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
-        assertEquals(listOf("type", "save", "type", "speak", "save", "close"), taps)
+        assertEquals(listOf("count", "type", "cancel", "stop", "count", "type", "speak", "count", "close"), taps)
     }
 
     /** The real page from its opening to the dark, 30 pictures a second, with a made-up voice. */

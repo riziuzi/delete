@@ -11,6 +11,7 @@ import androidx.core.app.NotificationCompat
 import com.riziuzi.bamboo.R
 import com.riziuzi.bamboo.core.BlockStatus
 import com.riziuzi.bamboo.core.Rules
+import com.riziuzi.bamboo.core.Worked
 import com.riziuzi.bamboo.data.ActiveRow
 import com.riziuzi.bamboo.data.BlockRow
 import com.riziuzi.bamboo.ui.MainActivity
@@ -41,7 +42,7 @@ object Notifications {
 
     /**
      * The focus notification. Folded: the time left to the next check-in, the mic, the camera with a green or red dot
-     * for what it last saw, a thin bar for the half hours you finished, and Kon, the lantern friend of focus, reading beside it. Opened: the same, bigger, with
+     * for what it last saw, a thin bar for the time that is over, and Kon, the lantern friend of focus, reading beside it. Opened: the same, bigger, with
      * the block's name and one line. The block is ended from the app; only a pause has a button ("Go on").
      */
     fun focus(ctx: Context, block: BlockRow?, active: ActiveRow?, listening: Boolean, paused: FocusEngine.Pause? = null, name: String? = null, call: Boolean = false): Notification {
@@ -78,7 +79,7 @@ object Notifications {
             both.forEach { it.setProgressBar(R.id.n_bar, 1000, 0, false) }
             return b.setCustomContentView(small).setCustomBigContentView(big).build()
         }
-        val done = (1000L * active.sessionIndex / block.targetSessions.coerceAtLeast(1)).toInt()
+        val done = if (block.plannedMinutes <= 0) 0 else (1000L * Worked.untilMs(block, active.sessionIndex - 1) / Rules.plannedMs(block.plannedMinutes, block.sessionMs).coerceAtLeast(1L)).toInt()
         both.forEach { it.setProgressBar(R.id.n_bar, 1000, done, false) }
         if (call) still("···") else if (listening) {
             val pop = PendingIntent.getActivity(
@@ -115,13 +116,13 @@ object Notifications {
                 else -> "Sleep ended early" to "The alarm was cancelled. $picked"
             }
         }
-        val done = block.completedSessions
-        val target = block.targetSessions
-        val coins = done * Rules.COINS_PER_SESSION
+        val done = Worked.minutes(block)
+        val target = if (block.plannedMinutes > 0) " of ${delayText(Worked.plannedMinutes(block) * 60)}" else ""
+        val coins = Rules.coinsFor(done)
         if (block.endReason == "BLOCK_RUNNING") return "Block skipped" to "Another block was still running."
         val title = when (block.status) {
-            BlockStatus.COMPLETED.name -> "Block completed · $done of $target half hours"
-            BlockStatus.PARTIAL.name -> "Block stopped at $done of $target half hours"
+            BlockStatus.COMPLETED.name -> "Block completed · ${delayText(done * 60)}"
+            BlockStatus.PARTIAL.name -> "Block stopped at ${delayText(done * 60)}$target"
             else -> "Block stopped before the first check-in"
         }
         val text = when (block.endReason) {

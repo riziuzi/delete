@@ -160,6 +160,11 @@
             android:name=".focus.GoOnReply"
             android:exported="false" />
 
+        <!-- "Continue" and "Not today" after a block was stopped. -->
+        <receiver
+            android:name=".focus.GoOnTap"
+            android:exported="false" />
+
         <!-- "Write" on the check-in's notification. -->
         <receiver
             android:name=".focus.CheckInReply"

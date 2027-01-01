@@ -92,8 +92,8 @@ object Attendance {
         schedule(ctx)
     }
 
-    /** "No" at the check-in itself: the mark is there, already answered. */
-    fun saidNo(ctx: Context, blockId: String, index: Int, fromMs: Long, toMs: Long) = synchronized(this) {
+    /** A cancelled check-in: the mark is there, already answered. */
+    fun cancelled(ctx: Context, blockId: String, index: Int, fromMs: Long, toMs: Long) = synchronized(this) {
         val list = all(ctx)
         if (list.none { it.blockId == blockId && it.index == index }) write(ctx, list + Miss(blockId, index, fromMs, toMs, "no", asked = true))
     }
@@ -222,11 +222,11 @@ object Attendance {
         val minutes = Math.round((m.toMs - m.fromMs).toDouble() / 60_000.0).toInt().coerceAtLeast(1)
         val coins = halfCoins(minutes)
         val done = block.completedSessions + 1
-        val updated = block.copy(completedSessions = done, status = Rules.finalStatus(done, block.targetSessions).name)
+        val updated = block.copy(completedSessions = done, kept = if (block.kept >= 0) block.kept + minutes else block.kept, status = Rules.finalStatus(done, block.targetSessions).name)
         val session = SessionRow(
             blockId = m.blockId, sessionIndex = m.index, subjectTag = null, heardText = "✓ at night",
             responseLatencyMs = null, cameraVerified = false, mood = null, subjectConfirmed = false, coinsAwarded = coins,
-            completedAtUtc = now, schemaVersion = Rules.SCHEMA_VERSION, ruleVersion = Rules.VERSION,
+            completedAtUtc = now, schemaVersion = Rules.SCHEMA_VERSION, ruleVersion = Rules.VERSION, minutes = minutes, half = true,
         )
         val coin = CoinRow(
             id = Ids.new(), amount = coins, reason = "Focus session ${m.index + 1} · ✓ at night",
@@ -236,8 +236,8 @@ object Attendance {
         return coins
     }
 
-    /** ✓ at night gives half a session's coins (rounded up, at least 1). */
-    fun halfCoins(minutes: Int): Int = (Rules.coinsForSession(minutes = minutes) + 1) / 2
+    /** ✓ at night gives half the coins of these minutes (rounded up). */
+    fun halfCoins(minutes: Int): Int = (Rules.coinsFor(minutes) + 1) / 2
 }
 
 /** The night alarm, and the ✓ / ✕ buttons on its notification. */

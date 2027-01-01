@@ -56,7 +56,7 @@ const KPI = (() => {
       { id: 'best', n: '16 h', q: 'Best week so far', e: 'It was the week from 30 November. This week you have 14 hours so far.', h: 'Week with the most study time.', p: { k: 'bars', v: [9, 12, 16, 11, 14], hi: 2, l: ['16', '23', '30', '7', '14'] }, s: 's', u: 'r' }],
     all: [
       { id: 'week', n: '16 h', q: 'Study time this week', e: '2 hours more than last week.', h: '', p: { k: 'bars', v: [2.5, 3, 0, 1.5, 3, 3.2, 2.8], hi: 5, l: 'MTWTFSS' }, s: 's', u: 'ecwnr' },
-      { id: 'today', n: '71%', q: 'Today\'s plan completed', e: '5 of 7 planned half hours are done.', h: 'Completed half hours of the planned half hours.', p: { k: 'ring', p: .71, l: 'pct' }, s: 's', u: 'ecwnr' },
+      { id: 'today', n: '71%', q: 'Today\'s plan completed', e: '2 h 30 min of 3 h 30 min planned are completed.', h: 'Completed study time of the planned study time.', p: { k: 'ring', p: .71, l: 'pct' }, s: 's', u: 'ecwnr' },
       { id: 'month', n: '+3 h', q: 'More study time than a month ago', e: 'You study 16 hours a week now. A month ago it was 13.', h: 'Per week, compared with the same week a month ago.', p: { k: 'pair', a: 13, b: 16, la: 'month ago', lb: 'now', hb: 1 }, s: 's', u: 'ecwnr' },
       { id: 'row', n: '12 days', q: 'Study streak', e: 'Your longest streak is 15 days.', h: 'Days in a row with at least one completed block.', p: { k: 'lan', v: [1, 1, 1, 1, 1, 1, 1] }, s: 's', u: 'cr' }],
   };

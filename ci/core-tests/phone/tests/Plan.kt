@@ -125,5 +125,5 @@ fun planCases() = area("Schedule") {
     case("P-52", "A day that is full from midnight to midnight: every block begins in its turn, and nothing more fits in") {
         phone("20:30"); plan(sleep("22:00", "06:00"), study("a", "06:00", "14:00"), study("b", "14:00", "22:00")); act("add", "a" to m("12:00"), "b" to m("12:05"), "tag" to "Polity"); same(3, db.plan.size); yes(toasts.any { "Not possible" in it })
     }
-    case("P-53", "One block of 12 hours (the longest) asks 24 times and is complete") { phone("07:59"); plan(study("a", "08:00", "20:00")); putDown(); var n = 0; val end = at(Day.MON, "20:05"); while (fake.Clock.ms < end) { seconds(20); if (asking) { n++; say("maths") } }; same(24, n); same("COMPLETED", runOf("a")?.status) }
+    case("P-53", "One block of 12 hours (the longest) asks 24 times, is complete, and brings the coins of 720 minutes") { phone("07:59"); plan(study("a", "08:00", "20:00")); putDown(); var n = 0; val end = at(Day.MON, "20:05"); while (fake.Clock.ms < end) { seconds(20); if (asking) { n++; say("maths") } }; same(24, n); same("COMPLETED", runOf("a")?.status); same(240, db.coins.values.sumOf { it.amount }, "coins") }
 }

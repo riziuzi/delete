@@ -20,7 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Runs for the whole focus block. It keeps the countdown in the notification and, at each 30-minute mark, opens
+ * Runs for the whole focus block. It keeps the countdown in the notification and, at each check-in, opens
  * Utho's check-in pop-up ([CheckIns]), which asks "Which subject or activity did you work on?" and listens.
  * Started when the student taps Start (with the app open); it keeps Bamboo alive while the phone is locked.
  */
@@ -104,6 +104,9 @@ class FocusService : Service() {
                 checkIn?.cancel()
                 CheckIns.cancel(this@FocusService)
                 val block = BambooDb.get(this@FocusService).dao().runningBlockOf("FOCUS")
+                // A stopwatch asks once more, about the minutes since its last check-in.
+                val last = block?.let { FocusEngine.closing(this@FocusService, it.clientEventId) }
+                if (last != null) { checkIn = scope.launch { runCheckIn(block.clientEventId, last) }; return@launch }
                 val ended = block?.let { FocusEngine.end(this@FocusService, it.clientEventId, EndReason.STOPPED_BY_STUDENT) }
                 if (ended != null) Notifications.showResult(this@FocusService, ended)
                 finishService()

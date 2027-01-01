@@ -6,8 +6,7 @@ import org.junit.Test
 
 class CheckInCommandsTest {
     @Test fun startOver() = assertEquals(CheckInCommands.Cmd.START_OVER, CheckInCommands.of(listOf("Start over.")))
-    @Test fun cancel() = assertEquals(CheckInCommands.Cmd.CANCEL, CheckInCommands.of(listOf("cancel")))
-    @Test fun answerIsNotACommand() = assertNull(CheckInCommands.of(listOf("polity chapter on the preamble")))
+    @Test fun answerIsNotACommand() = listOf("polity chapter on the preamble", "cancel", "stop").forEach { assertNull(it, CheckInCommands.of(listOf(it))) }
     @Test fun closingDoneIsDropped() {
         assertEquals(CheckInCommands.Cmd.DONE, CheckInCommands.of(listOf("polity preamble", "done")))
         assertEquals(listOf("polity preamble"), CheckInCommands.withoutDone(listOf("polity preamble", "done")))

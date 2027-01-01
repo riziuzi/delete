@@ -16,6 +16,7 @@ import com.riziuzi.bamboo.R
 import com.riziuzi.bamboo.core.BlockStatus
 import com.riziuzi.bamboo.core.BlockType
 import com.riziuzi.bamboo.core.Rules
+import com.riziuzi.bamboo.core.Worked
 import com.riziuzi.bamboo.data.BambooDb
 import com.riziuzi.bamboo.focus.CheckIns
 import com.riziuzi.bamboo.focus.FocusEngine
@@ -127,14 +128,16 @@ object Rest {
 }
 
 /**
- * How much of today is done, 0..100: check-ins and sleeps done today out of those the plan holds for today. With no
- * plan, today's started blocks stand in for it. Extra check-ins never push it past 100.
+ * How much of today is done, 0..100: the counted minutes of today out of those the plan holds for today. A sleep weighs
+ * like 30 minutes. With no plan, today's started blocks stand in for it. Extra minutes never push it past 100.
  */
 object DayShare {
-    fun percent(plannedCheckIns: Int, plannedSleeps: Int, doneCheckIns: Int, doneSleeps: Int): Int {
-        val planned = plannedCheckIns + plannedSleeps
+    private const val SLEEP = 30
+
+    fun percent(plannedMinutes: Int, plannedSleeps: Int, doneMinutes: Int, doneSleeps: Int): Int {
+        val planned = plannedMinutes + plannedSleeps * SLEEP
         if (planned <= 0) return 0
-        val done = minOf(doneCheckIns, plannedCheckIns) + minOf(doneSleeps, plannedSleeps)
+        val done = minOf(doneMinutes, plannedMinutes) + minOf(doneSleeps, plannedSleeps) * SLEEP
         return (done * 100 / planned).coerceIn(0, 100)
     }
 
@@ -142,17 +145,18 @@ object DayShare {
         val dao = BambooDb.get(ctx).dao()
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         val start = today.atStartOfDay(zone).toInstant().toEpochMilli()
-        val checkIns = dao.sessionsSince(today.minusDays(1).toString()).first().count { it.completedAtUtc >= start }
         val blocks = dao.blocksSince(today.minusDays(1).toString()).first()
+        val by = blocks.associateBy { it.clientEventId }
+        val minutes = dao.sessionsSince(today.minusDays(1).toString()).first().filter { it.completedAtUtc >= start }.sumOf { Worked.minutes(by[it.blockId], it) }
         val sleeps = blocks.count { it.blockType == BlockType.SLEEP_WAKE.name && it.status == BlockStatus.COMPLETED.name && (it.endedAtUtc ?: 0L) >= start }
         val plan = dao.plan().filter { it.runsOn(today) }
-        var plannedCheckIns = plan.filter { it.blockType == BlockType.FOCUS.name }.sumOf { Rules.sessionsFor(it.minutes) }
+        var planned = plan.filter { it.blockType == BlockType.FOCUS.name }.sumOf { it.minutes }
         var plannedSleeps = plan.count { it.blockType != BlockType.FOCUS.name }
-        if (plannedCheckIns + plannedSleeps == 0) {
-            plannedCheckIns = blocks.filter { it.blockType == BlockType.FOCUS.name && it.startedAtUtc >= start }.sumOf { it.targetSessions }
+        if (planned + plannedSleeps == 0) {
+            planned = blocks.filter { it.blockType == BlockType.FOCUS.name && it.startedAtUtc >= start }.sumOf { Worked.plannedMinutes(it) }
             plannedSleeps = sleeps
         }
-        return percent(plannedCheckIns, plannedSleeps, checkIns, sleeps)
+        return percent(planned, plannedSleeps, minutes, sleeps)
     }
 }
 

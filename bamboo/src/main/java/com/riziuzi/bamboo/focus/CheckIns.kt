@@ -71,7 +71,7 @@ object CheckIns {
         runCatching { nm.deleteNotificationChannel(OLD_CHANNEL) }
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, "Voice check-ins", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Opens the check-in every 30 minutes, also on the lock screen."
+                description = "Opens each check-in, also on the lock screen."
                 setSound(null, null)
                 enableVibration(false)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
@@ -199,25 +199,22 @@ object CheckIns {
             .dressed(ctx, com.riziuzi.bamboo.ui.Pal.KON_LOOK, null, "Tap, then speak.")
     }
 
-    /** An answer written into the notification itself: understood like a typed one on the page. */
+    /** An answer written into the notification itself counts like a typed one on the page, whatever it says. */
     suspend fun written(ctx: Context, blockId: String, index: Int, said: String) {
         if (said.isBlank()) return
         val words = com.riziuzi.bamboo.voice.VoiceSettings.note(ctx, listOf(said))
-        val heard = if ((com.riziuzi.bamboo.text.YesNo.of(said) ?: com.riziuzi.bamboo.text.YesNo.of(words)) == com.riziuzi.bamboo.text.YesNo.Said.NO) Heard.No else {
-            val subjects = com.riziuzi.bamboo.text.Subjects.list(ctx)
-            val tag = com.riziuzi.bamboo.text.Subjects.classifier(ctx).classify("$said $words").best ?: com.riziuzi.bamboo.text.Subjects.chosen(ctx)?.takeIf { it in subjects }
-            Heard.Words(words, (System.currentTimeMillis() - openedAt).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(), tag, com.riziuzi.bamboo.text.Moods.detect(words) ?: com.riziuzi.bamboo.text.Moods.detect(said))
-        }
+        val subjects = com.riziuzi.bamboo.text.Subjects.list(ctx)
+        val tag = com.riziuzi.bamboo.text.Subjects.classifier(ctx).classify("$said $words").best ?: com.riziuzi.bamboo.text.Subjects.chosen(ctx)?.takeIf { it in subjects }
+        val heard = Heard.Words(words, (System.currentTimeMillis() - openedAt).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(), tag, com.riziuzi.bamboo.text.Moods.detect(words) ?: com.riziuzi.bamboo.text.Moods.detect(said))
         VoiceLog.add("checkin:$index:written")
         FocusEngine.onCheckIn(ctx, blockId, index, heard)
         // Android keeps a note that was answered in place until it is updated: it says what was understood, and leaves.
         kotlinx.coroutines.delay(700)
         ensureChannel(ctx)
-        val no = heard == Heard.No
         val thanks = with(com.riziuzi.bamboo.notify.Notes) {
             NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat_bamboo).setColor(0xFF2BA379.toInt())
                 .setContentTitle("Answer saved").setContentText(words)
-                .dressed(ctx, if (no) com.riziuzi.bamboo.ui.Pal.KON_TEA else com.riziuzi.bamboo.ui.Pal.KON_CHEER, null, words)
+                .dressed(ctx, com.riziuzi.bamboo.ui.Pal.KON_CHEER, null, words)
         }.setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setOnlyAlertOnce(true).setTimeoutAfter(4000).build()
         runCatching { ctx.getSystemService(NotificationManager::class.java).notify(NOTIF_ID, thanks) }
     }

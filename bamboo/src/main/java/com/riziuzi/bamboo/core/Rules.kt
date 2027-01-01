@@ -25,9 +25,10 @@ object Rules {
     /**
      * Version of the rules below; stored on every session and coin entry. Version 2 (final home): focus lengths from
      * 5 minutes in 5-minute steps, a shorter last session, coins by the minute, and the stopwatch. Version 3: focus
-     * lengths from 1 minute; a session of 1 minute earns no coins.
+     * lengths from 1 minute; a session of 1 minute earns no coins. Version 4: check-ins at a distance of the student's
+     * choice, a block of up to 40 minutes has one check-in, and coins follow the counted minutes of the whole block.
      */
-    const val VERSION = 3
+    const val VERSION = 4
 
     /** Version of the record layout; stored on every block and session. */
     const val SCHEMA_VERSION = 1
@@ -39,8 +40,14 @@ object Rules {
     /** A stopwatch block (planned length 0) counts up; its plant is fully grown after this long. */
     const val STOPWATCH_GROW_MINUTES = 30
 
-    /** A stopwatch block runs at most this many 30-minute sessions (the longest block). */
-    const val STOPWATCH_SESSIONS = MAX_FOCUS_MINUTES / SESSION_MINUTES
+    /** The minutes between two check-ins that can be chosen. */
+    val GAPS = listOf(15, 20, 25, 30, 45, 60)
+
+    /** A new phone asks every 30 minutes. */
+    const val GAP = 30
+
+    /** With a check-in every 30 minutes, a block up to this long has only one, at its end. */
+    const val ONE_CHECK_IN = 40
 
     /** The lengths the timer offers: every minute up to 5, 5-minute steps up to 2 hours, 15-minute steps up to 4 hours, then half hours up to 12 hours. */
     val FOCUS_STEPS: List<Int> = (1..4).toList() + (5..120 step 5).toList() + (135..240 step 15).toList() + (270..MAX_FOCUS_MINUTES step 30).toList()
@@ -66,35 +73,40 @@ object Rules {
      */
     const val CANCEL_GRACE_MS = 9_000L
 
-    /** A 2-hour block has 4 sessions; 45 minutes has 2 (30 + 15); anything up to 30 minutes has 1. */
-    fun sessionsFor(minutes: Int): Int {
+    /**
+     * The pieces of a block of [minutes], each ending with a check-in: one every [gap] minutes, and always one at the end.
+     * [gap] 0 is a block from before version 4: every 30 minutes, without the single check-in of a block up to 40 minutes.
+     */
+    fun pieces(minutes: Int, gap: Int): List<Int> {
         val m = minutes.coerceIn(MIN_FOCUS_MINUTES, MAX_FOCUS_MINUTES)
-        return (m + SESSION_MINUTES - 1) / SESSION_MINUTES
+        val g = if (gap > 0) gap else SESSION_MINUTES
+        if (m <= g || gap == GAP && m <= ONE_CHECK_IN) return listOf(m)
+        return List(m / g) { g } + listOfNotNull((m % g).takeIf { it > 0 })
     }
+
+    /** How many check-ins a block of [minutes] has: 2 hours have 4, 45 minutes have 2 (30 + 15), 35 minutes have 1. */
+    fun sessionsFor(minutes: Int, gap: Int): Int = pieces(minutes, gap).size
+
+    /** A stopwatch block has at most this many check-ins (the longest block). */
+    fun stopwatchSessions(gap: Int): Int = MAX_FOCUS_MINUTES / (if (gap > 0) gap else SESSION_MINUTES)
 
     /** Rounds any length to the nearest step the timer offers ([FOCUS_STEPS]). */
     fun snapMinutes(minutes: Int): Int = FOCUS_STEPS.minBy { kotlin.math.abs(it - minutes) }
 
-    /**
-     * How long session [index] of a block lasts. Every session is [sessionMs] (30 minutes) except the last, which is
-     * only the minutes left (a 45-minute block: 30 + 15). A stopwatch block ([plannedMinutes] 0) has whole sessions.
-     * Debug builds shrink [sessionMs]; the last session shrinks with it, in proportion.
-     */
-    fun sessionLengthMs(plannedMinutes: Int, index: Int, sessionMs: Long): Long {
-        if (plannedMinutes <= 0) return sessionMs
-        val target = sessionsFor(plannedMinutes)
-        if (index < target - 1) return sessionMs
-        val lastMinutes = plannedMinutes.coerceIn(MIN_FOCUS_MINUTES, MAX_FOCUS_MINUTES) - (target - 1) * SESSION_MINUTES
-        return sessionMs * lastMinutes / SESSION_MINUTES
-    }
+    /** How many minutes session [index] of a block lasts. A stopwatch ([plannedMinutes] 0) has whole pieces only. */
+    fun pieceMinutes(plannedMinutes: Int, index: Int, gap: Int): Int =
+        if (plannedMinutes <= 0) (if (gap > 0) gap else SESSION_MINUTES) else pieces(plannedMinutes, gap).let { it[index.coerceIn(0, it.size - 1)] }
+
+    /** The same in real time. [sessionMs] is the length of 30 minutes: test blocks shrink it, and everything with it. */
+    fun sessionLengthMs(plannedMinutes: Int, index: Int, sessionMs: Long, gap: Int): Long = sessionMs * pieceMinutes(plannedMinutes, index, gap) / SESSION_MINUTES
 
     /** The whole block's length (0 for a stopwatch, which has no end). */
     fun plannedMs(plannedMinutes: Int, sessionMs: Long): Long =
-        if (plannedMinutes <= 0) 0L else (0 until sessionsFor(plannedMinutes)).sumOf { sessionLengthMs(plannedMinutes, it, sessionMs) }
+        if (plannedMinutes <= 0) 0L else sessionMs * plannedMinutes.coerceIn(MIN_FOCUS_MINUTES, MAX_FOCUS_MINUTES) / SESSION_MINUTES
 
     /** Time from the block's start to the end of session [index] (pauses not counted). */
-    fun focusedUntil(plannedMinutes: Int, index: Int, sessionMs: Long): Long =
-        (0..index).sumOf { sessionLengthMs(plannedMinutes, it, sessionMs) }
+    fun focusedUntil(plannedMinutes: Int, index: Int, sessionMs: Long, gap: Int): Long =
+        sessionMs * (0..index).sumOf { pieceMinutes(plannedMinutes, it, gap) } / SESSION_MINUTES
 
     /**
      * How grown a block's plant is, 0..100, after [focusedMs] of focus: over the whole block, or over
@@ -125,16 +137,14 @@ object Rules {
         else -> BlockStatus.MISSED
     }
 
-    /**
-     * Coins for one session: 10 for 30 minutes, by the minute for a shorter one (none for 1 minute), so short sessions
-     * can't be repeated for coins. The slot multiplier (1.0 to 1.35, Ch 7.2) arrives with the world engine.
-     */
-    fun coinsForSession(multiplier: Double = 1.0, minutes: Int = SESSION_MINUTES): Int =
-        Math.round(COINS_PER_SESSION * multiplier.coerceIn(1.0, 1.35) * minutes.coerceIn(0, SESSION_MINUTES) / SESSION_MINUTES)
-            .toInt()
+    /** Coins for [minutes] at a stretch: 10 for 30 minutes, by the minute, none for 1 minute. */
+    fun coinsFor(minutes: Int): Int = coinsForBlock(minutes, 0)
 
-    /** When session [index] (0-based) of a block that started at [startUtcMs] ends. */
-    fun boundaryAt(startUtcMs: Long, index: Int, sessionMs: Long): Long = startUtcMs + (index + 1) * sessionMs
+    /**
+     * Coins of a whole block: its [full] counted minutes at 10 for 30 minutes, and [half] minutes (nobody was asked) at
+     * half of that. It is rounded once, over the whole block, so a block earns the same at every distance of its check-ins.
+     */
+    fun coinsForBlock(full: Int, half: Int): Int = Math.round((2 * full.coerceAtLeast(0) + half.coerceAtLeast(0)) / 6.0).toInt()
 
     /** Turns what the student said into a tidy subject name ("  maths  " -> "Maths"). Blank -> null. */
     fun cleanSubject(heard: String?): String? {

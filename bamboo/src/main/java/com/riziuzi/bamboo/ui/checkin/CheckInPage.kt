@@ -10,11 +10,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -78,12 +80,13 @@ import com.riziuzi.bamboo.focus.DayProgress
 import com.riziuzi.bamboo.ui.AppFont
 import com.riziuzi.bamboo.ui.BambooTheme
 import com.riziuzi.bamboo.ui.Motion
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** The steps of a check-in. */
-internal enum class CheckInStage { CHECKING, LISTENING, TYPING, RESULT, COUNTED, STOPPED }
+/** The steps. CANCELLED: only this check-in is left out. ENDED: the student stopped the block. STOPPED: nobody answered. */
+internal enum class CheckInStage { CHECKING, LISTENING, TYPING, RESULT, COUNTED, CANCELLED, ENDED, STOPPED }
 
 /** After an answer the page stays for 2 s, then it fades to black in 0.9 s. */
 internal const val DONE_MS = 2000L
@@ -99,25 +102,26 @@ private val Amber = Color(0xFFF2B54A)
 internal const val VOICE = 36
 
 /**
- * The picture of the check-in at one moment. Everything it says is drawn, nothing is written except the seconds:
+ * The picture of the check-in at one moment. Everything it says is drawn, nothing in it is written except the seconds:
  * the outer ring is today, with one piece for each subject; the inner ring is this session; the wave is the voice.
  *
- * [grow]: how far the rings have opened (0..1). [counted]: how much of the half hour that has just ended is counted (0: it
- * waits and breathes, 1: it is filled). [lost]: it is not counted and leaves (0..1). [voice]: what the microphone heard, the
- * newest first. [center]: the seconds, or null. [done]: how far the check mark is drawn. [time]: seconds since it opened.
+ * [grow]: how far the rings have opened (0..1). [counted]: how much of the time that has just ended is counted (0: it
+ * waits and breathes, 1: it is filled). [lost]: it is not counted, and its piece of the rings empties (0..1). [voice]: what the microphone heard, the
+ * newest first. [center]: the seconds, or null. [done]: how far the check mark is drawn. [lamp]: a lantern in the middle that
+ * goes dark (0: none yet, 1: it is out). [time]: seconds since it opened.
  */
 internal class CheckInMoment(
     val grow: Float = 1f, val counted: Float = 0f, val lost: Float = 0f, val voice: FloatArray = FloatArray(VOICE), val open: Boolean = false,
-    val center: String? = null, val hurry: Boolean = false, val done: Float = 0f, val time: Float = 0f, val quiet: Float = 0f,
+    val center: String? = null, val hurry: Boolean = false, val done: Float = 0f, val time: Float = 0f, val quiet: Float = 0f, val lamp: Float = 0f,
 )
 
 internal fun DrawScope.checkIn(p: DayProgress?, m: CheckInMoment, measurer: TextMeasurer) {
     val u = size.minDimension / 300f
     val c = Offset(size.width / 2, size.height / 2)
-    // The half hour that waits for the answer breathes, and it is filled when the answer is saved.
+    // The time that waits for the answer breathes, and it is filled when the answer is saved.
     val breath = 0.28f + 0.22f * (0.5f + 0.5f * sin(m.time * 2.6f))
-    val wait = (breath + (1f - breath) * m.counted) * (1f - m.lost)
-    val dim = 1f - 0.55f * m.lost
+    val wait = breath + (1f - breath) * m.counted
+    val dim = 1f - 0.55f * m.lamp
 
     /** One ring from the top, clockwise: [parts] are its pieces (length, done, of which waiting, wide). */
     fun ring(r: Float, thick: Float, color: Color, parts: List<Piece>, open: Float) {
@@ -137,7 +141,8 @@ internal fun DrawScope.checkIn(p: DayProgress?, m: CheckInMoment, measurer: Text
             arc(at, sweep, w, Track.copy(alpha = open.coerceIn(0f, 1f)))
             val sure = sweep * ((x.done - x.waits).coerceAtLeast(0) / x.length.toFloat()).coerceIn(0f, 1f) * open
             val full = sweep * (x.done / x.length.toFloat()).coerceIn(0f, 1f) * open
-            if (x.waits > 0) arc(at, full, w, color.copy(alpha = wait * dim))
+            // A cancelled piece runs empty, back to where the counted time ends.
+            if (x.waits > 0 && m.lost < 1f) arc(at, sure + (full - sure) * (1f - m.lost), w, color.copy(alpha = wait * dim))
             arc(at, sure, w, color.copy(alpha = dim))
             at += sweep + gap
         }
@@ -169,6 +174,7 @@ internal fun DrawScope.checkIn(p: DayProgress?, m: CheckInMoment, measurer: Text
             drawLine(Green.copy(alpha = show * (0.45f + 0.9f * loud).coerceAtMost(1f)), c + d * (base * u), c + d * ((base + h) * u), 3.4f * u, StrokeCap.Round)
         }
     }
+    if (m.lamp > 0f) lantern(c, u, m.lamp)
     if (m.done > 0f) {
         // A check mark, drawn like with a pen.
         val a = c + Offset(-24f * u, 2f * u); val b = c + Offset(-7f * u, 19f * u); val e = c + Offset(27f * u, -18f * u)
@@ -182,18 +188,33 @@ internal fun DrawScope.checkIn(p: DayProgress?, m: CheckInMoment, measurer: Text
     }
 }
 
+/** The lantern of the block: it glows when it comes, and then its light goes out. */
+private fun DrawScope.lantern(c: Offset, u: Float, k: Float) {
+    val come = ease(k / 0.3f)
+    val light = 1f - ease((k - 0.35f) / 0.65f)
+    val paper = androidx.compose.ui.graphics.lerp(Color(0xFF26312D), Amber, light).copy(alpha = come)
+    val wood = Color(0xFF52605A).copy(alpha = come)
+    val w = 62f * u; val h = 74f * u
+    if (light > 0f) drawCircle(Brush.radialGradient(listOf(Amber.copy(alpha = 0.38f * light * come), Color.Transparent), c, 66f * u), 66f * u, c)
+    drawLine(wood, c - Offset(0f, h / 2 + 17f * u), c - Offset(0f, h / 2), 2.5f * u, StrokeCap.Round)
+    drawRoundRect(paper, c - Offset(w / 2, h / 2), Size(w, h), androidx.compose.ui.geometry.CornerRadius(26f * u))
+    for (i in 1..3) { val y = c.y - h / 2 + h * i / 4; drawLine(Color.Black.copy(alpha = 0.22f * come), Offset(c.x - w / 2 + 3f * u, y), Offset(c.x + w / 2 - 3f * u, y), 2f * u) }
+    for (s in intArrayOf(-1, 1)) drawLine(wood, c + Offset(-15f * u, s * h / 2), c + Offset(15f * u, s * h / 2), 6f * u, StrokeCap.Round)
+}
+
 private data class Piece(val length: Int, val done: Int, val waits: Int, val now: Boolean = false)
 
 private fun ease(x: Float): Float { val k = 1f - x.coerceIn(0f, 1f); return 1f - k * k * k }
 
 /**
- * The check-in (28 Dec 2026): one moving picture on black, and the words that were understood. [seconds]: the time that is left
- * to answer. [open]: the microphone is really open. [good]: the answer counts. [doneAt]: when the answer was saved.
+ * The check-in: the question, one moving picture on black, and the words that were understood. [seconds]: the time that is
+ * left to answer. [open]: the microphone is really open. [doneAt]: when it was decided. [onCount]: a tap on the circle, which
+ * counts with and without words. [onCancel]: only this check-in does not count. [onStop]: the block ends.
  */
 @Composable
 internal fun CheckInPage(
-    stage: CheckInStage, progress: DayProgress?, words: String, note: String?, open: Boolean, level: Float, seconds: Int, good: Boolean, doneAt: Long,
-    typed: String, onTyped: (String) -> Unit, onType: () -> Unit, onSpeak: () -> Unit, onSave: () -> Unit, onClose: () -> Unit,
+    stage: CheckInStage, progress: DayProgress?, words: String, note: String?, open: Boolean, level: Float, seconds: Int, doneAt: Long,
+    typed: String, onTyped: (String) -> Unit, onType: () -> Unit, onSpeak: () -> Unit, onCount: () -> Unit, onCancel: () -> Unit, onStop: () -> Unit, onClose: () -> Unit,
 ) {
     BackHandler(onBack = onClose)
     val fade = remember { Animatable(0f) }
@@ -203,17 +224,20 @@ internal fun CheckInPage(
         fade.animateTo(1f, tween(FADE_MS.toInt()))
     }
     val typing = stage == CheckInStage.TYPING
+    val asks = typing || stage == CheckInStage.LISTENING
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).imePadding().testTag("checkin")) {
         if (stage != CheckInStage.CHECKING) {
-            val side = if (typing) minOf(maxWidth - 72.dp, maxHeight - 230.dp, 220.dp) else minOf(maxWidth - 72.dp, maxHeight * 0.46f, 320.dp)
+            val side = if (typing) minOf(maxWidth - 72.dp, maxHeight - 280.dp, 220.dp) else minOf(maxWidth - 72.dp, maxHeight * 0.46f, 320.dp)
             // The picture stays in its place, and the words come below it.
-            val above = if (typing) 36.dp else (maxHeight * 0.42f - side / 2).coerceAtLeast(24.dp)
+            val above = if (typing) 24.dp else (maxHeight * 0.44f - side / 2).coerceAtLeast(72.dp)
             Column(Modifier.fillMaxSize().displayCutoutPadding().navigationBarsPadding().padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (typing) { Spacer(Modifier.height(above)); Question() }
+                else Box(Modifier.fillMaxWidth().height(above), contentAlignment = Alignment.BottomCenter) { if (asks) Box(Modifier.padding(bottom = 22.dp)) { Question() } }
                 if (side >= 90.dp) {
-                    Spacer(Modifier.height(above))
-                    Picture(stage, progress, open, level, seconds, words.isNotBlank(), good, side, onSave)
+                    if (typing) Spacer(Modifier.height(18.dp))
+                    Picture(stage, progress, open, level, seconds, words.isNotBlank(), side, onCount)
                 }
-                Spacer(Modifier.height(if (typing) 22.dp else 34.dp))
+                Spacer(Modifier.height(if (typing) 18.dp else 30.dp))
                 if (typing) {
                     val focus = remember { FocusRequester() }
                     // The cursor begins after the words that were already understood.
@@ -221,7 +245,7 @@ internal fun CheckInPage(
                     BasicTextField(
                         value = field, onValueChange = { field = it; onTyped(it.text) }, textStyle = Words.copy(color = White), cursorBrush = SolidColor(Green),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { if (typed.isNotBlank()) onSave() }),
+                        keyboardActions = KeyboardActions(onDone = { if (typed.isNotBlank()) onCount() }),
                         modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().weight(1f, fill = false).focusRequester(focus).testTag("checkin-type"),
                     )
                     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -239,15 +263,20 @@ internal fun CheckInPage(
                 }
                 // Only when something is not as usual.
                 if (note != null) { Spacer(Modifier.height(12.dp)); Text(note, style = Words.copy(fontSize = 16.sp, lineHeight = 21.sp), color = Soft, modifier = Modifier.testTag("checkin-note")) }
-                Spacer(Modifier.height(72.dp))
+                Spacer(Modifier.height(if (typing) 72.dp else 96.dp))
             }
-            // One quiet symbol: the keyboard, and in its place the microphone or the check mark while somebody types.
-            Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (typing) 8.dp else 22.dp)) {
+            // What ends it without counting, and between the two one quiet symbol: the keyboard, or the microphone or the check mark while somebody types.
+            if (asks) Row(
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = if (typing) 6.dp else 26.dp).widthIn(max = 480.dp).fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Leave("Cancel the check-in", "checkin-cancel", Modifier.weight(1f), onCancel)
                 when {
-                    stage == CheckInStage.LISTENING -> Symbol(Icons.Rounded.Keyboard, if (words.isBlank()) "Type" else "Edit", Soft, "checkin-type-instead", onType)
-                    typing && typed.isBlank() -> Symbol(Icons.Rounded.Mic, "Speak", Soft, "checkin-speak", onSpeak)
-                    typing -> Symbol(Icons.Rounded.Check, "Save", Green, "checkin-next", onSave)
+                    !typing -> Symbol(Icons.Rounded.Keyboard, if (words.isBlank()) "Type" else "Edit", Soft, "checkin-type-instead", onType)
+                    typed.isBlank() -> Symbol(Icons.Rounded.Mic, "Speak", Soft, "checkin-speak", onSpeak)
+                    else -> Symbol(Icons.Rounded.Check, "Save", Green, "checkin-next", onCount)
                 }
+                Leave("Stop the block", "checkin-stop", Modifier.weight(1f), onStop)
             }
         }
         // Back to the dark: the lock screen behind it stays dark as well.
@@ -258,14 +287,23 @@ internal fun CheckInPage(
 private val Words = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.SemiBold, fontSize = 23.sp, lineHeight = 31.sp, textAlign = TextAlign.Center)
 
 @Composable
+private fun Question() = Text(com.riziuzi.bamboo.voice.Asker.SHOWN, style = Words.copy(fontSize = 20.sp, lineHeight = 26.sp), color = White, modifier = Modifier.testTag("checkin-question"))
+
+@Composable
+private fun Leave(text: String, tag: String, modifier: Modifier, onClick: () -> Unit) =
+    Box(modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(onClick = onClick).testTag(tag), contentAlignment = Alignment.Center) {
+        Text(text, style = Words.copy(fontSize = 15.sp, lineHeight = 19.sp), color = Soft, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp))
+    }
+
+@Composable
 private fun Symbol(icon: ImageVector, name: String, color: Color, tag: String, onClick: () -> Unit) =
     Box(Modifier.size(56.dp).clip(CircleShape).clickable(onClick = onClick).testTag(tag), contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription = name, tint = color, modifier = Modifier.size(26.dp))
     }
 
-/** Moves the picture: the rings open, the voice runs, and the last half hour is filled when the answer is saved. */
+/** Moves the picture: the rings open, the voice runs, and the time that has just ended is filled, or runs empty, when it is decided. */
 @Composable
-private fun Picture(stage: CheckInStage, p: DayProgress?, open: Boolean, level: Float, seconds: Int, heard: Boolean, good: Boolean, side: Dp, onTap: () -> Unit) {
+private fun Picture(stage: CheckInStage, p: DayProgress?, open: Boolean, level: Float, seconds: Int, heard: Boolean, side: Dp, onTap: () -> Unit) {
     val listening = stage == CheckInStage.LISTENING
     val saved = stage == CheckInStage.RESULT || stage == CheckInStage.COUNTED
     val grow = remember { Animatable(if (Motion.calm) 1f else 0f) }
@@ -273,11 +311,14 @@ private fun Picture(stage: CheckInStage, p: DayProgress?, open: Boolean, level: 
     val counted = remember { Animatable(0f) }
     val lost = remember { Animatable(0f) }
     val done = remember { Animatable(0f) }
+    val lamp = remember { Animatable(0f) }
+    val off = stage == CheckInStage.ENDED || stage == CheckInStage.STOPPED
     LaunchedEffect(stage) {
         val ms = if (Motion.calm) 0 else 650
-        if (saved) { if (good) counted.animateTo(1f, tween(ms)) else lost.animateTo(1f, tween(ms)) }
-        if (stage == CheckInStage.STOPPED) lost.animateTo(1f, tween(ms))
+        if (saved) counted.animateTo(1f, tween(ms))
+        if (stage == CheckInStage.CANCELLED) lost.animateTo(1f, tween(if (Motion.calm) 0 else 900, easing = FastOutSlowInEasing))
     }
+    LaunchedEffect(off) { if (off) launch { lost.animateTo(1f, tween(if (Motion.calm) 0 else 900)) }; if (off) lamp.animateTo(1f, tween(if (Motion.calm) 0 else 1300)) else lamp.snapTo(0f) }
     LaunchedEffect(saved) { if (saved) done.animateTo(1f, tween(if (Motion.calm) 0 else 550)) else done.snapTo(0f) }
     val quiet = remember { Animatable(0f) }
     LaunchedEffect(listening) { quiet.animateTo(if (listening) 0f else 1f, tween(if (Motion.calm) 0 else 300)) }
@@ -299,12 +340,12 @@ private fun Picture(stage: CheckInStage, p: DayProgress?, open: Boolean, level: 
     val say = listOfNotNull(
         p?.takeIf { it.planned > 0 }?.let { "Today ${DayProgress.percent(it.done, it.planned)} percent completed" },
         p?.session?.takeIf { it.planned > 0 }?.let { "this session ${DayProgress.percent(it.done, it.planned)} percent completed" },
-        when { listening -> "$seconds seconds to answer"; saved -> "answer saved"; stage == CheckInStage.STOPPED -> "no answer"; else -> null },
+        when { listening -> "$seconds seconds to answer"; saved -> "answer saved"; stage == CheckInStage.CANCELLED -> "check-in cancelled"; stage == CheckInStage.ENDED -> "block stopped"; stage == CheckInStage.STOPPED -> "no answer"; else -> null },
     ).joinToString(", ")
-    Canvas(Modifier.size(side).clip(CircleShape).clickable(enabled = listening && heard, onClick = onTap).testTag("checkin-voice").semantics { contentDescription = say }) {
+    Canvas(Modifier.size(side).clip(CircleShape).clickable(enabled = listening || stage == CheckInStage.TYPING, onClickLabel = "Count this check-in", onClick = onTap).testTag("checkin-voice").semantics { contentDescription = say }) {
         checkIn(p, CheckInMoment(
             grow.value, counted.value, lost.value, voice, listening && open, if (listening && seconds > 0) "$seconds" else null,
-            listening && !heard && seconds <= 3, done.value, time / 1e9f, quiet.value,
+            listening && !heard && seconds <= 3, done.value, time / 1e9f, quiet.value, lamp.value,
         ), measurer)
     }
 }
@@ -314,18 +355,30 @@ private fun Picture(stage: CheckInStage, p: DayProgress?, open: Boolean, level: 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun CheckInPagePreview() = BambooTheme {
-    CheckInPage(CheckInStage.LISTENING, DayProgress.EXAMPLE, "I read the fundamental rights and solved twenty questions", null, true, 0.5f, 6, true, 0L, "", {}, {}, {}, {}, {})
+    CheckInPage(CheckInStage.LISTENING, DayProgress.EXAMPLE, "I read the fundamental rights and solved twenty questions", null, true, 0.5f, 6, 0L, "", {}, {}, {}, {}, {}, {}, {})
 }
 
 @Preview(widthDp = 390, heightDp = 500)
 @Composable
 private fun CheckInTypingPreview() = BambooTheme {
-    CheckInPage(CheckInStage.TYPING, DayProgress.EXAMPLE, "", null, false, 0f, 0, true, 0L, "Fundamental rights", {}, {}, {}, {}, {})
+    CheckInPage(CheckInStage.TYPING, DayProgress.EXAMPLE, "", null, false, 0f, 0, 0L, "Fundamental rights", {}, {}, {}, {}, {}, {}, {})
 }
 
 @Preview(widthDp = 390)
 @Composable
-private fun PicturePreview() = BambooTheme { Box(Modifier.background(Color.Black).padding(20.dp)) { Picture(CheckInStage.LISTENING, DayProgress.EXAMPLE, true, 0.6f, 7, true, true, 300.dp) {} } }
+private fun PicturePreview() = BambooTheme { Box(Modifier.background(Color.Black).padding(20.dp)) { Picture(CheckInStage.LISTENING, DayProgress.EXAMPLE, true, 0.6f, 7, true, 300.dp) {} } }
+
+@Preview(widthDp = 390, heightDp = 844)
+@Composable
+private fun CheckInStoppedPreview() = BambooTheme { CheckInPage(CheckInStage.ENDED, DayProgress.EXAMPLE, "", null, false, 0f, 0, 0L, "", {}, {}, {}, {}, {}, {}, {}) }
+
+@Preview
+@Composable
+private fun QuestionPreview() = BambooTheme { Box(Modifier.background(Color.Black).padding(20.dp)) { Question() } }
+
+@Preview
+@Composable
+private fun LeavePreview() = BambooTheme { Box(Modifier.background(Color.Black).padding(20.dp)) { Leave("Stop the block", "x", Modifier) {} } }
 
 @Preview
 @Composable

@@ -10,6 +10,8 @@ focus/Alarms.kt
 focus/BoundaryReceiver.kt
 focus/CheckIns.kt
 focus/FocusEngine.kt
+focus/Gap.kt
+focus/GoOn.kt
 focus/FocusService.kt
 focus/Loop.kt
 focus/Attendance.kt
@@ -34,7 +36,6 @@ sleep/RingWatch.kt
 sleep/NightAlarm.kt
 sleep/AlarmGrowth.kt
 sleep/WakePushups.kt
-text/YesNo.kt
 text/VoiceCommands.kt
 text/TopicClassifier.kt
 text/Subjects.kt

@@ -12,7 +12,6 @@ import com.riziuzi.bamboo.sleep.SleepEngine
 import com.riziuzi.bamboo.text.Subjects
 import com.riziuzi.bamboo.text.TopicClassifier
 import com.riziuzi.bamboo.text.VoiceCommands
-import com.riziuzi.bamboo.text.YesNo
 import com.riziuzi.bamboo.ui.CheckInActivity
 import com.riziuzi.bamboo.web.WebActs
 import com.riziuzi.bamboo.web.WebState
@@ -148,11 +147,17 @@ class Day {
         val chosen = Subjects.chosen(app)
         val found = c.classify("$words $written").best ?: chosen?.takeIf { it in subjects }
         command = VoiceCommands.parse("$words $written", subjects).takeIf { it == VoiceCommands.StopForToday }
-        val plain = YesNo.of(words) ?: YesNo.of(written)
-        if (plain == YesNo.Said.NO && command == null) return Heard.No
-        val text = if (plain == YesNo.Said.YES) b?.title ?: b?.subject ?: chosen ?: "work" else written
-        return Heard.Words(text, 3000, found, null, confirmed = false)
+        return Heard.Words(written, 3000, found, null, confirmed = false)
     }
+    /** A tap on the middle of the circle before anything was said. */
+    fun tapCircle() = answer(Heard.Words("", 3000, com.riziuzi.bamboo.text.Subjects.chosen(app), null, confirmed = false))
+    /** "Cancel the check-in". */
+    fun cancelCheckIn() = answer(Heard.Cancelled)
+    private fun answer(h: Heard) { if (!asking) throw Wrong("no check-in is open at $clock"); val a = db.act!!; run { FocusEngine.onCheckIn(app, a.blockId, a.sessionIndex, h) }; seconds(2) }
+    /** Nobody answers: until the block has ended. */
+    fun silence() { val id = db.act!!.blockId; var n = 0; while (db.blocks[id]?.status == "IN_PROGRESS" && n++ < 120) seconds(5) }
+    /** "Continue" (the notification, the widget, or Home). */
+    fun goOn() = run { com.riziuzi.bamboo.focus.GoOn.go(app) }
 
     // ---------------------------------------------------------------- looking
     val running: BlockRow? get() = db.blocks.values.firstOrNull { it.status == "IN_PROGRESS" }

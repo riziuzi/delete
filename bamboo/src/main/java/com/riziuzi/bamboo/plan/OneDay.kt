@@ -49,12 +49,19 @@ object OneDay {
     fun starts(today: List<PlanItem>, later: List<PlanItem>, now: Long, end: Long, start: (PlanItem, Long) -> Long): List<DayPlan.Next> =
         today.map { DayPlan.Next(it, start(it, now)) }.filter { it.startUtc < end } + later.map { DayPlan.Next(it, start(it, maxOf(now, end - 1))) }
 
-    /** One block in each line; the subject comes last, because it may hold any sign. Lines of build 88 begin with "v2". */
+    /** One block in each line; the subject comes last, because it may hold any sign. Lines of build 88 begin with "v2"; "v3" has the distance of its check-ins too. */
     fun write(l: List<PlanItem>): String = l.joinToString("\n") {
-        listOf("v2", it.id, it.blockType, it.startMinute, it.minutes, it.nap, it.createdAtUtc, it.plant, it.days, it.brk, it.sname.orEmpty().replace('\n', ' ').replace('|', '/'), it.subject.orEmpty().replace('\n', ' ')).joinToString("|")
+        listOf("v3", it.id, it.blockType, it.startMinute, it.minutes, it.nap, it.createdAtUtc, it.plant, it.days, it.brk, it.gap, it.sname.orEmpty().replace('\n', ' ').replace('|', '/'), it.subject.orEmpty().replace('\n', ' ')).joinToString("|")
     }
 
     fun read(s: String): List<PlanItem> = s.split("\n").mapNotNull { line ->
+        if (line.startsWith("v3|")) {
+            val f = line.split("|", limit = 13)
+            if (f.size < 13) return@mapNotNull null
+            return@mapNotNull runCatching {
+                PlanItem(f[1], f[2], f[3].toInt(), f[4].toInt(), f[5].toBoolean(), f[6].toLong(), f[12].ifEmpty { null }, f[7].toInt(), f[8].toInt(), f[9].toInt(), f[11].ifEmpty { null }, f[10].toInt())
+            }.getOrNull()
+        }
         if (line.startsWith("v2|")) {
             val f = line.split("|", limit = 12)
             if (f.size < 12) return@mapNotNull null

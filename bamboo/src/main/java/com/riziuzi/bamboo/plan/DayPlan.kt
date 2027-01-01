@@ -25,6 +25,8 @@ import com.riziuzi.bamboo.data.PlannedBlock
 import com.riziuzi.bamboo.focus.FocusEngine
 import com.riziuzi.bamboo.focus.FocusService
 import com.riziuzi.bamboo.focus.FocusTiming
+import com.riziuzi.bamboo.focus.Gap
+import com.riziuzi.bamboo.focus.GoOn
 import com.riziuzi.bamboo.sleep.LockedWake
 import com.riziuzi.bamboo.sleep.NightAlarm
 import com.riziuzi.bamboo.sleep.SleepEngine
@@ -243,7 +245,7 @@ object DayPlan {
         val day = java.time.LocalDate.now(zone)
         val p = prefs(ctx)
         if (!p.getBoolean("skip:${item.id}@$day", false)) return
-        p.edit().remove("skip:${item.id}@$day").remove("taken:${item.id}@$day").apply()
+        p.edit().remove("skip:${item.id}@$day").remove("taken:${item.id}@$day").remove("hold:${item.id}@$day").apply()
         record(ctx, item.id, day, DayChange.SKIP, false)
     }
 
@@ -263,7 +265,7 @@ object DayPlan {
         val p = prefs(ctx)
         val kept = if (p.getString("goneDay", null) == day) p.getStringSet("gone", emptySet()).orEmpty() else emptySet()
         val line = OneDay.write(listOf(item))
-        p.edit().putString("goneDay", day).putStringSet("gone", kept.filterNot { it.startsWith(item.id + "|") }.toSet() + line).apply()
+        p.edit().putString("goneDay", day).putStringSet("gone", kept.filterNot { l -> OneDay.read(l).any { it.id == item.id } }.toSet() + line).apply()
         record(ctx, item.id, java.time.LocalDate.parse(day), DayChange.KEEP, true)
     }
 
@@ -457,6 +459,8 @@ object DayPlan {
     suspend fun onRemind(ctx: Context, itemId: String?, startUtc: Long) {
         OneDay.turn(ctx)
         val item = itemId?.let { BambooDb.get(ctx).dao().planItem(it) } ?: return
+        // It waits for the student, because the block before it was stopped: then it does not begin in five minutes.
+        if (GoOn.holds(ctx, ref(item.id, Instant.ofEpochMilli(startUtc).atZone(ZoneId.systemDefault()).toLocalDate()))) return
         com.riziuzi.bamboo.notify.Notes.soon(ctx, title(item), item.blockType != BlockType.FOCUS.name, startUtc, night = item.blockType != BlockType.FOCUS.name && !item.nap)
     }
 
@@ -486,6 +490,12 @@ object DayPlan {
             val focus = item.blockType == BlockType.FOCUS.name
             if (com.riziuzi.bamboo.rest.Rest.holds(ctx, item, now)) {
                 VoiceLog.add("plan:skip-resting")
+                return
+            }
+            // The block before it in its session was stopped by hand: this one waits for the student too.
+            if (focus && GoOn.holds(ctx, queueId)) {
+                VoiceLog.add("plan:hold:${item.id}")
+                GoOn.ask(ctx)
                 return
             }
             // The block before it still has its last check-in open, or is a little late: this one begins right after it.
@@ -533,35 +543,43 @@ object DayPlan {
         val dao = BambooDb.get(ctx).dao()
         val item = dao.planItem(f[0]) ?: return false
         val queueId = "${item.id}@${Instant.ofEpochMilli(startUtc).atZone(ZoneId.systemDefault()).toLocalDate()}"
-        // Stopped by hand, or silence in the same session: the next one does not run ([Sessions.silent] has said so).
         // The night before it ended without anybody getting up: the block was missed, and the calendar says so.
         if (ended?.blockType == BlockType.SLEEP_WAKE.name && ended.endReason != EndReason.PUSHUPS_DONE.name && ended.endReason != EndReason.ALL_SESSIONS_DONE.name) {
             if (dao.planned(queueId) == null) begin(ctx, item, queueId, startUtc, now, missed = true)
             return false
         }
-        if (ended == null || ended.endReason == EndReason.STOPPED_BY_STUDENT.name || ended.endReason == EndReason.ALARM_TIMEOUT.name || now - startUtc > 3_600_000L || prefs(ctx).getBoolean("taken:$queueId", false) || dao.planned(queueId) != null || dao.runningBlock() != null) return false
-        begin(ctx, item, queueId, startUtc, now)
+        // Stopped by hand at its last check-in: the rest of the session waits for the student ([GoOn]).
+        if (ended != null && GoOn.holds(ctx, queueId)) { GoOn.ask(ctx); return false }
+        if (ended == null || ended.endReason == EndReason.ALARM_TIMEOUT.name || now - startUtc > 3_600_000L || prefs(ctx).getBoolean("taken:$queueId", false) || dao.planned(queueId) != null || dao.runningBlock() != null) return false
+        // It waited while nobody answered the check-in before it: it still ends at its planned end, so the blocks after it keep their own times.
+        val left = Math.round((startUtc + item.minutes * 60_000L - now) / 60_000.0).toInt()
+        val late = ended.blockType == BlockType.FOCUS.name && now - startUtc > LATE_MS
+        begin(ctx, item, queueId, startUtc, now, missed = late && left < 1, minutes = if (late) left else item.minutes)
         return true
     }
 
-    private suspend fun begin(ctx: Context, item: PlanItem, queueId: String, startUtc: Long, now: Long, missed: Boolean = false) {
+    /** A block that begins later than this keeps its planned end and is shorter; before that it has its full length. */
+    private const val LATE_MS = 90_000L
+
+    /** One day's copy of a block, as it was planned. */
+    internal fun planned(ctx: Context, item: PlanItem, ref: String, startUtc: Long, now: Long, zone: ZoneId = ZoneId.systemDefault()) = PlannedBlock(
+        id = ref,
+        blockType = item.blockType,
+        habitDay = Rules.habitDay(startUtc, zone).toString(),
+        slotBucket = Rules.slotAt(startUtc, zone).name,
+        plannedStartUtc = startUtc,
+        plannedEndUtc = startUtc + item.minutes * 60_000L,
+        targetSessions = if (item.blockType == BlockType.FOCUS.name) Rules.sessionsFor(item.minutes, Gap.of(ctx, item)) else 1,
+        timezone = zone.id,
+        createdAtUtc = now,
+    )
+
+    private suspend fun begin(ctx: Context, item: PlanItem, queueId: String, startUtc: Long, now: Long, missed: Boolean = false, minutes: Int = item.minutes) {
         val dao = BambooDb.get(ctx).dao()
         val zone = ZoneId.systemDefault()
         val focus = item.blockType == BlockType.FOCUS.name
         val endUtc = startUtc + item.minutes * 60_000L
-        dao.putPlanned(
-            PlannedBlock(
-                id = queueId,
-                blockType = item.blockType,
-                habitDay = Rules.habitDay(startUtc, zone).toString(),
-                slotBucket = Rules.slotAt(startUtc, zone).name,
-                plannedStartUtc = startUtc,
-                plannedEndUtc = endUtc,
-                targetSessions = if (focus) Rules.sessionsFor(item.minutes) else 1,
-                timezone = zone.id,
-                createdAtUtc = now,
-            ),
-        )
+        dao.putPlanned(planned(ctx, item, queueId, startUtc, now))
         val running = dao.runningBlock()
         if (running != null || missed) {
             recordSkipped(ctx, item, queueId, startUtc, now)
@@ -574,7 +592,7 @@ object DayPlan {
         if (focus) {
             // The block grows its own plant, and its subject is the check-in's first guess.
             item.subject?.let { com.riziuzi.bamboo.text.Subjects.choose(ctx, it) }
-            FocusEngine.start(ctx, item.minutes, queueId, plant = item.plant, title = null, subject = item.subject)
+            FocusEngine.start(ctx, minutes, queueId, plant = item.plant, title = null, subject = item.subject, gap = Gap.of(ctx, item))
             com.riziuzi.bamboo.ui.plants.PlantShop.markUsed(ctx, item.plant)
             FocusService.start(ctx)
         } else {
@@ -596,7 +614,7 @@ object DayPlan {
             habitDay = Rules.habitDay(startUtc, zone).toString(),
             slotBucket = Rules.slotAt(startUtc, zone).name,
             plannedMinutes = item.minutes,
-            targetSessions = if (focus) Rules.sessionsFor(item.minutes) else 1,
+            targetSessions = if (focus) Rules.sessionsFor(item.minutes, Gap.of(ctx, item)) else 1,
             completedSessions = 0,
             status = BlockStatus.MISSED.name,
             endReason = EndReason.BLOCK_RUNNING.name,
@@ -606,6 +624,8 @@ object DayPlan {
             sessionMs = if (focus) FocusTiming.sessionMs(ctx) else item.minutes * 60_000L,
             schemaVersion = Rules.SCHEMA_VERSION,
             ruleVersion = Rules.VERSION,
+            gap = if (focus) Gap.of(ctx, item) else 0,
+            kept = if (focus) 0 else -1,
         )
         dao.insertBlock(block)
         dao.enqueue(Letters.blockStarted(block, now))

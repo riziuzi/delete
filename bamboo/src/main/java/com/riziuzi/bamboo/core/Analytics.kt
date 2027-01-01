@@ -42,7 +42,7 @@ object Analytics {
         internal val sleeps = blocks.filter { it.blockType == BlockType.SLEEP_WAKE.name && it.endedAtUtc != null }
 
         /** A check-in's minutes: the last one of a block can be shorter. 30 if the block is gone. */
-        internal fun minutes(s: SessionRow): Int = byId[s.blockId]?.let { Worked.pieceMinutes(it, s.sessionIndex) } ?: 30
+        internal fun minutes(s: SessionRow): Int = Worked.minutes(byId[s.blockId], s)
 
         /** Everything that was studied: the kept check-ins, and the minutes before a student stopped a block. */
         internal val stretches: List<Stretch> by lazy {

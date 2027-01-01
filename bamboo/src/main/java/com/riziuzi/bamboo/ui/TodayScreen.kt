@@ -185,7 +185,7 @@ internal fun buildToday(
             m.key, name, colors[name] ?: Bamboo.Emerald, gapDay,
             ((m.fromMs - dayStart) / 60_000L).toInt(), ((m.toMs - dayStart) / 60_000L).toInt(),
             photoFor(m.blockId, m.fromMs, m.toMs),
-            Attendance.halfCoins(((b?.sessionMs ?: (m.toMs - m.fromMs)) / 60_000L).toInt().coerceAtLeast(1)),
+            Attendance.halfCoins(((m.toMs - m.fromMs) / 60_000L).toInt().coerceAtLeast(1)),
         )
     }
     return TodayDay(date, now, (done + planned).sortedBy { it.from }, gaps)

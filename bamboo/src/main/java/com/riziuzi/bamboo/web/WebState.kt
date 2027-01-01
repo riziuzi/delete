@@ -14,6 +14,7 @@ import com.riziuzi.bamboo.data.TagRow
 import com.riziuzi.bamboo.desk.DeskCheck
 import com.riziuzi.bamboo.focus.Attendance
 import com.riziuzi.bamboo.focus.Back
+import com.riziuzi.bamboo.focus.Gap
 import com.riziuzi.bamboo.focus.Loop
 import com.riziuzi.bamboo.focus.FocusEngine
 import com.riziuzi.bamboo.focus.FocusService
@@ -116,7 +117,26 @@ internal object WebState {
 
     fun didIt(b: BlockRow) = b.status == BlockStatus.COMPLETED.name || (b.status != BlockStatus.IN_PROGRESS.name && b.status != BlockStatus.MISSED.name && b.completedSessions > 0)
 
-    fun plan(items: List<PlanItem>, gone: List<PlanItem>, runs: Map<String, BlockRow>, skipped: Set<String>, tags: List<TagRow>, day: LocalDate = LocalDate.now(), example: Set<String> = emptySet(), minuteOf: (Long) -> Int): List<Map<String, Any?>> {
+    /**
+     * The runs of one planned block on one day as one: a block that was continued has more than one. Its minutes are added up, and
+     * its check-ins are those of the whole block.
+     */
+    fun together(runs: List<BlockRow>, item: PlanItem?): BlockRow? {
+        val l = runs.sortedBy { it.startedAtUtc }
+        if (l.size < 2) return l.firstOrNull()
+        // Older blocks: the last one that was done.
+        if (item == null || l.any { it.kept < 0 }) return l.lastOrNull(::didIt) ?: l.last()
+        val live = l.firstOrNull { it.status == BlockStatus.IN_PROGRESS.name }
+        val kept = l.sumOf { Worked.keptMinutes(it) }
+        val of = Rules.sessionsFor(item.minutes, l.last().gap)
+        return (live ?: l.last()).copy(
+            startedAtUtc = (l.firstOrNull { it.status != BlockStatus.MISSED.name } ?: l.first()).startedAtUtc, endedAtUtc = if (live != null) null else l.last().endedAtUtc, kept = kept, targetSessions = of,
+            completedSessions = if (kept >= item.minutes) of else (of * kept / item.minutes).coerceAtLeast(if (kept > 0) 1 else 0), plannedMinutes = item.minutes,
+            status = live?.status ?: if (kept >= item.minutes) BlockStatus.COMPLETED.name else if (kept > 0) BlockStatus.PARTIAL.name else BlockStatus.MISSED.name,
+        )
+    }
+
+    fun plan(items: List<PlanItem>, gone: List<PlanItem>, runs: Map<String, BlockRow>, skipped: Set<String>, tags: List<TagRow>, day: LocalDate = LocalDate.now(), example: Set<String> = emptySet(), gap: Int = Rules.GAP, minuteOf: (Long) -> Int): List<Map<String, Any?>> {
         fun one(i: PlanItem, removed: Boolean): Map<String, Any?> {
             val (art, tone) = look(i, tags)
             val run = runs[i.id]?.takeIf { it.status != BlockStatus.MISSED.name }
@@ -127,14 +147,16 @@ internal object WebState {
                 put("art", art); put("tone", tone); put("plant", i.plant); put("done", done); put("skip", i.id in skipped)
                 // What the string shows is what happened: a finished block hangs at the time it really ran.
                 if (done && kind(i) == "focus" && ra != null && run != null) { put("ra", ra); put("rb", maxOf(ra + 1, run.endedAtUtc?.let(minuteOf) ?: (ra + i.minutes))) }
-                // A tap on a lantern shows its half hours: how many were kept, of how many, and how long it really ran.
+                // A tap on a lantern shows its check-ins: how many were counted, of how many, their minutes, and how long it really ran.
                 if (kind(i) == "focus") {
-                    put("of", (run?.targetSessions ?: Rules.sessionsFor(i.minutes)).coerceAtLeast(1)); put("got", run?.completedSessions ?: 0)
+                    val own = if (run != null && run.gap > 0) run.gap else if (i.gap > 0) Gap.fit(i.gap) else gap
+                    put("of", (run?.targetSessions ?: Rules.sessionsFor(i.minutes, own)).coerceAtLeast(1)); put("got", run?.completedSessions ?: 0)
+                    put("ev", own); put("gm", run?.let(Worked::minutes) ?: 0); if (i.gap > 0) put("cg", i.gap)
                     if (run?.endedAtUtc != null) put("ran", ((run.endedAtUtc - run.startedAtUtc) / 60_000L).toInt())
                 }
                 // Its days of the week, its break in the session, and the name of the session that begins with it.
                 put("days", i.days); if (i.brk != 0) put("brk", i.brk); i.sname?.let { put("sn", it) }; if (!i.runsOn(day)) put("off", 1)
-                // Nobody answered in it: the rest of its session was stopped.
+                // Nobody answered in it.
                 if (run?.endReason == "NO_VOICE_REPLY") put("quiet", 1)
                 // Planned after its own time had gone by today: it was not missed, it begins tomorrow.
                 put("fresh", if (minuteOf(i.createdAtUtc) >= i.startMinute + i.minutes || i.id in example) 1 else 0)
@@ -290,14 +312,17 @@ internal object WebState {
         val from = LocalDate.parse(first).minusDays(1).toString()
         val blocks = dao.blocksBetween(from, today.toString())
         val scores = ClimateRules.days(ClimateMarks.of(blocks, dao.plannedBetween(from, today.toString()), ClimateEngine.away(ctx)))
-        val sessions = blocks.filter { it.blockType == BlockType.FOCUS.name && it.completedSessions > 0 }.groupBy { LocalDate.parse(it.habitDay) }.mapValues { (_, l) -> l.sumOf { it.completedSessions } }
+        val sessions = blocks.filter { it.blockType == BlockType.FOCUS.name && it.completedSessions > 0 }.groupBy { LocalDate.parse(it.habitDay) }.mapValues { (_, l) -> halves(l) }
         return IslandDays.of(today, scores, sessions)
     }
+
+    /** The half hours of a day's blocks: by the check-ins of the older ones, and by the minutes of the newer ones together. */
+    private fun halves(l: List<BlockRow>): Int = l.filter { it.kept < 0 }.sumOf { it.completedSessions } + Worked.halves(l.sumOf { it.kept.coerceAtLeast(0) })
 
     fun world(first: LocalDate, today: LocalDate, blocks: List<BlockRow>, sky: List<DayClimate>, coins: Int): Map<String, Any?> {
         val grown = blocks.filter { it.blockType == BlockType.FOCUS.name && it.completedSessions > 0 }.groupBy { LocalDate.parse(it.habitDay) }
         val n = WorldRules.dayIndex(first, today) + 1
-        val halves = grown.mapValues { (_, l) -> l.sumOf { it.completedSessions } }
+        val halves = grown.mapValues { (_, l) -> halves(l) }
         val minutes = blocks.filter { it.blockType == BlockType.FOCUS.name }.groupBy { LocalDate.parse(it.habitDay) }.mapValues { (_, l) -> l.sumOf(Worked::minutes) }
         // Nobody lives here yet, so nothing can hurt them: no disaster before the first finished block.
         val now = sky.lastOrNull()?.stress?.takeIf { halves.isNotEmpty() }
@@ -306,7 +331,7 @@ internal object WebState {
             "day" to if (halves.isEmpty()) 0 else n, "coins" to coins, "cold" to (now?.cold ?: 0), "dry" to (now?.dry ?: 0), "heat" to (now?.heat ?: 0),
             "plots" to (0 until n.coerceAtMost(400)).map { k ->
                 val l = grown[first.plusDays(k.toLong())].orEmpty()
-                mapOf("p" to l.flatMap { b -> List(b.completedSessions.coerceIn(1, 3)) { b.plant } }.take(8), "m" to l.sumOf(Worked::minutes))
+                mapOf("p" to l.flatMap { b -> List(Worked.halves(b).coerceIn(1, 3)) { b.plant } }.take(8), "m" to l.sumOf(Worked::minutes))
             },
             "log" to if (halves.isEmpty()) emptyList<Any>() else worldLog(first, today, minutes, sky),
             "lost" to if (halves.isEmpty()) 0 else sky.sumOf { d -> d.all.count { it == Weather.DEEP_FREEZE || it == Weather.DISEASE || it == Weather.SEVERE_HEAT } },
@@ -324,9 +349,9 @@ internal object WebState {
     fun run(b: BlockRow, sessions: List<SessionRow>, id: String?, name: String, look: Pair<String, String>, active: com.riziuzi.bamboo.data.ActiveRow?, pause: FocusEngine.Pause?, now: Long, graceMs: Long, desk: Boolean, dot: Int?): Map<String, Any?> = mapOf(
         "id" to (id ?: "free"), "key" to b.clientEventId, "n" to name, "art" to look.first, "tone" to look.second, "min" to shownMinutes(b),
         "el" to FocusEngine.focusedMs(b, active, pause, now), "at" to now, "graceEnd" to if (b.queueId == null && now < b.startedAtUtc + graceMs) b.startedAtUtc + graceMs else 0,
-        "paused" to (pause?.takeIf { it.blockId == b.clientEventId }?.pausedAtUtc ?: 0), "plant" to b.plant, "sess" to b.completedSessions, "of" to if (b.plannedMinutes <= 0) 1 else b.targetSessions,
+        "paused" to (pause?.takeIf { it.blockId == b.clientEventId }?.pausedAtUtc ?: 0), "plant" to b.plant, "sess" to b.completedSessions, "of" to if (b.plannedMinutes <= 0) 1 else b.targetSessions, "ev" to (if (b.gap > 0) b.gap else Rules.SESSION_MINUTES),
         "desk" to desk, "dot" to dot, "title" to (b.title ?: ""), "coins" to sessions.sumOf { it.coinsAwarded },
-        // The half hour is over and nobody has answered yet.
+        // The time of a check-in has come, and nobody has answered yet.
         "ask" to (active != null && active.blockId == b.clientEventId && active.awaitingVoiceReply),
     )
 
@@ -362,8 +387,9 @@ internal object WebState {
     fun result(b: BlockRow, sessions: List<SessionRow>, id: String?, name: String, look: Pair<String, String>, touches: Int): Map<String, Any?> {
         val ran = (((b.endedAtUtc ?: b.startedAtUtc) - b.startedAtUtc) / 60_000L).toInt().coerceAtLeast(if (b.completedSessions > 0) 1 else 0)
         val done = b.status == BlockStatus.COMPLETED.name
+        val test = FocusEngine.isTest(b.clientEventId)
         return mapOf(
-            "id" to b.clientEventId, "test" to (if (FocusEngine.isTest(b.clientEventId)) 1 else 0), "plan" to (id ?: "free"), "n" to name, "min" to if (done && b.plannedMinutes > 0) realMinutes(b) else if (b.sessionMs < 1_800_000L) ran else Worked.minutes(b), "coins" to sessions.sumOf { it.coinsAwarded }, "done" to done,
+            "id" to b.clientEventId, "test" to (if (test) 1 else 0), "plan" to (id ?: "free"), "n" to name, "min" to if (b.kept >= 0 && !test) b.kept else if (done && b.plannedMinutes > 0) realMinutes(b) else if (b.sessionMs < 1_800_000L) ran else Worked.minutes(b), "coins" to sessions.sumOf { it.coinsAwarded }, "done" to done,
             "touch" to touches, "end" to (b.endReason ?: ""), "grow" to if (done) 100 else Rules.growth(b.plannedMinutes, ran * 60_000L, b.sessionMs).roundToInt(), "fern" to (fernFor == b.clientEventId),
             "tone" to look.second, "art" to look.first,
         )
@@ -453,7 +479,8 @@ internal object WebState {
         fun minuteOf(ms: Long) = ((ms - dayStart) / 60_000L).toInt()
         val todays = inp.blocks.filter { it.habitDay == today.toString() }
         val runs = HashMap<String, BlockRow>()
-        todays.forEach { b -> itemOf(b, slot)?.let { id -> if (runs[id]?.let(::didIt) != true) runs[id] = b } }
+        val gone = DayPlan.goneToday(ctx)
+        todays.groupBy { itemOf(it, slot) }.forEach { (id, l) -> if (id != null) together(l, byId[id] ?: gone.firstOrNull { it.id == id })?.let { runs[id] = it } }
         val skipped = DayPlan.skippedToday(ctx, items)
         val touches = Touches.all(ctx)
         val shelf = PlantShop.now(ctx)
@@ -476,10 +503,8 @@ internal object WebState {
                 (it.endedAtUtc ?: 0L) > maxOf(now - 12 * 3_600_000L, prefs.getLong("cancelledAt", 0L))
         }
         if (ended != null && !FocusEngine.isTest(ctx, ended.clientEventId) && PlantShop.checkFirstSession(ctx)) fernFor = ended.clientEventId
-        var ses: List<Any>? = null
         val result = ended?.let { b ->
             val n = shownName(b)
-            com.riziuzi.bamboo.plan.Sessions.ended(ctx, b.clientEventId)?.let { ses = listOf(it.name, it.kept, it.all) }
             result(b, dao.sessionsOf(b.clientEventId), itemOf(b, slot)?.takeIf { it in byId }, n, if (itemOf(b, slot) in byId) lookOf(b, n) else tone(chosen, tags), Touches.between(touches, b.startedAtUtc, b.endedAtUtc ?: now).size)
         }
         val slept = latest?.takeIf {
@@ -499,7 +524,7 @@ internal object WebState {
         return buildMap {
             put("coins", coins); put("onboarded", Choices.flag(ctx, "onboarded")); put("storyseen", Choices.flag(ctx, "storyseen")); put("name", PlantSpecies.of(shelf.chosen).name)
             put("pro", Choices.flag(ctx, "pro")); put("pay", com.riziuzi.bamboo.pay.Pro.state(ctx)); put("store", if (Choices.store(ctx)) 1 else 0); put("woven", Backdrop.woven); put("weave", Choices.text(ctx, "weave", "tapestry")); put("night", AppLook.night)
-            put("plan", plan(items, DayPlan.goneToday(ctx), runs, skipped, tags, today, (items - DayPlan.real(ctx, items).toSet()).map { it.id }.toSet(), ::minuteOf)); put("mine", if (items.none { !DayPlan.untouched(it) }) 0 else 1)
+            put("plan", plan(items, gone, runs, skipped, tags, today, (items - DayPlan.real(ctx, items).toSet()).map { it.id }.toSet(), Gap.now(ctx), ::minuteOf)); put("mine", if (items.none { !DayPlan.untouched(it) }) 0 else 1)
             // The minutes of a week that the student has planned: the plan of a new phone does not count.
             put("planweek", items.filter { it.blockType == BlockType.FOCUS.name && !DayPlan.untouched(it) }.sumOf { i -> i.minutes * (0..6).count { i.runsOn(today.plusDays(it.toLong())) } })
             put("oneday", if (com.riziuzi.bamboo.plan.OneDay.kept(ctx, now) != null) 1 else 0); put("dayview", Choices.text(ctx, "dayview", "house"))
@@ -518,7 +543,7 @@ internal object WebState {
             put("snd", mapOf("on" to hs.soundOn, "key" to hs.sound.name, "list" to HomeSettings.Sound.entries.map { listOf(it.name, it.label) }))
             put("own", shelf.owned); put("plant", shelf.chosen); put("sort", shelf.sort.name); put("sorts", PlantShop.Sort.entries.map { listOf(it.name, it.label) })
             put("wake", wake); put("bed", night?.startMinute ?: 1380); put("push", WakePushups.now(ctx)); put("nap", prefs.getBoolean("nap", false)); put("napm", prefs.getInt("napMinutes", 30))
-            put("run", run); put("result", if (run == null) result?.let { it + ("ses" to ses) } else null); put("sleep", if (run == null) slept?.let { slept(it, WakePushups.now(ctx), ::minuteOf) + ("nap" to it.clientEventId.equals(com.riziuzi.bamboo.sleep.SleepEngine.lastNap(ctx))) + ("ask" to if (Morning.asks(ctx)) 1 else 0) } else null)
+            put("run", run); put("result", if (run == null) result else null); put("sleep", if (run == null) slept?.let { slept(it, WakePushups.now(ctx), ::minuteOf) + ("nap" to it.clientEventId.equals(com.riziuzi.bamboo.sleep.SleepEngine.lastNap(ctx))) + ("ask" to if (Morning.asks(ctx)) 1 else 0) } else null)
             put("alarm", alarm(Morning.off(ctx), wake, today, minuteOf(now)))
             // What Kon found out about the blocks that broke off, and the week in which he changes one thing.
             WhyBroke.look(ctx, inp, today, ::titleOf)?.let { w ->
@@ -594,7 +619,7 @@ internal object WebState {
             "over" to android.provider.Settings.canDrawOverlays(ctx), "clear" to (AlarmGuard.batteryFree(ctx) && AlarmGuard.forceStoppedAt(ctx) == 0L),
             "snd" to if (hs.soundOn) hs.sound.label else "Off", "voicelang" to when (VoiceSettings.now(ctx).lang) { VoiceLang.ENGLISH -> "English"; VoiceLang.HINDI -> "Hindi"; VoiceLang.MIX -> "Hindi and English" },
             "aloud" to on("aloud"), "cam" to DeskCheck.wanted(ctx), "block" to on("block"), "dnd" to com.riziuzi.bamboo.phone.Quiet.wanted(ctx), "dndok" to com.riziuzi.bamboo.phone.Quiet.allowed(ctx), "blockall" to AppGuard.every(ctx), "blocksleep" to on("blocksleep"), "apps" to AppGuard.label(ctx), "usage" to AppGuard.allowed(ctx),
-            "nplan" to on("nplan"), "nend" to on("nend"), "nworld" to on("nworld"), "nday" to on("nday"), "nback" to on("nback"), "nboth" to on("nboth"), "voicecheck" to on("voicecheck"), "loop" to Loop.on(ctx), "loopbreak" to Loop.breakMinutes(ctx),
+            "nplan" to on("nplan"), "nend" to on("nend"), "nworld" to on("nworld"), "nday" to on("nday"), "nback" to on("nback"), "nboth" to on("nboth"), "voicecheck" to on("voicecheck"), "gap" to Gap.now(ctx), "loop" to Loop.on(ctx), "loopbreak" to Loop.breakMinutes(ctx),
             "home" to hs.dayView.name, "sfx" to on("sfx"), "look" to AppLook.mode.name.lowercase(), "bg" to Backdrop.kind.name, "weave" to Choices.text(ctx, "weave", "tapestry"), "pan" to on("pan"), "steps" to com.riziuzi.bamboo.phone.Steps.on(ctx), "stepcan" to com.riziuzi.bamboo.phone.Steps.can(ctx), "tests" to on("tests"), "offalarm" to on("offalarm"), "softset" to if (on("soft")) Morning.softSet(ctx).name else "off", "readtext" to if (Morning.reads(ctx)) 1 else 0, "game" to on("game"), "place" to Place.on(ctx), "weather" to com.riziuzi.bamboo.phone.Weather.town(ctx), "exam" to Choices.text(ctx, "exam"), "examname" to Choices.text(ctx, "examname"), "perms" to gateMissing(ctx), "bed" to bed, "wake" to wake,
         )
     }

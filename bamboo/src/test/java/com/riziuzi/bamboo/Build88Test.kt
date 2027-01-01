@@ -50,10 +50,10 @@ class Build88Test {
     @Test fun theDataOfBuild87IsKept() = runBlocking {
         BambooDb.realDb(app).dao().run { putPlanItem(item("m", 540)); insertBlock(run("r", "m", 2)) }
         BambooDb.forgetAll()
-        val new = listOf("days", "brk", "sname", "partMs", "subject")
+        // Everything that versions 9 and 10 of the data added.
+        val new = mapOf("day_plan" to listOf("days", "brk", "sname", "gap"), "schedule_blocks" to listOf("partMs", "subject", "gap", "kept"), "focus_sessions" to listOf("minutes", "half"))
         SQLiteDatabase.openDatabase(app.getDatabasePath(BambooDb.REAL_FILE).path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
-            for (table in listOf("day_plan", "schedule_blocks")) {
-                val gone = if (table == "day_plan") new.take(3) else new.drop(3)
+            for ((table, gone) in new) {
                 fun sql(type: String) = db.rawQuery("SELECT sql FROM sqlite_master WHERE type = ? AND tbl_name = ? AND sql IS NOT NULL", arrayOf(type, table)).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
                 val index = sql("index")
                 val old = gone.fold(sql("table").single()) { s, n -> s.replace(Regex(", `$n` [^,)]*"), "") }
@@ -71,20 +71,9 @@ class Build88Test {
         assertEquals(item("m", 540), dao.plan().single())
         assertEquals(2, dao.block("r")!!.completedSessions)
         assertEquals(-1L, dao.block("r")!!.partMs)
-    }
-
-    /** Nobody answers in the second of three blocks: the third does not run today, and 3 of 6 check-ins are kept. */
-    @Test fun aSessionStopsWhereNobodyAnswers() = runBlocking {
-        val dao = BambooDb.get(app).dao()
-        listOf(item("a", 540), item("b", 600), item("c", 660), item("d", 900)).forEach { dao.putPlanItem(it) }
-        dao.insertBlock(run("ra", "a", 2))
-        val b = run("rb", "b", 1, "ABANDONED")
-        dao.insertBlock(b)
-        Sessions.silent(app, b)
-        val p = Sessions.ended(app, "rb")!!
-        assertEquals("Maths" to (3 to 6), p.name to (p.kept to p.all))
-        val skipped = DayPlan.skippedToday(app, dao.plan())
-        assertEquals("only what follows in the session", setOf("c"), skipped)
+        // Its two check-ins are still 60 minutes, and the plan asks at the distance of the setting.
+        assertEquals(60, com.riziuzi.bamboo.core.Worked.keptMinutes(dao.block("r")!!))
+        assertEquals(0, dao.plan().single().gap)
     }
 
     /** A planned block asks with the voice. A free one asks only when it was chosen, whatever its length. */

@@ -14,8 +14,8 @@ class WorkedTest {
     private fun at(minute: Int, sec: Int = 0) = day.atStartOfDay(zone).toInstant().toEpochMilli() + minute * 60_000L + sec * 1000L
 
     private fun block(id: String, from: Long, to: Long, planned: Int, kept: Int, end: EndReason, part: Long = 0L, subject: String? = null) = BlockRow(
-        id, null, BlockType.FOCUS.name, day.toString(), "EVENING", planned, Rules.sessionsFor(planned), kept,
-        if (kept >= Rules.sessionsFor(planned)) BlockStatus.COMPLETED.name else if (kept > 0) BlockStatus.PARTIAL.name else BlockStatus.MISSED.name,
+        id, null, BlockType.FOCUS.name, day.toString(), "EVENING", planned, Rules.sessionsFor(planned, 0), kept,
+        if (kept >= Rules.sessionsFor(planned, 0)) BlockStatus.COMPLETED.name else if (kept > 0) BlockStatus.PARTIAL.name else BlockStatus.MISSED.name,
         end.name, from, to, zone.id, 1_800_000L, schemaVersion = 1, ruleVersion = 2, partMs = part, subject = subject,
     )
     private fun session(b: BlockRow, index: Int, at: Long, tag: String? = "Polity") = SessionRow(b.clientEventId, index, tag, "polity", false, 900, null, false, 10, at, 1, 2)

@@ -13,7 +13,7 @@ fun main(a: Array<String>) {
     Thread.currentThread().setUncaughtExceptionHandler { _, e -> errors += e }
     Phone.fresh(0L); Memory.start(); Phone.onKill = { Memory.forget() }
     if (a[1] == "serve") { Serve.loop(); return }
-    planCases(); sessionCases(); studyCases(); checkInCases(); blockingCases(); alarmCases(); sleepCases(); nightCases(); crossingCases()
+    planCases(); sessionCases(); studyCases(); checkInCases(); exampleCases(); blockingCases(); alarmCases(); sleepCases(); nightCases(); crossingCases()
     data class R(val c: Case, val ok: Boolean, val why: String, val ms: Long, val today: String? = null)
     val rs = cases.filter { only.isEmpty() || only.split(',').any { o -> it.id.startsWith(o) } }.map { c ->
         val t = System.nanoTime(); errors.clear()

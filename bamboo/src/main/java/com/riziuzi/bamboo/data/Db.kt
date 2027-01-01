@@ -59,6 +59,8 @@ data class PlanItem(
     @ColumnInfo(defaultValue = "0") val brk: Int = 0,
     /** Focus: the name given to the session that begins with this block; without one it is called like the block. */
     val sname: String? = null,
+    /** Focus: the minutes between two check-ins of this block. 0: as chosen in Settings. */
+    @ColumnInfo(defaultValue = "0") val gap: Int = 0,
 ) {
     fun runsOn(day: java.time.LocalDate): Boolean = days and (1 shl (day.dayOfWeek.value - 1)) != 0
 }
@@ -114,6 +116,10 @@ data class BlockRow(
     @ColumnInfo(defaultValue = "-1") val partMs: Long = -1L,
     /** Focus: the subject it was started with. */
     val subject: String? = null,
+    /** Focus: the minutes between two check-ins. 0: a block from before rule version 4, asked every 30 minutes. */
+    @ColumnInfo(defaultValue = "0") val gap: Int = 0,
+    /** Focus: the minutes of its counted check-ins. -1: an older block, where the lengths of its pieces tell it. */
+    @ColumnInfo(defaultValue = "-1") val kept: Int = -1,
 )
 
 /**
@@ -159,6 +165,10 @@ data class SessionRow(
     val schemaVersion: Int,
     val ruleVersion: Int,
     val syncState: String = SyncState.PENDING,
+    /** The minutes this check-in counts for. 0: an older one, where its place in the block tells it. */
+    @ColumnInfo(defaultValue = "0") val minutes: Int = 0,
+    /** Nobody was asked, so it earned half the coins. */
+    @ColumnInfo(defaultValue = "0") val half: Boolean = false,
 )
 
 /**
@@ -297,6 +307,10 @@ abstract class BambooDao {
     /** The latest run for a day's copy of a planned block ("item @ day"), if it ran at all. */
     @Query("SELECT * FROM schedule_blocks WHERE planRef = :ref AND status != 'MISSED' ORDER BY startedAtUtc DESC LIMIT 1")
     abstract suspend fun runForPlan(ref: String): BlockRow?
+
+    /** Every run for a day's copy of a planned block, in order: one that was continued has more than one. */
+    @Query("SELECT * FROM schedule_blocks WHERE planRef = :ref ORDER BY startedAtUtc")
+    abstract suspend fun runsForPlan(ref: String): List<BlockRow>
 
     /** Links an older run to the planned copy it was for (only if it has no link yet). */
     @Query("UPDATE schedule_blocks SET planRef = :ref WHERE clientEventId = :id AND planRef IS NULL")
@@ -717,7 +731,7 @@ abstract class BambooDao {
         PlannedBlock::class, PlanItem::class, TagRow::class, BlockRow::class, SessionRow::class, ActiveRow::class,
         AlarmRow::class, ClimateRow::class, CoinRow::class, OutboxRow::class, WorldRow::class, DayChange::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = false,
 )
 abstract class BambooDb : RoomDatabase() {
@@ -794,6 +808,17 @@ abstract class BambooDb : RoomDatabase() {
         }
     }
 
+    /** Build 92: the minutes between two check-ins, and the minutes that count. */
+    private object MIGRATION_9_10 : androidx.room.migration.Migration(9, 10) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE day_plan ADD COLUMN gap INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE schedule_blocks ADD COLUMN gap INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE schedule_blocks ADD COLUMN kept INTEGER NOT NULL DEFAULT -1")
+            db.execSQL("ALTER TABLE focus_sessions ADD COLUMN minutes INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE focus_sessions ADD COLUMN half INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
     /** Build 88: weekdays, sessions and their breaks in the plan; a run keeps its subject and its last, stopped minutes. */
     private object MIGRATION_8_9 : androidx.room.migration.Migration(8, 9) {
         override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
@@ -861,7 +886,7 @@ abstract class BambooDb : RoomDatabase() {
 
         private fun open(ctx: Context, file: String): BambooDb =
             Room.databaseBuilder(ctx.applicationContext, BambooDb::class.java, file)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                 .build()
     }
 }

@@ -14,7 +14,7 @@ class DayProgressTest {
 
     private fun ran(id: String, item: String?, min: Int, kept: Int, status: String = "COMPLETED", reason: String? = "ALL_SESSIONS_DONE", at: Long = 0L, subject: String? = null) = BlockRow(
         clientEventId = id, queueId = null, blockType = BlockType.FOCUS.name, habitDay = "2026-12-28", slotBucket = "MORNING", plannedMinutes = min,
-        targetSessions = if (min <= 0) Rules.STOPWATCH_SESSIONS else Rules.sessionsFor(min), completedSessions = kept, status = status, endReason = reason, startedAtUtc = at,
+        targetSessions = if (min <= 0) Rules.stopwatchSessions(0) else Rules.sessionsFor(min, 0), completedSessions = kept, status = status, endReason = reason, startedAtUtc = at,
         endedAtUtc = if (status == "IN_PROGRESS") null else at + min * 60_000L, timezone = "Asia/Kolkata", sessionMs = 1_800_000L, schemaVersion = 1, ruleVersion = 3,
         planRef = item?.let { "$it@2026-12-28" }, subject = subject,
     )

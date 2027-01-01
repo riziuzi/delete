@@ -129,7 +129,7 @@ object Back {
         val blocks = dao.blocksSince(LocalDate.now(zone).minusDays(30).toString()).first().filter(::isFocus)
         val sessions = dao.sessionsSince("2000-01-01").first()
         val tag = sessions.groupBy { it.blockId }.mapValues { (_, l) -> l.firstNotNullOfOrNull { it.subjectTag } }
-        val names = easiest(blocks.mapNotNull { b -> (tag[b.clientEventId] ?: b.title?.takeIf { it.isNotBlank() && it != "Focus" })?.let { Triple(it, b.completedSessions, b.targetSessions) } })
+        val names = easiest(blocks.mapNotNull { b -> (tag[b.clientEventId] ?: b.title?.takeIf { it.isNotBlank() && it != "Focus" })?.let { Triple(it, com.riziuzi.bamboo.core.Worked.keptMinutes(b), com.riziuzi.bamboo.core.Worked.plannedMinutes(b)) } })
         val known = Subjects.list(ctx)
         val first = names.firstOrNull() ?: Subjects.chosen(ctx) ?: known.firstOrNull() ?: "Focus"
         val second = names.getOrNull(1) ?: known.firstOrNull { it != first } ?: first

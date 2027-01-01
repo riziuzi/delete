@@ -496,7 +496,7 @@ fun GroveScreen(
         val item = planItems.firstOrNull { it.id == id } ?: return null
         val focus = item.blockType == BlockType.FOCUS.name
         val run = runOf(id)
-        val total = if (focus) run?.targetSessions ?: Rules.sessionsFor(item.minutes) else 0
+        val total = if (focus) run?.targetSessions ?: Rules.sessionsFor(item.minutes, Rules.GAP) else 0
         val done = run?.completedSessions ?: 0
         val what = when {
             run != null -> {
@@ -638,7 +638,7 @@ fun GroveScreen(
                 time = if (stopwatch) elapsed(shown) else clock(shown),
                 voiceDue = run {
                     val index = a?.sessionIndex ?: hud.completedSessions
-                    val len = Rules.sessionLengthMs(hud.plannedMinutes, index, hud.sessionMs).coerceAtLeast(1L)
+                    val len = Rules.sessionLengthMs(hud.plannedMinutes, index, hud.sessionMs, Rules.GAP).coerceAtLeast(1L)
                     val left = if (paused) pause?.leftMs ?: len else sessionEnd - now
                     (1f - left.toFloat() / len).coerceIn(0f, 1f)
                 },

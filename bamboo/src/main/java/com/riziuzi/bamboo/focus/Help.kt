@@ -6,6 +6,7 @@ import com.riziuzi.bamboo.core.BlockStatus
 import com.riziuzi.bamboo.core.BlockType
 import com.riziuzi.bamboo.core.EndReason
 import com.riziuzi.bamboo.core.Rules
+import com.riziuzi.bamboo.core.Worked
 import com.riziuzi.bamboo.data.BambooDb
 import com.riziuzi.bamboo.data.DayChange
 import com.riziuzi.bamboo.data.PlanItem
@@ -42,7 +43,7 @@ object HelpRule {
     /** A block of today that is not finished. */
     data class Open(val id: String, val subject: String, val at: Int, val minutes: Int, val begun: Boolean = false) {
         val end get() = at + minutes
-        val halves get() = Rules.sessionsFor(minutes).coerceAtLeast(1)
+        val halves get() = Worked.halves(minutes).coerceAtLeast(1)
     }
 
     /** The day as it stands. Minutes after midnight. */
@@ -283,10 +284,11 @@ object Help {
                 val mine = runs[p.id].orEmpty().sortedBy { it.startedAtUtc }
                 // A planned block starts by itself: it was begun when something of it was finished, or when a hand stopped it.
                 val real = mine.firstOrNull { it.completedSessions > 0 || it.endReason == EndReason.STOPPED_BY_STUDENT.name }
-                val got = mine.sumOf { it.completedSessions }.coerceAtMost(p.targetSessions)
-                val video = if (got >= p.targetSessions || !allowed) 0 else videos.getOrPut(p.id) { AppGuard.minutesIn(ctx, p.plannedStartUtc - 10 * 60_000L, minOf(p.plannedStartUtc + 40 * 60_000L, i.now)) }
+                val halves = Worked.halves(((p.plannedEndUtc - p.plannedStartUtc) / 60_000L).toInt()).coerceAtLeast(1)
+                val got = mine.sumOf { Worked.halves(it) }.coerceAtMost(halves)
+                val video = if (got >= halves || !allowed) 0 else videos.getOrPut(p.id) { AppGuard.minutesIn(ctx, p.plannedStartUtc - 10 * 60_000L, minOf(p.plannedStartUtc + 40 * 60_000L, i.now)) }
                 HelpRule.Block(
-                    names[p.id.substringBefore("@")] ?: mine.firstNotNullOfOrNull { it.title } ?: "Focus", ((p.plannedStartUtc - start) / 60_000L).toInt(), p.targetSessions.coerceAtLeast(1), got,
+                    names[p.id.substringBefore("@")] ?: mine.firstNotNullOfOrNull { it.title } ?: "Focus", ((p.plannedStartUtc - start) / 60_000L).toInt(), halves, got,
                     real?.let { ((it.startedAtUtc - p.plannedStartUtc) / 60_000L).toInt().coerceAtLeast(0) }, real?.let { (((it.endedAtUtc ?: i.now) - it.startedAtUtc) / 60_000L).toInt() } ?: 0, video,
                 )
             })
@@ -308,7 +310,7 @@ object Help {
         val o = Back.offer(ctx, Back.Step.EASY)
         return HelpRule.Now(
             ((i.now - start) / 60_000L).toInt(), focus.filter { it.id !in skipped && it.id !in done }.sortedBy { it.startMinute }.map { HelpRule.Open(it.id, DayPlan.title(it), it.startMinute, it.minutes, it.id in begun) },
-            done = mine.sumOf { it.completedSessions }, ever = o?.min ?: 0, night = Analytics.nightBefore(i, today)?.let { it.up - it.bed }?.takeIf { it >= 1f }, easy = o?.subject ?: "Focus",
+            done = mine.sumOf { Worked.halves(it) }, ever = o?.min ?: 0, night = Analytics.nightBefore(i, today)?.let { it.up - it.bed }?.takeIf { it >= 1f }, easy = o?.subject ?: "Focus",
             busy = dao.runningBlock() != null || Rest.resting(ctx, i.now) || Loop.next(ctx) != null,
             wake = night?.let(DayPlan::endMinute) ?: 390, bed = night?.startMinute?.takeIf { it > 720 } ?: 1380,
             closed = if (Choices.on(ctx, "block") && AppGuard.allowed(ctx) && (AppGuard.every(ctx) || AppGuard.apps(ctx).isNotEmpty())) AppGuard.label(ctx) else "", answer = today(ctx, ANSWER).orEmpty(),
