@@ -29,7 +29,11 @@ class Sounds(private val ctx: Context) {
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
         .build()
     /** Another bamboo joins after this long: every 30 seconds, or slower after a short night (the equation decides). */
-    var joinMs = JOIN_MS
+    private val g = AlarmGrowth { SystemClock.elapsedRealtime() }
+    var joinMs by g::joinMs
+
+    /** How long this alarm has rung already, if the phone had closed Bamboo in between: it goes on from there. */
+    var rungMs = 0L
 
     private val pool = SoundPool.Builder().setMaxStreams(12).setAudioAttributes(attrs).build()
 
@@ -40,60 +44,20 @@ class Sounds(private val ctx: Context) {
     private var bed: MediaPlayer? = null
     private var birds: MediaPlayer? = null
     private val main = Handler(Looper.getMainLooper())
-    private var startedAt = 0L
-    private var running = false
-
-    /** How far the alarm had got when the quiet minute began, so it rings again from there (or later). */
-    private var pausedElapsed = 0L
+    private val running get() = g.running
     private var quiet = false
 
-    /** Your face is seen: a whisper of birds. Kept through the quiet minute, so the alarm comes back whispering. */
-    private var hushed = false
-
-    /** How loud everything is, 0 (a whisper of birds) to 1 (full), moving from [loudFrom] to [loudTo]. */
-    private var loudFrom = 1f
-    private var loudTo = 1f
-    private var loudAt = 0L
-    private var loudMs = 1L
-
-    private fun loud(): Float {
-        val k = ((SystemClock.elapsedRealtime() - loudAt) / loudMs.toFloat()).coerceIn(0f, 1f)
-        val e = k * k * (3f - 2f * k)
-        return loudFrom + (loudTo - loudFrom) * e
-    }
-
-    private fun loudTowards(to: Float, ms: Long) {
-        loudFrom = loud()
-        loudTo = to
-        loudAt = SystemClock.elapsedRealtime()
-        loudMs = ms.coerceAtLeast(1)
+    private fun moved() {
         main.removeCallbacks(ramp)
         if (running) main.post(ramp)
     }
-
-    private fun loudFixed(v: Float) {
-        loudFrom = v; loudTo = v; loudAt = 0L; loudMs = 1L
-    }
-
-    /** The bubbles: how much of the alarm is left, 1 to 0 (0 is really silent), moving there in a moment. */
-    private var dimFrom = 1f
-    private var dimTo = 1f
-    private var dimAt = 0L
-    private var dimMs = 1L
-
-    private fun dimmed(): Float = dimFrom + (dimTo - dimFrom) * ((SystemClock.elapsedRealtime() - dimAt) / dimMs.toFloat()).coerceIn(0f, 1f)
 
     /** Every bubble that bursts takes a part of the alarm away. Back to 1 it takes a few seconds, so that nobody is frightened. */
     fun dim(to: Float) {
-        val now = dimmed()
-        if (to == dimTo) return
-        dimFrom = now
-        dimTo = to.coerceIn(0f, 1f)
-        dimAt = SystemClock.elapsedRealtime()
-        dimMs = if (dimTo > now) 8_000L else 500L
-        if (dimTo < .5f) vibrator?.cancel()
-        main.removeCallbacks(ramp)
-        if (running) main.post(ramp)
+        if (to == g.dimTo) return
+        g.dim(to)
+        if (g.dimTo < .5f) vibrator?.cancel()
+        moved()
     }
 
     /**
@@ -105,7 +69,7 @@ class Sounds(private val ctx: Context) {
         if (on == (callAt > 0L)) return
         callAt = if (on) SystemClock.elapsedRealtime() else 0L
         main.removeCallbacks(callBuzz)
-        if (running) { updateLevels(SystemClock.elapsedRealtime() - startedAt); if (on) main.post(callBuzz) }
+        if (running) { updateLevels(); if (on) main.post(callBuzz) }
     }
 
     private fun called(): Float = if (callAt > 0L && SystemClock.elapsedRealtime() - callAt < CALL_MS) CALL_LEVEL else 1f
@@ -125,9 +89,8 @@ class Sounds(private val ctx: Context) {
     private val ramp: Runnable = object : Runnable {
         override fun run() {
             if (!running) return
-            updateLevels(SystemClock.elapsedRealtime() - startedAt)
-            val now = SystemClock.elapsedRealtime()
-            if (now - loudAt < loudMs || now - dimAt < dimMs + 100) main.postDelayed(this, if (now - dimAt < dimMs + 100) 60 else 200)
+            updateLevels()
+            if (g.loudMoves || g.dimMoves) main.postDelayed(this, if (g.dimMoves) 60 else 200)
         }
     }
 
@@ -147,17 +110,13 @@ class Sounds(private val ctx: Context) {
         Bamboo(1.08f, 0.35f, 2_200),
     )
 
-    /** How many bamboos are sounding [elapsed] ms into the alarm: one more every 30 s. */
-    private fun voices(elapsed: Long) = (1 + elapsed / joinMs).toInt().coerceIn(1, grove.size)
-
     private val starters = grove.indices.map { i -> Runnable { knockLoop(i) } }
 
     private fun knockLoop(i: Int) {
         if (!running) return
-        val elapsed = SystemClock.elapsedRealtime() - startedAt
-        val n = voices(elapsed)
+        val n = g.voices(grove.size)
         val kind = choice.bamboo
-        val loud = loud() * dimmed() * called()
+        val loud = g.loud() * g.dimmed() * called()
         // While your face is seen (or only just gone) the bamboos are silent; then they come back with the rest.
         if (i < n && shots.isNotEmpty() && loud > 0.2f) {
             val b = grove[i]
@@ -168,9 +127,9 @@ class Sounds(private val ctx: Context) {
             val id = shots[shotTurn++ % shots.size]
             val rate = (b.rate * kind.rate * (0.98f + 0.04f * Math.random().toFloat())).coerceIn(0.5f, 2f)
             pool.play(id, left, right, 1, 0, rate)
-            if (i == 0 && n >= 4 && loud > 0.9f && dimTo > .9f) buzz(longArrayOf(0, 60, 120, 60))
+            if (i == 0 && n >= 4 && loud > 0.9f && g.dimTo > .9f) buzz(longArrayOf(0, 60, 120, 60))
         }
-        updateLevels(elapsed)
+        updateLevels()
         val jitter = 0.85 + 0.3 * Math.random()
         main.postDelayed(starters[i], (grove[i].everyMs * kind.gap * jitter).toLong())
     }
@@ -179,36 +138,31 @@ class Sounds(private val ctx: Context) {
      * The birds grow from soft to full over the first two minutes; the sound under them stays low. While your face
      * is seen only a whisper of birds is left.
      */
-    private fun updateLevels(elapsed: Long) {
-        val t = (elapsed / (4f * joinMs)).coerceIn(0f, 1f)
-        val loud = loud()
-        val left = dimmed() * called()
-        val v = (WHISPER + (0.22f + 0.78f * t - WHISPER) * loud) * left
-        val bedV = BED_LEVEL * loud * left
+    private fun updateLevels() {
+        val v = g.birds() * called()
+        val bedV = BED_LEVEL * g.loud() * g.dimmed() * called()
         runCatching { birds?.setVolume(v, v) }
         runCatching { bed?.setVolume(bedV, bedV) }
     }
 
     /** The camera sees your face: the bamboos stop and the birds drop to a whisper. */
     fun hush() {
-        if (hushed) return
-        hushed = true
+        if (g.hushed) return
+        g.hush(HUSH_MS)
         vibrator?.cancel()
-        if (running) loudTowards(0f, HUSH_MS) else loudFixed(0f)
+        moved()
     }
 
     /** Your face has been gone a while: everything comes back, soft at first, full in a minute. */
     fun unhush() {
-        if (!hushed) return
-        hushed = false
-        if (running) loudTowards(1f, RETURN_MS) else loudFixed(1f)
+        if (!g.hushed) return
+        g.unhush(RETURN_MS)
+        moved()
     }
 
     fun startWake() {
         if (running) return
-        running = true
-        startedAt = SystemClock.elapsedRealtime()
-        loudFixed(if (hushed) 0f else 1f)
+        g.start(rungMs)
         loadMorning()
         startLoops()
         // Give SoundPool a moment to load the bamboos the first time; they start a little apart.
@@ -240,9 +194,9 @@ class Sounds(private val ctx: Context) {
 
     private fun startLoops() {
         stopLoops()
-        bed = loopPlayer(choice.bed.res, BED_LEVEL * loud())
+        bed = loopPlayer(choice.bed.res, BED_LEVEL * g.loud())
         birds = loopPlayer(choice.bird.res, 0.22f)
-        updateLevels(SystemClock.elapsedRealtime() - startedAt)
+        updateLevels()
     }
 
     private fun stopLoops() {
@@ -257,8 +211,7 @@ class Sounds(private val ctx: Context) {
      * then [onOver] runs (the alarm rings again). The first push-up ends everything through [stopWake].
      */
     fun quietMinute(ms: Long, onOver: () -> Unit) {
-        if (running) pausedElapsed = SystemClock.elapsedRealtime() - startedAt
-        running = false
+        g.pause(rungMs)
         main.removeCallbacksAndMessages(null)
         stopLoops()
         vibrator?.cancel()
@@ -275,9 +228,7 @@ class Sounds(private val ctx: Context) {
     fun resumeWake() {
         quiet = false
         main.removeCallbacksAndMessages(null)
-        running = true
-        startedAt = SystemClock.elapsedRealtime() - maxOf(pausedElapsed, 3 * joinMs)
-        loudFixed(if (hushed) 0f else 1f)
+        g.resume()
         loadMorning()
         startLoops()
         grove.indices.forEach { i -> main.postDelayed(starters[i], i * 350L) }
@@ -286,11 +237,8 @@ class Sounds(private val ctx: Context) {
 
     /** First push-up started: silence at once. */
     fun stopWake() {
-        running = false
+        g.stop()
         quiet = false
-        hushed = false
-        dimFrom = 1f; dimTo = 1f; dimAt = 0L
-        loudFixed(1f)
         main.removeCallbacksAndMessages(null)
         stopLoops()
         vibrator?.cancel()
@@ -302,19 +250,12 @@ class Sounds(private val ctx: Context) {
     }
 
     private companion object {
-        /** Another bamboo joins every 30 seconds; the birds are at their full level when four more have joined (two
-         * minutes in, round 7), and after a quiet time the alarm is at least three bamboos further. */
-        const val JOIN_MS = 30_000L
-
         /** The sound under it stays quiet. */
         const val BED_LEVEL = 0.45f
 
         /** During a phone call: this much of the alarm, and for this long at the most. */
         const val CALL_LEVEL = .15f
         const val CALL_MS = 15 * 60_000L
-
-        /** The birds while your face is seen. */
-        const val WHISPER = 0.08f
 
         /** How fast it drops to the whisper when your face is seen, and how slowly it comes back. */
         const val HUSH_MS = 1_200L

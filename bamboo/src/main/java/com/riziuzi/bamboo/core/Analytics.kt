@@ -1,5 +1,6 @@
 package com.riziuzi.bamboo.core
 
+import com.riziuzi.bamboo.text.Topics
 import com.riziuzi.bamboo.data.BlockRow
 import com.riziuzi.bamboo.data.PlanItem
 import com.riziuzi.bamboo.data.SessionRow
@@ -91,6 +92,7 @@ object Analytics {
         "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "fifteen", "twenty", "thirty", "forty", "fifty", "sixty",
         "first", "last", "next", "finished", "finish", "complete", "completed", "complete", "started", "start", "stop", "stopped", "session", "block",
         "going", "good", "fine", "well", "little", "much", "many", "about", "through", "after", "before", "again", "same", "topic", "subject", "work",
+        "revised", "revising", "solved", "solving", "practised", "practiced", "practising", "memorised", "memorized", "exercise", "exercises", "doubts", "syllabus", "lectures", "halfway",
         "working", "worked", "learn", "learning", "learned", "revise", "revision", "practice", "question", "questions", "test", "testing", "hello",
         "please", "thank", "thanks", "bamboo", "mic", "voice", "check", "right", "left", "yep", "nope", "sure", "know", "think", "thing", "things",
         "something", "nothing", "everything", "because", "while", "over", "under", "ghanta", "ghante", "aadha", "minat", "teen", "char", "paanch",
@@ -123,9 +125,9 @@ object Analytics {
         sessions.forEach { s ->
             val text = s.heardText ?: return@forEach
             if (text.startsWith("✓")) return@forEach
-            text.lowercase().split(Regex("[^\\p{L}']+")).map { it.trim('\'') }
+            text.lowercase().replace('’', '\'').split(Regex("[^\\p{L}']+")).map { it.trim('\'') }
                 // Its own subject is known already: only what was said about it is worth showing.
-                .filter { it.length >= 4 && it !in STOP && s.subjectTag?.lowercase()?.contains(it) != true }.distinct().forEach { w ->
+                .filter { it.length >= 4 && it !in STOP && Topics.names(it) && s.subjectTag?.lowercase()?.contains(it) != true }.distinct().forEach { w ->
                     seen[w] = (seen[w] ?: 0) + 1
                     s.subjectTag?.let { t -> subj.getOrPut(w) { HashMap() }.merge(t, 1, Int::plus) }
                 }

@@ -379,6 +379,8 @@ private fun GateScreen(test: Boolean = false, only: String? = null, bubbles: Boo
             toldFaceGone()
         }
     }
+    // After a pause the alarm is as loud as before. If the camera still sees you, that is said anew, and it whispers again.
+    LaunchedEffect(quietLeft != null) { if (quietLeft == null) faceSeen = false }
     var risen by remember { mutableStateOf(false) }
     // Done: the best face of the whole session is the photo (it waits for a photo still being taken).
     LaunchedEffect(done) { if (done && photoOn && snapped == null) shot.finish(grab)?.let { keep(it) } }

@@ -98,7 +98,8 @@ internal class WebActs(
     /** What changes the plan: outside the pencil of Schedule it counts for every day, also while today is different. */
     private val planned = setOf("move", "resize", "time", "lay", "days", "ungroup", "join", "sname", "retag", "replant", "add", "remove", "restore", "comeback", "set", "best", "firstplan")
 
-    suspend fun act(name: String, a: JSONObject) {
+    suspend fun act(name: String, arg: JSONObject) {
+        val a = named(arg)
         if (name !in planned) return did(name, a)
         val was = night()
         OneDay.always(ctx) { did(name, a) }
@@ -343,9 +344,35 @@ internal class WebActs(
             truth()
             return false
         }
-        dao.putPlanItem(i)
+        keep(i)
         settled()
         return true
+    }
+
+    /** Blocks that went on as new ones after they were moved ([DayPlan.anew]): the page may still know them by their old id. */
+    private val newIds = HashMap<String, String>()
+
+    private suspend fun keep(i: PlanItem) {
+        val was = dao.planItem(i.id)
+        val n = if (was == null) i else DayPlan.anew(ctx, was, i)
+        if (was != null && n.id != was.id) {
+            // What was done today stays in today's sky and in the numbers.
+            if (dao.runForPlan(DayPlan.ref(was.id))?.let(WebState::didIt) == true) DayPlan.keepGoneToday(ctx, was)
+            dao.dropPlanItem(was.id)
+            newIds[was.id] = n.id
+        }
+        dao.putPlanItem(n)
+    }
+
+    private suspend fun named(a: JSONObject): JSONObject {
+        if (newIds.isEmpty()) return a
+        // With "Only today" the old block is back in the morning: then its own id counts again.
+        val here = dao.plan().map { it.id }.toSet()
+        fun now(id: String): String { var i = id; while (i !in here) i = newIds[i] ?: return id; return i }
+        if (a.has("id")) a.put("id", now(a.optString("id")))
+        a.optJSONArray("ids")?.let { l -> a.put("ids", org.json.JSONArray(List(l.length()) { now(l.getString(it)) })) }
+        a.optJSONArray("l")?.let { l -> for (i in 0 until l.length()) l.optJSONObject(i)?.let { o -> if (o.has("id")) o.put("id", now(o.getString("id"))) } }
+        return a
     }
 
     /** After a change of the plan: breaks that no longer fit are forgotten, and the next alarm is set. */
@@ -375,7 +402,7 @@ internal class WebActs(
         }.associateBy { it.id }
         val all = plan.map { new[it.id] ?: it }
         if (all.any { DayPlan.overlap(all, it) != null }) { say("No free time for this change"); truth(); return }
-        new.values.forEach { dao.putPlanItem(it) }
+        new.values.forEach { keep(it) }
         settled()
     }
 

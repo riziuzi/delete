@@ -109,6 +109,25 @@ object DayPlan {
         return items.filter { p.getBoolean("own:${it.id}", false) }
     }
 
+    /**
+     * [was] is moved to the time of [to]. Each day's copy of a block begins once. If today's copy had its turn already (it
+     * ran, was cancelled or was missed) and the new time is still ahead today, the block goes on as a new one, so that it
+     * begins at that time like a block that was just added. What is left out today stays left out.
+     */
+    suspend fun anew(ctx: Context, was: PlanItem, to: PlanItem, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): PlanItem {
+        if (was.startMinute == to.startMinute || kindOfNight(to)) return to
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        if (!runsOn(to, today) || today.atStartOfDay(zone).plusMinutes(to.startMinute.toLong()).toInstant().toEpochMilli() <= now) return to
+        val ref = ref(was.id, today)
+        val p = prefs(ctx)
+        val dao = BambooDb.get(ctx).dao()
+        val run = dao.runForPlan(ref)
+        if (p.getBoolean("skip:$ref", false) || run?.status == BlockStatus.IN_PROGRESS.name) return to
+        return if (run != null || p.getBoolean("taken:$ref", false) || dao.planned(ref) != null) to.copy(id = Ids.new(), createdAtUtc = now) else to
+    }
+
+    private fun kindOfNight(i: PlanItem) = i.blockType != BlockType.FOCUS.name && !i.nap
+
     /** The next time [item] starts after [now] (today if still ahead, else on its next day). Never, if it has no day. */
     fun nextStart(item: PlanItem, now: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
         if (item.days and 127 == 0) return Long.MAX_VALUE

@@ -14,8 +14,22 @@ fun planCases() = area("Schedule") {
         phone("08:00"); plan(sleep("22:00", "06:00")); act("add", "a" to m("10:00"), "b" to m("10:45"), "tag" to "Maths", "kind" to "focus")
         val i = db.plan.values.first { it.blockType == "FOCUS" }; same("600 45 Maths", "${i.startMinute} ${i.minutes} ${i.subject}")
     }
-    case("P-02", "A block of one minute is possible (their wish)") {
-        phone("08:00"); plan(sleep("22:00", "06:00")); act("add", "a" to m("10:00"), "b" to m("10:01"), "tag" to "Maths"); same(1, db.plan.values.first { it.blockType == "FOCUS" }.minutes)
+    case("P-02", "A block of one minute, 0 to 10 minutes ahead, begins at its time: added as the first block of the day, added after an earlier one ran, and when a block that had its turn today is moved there") {
+        val wrong = ArrayList<String>()
+        for (ahead in listOf(0, 1, 2, 3, 5, 10)) for (way in listOf("first", "after one", "the same one moved", "a cancelled one moved", "a missed one moved")) {
+            phone("15:00"); plan(sleep("23:00", "06:30"), study("old", "15:01", "15:02", "Polity")); openBamboo()
+            if (way == "first") act("remove", "id" to "old")
+            if (way == "a cancelled one moved") { go("15:01"); seconds(4); act("cancel"); seconds(2) }
+            if (way == "a missed one moved") { act("start", "id" to "", "min" to 5) }
+            go("15:20"); seconds(20); val t = m("15:20") + ahead; act("edit", "on" to 1)
+            if (way == "first" || way == "after one") act("add", "a" to t, "b" to t + 1, "tag" to "Maths") else act("time", "id" to "old", "a" to t, "b" to t + 1)
+            act("edit", "on" to 0, "only" to "every"); val had = db.blocks.size
+            val p = state().getJSONArray("plan").let { l -> (0 until l.length()).map { l.getJSONObject(it) } }.let { l -> l.singleOrNull { it.getInt("a") == t } ?: throw Wrong("$ahead $way: $l $toasts") }
+            if (ahead > 0 && (p.optInt("done") == 1 || p.optInt("skip") == 1)) wrong += "$ahead min ahead, $way: shown as done or left out"
+            wait(ahead + .3); if (ahead == 0) continue
+            if (db.blocks.size != had + 1 || running == null) wrong += "$ahead min ahead, $way: it did not begin"
+        }
+        yes(wrong.isEmpty()) { wrong.joinToString("; ") }
     }
     case("P-03", "Every length from 1 minute to 3 hours is kept to the minute, also 45 minutes") {
         phone("08:00"); for (n in listOf(1, 5, 7, 10, 15, 25, 30, 44, 45, 46, 50, 60, 75, 90, 119, 120, 150, 180)) { plan(study("x", "10:00", "11:00")); act("time", "id" to "x", "a" to 600, "b" to 600 + n); same(n, item("x").minutes, "minutes") }
@@ -83,8 +97,9 @@ fun planCases() = area("Schedule") {
         phone("08:00"); plan(study("a", "09:00", "10:00"), study("b", "10:00", "11:00")); act("days", "id" to "b", "v" to 31); same("31 31", "${item("a").days} ${item("b").days}")
     }
     // ------------------------------------------------------------ beginning by itself
-    case("P-40", "A planned block begins at its time by itself, and its reminder came five minutes before") {
+    case("P-40", "A planned block begins at its time by itself, and its reminder came five minutes before. Added less than five minutes ahead there is no reminder, and it still begins") {
         phone("08:00"); plan(study("Maths", "09:00", "10:00")); go("08:56"); yes(notes().any { "Maths in 5 minutes" in it.title && Phone.noticed(it) }) { "${notes()}" }; go("09:00"); seconds(5); same("Maths", running?.subject)
+        for (ahead in listOf(1, 2, 4)) { phone("15:00"); plan(sleep("23:00", "06:30")); openBamboo(); act("edit", "on" to 1); act("add", "a" to m("15:00") + ahead, "b" to m("15:30"), "tag" to "Maths"); act("edit", "on" to 0, "only" to "every"); wait(ahead - .2); yes(notes().none { "in 5 minutes" in it.title }) { "$ahead min ahead: ${notes()}" }; wait(.4); same("Maths", running?.subject, "$ahead min ahead:") }
     }
     case("P-41", "A skipped block does not begin today, and it does tomorrow") { phone("08:00"); plan(study("a", "09:00", "10:00")); act("skip", "id" to "a"); go("09:30"); yes(running == null); go("08:59"); go("09:01"); yes(running != null) { "it is gone for good" } }
     case("P-42", "Skipped, then taken back: it begins") { phone("08:00"); plan(study("a", "09:00", "10:00")); act("skip", "id" to "a"); act("unskip", "id" to "a"); go("09:01"); yes(running != null) }

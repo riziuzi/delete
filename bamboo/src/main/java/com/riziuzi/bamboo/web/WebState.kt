@@ -391,6 +391,7 @@ internal object WebState {
     /** An earlier day, week or month of Habit Analytics: [off] of them back. */
     suspend fun past(ctx: Context, view: String, off: Int): Map<String, Any?> = withContext(Dispatchers.Default) {
         val today = LocalDate.now()
+        com.riziuzi.bamboo.text.Topics.load(ctx)
         val ref = lastDay(view, off, today)
         val i = input(ctx, since = minOf(Analytics.mondayOf(ref).minusWeeks(1), ref.withDayOfMonth(1)).minusDays(8))
         val byId = BambooDb.get(ctx).dao().plan().associateBy { it.id }
@@ -538,6 +539,7 @@ internal object WebState {
             put("world", world(first, today, dao.blocksBetween(w.firstDay, today.toString()), sky, coins) + ("away" to away(sky, ClimateSeen.seenThrough(ctx), today) { d -> inp.minutesOn(d) }))
             // The island of the World tab: its days, and how many of them had passed when it was last looked at.
             put("god", mapOf("days" to island(ctx, today).map { it.map() }, "seen" to (Choices.text(ctx, "godseen").toIntOrNull() ?: 0), "first" to if (Choices.text(ctx, "godfirst").isEmpty()) 0 else 1))
+            com.riziuzi.bamboo.text.Topics.load(ctx)
             put("an", analytics(inp, tags, ::titleOf, WakePushups.now(ctx))); put("age", ChronoUnit.DAYS.between(first, today).toInt())
             // The friends' short stories: the raw numbers (the screens find the words), and the cards behind "More from".
             val extra = storyExtra(ctx, tags, touches, coins, inp.blocks.filter { it.blockType == BlockType.FOCUS.name && it.endReason != null && it.status != BlockStatus.COMPLETED.name && it.status != BlockStatus.IN_PROGRESS.name }.map { it.clientEventId }.toSet(),

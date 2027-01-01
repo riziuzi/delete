@@ -64,6 +64,14 @@ class WorkedTest {
         assertEquals(listOf("federalism"), Analytics.words(said).map { it.word })
     }
 
+    /** What the student saw on 1 January 2027: chosen, commitment, couldn't, hard, make, match, that's, time, tried. */
+    @Test fun everydayWordsAreNoTopic() {
+        java.io.File("src/main/assets/meaning/words.txt").useLines { com.riziuzi.bamboo.text.Topics.use(it) }
+        val a = block("a", at(600), at(660), 60, 2, EndReason.ALL_SESSIONS_DONE)
+        val said = listOf("I tried hard but couldn't make time, that’s my chosen commitment to match", "I solved exercises about force, and the river Ganga", "Mughals, photosynthesis and the supreme court")
+        assertEquals(setOf("force", "river", "ganga", "mughals", "photosynthesis", "court"), Analytics.words(said.mapIndexed { i, w -> session(a, i, at(630 + i)).copy(heardText = w) }, 20).map { it.word }.toSet() - "supreme")
+    }
+
     @Test fun aHalfHourNobodyAskedAboutIsNoAnswer() {
         val a = block("a", at(600), at(630), 30, 1, EndReason.ALL_SESSIONS_DONE)
         assertEquals(0, Analytics.answers(listOf(session(a, 0, at(630)).copy(heardText = null, responseLatencyMs = null)), emptyList()).total)

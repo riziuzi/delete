@@ -38,12 +38,23 @@ fun alarmCases() = area("Wake-up alarm") {
     case("A-24", "A face in the camera makes it quieter, and it grows again when the face is gone") { toMorning(); go("06:00"); seconds(5); SleepService.faceSeen(app); seconds(1); same("whisper", bird); SleepService.faceGone(app); seconds(1); same("alarm", bird) }
     case("A-25", "The photo switch is kept") { phone("20:00"); act("set", "k" to "photo", "v" to 1); yes(com.riziuzi.bamboo.sleep.MorningPhoto.on(app)); act("set", "k" to "photo", "v" to 0); yes(!com.riziuzi.bamboo.sleep.MorningPhoto.on(app)) }
     // ------------------------------------------------------------ not yet
-    case("A-30", "'I'm waking up': silent for one minute, then it rings again") { toMorning(); go("06:00"); seconds(5); SleepService.quiet(app); seconds(2); same("quiet", bird); seconds(50); same("quiet", bird); seconds(12); same("alarm", bird) }
+    case("A-30", "A pause of the alarm, three times: silent, and afterwards it is at least as loud as before and goes on growing; also when a face or the bubbles had made it quieter, and when the phone closed Bamboo") {
+        for (before in listOf("nothing", "a face", "bubbles", "closed by the phone")) {
+            toMorning(); go("06:00"); seconds(40); val first = Sounds.heard()
+            when (before) { "a face" -> SleepService.faceSeen(app); "bubbles" -> SleepService.level(app, .3f, 0); "closed by the phone" -> { val v = Sounds.heard(); killed(); seconds(45); yes(Sounds.heard() >= v) { "after the restart ${Sounds.heard()}, before it $v" } } }
+            seconds(5); var last = first
+            repeat(3) { n ->
+                if (n == 0) SleepService.quiet(app) else SleepService.notYet(app, SleepEngine.notYet(app)); seconds(2); same("quiet", bird, before); val end = fake.Clock.ms + 8 * 60_000L; while (bird == "quiet" && fake.Clock.ms < end) seconds(1)
+                same("alarm", bird, before); seconds(1); val v = Sounds.heard(); yes(v >= last - .001f) { "$before, pause ${n + 1}: $v after it, $last before" }; seconds(30); yes(Sounds.heard() >= minOf(1f, v)) { "it does not grow" }; last = Sounds.heard()
+            }
+            yes(last > .95f) { "$before: only $last at the end" }
+        }
+    }
     case("A-31", "'Not yet' gives a little less each time, and 25 minutes in all at the most") {
         toMorning(); go("06:00"); seconds(5); val l = ArrayList<Double>(); while (l.size < 40) { val m = SleepEngine.notYet(app); if (m <= 0) break; l += m; SleepService.notYet(app, m); seconds(m * 60 + 3) }
         yes(l.zipWithNext().all { (a, b) -> b <= a + 1e-9 }) { "$l" }; yes(l.sum() <= 25.01) { "${l.sum()} minutes" }; same("alarm", bird)
     }
-    case("A-32", "The bubble game makes it silent for a minute; without a push-up it rings again") { toMorning(); go("06:00"); seconds(5); SleepService.level(app, 0f, 60_000); seconds(2); same("silent", bird); seconds(61); same("alarm", bird) }
+    case("A-32", "The bubble game makes it silent for a minute; without a push-up it rings again, as loud as before") { toMorning(); go("06:00"); seconds(45); val v = Sounds.heard(); SleepService.level(app, 0f, 60_000); seconds(2); same("silent", bird); seconds(70); same("alarm", bird); yes(Sounds.heard() > v) { "${Sounds.heard()} after it, $v before" } }
     // ------------------------------------------------------------ getting around it
     case("A-40", "The page of the alarm is left with Home: a note counts down 15 seconds, and then the page is back (their rule)") { toMorning(); go("06:00"); seconds(5); val t = fake.Clock.ms; AlarmGuard.gateShown = false; use("com.android.launcher"); SleepService.away(app); seconds(2); yes(notes(t).any { "back in" in it.title }) { "${notes(t).map { it.title }}" }; seconds(16); yes(gates(t + 10_000) > 0) { "it did not come back" }; same("alarm", bird) }
     case("A-41", "The phone closes Bamboo while it rings: within half a minute it rings again") { toMorning(); go("06:00"); seconds(12); killed(); Sounds.now = "off"; seconds(30); same("alarm", bird) }

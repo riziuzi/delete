@@ -177,7 +177,7 @@ fun AnalyticsScreen(startTab: Int = 0, startStory: Boolean = false, startPhotos:
     val prefs = remember { ctx.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE) }
     // Every desk photo, by day (read once each time the page opens; nothing here ever deletes one).
     val photos by produceState(emptyMap<LocalDate, List<DeskPhotos.Photo>>()) {
-        value = withContext(Dispatchers.IO) { DeskPhotos.all(ctx).groupBy { Instant.ofEpochMilli(it.timeMs).atZone(zone).toLocalDate() } }
+        value = withContext(Dispatchers.IO) { com.riziuzi.bamboo.text.Topics.load(ctx); DeskPhotos.all(ctx).groupBy { Instant.ofEpochMilli(it.timeMs).atZone(zone).toLocalDate() } }
     }
     AnalyticsContent(
         input, colors, photos = photos,

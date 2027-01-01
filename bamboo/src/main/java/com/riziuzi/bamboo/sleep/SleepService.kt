@@ -304,6 +304,8 @@ class SleepService : Service() {
         val s = SleepEngine.state(this)
         val now = System.currentTimeMillis()
         sounds?.joinMs = ((s?.rise ?: 3.0) * 10_000).toLong()
+        // The pauses do not count: in them it did not grow.
+        sounds?.rungMs = (now - (s?.ringingSinceUtc ?: now) - ((s?.given ?: 0.0) * 60_000).toLong()).coerceAtLeast(0L)
         // Started again (the phone had stopped Bamboo) in the silent minute after the bubbles: that minute ends first.
         s?.silentUntilUtc?.let { u -> if (u > now) { sounds?.dim(0f); main.removeCallbacks(silentOver); main.postDelayed(silentOver, u - now) } else SleepEngine.silent(this, null) }
         if (s?.firstRepAtUtc == null) {
