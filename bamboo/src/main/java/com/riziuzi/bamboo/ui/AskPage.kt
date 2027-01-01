@@ -100,7 +100,11 @@ internal fun AskPage(what: What, onYes: () -> Unit, onNo: () -> Unit) {
         bar.isAppearanceLightStatusBars = !AppLook.night
         onDispose { bar.isAppearanceLightStatusBars = before }
     }
-    AskPage(what, AskFirst.text(ctx, what), Choices.friends(ctx), onYes = { AskFirst.agree(ctx, what); onYes() }, onNo = onNo)
+    AskPage(what, AskFirst.text(ctx, what), Choices.friends(ctx), onYes = { AskFirst.agree(ctx, what); onYes() }, onNo = {
+        // "You type your check-ins": from now on, so an empty field is no answer, and not a fault of the phone.
+        if (what == What.MIC) goWithout(ctx, setOf(What.MIC.name))
+        onNo()
+    })
 }
 
 @Composable

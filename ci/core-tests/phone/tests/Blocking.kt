@@ -40,6 +40,12 @@ fun blockingCases() = area("App blocking") {
     case("B-19", "The five minutes open all blocked apps, not only the chosen one (decided on 31 December), and afterwards all are covered again") { studying(); yes(open(INSTA)); run { AppGuard.pass(app, INSTA, running!!.clientEventId) }; use(INSTA); seconds(20); yes(!open(YT)) { "YouTube is covered" }; go("09:06"); seconds(5); yes(open(YT)) { "YouTube is still open after the five minutes" } }
     // ------------------------------------------------------------ Do Not Disturb
     case("B-20", "Do Not Disturb goes on with the block and off at its end") { studying(30); yes(Quiet.on(app)) { "not on" }; go("09:30"); asked(); say("maths"); seconds(5); yes(!Quiet.on(app)) { "still on after the block" } }
+    case("B-26", "Do Not Disturb is allowed in the middle of a block, or of the night: back in Bamboo it is on at once, and it goes off at the end. Allowed in a pause, it waits for the end of the pause") {
+        fun without() { Phone.notes.isNotificationPolicyAccessGranted = false }; fun allow() { use("com.android.settings"); Phone.notes.isNotificationPolicyAccessGranted = true; Phone.use("com.riziuzi.bamboo"); Quiet.look(app); seconds(3) }
+        phone("08:55"); without(); plan(study("Maths", "09:00", "10:00")); go("09:05"); yes(!Quiet.on(app)) { "on without the permission" }; allow(); yes(Quiet.on(app)) { "not on in the block" }; act("stop"); seconds(3); yes(!Quiet.on(app)) { "still on after the block" }
+        phone("08:55"); without(); plan(study("Maths", "09:00", "10:00")); go("09:05"); act("pause"); seconds(2); allow(); yes(!Quiet.on(app)) { "on in the pause" }; act("resume"); seconds(3); yes(Quiet.on(app)) { "not on after the pause" }
+        phone("21:50"); without(); plan(sleep("22:00", "06:00")); putDown(); go("22:10"); yes(!Quiet.on(app)); allow(); yes(Quiet.on(app)) { "not on in the night" }
+    }
     case("B-21", "In a pause it is off, after the pause on again") { studying(); act("pause"); seconds(2); yes(!Quiet.on(app)); act("resume"); seconds(3); yes(Quiet.on(app)) }
     case("B-22", "'Do Not Disturb' switched off in Settings: Bamboo leaves it alone") { phone("08:59"); act("set", "k" to "dnd", "v" to 0); plan(study("Maths", "09:00", "10:00")); wait(3); yes(!Quiet.on(app)) }
     case("B-23", "The person had Do Not Disturb on before the block: it is still on afterwards") { phone("08:59"); Phone.dndByHand = 2; plan(study("Maths", "09:00", "09:30")); go("09:30"); asked(); say("maths"); seconds(5); same(2, Phone.dndByHand) }

@@ -123,7 +123,7 @@ object NextRule {
         val plan = DayPlan.real(ctx, all)
         val skipped = DayPlan.skippedToday(ctx, plan, zone)
         // A block that waits after "Stop" does not begin by itself, and is not announced.
-        val soon = DayPlan.upcoming(ctx, plan.filter { it.blockType == BlockType.FOCUS.name && it.id !in skipped && !GoOn.holds(ctx, DayPlan.ref(it.id, today)) }, now, zone)
+        val soon = DayPlan.announced(ctx, plan.filter { it.blockType == BlockType.FOCUS.name && it.id !in skipped }, now, zone)
         val next = soon?.startUtc?.let { ((it - start) / 60_000L).toInt() }?.takeIf { it in minute until 1440 }
         val seven = dao.blocksSince(today.minusDays(7).toString()).first().filter { it.blockType == BlockType.FOCUS.name && !FocusEngine.isTest(ctx, it.clientEventId) }
         val blocks = seven.filter { it.endedAtUtc != null && it.status != BlockStatus.MISSED.name }
@@ -137,12 +137,14 @@ object NextRule {
         // The blocks of today and the minutes that count in each.
         val due = DayPlan.on(plan, today).filter { it.blockType == BlockType.FOCUS.name && it.id !in skipped }
         val kept = due.associate { i -> i.id to dao.runsForPlan(DayPlan.ref(i.id, today)).sumOf { Worked.keptMinutes(it) } }
+        // Run to the end, with or without a cancelled check-in: nothing of it was lost.
+        val whole = due.filter { i -> dao.runsForPlan(DayPlan.ref(i.id, today)).any { Worked.whole(it) && it.plannedMinutes >= i.minutes } }.map { it.id }.toSet()
         // Its time is over, some of it was lost, and nothing was studied since.
         val last = blocks.filter { it.completedSessions > 0 }.maxOfOrNull { it.endedAtUtc ?: 0L } ?: 0L
         val lost = due.any { i ->
             val begins = start + i.startMinute * 60_000L
             val end = begins + i.minutes * 60_000L
-            end <= now && i.createdAtUtc < begins && !DayPlan.untouched(i) && (kept[i.id] ?: 0) < i.minutes && last <= end + Worked.NEXT_MS
+            end <= now && i.createdAtUtc < begins && !DayPlan.untouched(i) && (kept[i.id] ?: 0) < i.minutes && last <= end + Worked.NEXT_MS && i.id !in whole
         }
         val help = if (run != null || offer != null || Rest.resting(ctx, now)) null else runCatching { Help.look(ctx, WebState.input(ctx, now)) }.getOrNull()?.m
         return Facts(

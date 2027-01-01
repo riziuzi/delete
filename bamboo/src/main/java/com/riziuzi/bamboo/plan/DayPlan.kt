@@ -115,17 +115,20 @@ object DayPlan {
     /**
      * [was] is moved to the time of [to]. Each day's copy of a block begins once. If today's copy had its turn already (it
      * ran, was cancelled or was missed) and the new time is still ahead today, the block goes on as a new one, so that it
-     * begins at that time like a block that was just added. What is left out today stays left out.
+     * begins at that time like a block that was just added. A block that was finished today goes on as a new one also when its new
+     * time runs already: then the student is asked ([GoOn]). What is left out today stays left out.
      */
     suspend fun anew(ctx: Context, was: PlanItem, to: PlanItem, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): PlanItem {
         if (was.startMinute == to.startMinute || kindOfNight(to)) return to
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        if (!runsOn(to, today) || today.atStartOfDay(zone).plusMinutes(to.startMinute.toLong()).toInstant().toEpochMilli() <= now) return to
+        val start = today.atStartOfDay(zone).plusMinutes(to.startMinute.toLong()).toInstant().toEpochMilli()
+        if (!runsOn(to, today) || start + to.minutes * 60_000L <= now) return to
         val ref = ref(was.id, today)
         val p = prefs(ctx)
         val dao = BambooDb.get(ctx).dao()
         val run = dao.runForPlan(ref)
         if (p.getBoolean("skip:$ref", false) || run?.status == BlockStatus.IN_PROGRESS.name) return to
+        if (start <= now && dao.runsForPlan(ref).none { it.endReason == EndReason.ALL_SESSIONS_DONE.name }) return to
         return if (run != null || p.getBoolean("taken:$ref", false) || dao.planned(ref) != null) to.copy(id = Ids.new(), createdAtUtc = now) else to
     }
 
@@ -152,13 +155,18 @@ object DayPlan {
      * The next block that will really start: today's copy of a block skipped on the arc, or already started by hand,
      * is passed over (it is back tomorrow). The side panel, Schedule and the plan's alarms all use this one.
      */
-    fun upcoming(ctx: Context, items: List<PlanItem>, now: Long, zone: ZoneId = ZoneId.systemDefault()): Next? {
+    fun upcoming(ctx: Context, items: List<PlanItem>, now: Long, zone: ZoneId = ZoneId.systemDefault()): Next? = upcoming(ctx, items, now, zone, all = true)
+
+    /** The same for everything that announces a block: one that waits for a tap after a stop ([GoOn.holds]) does not begin by itself. */
+    fun announced(ctx: Context, items: List<PlanItem>, now: Long, zone: ZoneId = ZoneId.systemDefault()): Next? = upcoming(ctx, items, now, zone, all = false)
+
+    private fun upcoming(ctx: Context, items: List<PlanItem>, now: Long, zone: ZoneId, all: Boolean): Next? {
         val p = prefs(ctx)
         fun start(item: PlanItem, from: Long): Long {
             val start = nextStart(item, from, zone)
             if (start == Long.MAX_VALUE) return start
             val day = Instant.ofEpochMilli(start).atZone(zone).toLocalDate()
-            return if (p.getBoolean("skip:${item.id}@$day", false) || p.getBoolean("taken:${item.id}@$day", false)) nextStart(item, start, zone) else start
+            return if (p.getBoolean("skip:${item.id}@$day", false) || p.getBoolean("taken:${item.id}@$day", false) || (!all && GoOn.holds(ctx, item, ref(item.id, day)))) nextStart(item, start, zone) else start
         }
         // Today may be different from the other days (OneDay): from four in the morning the usual plan counts again.
         val k = OneDay.kept(ctx, now)
@@ -470,7 +478,7 @@ object DayPlan {
         OneDay.turn(ctx)
         val item = itemId?.let { BambooDb.get(ctx).dao().planItem(it) } ?: return
         // It waits for the student, because the block before it was stopped: then it does not begin in five minutes.
-        if (GoOn.holds(ctx, ref(item.id, Instant.ofEpochMilli(startUtc).atZone(ZoneId.systemDefault()).toLocalDate()))) return
+        if (GoOn.holds(ctx, item, ref(item.id, Instant.ofEpochMilli(startUtc).atZone(ZoneId.systemDefault()).toLocalDate()))) return
         com.riziuzi.bamboo.notify.Notes.soon(ctx, title(item), item.blockType != BlockType.FOCUS.name, startUtc, night = item.blockType != BlockType.FOCUS.name && !item.nap)
     }
 
@@ -503,7 +511,7 @@ object DayPlan {
                 return
             }
             // The block before it in its session was stopped by hand: this one waits for the student too.
-            if (focus && GoOn.holds(ctx, queueId)) {
+            if (focus && GoOn.holds(ctx, item, queueId)) {
                 VoiceLog.add("plan:hold:${item.id}")
                 GoOn.ask(ctx)
                 return
@@ -559,7 +567,7 @@ object DayPlan {
             return false
         }
         // Stopped by hand at its last check-in: the rest of the session waits for the student ([GoOn]).
-        if (ended != null && GoOn.holds(ctx, queueId)) { GoOn.ask(ctx); return false }
+        if (ended != null && GoOn.holds(ctx, item, queueId)) { GoOn.ask(ctx); return false }
         if (ended == null || ended.endReason == EndReason.ALARM_TIMEOUT.name || now - startUtc > 3_600_000L || prefs(ctx).getBoolean("taken:$queueId", false) || dao.planned(queueId) != null || dao.runningBlock() != null) return false
         // It waited for the block before it, or for the push-ups: it still ends at its planned end, so the blocks after it keep their own times.
         val left = Math.round((startUtc + item.minutes * 60_000L - now) / 60_000.0).toInt()

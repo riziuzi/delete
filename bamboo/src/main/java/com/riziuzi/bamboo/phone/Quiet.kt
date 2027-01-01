@@ -60,11 +60,17 @@ object Quiet {
     /** Asked for once in this process: whoever switches Do Not Disturb off by hand during a block keeps it off. */
     private val asked = java.util.Collections.synchronizedSet(HashSet<Boolean>())
 
+    /** What runs now and would be quiet, if Android allowed it: false a study block, true the night. */
+    private val missing = java.util.Collections.synchronizedSet(HashSet<Boolean>())
+
+    /** Bamboo is opened again, perhaps with the permission that was missing: then it is quiet now, not only at the next check-in. */
+    fun look(ctx: Context) { if (missing.isNotEmpty() && allowed(ctx)) missing.toList().forEach { missing.remove(it); start(ctx, it) } }
+
     /** A block (or the night) begins or goes on. Does nothing without the permission, or with the switch off. */
     fun start(ctx: Context, night: Boolean = false) {
         val app = ctx.applicationContext
         if (!wanted(app)) { stop(app, night); return }
-        if (!allowed(app)) return
+        if (!allowed(app)) { missing.add(night); return }
         val p = prefs(app)
         val on = key(ON, night)
         if (!asked.add(night) && p.getBoolean(on, false)) return
@@ -85,6 +91,7 @@ object Quiet {
 
     /** A pause, or the end of the block (or of the night). */
     fun stop(ctx: Context, night: Boolean = false) {
+        missing.remove(night)
         val app = ctx.applicationContext
         val p = prefs(app)
         if (!p.getBoolean(key(ON, night), false)) return

@@ -57,6 +57,9 @@ object Evening {
         }
     }
 
+    /** "Off until I am back": the student is away, and nobody is asked about these days. */
+    fun away(ctx: Context): Boolean = com.riziuzi.bamboo.morning.Morning.off(ctx).open
+
     /** When the last study block of [day] in the plan ends; null without one. */
     suspend fun lastEnd(ctx: Context, day: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Long? =
         studies(ctx, day).maxOfOrNull { end(it, day, zone) }
@@ -69,11 +72,19 @@ object Evening {
 
     /** Planned study blocks that never began, or began much too late. Time in which something else ran is not asked about. */
     suspend fun gather(ctx: Context, now: Long, zone: ZoneId = ZoneId.systemDefault()) {
-        if (!on) return
-        val dao = BambooDb.get(ctx).dao()
+        if (!on || away(ctx)) return
         // A last block that ends just before midnight is asked about after midnight: it still belongs to the day before.
         val day = Instant.ofEpochMilli(now - Attendance.AFTER_LAST_MS - 60_000L).atZone(zone).toLocalDate()
-        val items = studies(ctx, day)
+        gather(ctx, day, now, zone) { true }
+        // And so does a block that went on over midnight.
+        val midnight = day.atStartOfDay(zone).toInstant().toEpochMilli()
+        gather(ctx, day.minusDays(1), now, zone) { end(it, day.minusDays(1), zone) > midnight }
+    }
+
+    private suspend fun gather(ctx: Context, day: LocalDate, now: Long, zone: ZoneId, which: (com.riziuzi.bamboo.data.PlanItem) -> Boolean) {
+        val items = studies(ctx, day).filter(which)
+        if (items.isEmpty()) return
+        val dao = BambooDb.get(ctx).dao()
         val skipped = dao.dayChanges(day.toString()).filter { it.kind == com.riziuzi.bamboo.data.DayChange.SKIP }.map { it.itemId }.toSet()
         val ran = dao.blocksBetween(day.minusDays(1).toString(), day.plusDays(1).toString()).filter { it.endReason != EndReason.BLOCK_RUNNING.name }
         for (i in items) {

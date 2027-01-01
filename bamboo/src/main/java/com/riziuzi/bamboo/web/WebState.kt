@@ -141,7 +141,7 @@ internal object WebState {
         )
     }
 
-    fun plan(items: List<PlanItem>, gone: List<PlanItem>, runs: Map<String, BlockRow>, skipped: Set<String>, tags: List<TagRow>, day: LocalDate = LocalDate.now(), example: Set<String> = emptySet(), gap: Int = Rules.GAP, minuteOf: (Long) -> Int): List<Map<String, Any?>> {
+    fun plan(items: List<PlanItem>, gone: List<PlanItem>, runs: Map<String, BlockRow>, skipped: Set<String>, tags: List<TagRow>, day: LocalDate = LocalDate.now(), example: Set<String> = emptySet(), gap: Int = Rules.GAP, waits: Set<String> = emptySet(), minuteOf: (Long) -> Int): List<Map<String, Any?>> {
         fun one(i: PlanItem, removed: Boolean): Map<String, Any?> {
             val (art, tone) = look(i, tags)
             val run = runs[i.id]?.takeIf { it.status != BlockStatus.MISSED.name }
@@ -167,6 +167,8 @@ internal object WebState {
                 put("fresh", if (minuteOf(i.createdAtUtc) >= i.startMinute + i.minutes || i.id in example) 1 else 0)
                 // Only an example: it does not start by itself.
                 if (i.id in example) put("ex", 1)
+                // The block before it in its session was stopped: it waits for a tap.
+                put("hold", if (i.id in waits && !done) 1 else 0)
                 if (removed) put("gone", 1)
             }
         }
@@ -546,11 +548,11 @@ internal object WebState {
         val sky = (climate ?: withTimeoutOrNull(2_500) { ClimateEngine.flow(ctx).first() }?.also { climate = it })?.days.orEmpty()
         val minutesToday = inp.minutesOn(today)
         val week = (6 downTo 0).map { today.minusDays(it.toLong()) }
-        val next = DayPlan.upcoming(ctx, DayPlan.real(ctx, items), now, zone)
+        val next = DayPlan.announced(ctx, DayPlan.real(ctx, items), now, zone)
         return buildMap {
             put("coins", coins); put("onboarded", Choices.flag(ctx, "onboarded")); com.riziuzi.bamboo.plan.FirstDay.map(ctx, items, now)?.let { f -> put("first", if (f["on"] == 1) f + ("exams" to com.riziuzi.bamboo.plan.FirstDay.exams(ctx)) else f + ("fin" to inp.blocks.any { it.blockType == BlockType.FOCUS.name && it.completedSessions > 0 })) }; put("storyseen", Choices.flag(ctx, "storyseen")); put("name", PlantSpecies.of(shelf.chosen).name)
             put("pro", Choices.flag(ctx, "pro")); put("pay", com.riziuzi.bamboo.pay.Pro.state(ctx)); put("store", if (Choices.store(ctx)) 1 else 0); put("woven", Backdrop.woven); put("weave", Choices.text(ctx, "weave", "tapestry")); put("night", AppLook.night)
-            put("plan", plan(items, gone, runs, skipped, tags, today, (items - DayPlan.real(ctx, items).toSet()).map { it.id }.toSet(), Gap.now(ctx), ::minuteOf)); put("mine", if (items.none { !DayPlan.untouched(it) }) 0 else 1)
+            put("plan", plan(items, gone, runs, skipped, tags, today, (items - DayPlan.real(ctx, items).toSet()).map { it.id }.toSet(), Gap.now(ctx), items.filter { GoOn.holds(ctx, it, DayPlan.ref(it.id, today)) }.map { it.id }.toSet(), ::minuteOf)); put("mine", if (items.none { !DayPlan.untouched(it) }) 0 else 1)
             // The minutes of a week that the student has planned: the plan of a new phone does not count.
             put("planweek", items.filter { it.blockType == BlockType.FOCUS.name && !DayPlan.untouched(it) }.sumOf { i -> i.minutes * (0..6).count { i.runsOn(today.plusDays(it.toLong())) } })
             put("oneday", if (com.riziuzi.bamboo.plan.OneDay.kept(ctx, now) != null) 1 else 0); put("dayview", Choices.text(ctx, "dayview", "house"))
@@ -599,7 +601,7 @@ internal object WebState {
             com.riziuzi.bamboo.text.Topics.load(ctx)
             put("an", analytics(inp, tags, ::titleOf, WakePushups.now(ctx))); put("age", ChronoUnit.DAYS.between(first, today).toInt())
             // The friends' short stories: the raw numbers (the screens find the words), and the cards behind "More from".
-            val extra = storyExtra(ctx, tags, touches, coins, inp.blocks.filter { it.blockType == BlockType.FOCUS.name && it.endReason != null && it.status != BlockStatus.COMPLETED.name && it.status != BlockStatus.IN_PROGRESS.name }.map { it.clientEventId }.toSet(),
+            val extra = storyExtra(ctx, tags, touches, coins, inp.blocks.filter { it.blockType == BlockType.FOCUS.name && it.endReason != null && !Worked.whole(it) && it.status != BlockStatus.COMPLETED.name && it.status != BlockStatus.IN_PROGRESS.name }.map { it.clientEventId }.toSet(),
                 dao.halvesBySubject().groupBy { it.name.trim() }.mapValues { (_, l) -> l.sumOf { it.n } / 2f })
             put("story", StoryNumbers.story(inp, extra, { b -> lookOf(b, titleOf(b)).first }, ::titleOf) + mapOf("seen" to Choices.text(ctx, "storyseenat"), "recall" to Choices.text(ctx, "recall"), "off" to Choices.text(ctx, "recalloff")))
             // Kuro has numbers only while he is on.

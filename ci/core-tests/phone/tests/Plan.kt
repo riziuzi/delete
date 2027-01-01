@@ -30,6 +30,19 @@ fun planCases() = area("Schedule") {
             if (db.blocks.size != had + 1 || running == null) wrong += "$ahead min ahead, $way: it did not begin"
         }
         yes(wrong.isEmpty()) { wrong.joinToString("; ") }
+        // A block that had its turn today, two minutes ahead. "Only today": in the morning the old one stands and begins at its old time. "Every day": it keeps the new time.
+        for (only in listOf("today", "every")) for (then in listOf("nothing", "opened", "moved", "deleted")) {
+            val how = "$only, next morning $then"; phone("08:50"); plan(study("Maths", "09:00", "09:30"), study("Polity", "18:00", "18:30"), sleep("23:00", "06:30")); putDown(); go("09:30"); asked(); say("maths"); same("COMPLETED", runOf("Maths")?.status)
+            go("15:20"); val n = db.blocks.size; openBamboo(); act("edit", "on" to 1); act("time", "id" to "Maths", "a" to m("15:22"), "b" to m("15:52")); act("edit", "on" to 0, "only" to only); leaveBamboo(); go("15:22"); seconds(5)
+            same(n + 1, db.blocks.size, "$how: blocks"); same("Maths", running?.subject, "$how: at 15:22"); go("15:52"); asked(); say("maths"); same(2, db.blocks.values.count { it.status == "COMPLETED" }, how)
+            go("18:01"); same("Polity", running?.subject, "$how: the evening block"); go("18:30"); asked(); say("polity"); go("07:30"); com.riziuzi.bamboo.sleep.SleepService.firstRep(app); com.riziuzi.bamboo.sleep.SleepService.done(app); seconds(3)
+            val time = if (only == "today") "09:00-09:30" else "15:22-15:52"; val one = db.plan.values.single { it.subject == "Maths" }; same(time, times(one.id), "$how: the time of the block"); if (only == "today") same("Maths", one.id, how); same("18:00-18:30", times("Polity"), how)
+            val from = time.take(5); openBamboo(); act("edit", "on" to 1)
+            when (then) { "opened" -> act("every", "id" to one.id, "v" to 30); "moved" -> act("time", "id" to one.id, "a" to m("11:00"), "b" to m("11:30")); "deleted" -> act("remove", "id" to one.id) }
+            act("edit", "on" to 0, "only" to "every"); leaveBamboo(); same(if (then == "deleted") 0 else 1, db.plan.values.count { it.subject == "Maths" }, how); same("18:00-18:30", times("Polity"), "$how: the other block"); same("23:00-06:30", times("night"), "$how: the night")
+            val begins = when (then) { "moved" -> "11:00"; "deleted" -> null; else -> from }
+            if (begins == null) { go(from); seconds(5); yes(running == null) { "$how: it began all the same" } } else { go(begins); seconds(5); same(one.id, running?.planRef?.substringBefore("@"), "$how: at $begins") }
+        }
     }
     case("P-03", "Every length from 1 minute to 3 hours is kept to the minute, also 45 minutes") {
         phone("08:00"); for (n in listOf(1, 5, 7, 10, 15, 25, 30, 44, 45, 46, 50, 60, 75, 90, 119, 120, 150, 180)) { plan(study("x", "10:00", "11:00")); act("time", "id" to "x", "a" to 600, "b" to 600 + n); same(n, item("x").minutes, "minutes") }
@@ -110,6 +123,15 @@ fun planCases() = area("Schedule") {
     case("P-46", "The alarm for the next block is one that Android keeps exactly") { phone("08:00"); plan(study("a", "09:00", "10:00")); yes(Phone.alarms.set.values.any { it.clock && it.at == at(Day.MON, "09:00") }) { "${Phone.alarms.set.values.map { it.at to it.exact }}" } }
     case("P-47", "What the pages are told after each change: the same plan as in the phone") {
         phone("08:00"); plan(study("a", "09:00", "10:00"), sleep("22:00", "06:00")); act("time", "id" to "a", "a" to m("11:00"), "b" to m("11:45")); val p = state().getJSONArray("plan"); same(2, p.length()); val a = (0 until 2).map { p.getJSONObject(it) }.first { it.getString("id") == "a" }; same("660 705", "${a.getInt("a")} ${a.getInt("b")}")
+    }
+    case("P-54", "A block that was finished this morning is moved to a time that began five minutes ago: one question, one tap studies until the planned end, and the morning counts once") {
+        for (only in listOf("today", "every")) {
+            phone("07:58"); plan(study("Maths", "08:00", "09:00"), study("Polity", "17:00", "18:00")); putDown(); while (clock < "09:01") { seconds(5); if (asking) say("maths") }; same("COMPLETED 60", runOf("Maths")!!.let { "${it.status} ${it.kept}" }); same(20, db.coins.values.sumOf { it.amount })
+            go("14:05"); val t = fake.Clock.ms; openBamboo(); act("edit", "on" to 1); act("time", "id" to "Maths", "a" to m("14:00"), "b" to m("15:00")); act("edit", "on" to 0, "only" to only); leaveBamboo(); wait(1)
+            yes(running == null) { "it began in the middle" }; same(listOf("Start Maths now?"), notes(t).map { it.title }.filter { "Maths" in it }, only); goOn(); seconds(2); yes(running?.plannedMinutes in 53..54) { "$only: ${running?.plannedMinutes} minutes" }
+            while (running != null) { seconds(5); if (asking) say("maths") }; same("15:00", clock, "$only: its end"); val l = db.blocks.values.filter { it.blockType == "FOCUS" }; same(2, l.size); yes(l.sumOf { it.kept } in 113..114) { "$only: ${l.map { it.kept }}" }
+            same(20 + com.riziuzi.bamboo.core.Rules.coinsForBlock(l.maxByOrNull { it.startedAtUtc }!!.kept, 0), db.coins.values.sumOf { it.amount }, "$only: coins"); go("17:01"); same("Polity", running?.subject, "the next block:")
+        }
     }
     case("P-52", "A day that is full from midnight to midnight: every block begins in its turn, and nothing more fits in") {
         phone("20:30"); plan(sleep("22:00", "06:00"), study("a", "06:00", "14:00"), study("b", "14:00", "22:00")); act("add", "a" to m("12:00"), "b" to m("12:05"), "tag" to "Polity"); same(3, db.plan.size); yes(toasts.any { "Not possible" in it })

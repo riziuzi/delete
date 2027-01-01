@@ -131,6 +131,7 @@ fun AppRoot() {
     val web = front.first
     DisposableEffect(front) {
         web.onGone = { made++ }
+        activity?.let { com.riziuzi.bamboo.web.OldWeb.tell(it, web.view.settings.userAgentString) }
         onDispose { front.second.cancel(); web.destroy() }
     }
 
@@ -169,7 +170,8 @@ fun AppRoot() {
     val running = latest?.takeIf { it.status == BlockStatus.IN_PROGRESS.name }
     val asleep = running?.blockType == BlockType.SLEEP_WAKE.name
     val focusing = running?.blockType == BlockType.FOCUS.name
-    LaunchedEffect(running?.clientEventId) { if (focusing) page = null }
+    // A page that was left open in the evening does not stand there after the alarm either: the morning begins on Home.
+    LaunchedEffect(running?.clientEventId) { if (focusing || asleep) page = null }
 
     LaunchedEffect(Unit) {
         if (FocusEngine.recover(ctx) != null) FocusService.start(ctx)
@@ -198,7 +200,7 @@ fun AppRoot() {
 
     // Shown and hidden with the app: hidden, the screens rest (no drawing, no timers).
     OnSeen(web) { seen ->
-        if (seen) { web.view.onResume(); web.shown(); if (over == null && page == null) { if (com.riziuzi.bamboo.plan.FirstDay.came(ctx)) kotlinx.coroutines.delay(700); if (!com.riziuzi.bamboo.plan.FirstDay.next(ctx)) web.acts.ready(asked = false) } } else { web.hidden(); web.view.onPause() }
+        if (seen) { web.view.onResume(); web.shown(); if (over == null && page == null) { if (com.riziuzi.bamboo.plan.FirstDay.came(ctx)) kotlinx.coroutines.delay(700); FloatHelper.visited(); if (!com.riziuzi.bamboo.plan.FirstDay.next(ctx)) web.acts.ready(asked = false) } } else { web.hidden(); web.view.onPause() }
     }
     val covered = page != null || asleep
     LaunchedEffect(covered, web) {
@@ -209,9 +211,10 @@ fun AppRoot() {
     // The bars: light signs over the green, dark ones over the phone's light pages.
     val view = LocalView.current
     val dark = !AppLook.night && !asleep && if (over is Over.Gate) true else if (page == null) FrontBar.dark else page !in setOf(PageOf.STORIES, PageOf.SKIES)
-    LaunchedEffect(dark) {
+    val darkTop = dark && !(over is Over.Gate && GateBar.green)
+    LaunchedEffect(dark, darkTop) {
         val w = activity?.window ?: return@LaunchedEffect
-        WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = dark; isAppearanceLightNavigationBars = dark }
+        WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = darkTop; isAppearanceLightNavigationBars = dark }
     }
 
     val density = LocalDensity.current

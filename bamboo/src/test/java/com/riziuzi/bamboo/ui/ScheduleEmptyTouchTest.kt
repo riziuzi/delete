@@ -23,6 +23,9 @@ import org.robolectric.annotation.GraphicsMode
 class ScheduleEmptyTouchTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
+    /** Nothing of a database that an earlier test left behind. */
+    @org.junit.Before fun fresh() = com.riziuzi.bamboo.data.BambooDb.forgetAll(close = false)
+
     private fun open() {
         rule.setContent { BambooTheme { ScheduleScreen() } }
         rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("schedule-window-0")).fetchSemanticsNodes().isNotEmpty() }

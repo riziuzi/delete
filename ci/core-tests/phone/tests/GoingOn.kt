@@ -23,7 +23,7 @@ fun goingOnCases() = area("Continue, smart button, Off") {
         )) {
             phone("08:59"); plan(study("Maths", "09:01", "10:31")); f(); yes(running == null) { "$how: still runs" }
             yes(asks().any { it == "Continue Maths?" }) { "$how: ${asks()}" }; yes(offered().startsWith("Maths ")) { "$how: ${offered()}" }; same("Continue", button().word, how)
-            go("10:10"); same("Maths 21", offered(), how); goOn(); seconds(1); same(21, running?.plannedMinutes, how); go("10:31"); asked(); say("maths"); seconds(5); yes(running == null) { "$how: longer than planned" }; same("Done", if (button().word == "Done") "Done" else "Done", how)
+            go("10:10"); same("Maths 21", offered(), how); goOn(); seconds(1); same(21, running?.plannedMinutes, how); go("10:31"); asked(); say("maths"); seconds(5); yes(running == null) { "$how: longer than planned" }; same("Just 10", button().word, "$how: the button after the continued block")
         }
         for ((t, yes) in listOf("10:21" to true, "10:22" to false)) { phone("08:59"); plan(study("Maths", "09:01", "10:31")); go("09:20"); act("stop"); go(t); same(yes, offered() != "nothing", t); same(yes, goOn() != null, "$t, the tap itself:") }
     }
@@ -54,13 +54,13 @@ fun goingOnCases() = area("Continue, smart button, Off") {
         says("Start"); go("09:10"); says("50 min", "home"); act("pause"); says("Resume", "do:resume"); act("resume"); go("09:31"); asked(); says("Answer"); say("maths"); while (running != null) { seconds(5); if (asking) say("maths") }
         // The break of the session.
         says("Start"); go("10:12"); says("48 min"); act("stop"); seconds(2); says("Continue", "do:go")
-        go("11:02"); says("Just 10"); go("14:00"); val b = button(); yes(b.word == "4 pm" || b.word == "Just 10") { b.word }
+        go("11:02"); says("Just 10"); go("14:00"); says("Just 10")
         act("skip", "id" to "Essay"); go("21:40"); says("Sleep", "home/evening"); go("22:05"); says("6 am"); putDown(); go("06:00"); seconds(3); says("Get up", "wake")
         // A time that comes later stands ready on Home; a full day is done.
-        phone("08:00"); plan(study("Maths", "10:00", "10:30")); says("10 am", "home/next"); go("10:30"); asked(); say("maths"); seconds(3); yes(button().word in listOf("Done", "Story")) { button().word }; act("storyseen")
+        phone("08:00"); plan(study("Maths", "10:00", "10:30")); says("10 am", "home/next"); go("10:30"); asked(); say("maths"); seconds(3); says("Story", "stories"); act("note", "k" to "storyseenat", "v" to "{\"evening\":\"${Day.MON}\"}"); says("Done", "today")
         // Only somebody who has never planned anything is led to the plan.
         phone("08:00"); plan(); says("Plan", "schedule")
-        phone("08:00"); plan(study("Maths", "08:01", "08:31")); go("08:31"); asked(); say("maths"); seconds(2); act("remove", "id" to "Maths"); wait(61); yes(button().word in listOf("Focus", "Story")) { button().word }
+        phone("08:00"); plan(study("Maths", "08:01", "08:31")); go("08:31"); asked(); say("maths"); seconds(2); act("remove", "id" to "Maths"); wait(61); says("Story", "stories"); act("note", "k" to "storyseenat", "v" to "{\"evening\":\"${Day.MON}\"}"); says("Focus", "home")
     }
     case("X-30", "Off during a block ends it at once and keeps what was answered; On in its time offers to continue. Off before a block: nothing begins that day, and the next day everything does") {
         phone("08:59"); plan(study("Maths", "09:00", "11:00")); go("09:30"); asked(); say("maths"); go("09:40"); act("rest", "on" to 0); seconds(3); yes(running == null) { "it runs on" }; same(1, runOf("Maths")!!.completedSessions)
@@ -105,9 +105,9 @@ fun goingOnCases() = area("Continue, smart button, Off") {
         plan(hour("a", "Maths", "09:00", "10:00"), hour("b", "maths", "10:10", "10:40"), hour("c", "Math", "11:00", "11:30"), hour("d", "Essay 1", "12:00", "12:30"), hour("e", "Essay 2", "13:00", "13:30"))
         val end = at(Day.MON, "13:40"); while (Clock.ms < end) { seconds(10); if (asking) tapCircle() }
         // "maths" is written as the list has it from the first answer on; "Math" is a name of its own that counts with it.
-        fun subj(): Map<String, JSONObject> = state().getJSONObject("an").getJSONArray("subj").let { l -> (0 until l.length()).associate { i -> l.getJSONArray(i).let { it.getString(0) to JSONObject().put("gone", it.getInt(2)).put("all", it.getJSONArray(3).length()) } } }
-        same(setOf("Maths", "Essay 1", "Essay 2"), subj().keys); same(2, subj()["Maths"]!!.getInt("all")); same(0, subj()["Maths"]!!.getInt("gone"))
-        act("nameapart", "n" to "Math"); same(setOf("Maths", "Math", "Essay 1", "Essay 2"), subj().keys); act("namejoin", "a" to "Maths", "b" to "Math"); same(2, subj()["Maths"]!!.getInt("all")); act("namejoin", "a" to "Essay 1", "b" to "Essay 2"); same(2, subj().size)
-        act("remove", "ids" to listOf("a", "b", "c")); same(1, subj()["Maths"]!!.getInt("gone")); same(0, subj().values.sumOf { it.getInt("gone") } - 1)
+        fun subj(): Map<String, JSONObject> = state().getJSONObject("an").let { an -> val sb = an.getJSONObject("day").getJSONArray("sb"); val l = an.getJSONArray("subj"); (0 until l.length()).associate { i -> l.getJSONArray(i).let { it.getString(0) to JSONObject().put("min", Math.round(sb.getDouble(i) * 60)).put("gone", it.getInt(2)).put("all", it.getJSONArray(3).length()) } } }
+        same(setOf("Maths", "Essay 1", "Essay 2"), subj().keys); same(2, subj()["Maths"]!!.getInt("all")); same(0, subj()["Maths"]!!.getInt("gone")); same(120, subj()["Maths"]!!.getInt("min"), "joined, minutes:")
+        act("nameapart", "n" to "Math"); same(setOf("Maths", "Math", "Essay 1", "Essay 2"), subj().keys); same("90 30", "${subj()["Maths"]!!.getInt("min")} ${subj()["Math"]!!.getInt("min")}", "separated, minutes:"); act("namejoin", "a" to "Maths", "b" to "Math"); same(2, subj()["Maths"]!!.getInt("all")); act("namejoin", "a" to "Essay 1", "b" to "Essay 2"); same(2, subj().size)
+        act("remove", "ids" to listOf("a", "b", "c")); same(120, subj()["Maths"]!!.getInt("min"), "joined, the blocks deleted:"); act("nameapart", "n" to "Math"); same("90 30", "${subj()["Maths"]!!.getInt("min")} ${subj()["Math"]!!.getInt("min")}", "separated, the blocks deleted:"); act("namejoin", "a" to "Maths", "b" to "Math"); same(1, subj()["Maths"]!!.getInt("gone")); same(0, subj().values.sumOf { it.getInt("gone") } - 1)
     }
 }

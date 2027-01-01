@@ -54,11 +54,13 @@ fun firstCases() = area("First minutes") {
     case("O-16", "With and without push-ups, a study time after midnight, and limits: what is saved is what stood there") {
         newPhone("10:00"); firstDay(wake = "11:00", study = "00:30", min = 90, bed = "02:30", push = 0); same("00:30 90 02:30", "${hm(study.startMinute)} ${study.minutes} ${hm(db.plan.values.first { it.blockType != "FOCUS" }.startMinute)}"); same(0, WakePushups.now(app)); same("11:00", nextWake())
         // Something impossible from outside never lies inside sleep.
-        newPhone("10:00"); firstDay(study = "23:30", bed = "23:00"); yes(db.plan.values.first { it.blockType != "FOCUS" }.startMinute >= Math.floorMod(study.startMinute + 60, 1440) || study.startMinute > 1380) { plans() }
+        newPhone("10:00"); firstDay(study = "23:30", bed = "23:00"); same("23:30-00:30", times(study.id), "the study time that was chosen"); db.plan.values.first { it.blockType != "FOCUS" }.let { n -> same("00:30-06:30", times(n.id), "the night begins after the study, and the alarm stays") }
     }
     case("O-13", "Microphone and notifications refused: the way goes on to Home, and the first study runs and asks without them") {
         newPhone("18:00"); fake.Setup.typesOnly = true; Phone.denied += listOf("android.permission.RECORD_AUDIO", "android.permission.POST_NOTIFICATIONS"); Phone.notesAllowed = false
-        act("open", "w" to "notes1"); agree(What.NOTIFICATIONS, ok = false); firstDay(); same(0, first()?.optInt("on")); openBamboo(); go("19:05"); same("FOCUS", running?.blockType); go("20:01"); yes(running == null || db.sessions.isNotEmpty()) { "no check-in" }
+        act("open", "w" to "notes1"); agree(What.NOTIFICATIONS, ok = false); firstDay(); same(0, first()?.optInt("on")); openBamboo(); go("19:05"); same("FOCUS", running?.blockType); putDown(); val id = running!!.clientEventId; val t = Clock.ms
+        for (time in listOf("19:30", "20:00")) { go(time); asked(); yes(page("CheckInActivity", at(Day.MON, time) - 1000).isNotEmpty()) { "the page of the check-in did not open at $time" }; say("cell biology, chapter 2") }
+        same("COMPLETED 2 60", db.blocks[id]!!.let { "${it.status} ${it.completedSessions} ${it.kept}" }); same(listOf("cell biology, chapter 2"), db.sessions.values.filter { it.blockId == id }.map { it.heardText?.lowercase()?.trimEnd('.') }.distinct()); same(20, db.coins.values.sumOf { it.amount }, "coins"); yes(notes(t).isEmpty()) { "a notification although they are refused" }
     }
     case("O-14", "An update of a phone that was used before: no first screens, no cards and no lines; plan, coins and history stay") {
         phone("08:50"); plan(study("Maths", "09:00", "09:30"), sleep("22:00", "06:00")); putDown(); go("09:30"); asked(); say("maths"); go("09:35"); val before = Triple(plans(), run { db.coinsNow() }, db.blocks.size); yes(before.second > 0) { "no coins" }

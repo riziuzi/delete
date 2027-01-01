@@ -82,7 +82,7 @@ class FrontTour {
     fun quiet() {
         OldHome.only = false
         DayPlan.alarmsOff = true
-        instr.uiAutomation.executeShellCommand("appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW allow").close()
+        ReadyPhone.prepare(instr)
         runBlocking { dao.runningBlockOf("FOCUS")?.let { FocusEngine.end(ctx, it.clientEventId, com.riziuzi.bamboo.core.EndReason.APP_STOPPED) } }
     }
 

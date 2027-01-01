@@ -63,6 +63,7 @@
             android:name=".ui.MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
             android:windowSoftInputMode="adjustResize" />
 
         <!-- Says what will be read, when and where it stays, before Android asks (phone/AskFirst.kt). -->

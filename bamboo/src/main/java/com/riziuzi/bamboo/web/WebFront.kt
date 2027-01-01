@@ -170,7 +170,7 @@ internal class WebFront(private val ctx: Context, private val scope: CoroutineSc
         }
     }
 
-    fun shown() { push(); com.riziuzi.bamboo.phone.KuroWatch.ensure(ctx); Weather.refresh(ctx); com.riziuzi.bamboo.phone.Steps.refresh(ctx); scope.launch { Book.refresh(ctx) }; scope.launch { Place.look(ctx) }; statusBar(); js("window.BB&&BB.shown()") }
+    fun shown() { push(); com.riziuzi.bamboo.phone.KuroWatch.ensure(ctx); com.riziuzi.bamboo.phone.Quiet.look(ctx); Weather.refresh(ctx); com.riziuzi.bamboo.phone.Steps.refresh(ctx); scope.launch { Book.refresh(ctx) }; scope.launch { Place.look(ctx) }; statusBar(); js("window.BB&&BB.shown()") }
 
     /** The height of the status bar (or the camera hole), so that nothing to tap lies under it: the film's Skip, the short words. */
     private fun statusBar() = view.post {

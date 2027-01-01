@@ -123,6 +123,17 @@ class BambooTour {
 
     private fun tag(t: String) = rule.onNodeWithTag(t, useUnmergedTree = true)
 
+    /** Opens the side panel, waits until it is there, and taps one of its lines. */
+    private fun fromPanel(line: String) {
+        // A tap in the moment the panel is still sliding shut is lost: then it is tapped again.
+        for (tries in 1..3) {
+            tag("menu").performClick()
+            if (runCatching { pumpUntil("the side panel", 4_000) { has(line) } }.isSuccess) break
+        }
+        assertTrue("the side panel did not open for $line", has(line))
+        tag(line).performScrollTo().performClick()
+    }
+
     /**
      * Lets the app run for [ms] in step with real time. The check-in pop-up and the push-up screen are separate
      * screens with their own timers; the test clock only moves while the test advances it, so it is moved here
@@ -193,7 +204,11 @@ class BambooTour {
 
     /** Two background pixels of the grove (top-left and bottom-right corners). */
     private fun groveColors(): List<Int> {
-        val bmp = rule.onNodeWithTag("grove").captureToImage().asAndroidBitmap()
+        // The test tool waits only two seconds for a drawn page. A busy emulator needs longer: then the picture is taken again.
+        var left = 3
+        val bmp = generateSequence {
+            runCatching { rule.onNodeWithTag("grove").captureToImage().asAndroidBitmap() }.also { if (it.isFailure) { if (--left == 0) it.getOrThrow() else pump(1_000) } }
+        }.first { it.isSuccess }.getOrThrow()
         return listOf(bmp.getPixel(2, 2), bmp.getPixel(bmp.width - 3, bmp.height - 3))
     }
 
@@ -223,9 +238,7 @@ class BambooTour {
         // The day plan's alarms stay off in tests (a planned block must not start mid-test); the starter plan is
         // put back so the Schedule screenshots show Day 1.
         DayPlan.alarmsOff = true
-        // "Open by itself" (display over other apps) is a special permission the gate needs before focus: grant it
-        // the way a tester would in Settings, so starting a block doesn't stop at the gate.
-        instr.uiAutomation.executeShellCommand("appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW allow").close()
+        ReadyPhone.prepare(instr)
         IslandIntro.enabled = false
         IslandScenes.current = null
         runBlocking {
@@ -344,17 +357,14 @@ class BambooTour {
         shot("10-side-panel")
         tag("nav-stats").performScrollTo().performClick()
         shot("11-stats")
-        tag("menu").performClick()
-        tag("nav-mountain").performScrollTo().performClick()
+        fromPanel("nav-mountain")
         pumpUntil("the island", 30_000) { has("island-ready") }
         shot("12-mountain")
-        tag("menu").performClick()
-        tag("nav-world").performScrollTo().performClick()
+        fromPanel("nav-world")
         shot("13-world")
 
         // The day planner: Day 1 starts with the starter plan (night sleep with the wake-up, and one focus block).
-        tag("menu").performClick()
-        tag("nav-schedule").performScrollTo().performClick()
+        fromPanel("nav-schedule")
         shot("13a-schedule")
         assertEquals(2, runBlocking { dao.plan().size })
         tag("plan-add").performClick()
@@ -363,16 +373,14 @@ class BambooTour {
         shot("13c-schedule-after-add")
 
         // The permission gate, opened from the side panel to look at what Bamboo can use.
-        tag("menu").performClick()
-        tag("nav-permissions").performScrollTo().performClick()
+        fromPanel("nav-permissions")
         shot("13d-permissions")
         // Done is at the end of the page, under the navigation bar on a small screen: scroll to it first.
         tag("gate-done").performScrollTo().performClick()
         pumpUntil("the permissions page to close", 5_000) { !has("gate") }
 
         // Tags: add "Maths" with a colour and choose it from the grove's tag pill.
-        tag("menu").performClick()
-        tag("nav-grove").performScrollTo().performClick()
+        fromPanel("nav-grove")
         tag("tag-pill").performClick()
         shot("13e-tags")
         tag("tag-new").performClick()
@@ -389,8 +397,7 @@ class BambooTour {
         // Try the check-in from the side panel: same pop-up, nothing saved.
         FakeVoice.script = listOf(1_200L to "polity padhi fundamental rights, mood accha hai")
         val sessionsBefore = runBlocking { dao.sessionsSince("2000-01-01").first().size }
-        tag("menu").performClick()
-        tag("nav-try-checkin").performScrollTo().performClick()
+        fromPanel("nav-try-checkin")
         pump(2_200)
         rawShot("14-try-checkin-listening")
         pumpToCheckInResult()
@@ -401,8 +408,7 @@ class BambooTour {
 
         // Sleep: choose a night, then drag the running wind-down timer down to 5 seconds.
         SleepTiming.windDownMsOverride = 60_000
-        tag("menu").performClick()
-        tag("nav-grove").performScrollTo().performClick()
+        fromPanel("nav-grove")
         tag("seg-sleep").performClick()
         shot("16-sleep-idle")
         // Since round 3 there is no sleep sheet: night or nap, the wake time on the tape, and Start sleep under it.
@@ -504,8 +510,7 @@ class BambooTour {
         tag("grove").assertExists()
 
         // A screen from the panel with a sheet on it: Back closes the sheet, then goes back to the grove.
-        tag("menu").performClick()
-        tag("nav-schedule").performScrollTo().performClick()
+        fromPanel("nav-schedule")
         tag("plan-add").performClick()
         pumpUntil("the plan sheet", 5_000) { has("plan-sheet") }
         shot("b1-plan-sheet")
@@ -534,8 +539,7 @@ class BambooTour {
         pumpUntil("Back to close the tags sheet", 5_000) { !has("tags-sheet") }
 
         // The permissions page from the panel: Back closes it.
-        tag("menu").performClick()
-        tag("nav-permissions").performScrollTo().performClick()
+        fromPanel("nav-permissions")
         pumpUntil("the permissions page", 5_000) { has("gate") }
         back()
         pumpUntil("Back to close the permissions page", 5_000) { !has("gate") }
@@ -594,6 +598,8 @@ class BambooTour {
         // Sessions per day for the last seven days; the fourth day is skipped (a bare plot).
         val perDay = listOf(1, 2, 3, 0, 2, 3, 1)
         runBlocking {
+            // Sessions that other tests studied today would stand on the same mountain.
+            dao.blocksBetween(today.minusDays(7).toString(), today.plusDays(1).toString()).forEach { dao.deleteSessions(it.clientEventId); dao.deleteBlock(it.clientEventId) }
             perDay.forEachIndexed { d, n ->
                 if (n == 0) return@forEachIndexed
                 val day = today.minusDays(6L - d)
@@ -647,8 +653,7 @@ class BambooTour {
 
         // The island, full screen: tap a planted plot from earlier this week and a label names its day; the Details
         // sheet then shows that plot.
-        tag("menu").performClick()
-        tag("nav-mountain").performScrollTo().performClick()
+        fromPanel("nav-mountain")
         pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
         pumpUntil("the island", 30_000) { has("island-ready") }
         shot("m0-island")
@@ -847,8 +852,7 @@ class BambooTour {
         assertEquals(expected, live.days.map { it.all })
         assertEquals(runBlocking { ClimateEngine.compute(ctx, first.toString(), today) }, live.days)
 
-        tag("menu").performClick()
-        tag("nav-mountain").performScrollTo().performClick()
+        fromPanel("nav-mountain")
         pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
         pumpUntil("the welcome-back line", 10_000) {
             runCatching { tag("island-line").assertTextContains("You were away", substring = true) }.isSuccess
@@ -912,8 +916,7 @@ class BambooTour {
             SleepEngine.end(ctx, EndReason.STOPPED_BY_STUDENT)
         }
         val realBefore = runBlocking { BambooDb.realDb(ctx).dao().let { it.blocksBetween("0000-01-01", "9999-12-31").size to it.coinBalance().first() } }
-        tag("menu").performClick()
-        tag("nav-test").performScrollTo().performClick()
+        fromPanel("nav-test")
         pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
         rule.onNodeWithTag("test-mode-title", useUnmergedTree = true).assertTextEquals("Test mode is off")
         shot("t0-test-off")
@@ -999,8 +1002,7 @@ class BambooTour {
         shot("t5-test-week-later")
         back()
         pumpUntil("the details to close", 5_000) { !has("details") }
-        tag("menu").performClick()
-        tag("nav-stats").performScrollTo().performClick()
+        fromPanel("nav-stats")
         pumpUntil("the side panel to close", 10_000) { !has("menu-panel") }
         shot("t6-test-analytics")
         tag("menu").performClick()
@@ -1052,12 +1054,15 @@ class BambooTour {
         CheckPhoto.setWanted(ctx, true)
         val id = FocusEngine.start(ctx, 60) // two check-ins, so the block is still running after the first
         FocusService.start(ctx)
-        pumpUntil("the first session to be answered", 60_000) { (dao.block(id)?.completedSessions ?: 0) >= 1 }
-        pumpUntil("its photo", 10_000) { DeskPhotos.of(ctx, id, 0) != null }
-        assertEquals("dark", DeskPhotos.of(ctx, id, 0)?.result)
-        assertEquals(1, dao.sessionsOf(id).size)
-        FocusEngine.end(ctx, id, EndReason.STOPPED_BY_STUDENT)
-        DeskPhotos.drop(ctx, id)
+        try {
+            pumpUntil("the first session to be answered", 60_000) { (dao.block(id)?.completedSessions ?: 0) >= 1 }
+            pumpUntil("its photo", 10_000) { DeskPhotos.of(ctx, id, 0) != null }
+            assertEquals("dark", DeskPhotos.of(ctx, id, 0)?.result)
+            assertEquals(1, dao.sessionsOf(id).size)
+        } finally {
+            FocusEngine.end(ctx, id, EndReason.STOPPED_BY_STUDENT)
+            DeskPhotos.drop(ctx, id)
+        }
     }
 
     @Test

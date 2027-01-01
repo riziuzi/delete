@@ -150,7 +150,7 @@ internal fun buildToday(
     fun photoFor(m: Attendance.Miss) = DeskPhotos.beside(photos, m.blockId, m.index, m.fromMs, m.toMs)
     fun nameOf(b: BlockRow?, ss: List<SessionRow>, fallback: String? = null) =
         ss.mapNotNull { it.subjectTag }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
-            ?: b?.title?.takeIf { it.isNotBlank() } ?: fallback ?: "Focus"
+            ?: b?.title?.takeIf { it.isNotBlank() } ?: b?.subject?.takeIf { it.isNotBlank() } ?: fallback ?: "Focus"
     val done = focus.map { b ->
         val ss = byBlock[b.clientEventId].orEmpty()
         val heard = ss.map { s ->
@@ -161,7 +161,10 @@ internal fun buildToday(
                 s.subjectTag != null -> HalfKind.HEARD
                 else -> HalfKind.UNSURE
             }
-            DayHalf("${s.blockId}#${s.sessionIndex}", minuteOf(s.completedAtUtc), if (kind == HalfKind.NIGHT_YES) "" else said, kind)
+            // Answered in the evening: it stands where the time was, not where the answer was given.
+            val key = "${s.blockId}#${s.sessionIndex}"
+            val at = if (kind == HalfKind.NIGHT_YES) missBy[b.clientEventId]?.firstOrNull { it.key == key }?.toMs ?: b.endedAtUtc ?: s.completedAtUtc else s.completedAtUtc
+            DayHalf(key, minuteOf(at), if (kind == HalfKind.NIGHT_YES) "" else said, kind)
         }
         val keys = heard.map { it.key }.toSet()
         val gaps = missBy[b.clientEventId].orEmpty().filter { it.key !in keys && it.answer != "yes" }.map { m ->
@@ -192,6 +195,19 @@ internal fun buildToday(
         )
     }
     return TodayDay(date, now, (done + planned).sortedBy { it.from }, gaps)
+}
+
+/**
+ * Where the lines of a block stand, in minutes of its height: the height of one line, and the top of each. [wish] is where
+ * each would like to begin. No line lies on another; when a short block holds several, they share its height.
+ */
+internal fun halfRows(wish: List<Int>, tall: Float): Pair<Float, List<Float>> {
+    if (wish.isEmpty()) return 30f to emptyList()
+    val high = minOf(30f, tall / wish.size)
+    val tops = FloatArray(wish.size)
+    wish.forEachIndexed { i, w -> tops[i] = maxOf(w.toFloat(), if (i == 0) 0f else tops[i - 1] + high) }
+    for (i in wish.indices.reversed()) tops[i] = minOf(tops[i], if (i == wish.lastIndex) tall - high else tops[i + 1] - high).coerceAtLeast(0f)
+    return high to tops.toList()
 }
 
 // ------------------------------------------------------------------ the screen
@@ -424,17 +440,20 @@ private fun CalBlock(b: DayBlock, fromH: Int, now: Int, open: Set<String>, curre
             }
             return@Box
         }
-        b.halves.forEach { h ->
-            val y = (HOUR * ((h.at - 30 - b.from) / 60f)).coerceIn(0.dp, (tall - 2.dp - HOUR / 2).coerceAtLeast(0.dp))
+        val (high, tops) = halfRows(b.halves.map { it.at - 30 - b.from }, (tall - 2.dp) / HOUR * 60f)
+        val line = HOUR * (high / 60f)
+        val tight = high < 26f
+        b.halves.forEachIndexed { i, h ->
+            val y = HOUR * (tops[i] / 60f)
             Row(
-                Modifier.offset(y = y).padding(start = 10.dp, end = 6.dp).height(HOUR / 2).fillMaxWidth()
+                Modifier.offset(y = y).padding(start = 10.dp, end = 6.dp).height(line).fillMaxWidth()
                     .let { if (h.kind == HalfKind.GAP && h.key in open) it.clickable { onGap(h.key) } else it }
                     .testTag("today-half-${h.key}"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 when (h.kind) {
                     HalfKind.GAP -> {
-                        Hatch(Modifier.weight(1f).height(HOUR / 2 - 4.dp), h.key == current)
+                        Hatch(Modifier.weight(1f).height(line - 4.dp), h.key == current, tight)
                         if (h.photo != null) {
                             Spacer(Modifier.width(6.dp))
                             DeskPhotoImage(h.photo, Modifier.size(15.dp, 19.dp).clip(RoundedCornerShape(3.dp)), sample = 8)
@@ -450,11 +469,11 @@ private fun CalBlock(b: DayBlock, fromH: Int, now: Int, open: Set<String>, curre
                                 HalfKind.OFF -> "—"
                                 else -> h.said
                             },
-                            fontSize = 12.5.sp, fontFamily = if (h.kind == HalfKind.HEARD || h.kind == HalfKind.UNSURE) SaidFont else null,
+                            fontSize = if (tight) 10.sp else 12.5.sp, lineHeight = if (tight) 11.sp else TextUnit.Unspecified, fontFamily = if (h.kind == HalfKind.HEARD || h.kind == HalfKind.UNSURE) SaidFont else null,
                             color = if (h.kind == HalfKind.HEARD || h.kind == HalfKind.UNSURE) Bamboo.Ink else TD.Faint,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                         )
-                        Text(clock(h.at), fontSize = 10.sp, color = TD.Faint)
+                        Text(clock(h.at), fontSize = 10.sp, lineHeight = if (tight) 11.sp else TextUnit.Unspecified, color = TD.Faint)
                     }
                 }
             }
@@ -490,7 +509,7 @@ private fun Node(kind: HalfKind, size: Dp) {
 
 /** An unanswered half hour inside a block: red stripes with "no answer" over them; brighter while its sheet is up. */
 @Composable
-private fun Hatch(modifier: Modifier, current: Boolean) {
+private fun Hatch(modifier: Modifier, current: Boolean, tight: Boolean = false) {
     val red = TD.Red
     Box(modifier.clip(RoundedCornerShape(5.dp)).let { if (current) it.border(1.5.dp, red, RoundedCornerShape(5.dp)) else it }, contentAlignment = Alignment.CenterStart) {
         Canvas(Modifier.matchParentSize()) {
@@ -501,7 +520,7 @@ private fun Hatch(modifier: Modifier, current: Boolean) {
                 x += 7.dp.toPx()
             }
         }
-        Text("no answer", fontSize = 11.5.sp, color = red, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
+        Text("no answer", fontSize = if (tight) 9.sp else 11.5.sp, lineHeight = if (tight) 10.sp else TextUnit.Unspecified, color = red, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
     }
 }
 

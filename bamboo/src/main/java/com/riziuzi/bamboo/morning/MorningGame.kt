@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,6 +36,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -103,10 +106,10 @@ private class Spark(val x: Float, val y: Float, val at: Float)
 /**
  * The game at the alarm, only for people who switched it on. The alarm rings, and every bubble that is touched makes it
  * quieter, until it is silent. Then the button for the push-ups is there ([next]). [left]: the seconds until the alarm
- * starts again (null: it is not silent yet). [again]: it is not the first round. [still] holds a picture for previews.
+ * starts again (null: it is not silent yet). [again]: it is not the first round. [onLight]: whether its sky is light. [still] holds a picture for previews.
  */
 @Composable
-fun BubbleGame(onPop: (Float) -> Unit, onNext: () -> Unit, next: String, left: Int?, again: Boolean = false, still: Float = -1f, popped: Int = 0) {
+fun BubbleGame(onPop: (Float) -> Unit, onNext: () -> Unit, next: String, left: Int?, again: Boolean = false, onLight: (Boolean) -> Unit = {}, still: Float = -1f, popped: Int = 0) {
     val field = remember { BubbleField(if (still >= 0) Random(4) else Random.Default).also { f -> repeat(popped) { val b = f.bubbles[0]; f.touch(b.x, b.y, 0f) } } }
     var t by remember { mutableFloatStateOf(if (still >= 0) still else 0f) }
     var hits by remember { mutableIntStateOf(popped) }
@@ -127,6 +130,9 @@ fun BubbleGame(onPop: (Float) -> Unit, onNext: () -> Unit, next: String, left: I
         }
     }
     val silent = hits >= BubbleField.TO_SILENCE
+    val light = sky > .6f
+    LaunchedEffect(light) { onLight(light) }
+    val under = WindowInsets.navigationBars.getBottom(LocalDensity.current)
     Box(Modifier.fillMaxSize().testTag("bubble-game")) {
         Canvas(
             Modifier.fillMaxSize().pointerInput(Unit) {
@@ -173,7 +179,11 @@ fun BubbleGame(onPop: (Float) -> Unit, onNext: () -> Unit, next: String, left: I
                         drawCircle(Color.White.copy(alpha = .6f), rr * .09f, Offset(o.x + rr * .42f, o.y + rr * .46f))
                     }
                 }
-                if (hits == 0) { words("Touch the bubbles.", 688f, 25f); words("Each one makes the alarm quieter.", 722f, 19f, Color(0xFFE5EDF8)) }
+                if (hits == 0) {
+                    // Above the handle "Not yet", on a short phone too.
+                    val low = minOf(722f, (size.height - under - 156.dp.toPx()) / v - 14f)
+                    words("Touch the bubbles.", low - 34f * u / v, 25f); words("Each one makes the alarm quieter.", low, 19f, Color(0xFFE5EDF8))
+                }
             }
             sparks.removeAll { t - it.at > .5f }
             sparks.forEach { s ->

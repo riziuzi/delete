@@ -63,6 +63,8 @@ fun crossingCases() = area("Two things at once") {
         same("nights 7, mornings 7, afternoons 7, missed 1", "nights ${count(n, "COMPLETED")}, mornings ${count(a, "COMPLETED")}, afternoons ${count("b", "COMPLETED")}, missed ${l.size - count(n, "COMPLETED") - count(a, "COMPLETED") - count("b", "COMPLETED")}", l.groupBy { it.status }.mapValues { it.value.size }.toString())
         yes(db.sessions.values.groupBy { it.blockId to it.sessionIndex }.all { it.value.size == 1 }) { "a check-in twice" }
         val kept = com.riziuzi.bamboo.phone.Videos.all(app).values.map { it.ms / 60_000 }; yes(kept.size == 7 && kept.all { it in 9..11 }) { "minutes of Instagram: $kept" }
+        // The evening question: one message with one question on Wednesday, and none on the other six evenings.
+        same(listOf("WEDNESDAY One question about today"), fake.Phone.shown.filter { "about today" in it.n.title }.map { "${java.time.Instant.ofEpochMilli(it.at).atZone(java.time.ZoneId.systemDefault()).dayOfWeek} ${it.n.title}" }, "evening questions")
         yes(com.riziuzi.bamboo.desk.DeskPhotos.all(app).size >= 14) { "photos: ${com.riziuzi.bamboo.desk.DeskPhotos.all(app).size}" }
         killed(); openBamboo(); same(3, db.plan.size)
     }

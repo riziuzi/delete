@@ -173,7 +173,7 @@ internal class WebActs(
             }
             // The distance of this block's check-ins. 0: as chosen in Settings.
             "every" -> dao.planItem(a.getString("id"))?.let { dao.putPlanItem(it.copy(gap = a.getInt("v").takeIf { v -> v in Rules.GAPS } ?: 0)); settled() }
-            "ungroup" -> { Sessions.with(dao.plan(), a.getString("id")).drop(1).forEach { dao.putPlanItem(it.copy(brk = Sessions.ALONE)) }; settled() }
+            "ungroup" -> { com.riziuzi.bamboo.focus.GoOn.apart(ctx, a.getString("id")); Sessions.with(dao.plan(), a.getString("id")).drop(1).forEach { dao.putPlanItem(it.copy(brk = Sessions.ALONE)) }; settled() }
             "join" -> { dao.planItem(a.getString("id"))?.let { dao.putPlanItem(it.copy(brk = 0)) }; settled() }
             "sname" -> { Sessions.with(dao.plan(), a.getString("id")).firstOrNull()?.let { dao.putPlanItem(it.copy(sname = a.optString("n").trim().take(40).ifBlank { null })) }; settled() }
             // The block sheet: another subject, or another plant on it.
@@ -307,7 +307,8 @@ internal class WebActs(
         }
         val run = FocusEngine.start(ctx, m, plant = plant, title = title, planRef = left?.ref ?: s?.let { DayPlan.ref(it.id) }, subject = if (s != null) s.subject else Subjects.chosen(ctx),
             gap = s?.let { Gap.of(ctx, it) } ?: Gap.now(ctx))
-        left?.let { GoOn.release(ctx, it.ref) }
+        // The rest of its session goes on with it, also when it is started before its time.
+        s?.let { GoOn.release(ctx, left?.ref ?: DayPlan.ref(it.id)) }
         Notes.hideGoOn(ctx)
         if (s != null) {
             ui.edit().putString("slot:$run", s.id).apply()

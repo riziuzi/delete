@@ -24,8 +24,8 @@ import java.util.concurrent.ConcurrentHashMap
  * Nothing here reads the phone; [Help] does.
  */
 object HelpRule {
-    /** One planned block. [n], [got]: half hours planned and finished. [delay]: minutes until the student really began (null: never). [ran]: how long it held. [video]: minutes in a video app around its start. */
-    data class Block(val subject: String, val at: Int, val n: Int, val got: Int, val delay: Int?, val ran: Int = 0, val video: Int = 0)
+    /** One planned block. [n], [got]: half hours planned and finished. [delay]: minutes until the student really began (null: never). [ran]: how long it held. [video]: minutes in a video app around its start. [whole]: it ran to its end, and what is missing was cancelled by the student at a check-in. */
+    data class Block(val subject: String, val at: Int, val n: Int, val got: Int, val delay: Int?, val ran: Int = 0, val video: Int = 0, val whole: Boolean = false)
 
     /** One day that had a plan. [night]: hours slept before it, if the phone knows. */
     data class Day(val date: LocalDate, val night: Float?, val blocks: List<Block>) {
@@ -105,7 +105,7 @@ object HelpRule {
         val usual = good(days)
         class Lost(val k: String, val day: Day, val b: Block)
         val lost = days.flatMap { d ->
-            d.blocks.filter { it.got < it.n }.map { b ->
+            d.blocks.filter { it.got < it.n && !it.whole }.map { b ->
                 Lost(
                     when {
                         d.night != null && d.night < short && b.at < 780 && b.got == 0 -> "night"
@@ -245,7 +245,7 @@ object HelpRule {
     fun week(days: List<Day>, k: String): List<List<Any>> = days.takeLast(7).map { d ->
         val top = when (k) {
             "late" -> d.blocks.mapNotNull { it.delay }.filter { it > LATE }.maxOrNull()?.let { "+$it" }
-            "early" -> d.blocks.filter { it.delay != null && it.got < it.n }.map { it.ran }.maxOrNull()?.let { "$it" }
+            "early" -> d.blocks.filter { it.delay != null && it.got < it.n && !it.whole }.map { it.ran }.maxOrNull()?.let { "$it" }
             "night" -> d.night?.let { "${it.toInt()}:${Math.round((it - it.toInt()) * 60).coerceAtMost(59).toString().padStart(2, '0')}" }
             "phone" -> d.blocks.sumOf { it.video }.takeIf { it > 0 }?.let { "$it" }
             else -> null
@@ -293,6 +293,7 @@ object Help {
                 HelpRule.Block(
                     names[p.id.substringBefore("@")] ?: mine.firstNotNullOfOrNull { it.title } ?: "Focus", ((p.plannedStartUtc - start) / 60_000L).toInt(), halves, got,
                     real?.let { ((it.startedAtUtc - p.plannedStartUtc) / 60_000L).toInt().coerceAtLeast(0) }, real?.let { (((it.endedAtUtc ?: i.now) - it.startedAtUtc) / 60_000L).toInt() } ?: 0, video,
+                    whole = mine.any { Worked.whole(it) && it.plannedMinutes >= ((p.plannedEndUtc - p.plannedStartUtc) / 60_000L).toInt() },
                 )
             })
         }.filter { it.blocks.isNotEmpty() }

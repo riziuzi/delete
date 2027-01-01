@@ -115,9 +115,10 @@ object Notifications {
         val target = if (block.plannedMinutes > 0) " of ${delayText(Worked.plannedMinutes(block) * 60)}" else ""
         val coins = Rules.coinsFor(done)
         if (block.endReason == "BLOCK_RUNNING") return "Block skipped" to "Another block was still running."
-        val title = when (block.status) {
-            BlockStatus.COMPLETED.name -> "Block completed · ${delayText(done * 60)}"
-            BlockStatus.PARTIAL.name -> "Block stopped at ${delayText(done * 60)}$target"
+        val title = when {
+            block.status == BlockStatus.COMPLETED.name -> "Block completed · ${delayText(done * 60)}"
+            Worked.whole(block) -> "Block over · ${delayText(done * 60)}$target counted"
+            block.status == BlockStatus.PARTIAL.name -> "Block stopped at ${delayText(done * 60)}$target"
             else -> "Block stopped before the first check-in"
         }
         val text = when (block.endReason) {

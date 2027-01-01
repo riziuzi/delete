@@ -6,10 +6,16 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.view.View
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.riziuzi.bamboo.desk.CheckPhoto
@@ -64,6 +70,18 @@ class AskFirstTest {
         return q
     }
 
+    /** R-02: what is missing without the permission can be read on the page itself, also on a small phone with large text. */
+    private fun missing() = What.entries.forEach { w ->
+        open(w).use { s ->
+            rule.onNode(hasText(w.later)).assertIsDisplayed(); val r = rule.onNode(hasText(w.later)).getUnclippedBoundsInRoot(); val all = rule.onRoot().getUnclippedBoundsInRoot()
+            assertTrue("${w.name}: cut off: $r in $all", r.top >= all.top && r.bottom <= all.bottom && r.left >= all.left && r.right <= all.right && r.height >= 17.dp)
+            assertTrue("${w.name}: it lies on a button", r.top >= rule.onNode(hasTestTag("ask-no")).getUnclippedBoundsInRoot().bottom || r.bottom <= rule.onNode(hasTestTag("ask-yes")).getUnclippedBoundsInRoot().top)
+            s.onActivity { shot(it, "later-" + w.name.lowercase()) }
+        }
+    }
+    @Test fun whatIsMissingCanBeRead() = missing()
+    @Config(sdk = [34], qualifiers = "w320dp-h568dp-xhdpi", fontScale = 1.3f) @Test fun whatIsMissingCanBeReadOnASmallPhone() = missing()
+
     @Test fun theExplanationComesBeforeEveryQuestion() {
         assertEquals(listOf(Manifest.permission.RECORD_AUDIO), asked(What.MIC))
         assertEquals(listOf(Manifest.permission.CAMERA), asked(What.CAMERA))
@@ -92,6 +110,44 @@ class AskFirstTest {
             s.onActivity { a -> assertNull(shadowOf(a).lastRequestedPermission) }
         }
         assertFalse(AskFirst.agreed(app, What.PHOTO)); assertFalse(CheckPhoto.on(app)); assertEquals(What.PHOTO, AskFirst.refused)
+    }
+
+    /** O-13 on the real page: a no to the microphone in the first screens is kept, so a check-in with nothing typed is no answer and earns nothing. */
+    @Test fun aNoToTheMicrophoneMeansTyping() {
+        assertFalse(typesOnly(app))
+        ActivityScenario.launch<CheckInActivity>(CheckInActivity.test(app).putExtra(CheckInActivity.EXTRA_FIRST, true)).use {
+            rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("ask-MIC")).fetchSemanticsNodes().isNotEmpty() }
+            assertFalse(typesOnly(app))
+            rule.onNode(hasTestTag("ask-no")).performClick()
+            rule.waitForIdle()
+            assertTrue("the no is not kept", typesOnly(app))
+        }
+    }
+
+    /** O-26: the alarm's page explains the camera on a light page, and the clock at the top is dark there. Before and after it the signs are light. */
+    @Test fun theClockCanBeReadWhereTheAlarmExplainsTheCamera() {
+        Motion.forced = false
+        app.getSharedPreferences("ui", 0).edit().putString("look", "DAY").apply()
+        rule.mainClock.autoAdvance = false
+        try {
+            ActivityScenario.launch<PushupGateActivity>(PushupGateActivity.test(app)).use { s ->
+                val dark = { var d = false; s.onActivity { a -> d = androidx.core.view.WindowCompat.getInsetsController(a.window, a.window.decorView).isAppearanceLightStatusBars }; d }
+                fun has(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+                fun until(what: String, yes: () -> Boolean) { repeat(300) { if (yes()) return; rule.mainClock.advanceTimeBy(50L); shadowOf(android.os.Looper.getMainLooper()).idle() }; throw AssertionError("never: $what") }
+                until("the sun") { has("alarm-sun") }
+                // The sun hops: it is drawn once, so that it knows where it is, and then touched from the water upwards.
+                fun draw() = s.onActivity { a -> val v = a.window.decorView; v.draw(android.graphics.Canvas(android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888))) }
+                for (y in 18 downTo 4) if (!has("ask-CAMERA")) { draw(); rule.onNode(hasTestTag("alarm-sun")).performTouchInput { click(androidx.compose.ui.geometry.Offset(centerX, height * y / 20f)) }; rule.mainClock.advanceTimeBy(50L) }
+                until("the explanation") { has("ask-CAMERA") }
+                // Behind the page the sun goes, and the camera's dark page takes its place.
+                until("the sun gone") { !has("alarm-sun") }
+                rule.mainClock.advanceTimeBy(500L)
+                assertTrue("white signs on a light page", dark())
+                rule.onNode(hasTestTag("ask-no")).performClick()
+                rule.mainClock.advanceTimeBy(1_000L)
+                assertFalse("dark signs on a dark page", dark())
+            }
+        } finally { Motion.forced = null; app.getSharedPreferences("ui", 0).edit().remove("look").apply(); shadowOf(android.os.Looper.getMainLooper()).idle() }
     }
 
     /** D-10 on the real page: the camera was allowed earlier for the push-ups. That alone is no yes to the photo. */

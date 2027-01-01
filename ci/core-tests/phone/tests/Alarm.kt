@@ -54,7 +54,16 @@ fun alarmCases() = area("Wake-up alarm") {
         toMorning(); go("06:00"); seconds(5); val l = ArrayList<Double>(); while (l.size < 40) { val m = SleepEngine.notYet(app); if (m <= 0) break; l += m; SleepService.notYet(app, m); seconds(m * 60 + 3) }
         yes(l.zipWithNext().all { (a, b) -> b <= a + 1e-9 }) { "$l" }; yes(l.sum() <= 25.01) { "${l.sum()} minutes" }; same("alarm", bird)
     }
-    case("A-32", "The bubble game makes it silent for a minute; without a push-up it rings again, as loud as before") { toMorning(); go("06:00"); seconds(45); val v = Sounds.heard(); SleepService.level(app, 0f, 60_000); seconds(2); same("silent", bird); seconds(70); same("alarm", bird); yes(Sounds.heard() > v) { "${Sounds.heard()} after it, $v before" } }
+    case("A-32", "The bubble game makes it silent for a minute; without a push-up it rings again, as loud as before and growing: three times, and after a pause in between") {
+        toMorning(); go("06:00"); seconds(45); var last = Sounds.heard()
+        repeat(3) { n ->
+            SleepService.level(app, .5f, 0); seconds(2); yes(Sounds.heard() < last) { "round ${n + 1}: bubbles burst and it is not quieter" }
+            SleepService.level(app, 0f, 60_000); seconds(2); same("silent", bird, "round ${n + 1}"); seconds(70); same("alarm", bird, "round ${n + 1}")
+            val v = Sounds.heard(); yes(v >= last) { "round ${n + 1}: $v after it, $last before" }; seconds(20); yes(Sounds.heard() >= minOf(1f, v)) { "round ${n + 1}: it does not grow" }; last = Sounds.heard()
+            if (n == 1) { SleepService.quiet(app); seconds(2); same("quiet", bird); val end = fake.Clock.ms + 8 * 60_000L; while (bird == "quiet" && fake.Clock.ms < end) seconds(1); seconds(1); yes(Sounds.heard() >= last - .001f) { "after the pause: ${Sounds.heard()}, $last before" } }
+        }
+        yes(last > .95f) { "only $last at the end" }
+    }
     // ------------------------------------------------------------ getting around it
     case("A-40", "The page of the alarm is left with Home: a note counts down 15 seconds, and then the page is back (their rule)") { toMorning(); go("06:00"); seconds(5); val t = fake.Clock.ms; AlarmGuard.gateShown = false; use("com.android.launcher"); SleepService.away(app); seconds(2); yes(notes(t).any { "back in" in it.title }) { "${notes(t).map { it.title }}" }; seconds(16); yes(gates(t + 10_000) > 0) { "it did not come back" }; same("alarm", bird) }
     case("A-41", "The phone closes Bamboo while it rings: within half a minute it rings again") { toMorning(); go("06:00"); seconds(12); killed(); Sounds.now = "off"; seconds(30); same("alarm", bird) }

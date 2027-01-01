@@ -389,6 +389,8 @@ private fun GateScreen(test: Boolean = false, only: String? = null, bubbles: Boo
 
     /** Somebody is awake in front of the phone: the alarm goes down to a whisper. */
     var silentAt by remember { mutableLongStateOf(0L) }
+    // The bubbles have made it silent, and nobody has gone on to the push-ups yet.
+    var allGone by remember { mutableStateOf(false) }
     fun life(t: Long = System.currentTimeMillis()) {
         faceAt = t
         // While somebody reads, the silent minute after the bubbles begins anew.
@@ -412,9 +414,10 @@ private fun GateScreen(test: Boolean = false, only: String? = null, bubbles: Boo
 
     // No push-up came in the silent minute: the alarm rings again, and the bubbles are back.
     LaunchedEffect(now) {
-        if (!game || step == Step.GAME || !ringing || done || count > 0 || quietLeft != null || silentLeft != null) return@LaunchedEffect
+        if (!game || (step == Step.GAME && !allGone) || !ringing || done || count > 0 || quietLeft != null || silentLeft != null) return@LaunchedEffect
         if (System.currentTimeMillis() - silentAt < 2_000L || System.currentTimeMillis() - faceAt < 2_000L && step != Step.PUSH) return@LaunchedEffect
         rounds++
+        allGone = false
         step = Step.GAME
         if (faceSeen) { faceSeen = false; toldFaceGone() }
     }
@@ -493,8 +496,8 @@ private fun GateScreen(test: Boolean = false, only: String? = null, bubbles: Boo
     LaunchedEffect(longQuiet) {
         activity?.window?.let { w -> if (longQuiet) w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
-    // The status bar's icons: dark over the light morning sky, light over the camera.
-    val lightSky = !night && (!revealed || risen)
+    var gameLight by remember { mutableStateOf(false) }
+    val lightSky = darkSigns(night, asks = pages.isNotEmpty(), bubbles = (game && step == Step.GAME && quietLeft == null), gameLight, told = step == Step.TOLD, camera = revealed && !risen)
     LaunchedEffect(lightSky) {
         activity?.window?.let { w -> androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).isAppearanceLightStatusBars = lightSky }
     }
@@ -553,10 +556,10 @@ private fun GateScreen(test: Boolean = false, only: String? = null, bubbles: Boo
         )
         if (bubblesNow) androidx.compose.runtime.key(rounds) {
             BubbleGame(
-                onPop = { v -> silentAt = System.currentTimeMillis(); toldLevel(v) },
+                onPop = { v -> silentAt = System.currentTimeMillis(); allGone = v <= 0f; toldLevel(v) },
                 onNext = { if (!test) SleepEngine.markUp(ctx); opened = true; revealed = true; silentAt = System.currentTimeMillis(); next(); askAll() },
                 next = if (steps.any { it == Step.READ && !GatePast.has(gateKey(test, state), it) }) "Read your lines" else if (tapOff) "I am up" else "Start the push-ups",
-                left = silentLeft?.let { ((it + 999) / 1000).toInt() }, again = rounds > 0,
+                left = silentLeft?.let { ((it + 999) / 1000).toInt() }, again = rounds > 0, onLight = { gameLight = it },
             )
             val given = (if (test) tried?.given else live?.given) ?: 0.0
             val last = (if (test) tried?.last else live?.last) ?: 5.0
@@ -1328,6 +1331,17 @@ private const val LIFE_GONE_MS = 12_000L
 
 /** The parts of the morning after the sun, in this order. */
 private enum class Step { GAME, READ, TOLD, PUSH }
+
+/**
+ * The clock and the signs at the top of the alarm's pages: dark over a light page (the morning sky, the page that explains
+ * a permission, what was read), light over the camera and over the bubbles, until those have made their sky light.
+ */
+internal fun darkSigns(night: Boolean, asks: Boolean, bubbles: Boolean, bubblesLight: Boolean, told: Boolean, camera: Boolean): Boolean = when {
+    asks -> !night
+    bubbles -> bubblesLight
+    told -> !night
+    else -> !night && !camera
+}
 
 /** What was already done in this morning, so that a screen that was left and came back does not begin again. */
 private object GatePast {

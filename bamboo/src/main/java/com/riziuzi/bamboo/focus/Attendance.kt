@@ -94,7 +94,9 @@ object Attendance {
         synchronized(this) {
             val list = all(ctx)
             if (list.any { it.blockId == blockId && it.index == index }) return
-            write(ctx, list + Miss(blockId, index, fromMs, toMs, null, kind = kind, name = name))
+            // While the student is away the mark is there, already answered.
+            val away = Evening.on && Evening.away(ctx)
+            write(ctx, list + Miss(blockId, index, fromMs, toMs, if (away) "no" else null, asked = away, kind = kind, name = name))
         }
         schedule(ctx)
     }
@@ -132,11 +134,11 @@ object Attendance {
         return maxOf(prefs(ctx).getLong("lastEnd", 0), planEnd(ctx).takeIf { day(it) == day(now) } ?: 0L)
     }
 
-    /** The plan has changed: the evening questions come after its last study block, today's or else tomorrow's. */
+    /** The plan has changed: the evening questions come after its last study block: yesterday's, if it ended after midnight, today's, or else tomorrow's. */
     suspend fun planned(ctx: Context, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()) {
         if (!Evening.on) return
         val day = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        val end = Evening.lastEnd(ctx, day, zone)?.takeIf { it + AFTER_LAST_MS > now } ?: Evening.lastEnd(ctx, day.plusDays(1), zone) ?: 0L
+        val end = (-1L..1L).firstNotNullOfOrNull { d -> Evening.lastEnd(ctx, day.plusDays(d), zone)?.takeIf { it + AFTER_LAST_MS > now } } ?: 0L
         prefs(ctx).edit().putLong("planEnd", end).apply()
         schedule(ctx)
     }
@@ -248,6 +250,8 @@ object Attendance {
             val list = all(ctx)
             val m = list.firstOrNull { it.key == key && it.answer == null } ?: return 0
             write(ctx, list.map { if (it.key == key) it.copy(answer = if (yes) "yes" else "no") else it })
+            // Everything the evening message asked about is answered: the message goes too.
+            if (list.none { it.key != key && it.asked && it.answer == null }) runCatching { ctx.getSystemService(NotificationManager::class.java).cancel(NOTE_ID) }
             m
         }
         VoiceLog.add("attendance:${m.key}:${if (part) "part" else if (yes) "yes" else "no"}")

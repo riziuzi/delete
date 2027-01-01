@@ -79,6 +79,34 @@ class HoldPageTest {
         r.drag(-.5f); assertEquals(0f, r.held); assertTrue(r.at < 1f)
         r.drag(.5f); r.hold(9.9f); assertFalse(r.done); assertEquals(1, r.left); r.letGo(); assertEquals(0f, r.at); assertEquals(10, r.left)
         r.drag(1f); r.hold(12f); assertTrue(r.done); r.letGo(); assertEquals("the choice stays", 1f, r.at)
+        val near = HoldRule(); near.drag(1f); near.hold(6f); near.drag(-.2f); assertEquals("a small slip right at the edge", 6f, near.held); assertEquals(1f, near.at)
+    }
+
+    /** B-31: the finger holds, and something else happens. The app stays closed, and the 10 seconds begin again. */
+    @Test fun whateverComesWhileTheButtonIsHeldItBeginsAgain() {
+        val taps = show(HoldWhat("Maths", "25 min", "left", 0, 62f, true, 240, false))
+        val k = rule.onNodeWithTag("hold-knob")
+        fun gone(how: String) {
+            rule.mainClock.advanceTimeBy(1_500); assertTrue("$how: it still counts", there("10")); assertFalse("$how: open", there("Open Instagram?"))
+            // Held once more it takes the whole ten seconds.
+            rule.onNodeWithTag("hold-knob").performTouchInput { down(center); repeat(12) { moveBy(Offset(60f, 0f)) } }; rule.mainClock.advanceTimeBy(8_500); assertFalse("$how: less than ten seconds", there("Open Instagram?")); rule.onRoot().performTouchInput { up() }; rule.mainClock.advanceTimeBy(1_500)
+        }
+        // Android takes the finger away: the quick panel, a call over the page, the gesture of Home or Back.
+        k.performTouchInput { down(center); repeat(12) { moveBy(Offset(60f, 0f)) } }; rule.mainClock.advanceTimeBy(8_000); rule.onRoot().performTouchInput { cancel() }; gone("taken away")
+        // A second finger comes, then the first one goes: nobody holds on with changing fingers.
+        k.performTouchInput { down(1, center); repeat(12) { moveBy(1, Offset(60f, 0f)) } }; rule.mainClock.advanceTimeBy(8_000)
+        rule.onRoot().performTouchInput { down(2, center) }; rule.mainClock.advanceTimeBy(100); rule.onRoot().performTouchInput { up(1) }; rule.mainClock.advanceTimeBy(4_000); assertFalse("with a second finger it opened", there("Open Instagram?")); rule.onRoot().performTouchInput { up(2) }; gone("a second finger")
+        assertEquals(emptyList<String>(), taps)
+    }
+
+    /** B-31: the screen goes off, Home, or a call in front: the page is over, and the next look at the app begins anew. */
+    @Test fun whenThePageIsLeftItIsOver() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        for (how in listOf("left", "back")) androidx.test.core.app.ActivityScenario.launch<HoldActivity>(HoldActivity.test(app)).use { s ->
+            var a: HoldActivity? = null; s.onActivity { a = it }
+            if (how == "left") s.moveToState(androidx.lifecycle.Lifecycle.State.CREATED) else { rule.mainClock.advanceTimeBy(300); s.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
+            assertTrue("$how: the page waits behind", a!!.isFinishing); assertTrue(how, !HoldActivity.shown || how == "back")
+        }
     }
 
     @Test fun theNight() {

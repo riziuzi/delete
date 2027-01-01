@@ -72,6 +72,23 @@ class WorkedTest {
         assertEquals(setOf("force", "river", "ganga", "mughals", "photosynthesis", "court"), Analytics.words(said.mapIndexed { i, w -> session(a, i, at(630 + i)).copy(heardText = w) }, 20).map { it.word }.toSet() - "supreme")
     }
 
+    /** K-03: 20 topics each from UPSC, NEET and JEE stay; 60 everyday words are left out. */
+    @Test fun topicsStayAndEverydayWordsAreLeftOut() {
+        java.io.File("src/main/assets/meaning/words.txt").useLines { com.riziuzi.bamboo.text.Topics.use(it) }
+        val a = block("a", at(600), at(660), 60, 2, EndReason.ALL_SESSIONS_DONE)
+        fun left(l: List<String>) = l.filter { w -> Analytics.words(listOf(session(a, 0, at(630)).copy(heardText = "I read about $w", subjectTag = null)), 20).any { it.word == w } }
+        val topics = mapOf(
+            "UPSC" to "polity federalism preamble ordinance judiciary parliament constitution governance secularism lokpal panchayat mughals ashoka buddhism harappa monsoon biodiversity inflation diplomacy ethics",
+            "NEET" to "photosynthesis mitosis meiosis genetics enzyme neuron nephron hormone chromosome ribosome respiration digestion ecology taxonomy anatomy botany zoology angiosperm mitochondria evolution",
+            "JEE" to "calculus integration differentiation trigonometry matrices vectors probability thermodynamics electrostatics kinematics optics magnetism stoichiometry thermochemistry electrochemistry equilibrium polymers algebra permutation parabola",
+        ).mapValues { it.value.split(" ") }
+        topics.forEach { (k, l) -> assertEquals(k, 20, l.toSet().size); assertEquals("$k: left out", emptyList<String>(), l - left(l).toSet()) }
+        val every = ("today yesterday tomorrow morning evening night little people really something nothing everything about because before after again always never often " +
+            "thing things better good great hard easy long short quick first second third last next many much more most some " +
+            "start started finish finished read reading write writing think thought know learn learned understand remember question answer chapter example practice").split(" ").distinct()
+        assertEquals(60, every.size); assertEquals("taken for topics", emptyList<String>(), left(every))
+    }
+
     @Test fun aHalfHourNobodyAskedAboutIsNoAnswer() {
         val a = block("a", at(600), at(630), 30, 1, EndReason.ALL_SESSIONS_DONE)
         assertEquals(0, Analytics.answers(listOf(session(a, 0, at(630)).copy(heardText = null, responseLatencyMs = null)), emptyList()).total)

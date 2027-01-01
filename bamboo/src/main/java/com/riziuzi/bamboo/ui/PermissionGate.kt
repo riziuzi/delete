@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -67,6 +69,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,6 +84,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
@@ -240,6 +244,9 @@ fun gateMissing(ctx: Context): Int = Need.entries.count { !has(ctx, it) }
 /** The line above the button once only recommended items are left. */
 internal fun recommended(open: List<String>): String = if (open.size == 1) "Recommended: ${open[0].replaceFirstChar { it.lowercase() }}" else "${open.size} more are recommended"
 
+/** What lies under the clock on the page of permissions: its green picture, or, scrolled down, the light page. */
+internal object GateBar { var green by mutableStateOf(true) }
+
 private object GateTone {
     val HeaderTop get() = dayNight(Color(0xFF1F6A57), Color(0xFF0E2A24))
     val HeaderBottom get() = dayNight(Color(0xFF2A8268), Color(0xFF123A30))
@@ -314,7 +321,7 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
     // Coming back from Android's settings: flip the switches at once (step 27).
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
-        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) { FloatHelper.close(); refresh() } }
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) refresh() }
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
@@ -360,6 +367,8 @@ fun PermissionGate(purpose: GatePurpose, onReady: () -> Unit, onQuit: () -> Unit
 
     BoxWithConstraints(Modifier.fillMaxSize().background(GateTone.Body).testTag("gate")) {
         val headerHeight = maxHeight * 0.25f // the way on without a permission stays in view below the cards
+        val underClock = with(LocalDensity.current) { headerHeight.toPx() } - WindowInsets.statusBars.getTop(LocalDensity.current)
+        LaunchedEffect(underClock) { snapshotFlow { scroll.value < underClock }.collect { GateBar.green = it } }
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             // Header: emerald backdrop, the sprout medallion and four floating badges.
             Box(

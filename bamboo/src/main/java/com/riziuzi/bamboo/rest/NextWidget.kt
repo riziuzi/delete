@@ -144,7 +144,8 @@ class NextWidget : AppWidgetProvider() {
             val on = !Rest.resting(ctx)
             val d = ctx.resources.displayMetrics.density
             val go = answer ?: if (up.route == NextUp.WAKE) com.riziuzi.bamboo.ui.PushupGateActivity.intent(ctx).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP).setAction("next:${up.route}").putExtra("open", up.route)
-            val said = (if (on) "On. Slide right to turn everything off." else "Off. Slide left to turn everything on.") + " $pct percent of today."
+            val slides = Build.VERSION.SDK_INT >= 31 // before that it is a tap
+            val said = (if (on) "On. ${if (slides) "Slide right" else "Tap"} to turn everything off." else "Off. ${if (slides) "Slide left" else "Tap"} to turn everything on.") + " $pct percent of today."
             return RemoteViews(ctx.packageName, R.layout.widget_next).apply {
                 setImageViewBitmap(R.id.next_well, NextFace.well(ctx, 3f.coerceAtMost(d), up))
                 if (Build.VERSION.SDK_INT >= 31) {

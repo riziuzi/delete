@@ -347,9 +347,6 @@ object FocusEngine {
         if (!dao.recordSession(session, coin, updated, letters)) return null
         // The photo was examined while this was written down.
         if (!seen && com.riziuzi.bamboo.desk.CheckPhoto.seen(ctx, blockId, index)) dao.markSeen(blockId, index)
-        // The widget's pinhole shows how much of today is done.
-        runCatching { com.riziuzi.bamboo.rest.RestWidget.refresh(ctx) }
-
         if (complete) {
             dao.clearActive()
             Alarms.cancelBoundary(ctx)
@@ -360,6 +357,8 @@ object FocusEngine {
             dao.setActive(ActiveRow(blockId = blockId, sessionIndex = index + 1, sessionEndsAtUtc = nextEnd, awaitingVoiceReply = false))
             Alarms.scheduleBoundary(ctx, nextEnd, blockId, index + 1)
         }
+        // The widgets show how much of today is done, and only now no longer "Answer".
+        runCatching { com.riziuzi.bamboo.rest.RestWidget.refresh(ctx) }
         return Outcome(updated, subject, coins)
     }
 
@@ -374,6 +373,7 @@ object FocusEngine {
         val nextEnd = active.sessionEndsAtUtc + Worked.pieceMs(block, index + 1)
         dao.setActive(ActiveRow(blockId = block.clientEventId, sessionIndex = index + 1, sessionEndsAtUtc = nextEnd, awaitingVoiceReply = false))
         Alarms.scheduleBoundary(ctx, maxOf(nextEnd, now + 1_000L), block.clientEventId, index + 1)
+        runCatching { com.riziuzi.bamboo.rest.NextWidget.refresh(ctx) }
         return Outcome(block, null, 0)
     }
 
@@ -467,7 +467,7 @@ object FocusEngine {
         dao.clearActive()
         Alarms.cancelBoundary(ctx)
         Attendance.blockEnded(ctx, now)
-        if (!test && ended.status != BlockStatus.COMPLETED.name) Back.broke(ctx, now)
+        if (!test && ended.status != BlockStatus.COMPLETED.name && !Worked.whole(ended)) Back.broke(ctx, now)
         // Stopped by hand: its session waits with it, and a notification asks whether to continue.
         if (!test && reason == EndReason.STOPPED_BY_STUDENT) runCatching { GoOn.stopped(ctx, ended) }
         runCatching { com.riziuzi.bamboo.rest.NextWidget.refresh(ctx) }

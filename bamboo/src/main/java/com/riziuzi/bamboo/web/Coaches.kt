@@ -62,11 +62,10 @@ internal object Coaches {
         val bins = (6..21 step 3)
         val v = bins.map { h -> ((by[h] + by[h + 1] + by[(h + 2) % 24]) / days.toFloat()).roundToInt() }
         val blocks = i.focus.filter { i.dayOf(it.startedAtUtc) in month && it.status != BlockStatus.IN_PROGRESS.name && it.plannedMinutes > 0 && it.endReason != "BLOCK_RUNNING" }
-        val full = blocks.count { it.status == BlockStatus.COMPLETED.name }
         val held = blocks.groupBy { ((it.plannedMinutes + 29) / 30).coerceIn(1, 6) }.toSortedMap()
         return page(if (hour(best).takeLast(2) == hour(best + 2).takeLast(2)) "${hour(best).substringBefore(' ')} to ${hour(best + 2)}" else "${hour(best)} to ${hour(best + 2)}", "most productive time", "Plan your hardest subject for this time.", listOfNotNull(
             card("Study time by time of day", "cols", "p" to "Average minutes per study day", "v" to v, "l" to bins.map { hour(it) }, "hi" to v.indexOf(v.max()), "u" to "min"),
-            if (blocks.isEmpty()) null else card("Completed and stopped blocks", "rows", "v" to listOf(listOf("Completed", full), listOf("Stopped early", blocks.size - full)), "u" to "blocks"),
+            if (blocks.isEmpty()) null else card("Completed and stopped blocks", "rows", "v" to listOf(listOf("Completed", blocks.count { it.status == BlockStatus.COMPLETED.name || com.riziuzi.bamboo.core.Worked.whole(it) }), listOf("Stopped early", blocks.count { it.status != BlockStatus.COMPLETED.name && !com.riziuzi.bamboo.core.Worked.whole(it) })), "u" to "blocks"),
             if (held.size < 2) null else card("Completion rate by block length", "rows", "v" to held.map { (k, l) -> listOf(span(k * 30), (l.count { it.status == BlockStatus.COMPLETED.name } * 100f / l.size).roundToInt()) }, "f" to "pct",
                 "hi" to held.values.map { l -> l.count { it.status == BlockStatus.COMPLETED.name } / l.size.toFloat() }.let { r -> r.indexOf(r.max()) }),
         ))

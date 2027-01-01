@@ -134,6 +134,8 @@ fun askingCases() = area("Permissions, photo, Kuro") {
         phone("10:00"); openBamboo(); kuro(); leaveBamboo(HOME); plan(study("Maths", "10:05", "10:35")); use(INSTA); go("10:04"); yes(KuroOverlay.showing()); go("10:06")
         yes(!KuroOverlay.showing()) { "Kuro stayed in the block" }; same(1, page("HoldActivity").size, "covered"); yes(KuroWatch.ID !in Phone.notes.showing && Notifications.FOCUS_ID in Phone.notes.showing) { "notes: ${Phone.notes.showing.keys}" }
         val n = watched(); use(INSTA); wait(10); same(n, watched(), "counted in the block"); yes(!KuroOverlay.showing())
+        // The five free minutes: Instagram is open in the block, and Kuro still rests.
+        run { com.riziuzi.bamboo.phone.AppGuard.pass(app, INSTA, running!!.clientEventId) }; use(INSTA); for (k in 1..8) { seconds(15); yes(!KuroOverlay.showing()) { "Kuro came within the five minutes of a block" } }; same(n, watched(), "counted within the five minutes")
         use(HOME); go("10:35"); asked(); say("maths"); leaveBamboo(HOME); seconds(3); same("COMPLETED", runOf("Maths")?.status)
         yes(KuroWatch.ID in Phone.notes.showing && Notifications.FOCUS_ID !in Phone.notes.showing) { "notes after the block: ${Phone.notes.showing.keys}" }
         use(INSTA); seconds(4); yes(KuroOverlay.showing()) { "he did not come after the block" }

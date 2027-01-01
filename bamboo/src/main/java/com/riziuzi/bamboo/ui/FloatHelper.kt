@@ -4,14 +4,17 @@ import android.Manifest
 import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.app.PictureInPictureParams
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Rational
 import androidx.activity.ComponentActivity
@@ -48,7 +51,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.riziuzi.bamboo.sleep.AlarmGuard
 import com.riziuzi.bamboo.voice.VoiceLog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -104,18 +109,29 @@ class FloatHelper : ComponentActivity() {
         super.onCreate(savedInstanceState)
         trip = runCatching { Trip.valueOf(intent.getStringExtra("trip").orEmpty()) }.getOrDefault(Trip.POP_UP)
         now = WeakReference(this)
+        @Suppress("DEPRECATION")
+        runCatching { ContextCompat.registerReceiver(this, homeKey, IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS), ContextCompat.RECEIVER_EXPORTED) }
         setContent { HelperFilm(trip.taps, on) }
         lifecycleScope.launch {
             var waited = 0
+            var away = false
             while (!trip.isOn(this@FloatHelper)) {
                 delay(300)
                 waited += 300
-                if (waited > 180_000) { finish(); return@launch }
+                // Back in Bamboo without the switch: the window would only lie over its buttons.
+                val back = AlarmGuard.covered(this@FloatHelper, anywhere = true)
+                if (!back) away = true
+                if (waited > 180_000 || (back && away)) { finish(); return@launch }
             }
             on = true
             delay(850)
             home()
         }
+    }
+
+    /** The Home button: the settings are gone, and the way to a switch has nothing to show on the home screen. */
+    private val homeKey = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) { if (i.getStringExtra("reason") == "homekey") finish() }
     }
 
     override fun onResume() {
@@ -128,8 +144,8 @@ class FloatHelper : ComponentActivity() {
             }.getOrDefault(false)
             VoiceLog.add("helper:${trip.name}:floats=$small")
             // Some phones know the page only without the name of the app.
-            val opened = runCatching { startActivity(trip.page(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess ||
-                runCatching { startActivity(trip.page(this).setData(null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+            val opened = runCatching { startActivity(anew(trip.page(this))) }.isSuccess ||
+                runCatching { startActivity(anew(trip.page(this).setData(null))) }.isSuccess
             if (!opened || !small) finish()
         }
     }
@@ -147,15 +163,24 @@ class FloatHelper : ComponentActivity() {
 
     override fun onDestroy() {
         if (now?.get() === this) now = null
+        runCatching { unregisterReceiver(homeKey) }
         super.onDestroy()
     }
 
     companion object {
         private var now: WeakReference<FloatHelper>? = null
+        private var went = -OPENING
+
+        /** On the way to the phone's settings, or there. Bamboo's Home is still seen for a moment while they open. */
+        internal fun away(): Boolean = now?.get()?.isFinishing == false || SystemClock.elapsedRealtime() - went < OPENING
+
+        /** Waits until the visit to the phone's settings is over: nothing of Bamboo opens by itself over them. */
+        suspend fun visited() { while (away()) delay(200) }
 
         /** Leaves for the phone's settings with the helper on top. Without small windows on this phone, only the page opens. */
         fun go(ctx: Context, trip: Trip) {
             close()
+            went = SystemClock.elapsedRealtime()
             val floats = ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
             val first = if (floats) Intent(ctx, FloatHelper::class.java).putExtra("trip", trip.name) else trip.page(ctx)
             runCatching { ctx.startActivity(first.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure {
@@ -163,10 +188,16 @@ class FloatHelper : ComponentActivity() {
             }
         }
 
-        /** Bamboo is back in front: the helper has nothing left to show. */
-        fun close() { now?.get()?.finish(); now = null }
+        /** A fresh settings page: otherwise the one of the switch before lies under it, and Back leads there, not to Bamboo. */
+        internal fun anew(settings: Intent): Intent = settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+
+        /** A helper from before: only one is there at a time. */
+        private fun close() { now?.get()?.finish(); now = null; went = -OPENING }
     }
 }
+
+/** So long a slow phone may need to open its settings. */
+private const val OPENING = 3_000L
 
 private const val STEP = 1.7f
 

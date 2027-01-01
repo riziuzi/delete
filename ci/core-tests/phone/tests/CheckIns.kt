@@ -8,6 +8,7 @@ import com.riziuzi.bamboo.voice.CheckInCommands
 import fake.Phone
 
 private fun Day.block(from: String = "09:00", to: String = "10:00") { phone("08:58"); plan(study("Maths", from, to)); putDown(); wait(31); asked() }
+private fun Day.button2() = run { com.riziuzi.bamboo.rest.NextRule.of(com.riziuzi.bamboo.rest.NextRule.facts(app)) }.word
 private fun Day.last() = db.sessions.values.maxByOrNull { it.completedAtUtc }
 
 /** What was said, and what it does to the block. */
@@ -60,6 +61,51 @@ fun checkInCases() = area("Check-in answers") {
         // A cancelled check-in, a stop after three minutes and a day without anything are no questions.
         phone("08:58"); plan(study("Maths", "09:00", "10:00")); go("09:31"); asked(); cancelCheckIn(); go("09:33"); act("stop"); go("22:00"); same(0, Attendance.open(app).size); same(0, notes().count { "about today" in it.title })
     }
+    case("C-18a", "All five kinds of evening question on one evening, answered with Yes, with Part of it, and with No: each is asked once, and minutes, coins and the red marks are right") {
+        // Kind, minutes and coins of a Yes, and of Part of it (only where a check-in was due).
+        val want = listOf("late" to listOf(20, 4, 20, 4), "" to listOf(30, 5, 15, 3), "stop" to listOf(20, 4, 20, 4), "off" to listOf(30, 5, 15, 3), "gone" to listOf(30, 5, 30, 5))
+        for (answer in listOf("yes", "part", "no")) for (photos in listOf(false, true)) {
+            phone("06:50"); plan(study("Bio", "07:00", "08:00"), study("Maths", "09:00", "09:30"), study("Polity", "11:00", "12:00"), study("Essay", "13:00", "14:00"), study("Art", "15:00", "15:30"), sleep("22:00", "06:00"))
+            if (photos) { act("set", "k" to "cam", "v" to 1); agree(com.riziuzi.bamboo.phone.What.PHOTO) }
+            fun ans(w: String) { if (photos) photo(); say(w) }
+            putDown(); go("06:55"); restart(25); wait(.2); if (running == null) goOn(); yes(running != null) { "the late block did not begin" }; while (running != null) { seconds(10); if (asking) ans("bio") }   // began late
+            go("09:30"); asked(); if (photos) photo(); silence()                                            // nobody answered
+            go("11:30"); asked(); ans("polity"); go("11:50"); act("stop")                                   // stopped after 20 minutes
+            go("13:25"); restart(10); wait(1)                                                               // the phone was off at the check-in
+            go("14:58"); act("rest", "on" to 0); go("15:32"); act("rest", "on" to 1); val t = fake.Clock.ms // Off: it never began
+            go("21:50"); same(listOf("5 questions about today"), notes(t).map { it.title }.filter { "about today" in it }, "$answer, photos=$photos"); val red = state().getJSONArray("gaps").length(); same(5, red, "red marks")
+            val open = Attendance.open(app).sortedBy { it.fromMs }; same(want.map { it.first }, open.map { it.kind })
+            for ((i, m) in open.withIndex()) {
+                val w = want[i].second; val part = answer == "part" && Evening.part(m.kind); val c = db.coins.values.sumOf { it.amount }; val k = db.blocks.values.sumOf { maxOf(0, it.kept) }
+                repeat(2) { run { Attendance.answer(app, m.key, answer != "no", part) } }
+                val (min, coin) = if (answer == "no") 0 to 0 else if (part) w[2] to w[3] else w[0] to w[1]
+                same("$min $coin", "${db.blocks.values.sumOf { maxOf(0, it.kept) } - k} ${db.coins.values.sumOf { it.amount } - c}", "$answer, '${m.kind}': minutes and coins")
+                same(i < 4, Phone.notes.showing.containsKey(7000), "the evening message after answer ${i + 1} of 5")
+            }
+            same(0, Attendance.open(app).size); same(if (answer == "no") 5 else 0, state().getJSONArray("gaps").length(), "$answer: red marks that stay, all answered"); val t2 = fake.Clock.ms; go("23:55"); yes(notes(t2).none { "about today" in it.title }) { "asked again" }
+        }
+    }
+    case("C-25", "Nobody is asked about a skipped block, a free day, days away, a deleted or a moved block, 'Not today', a test block, or the days before the update. A last block that ends at 00:30 is asked about once, for the day before") {
+        fun Day.questions(t: Long) = notes(t).count { "about today" in it.title }
+        for ((how, f) in listOf<Pair<String, Day.() -> Unit>>(
+            "skipped" to { act("skip", "id" to "Art"); go("16:00") },
+            "a free day" to { act("freeday"); go("16:00") },
+            "away" to { act("nights", "open" to 1); go("14:50"); restart(60) },
+            "away, and the check-in is silent" to { act("nights", "open" to 1); putDown(); go("15:30"); asked(); silence() },
+            "deleted" to { go("14:50"); restart(60); act("remove", "id" to "Art") },
+            "moved" to { go("14:50"); act("time", "id" to "Art", "a" to 1080, "b" to 1110); putDown(); go("18:30"); asked(); say("art") },
+            "moved after its time" to { go("14:50"); restart(60); act("time", "id" to "Art", "a" to 1080, "b" to 1110); go("18:30"); asked(); say("art") },
+            "Not today" to { go("14:50"); restart(15); wait(1); com.riziuzi.bamboo.focus.GoOnTap().onReceive(app, android.content.Intent(app, com.riziuzi.bamboo.focus.GoOnTap::class.java).setAction("com.riziuzi.bamboo.NOT_TODAY")) },
+            "a test block" to { act("skip", "id" to "Art"); act("test", "w" to "block"); wait(20) },
+        )) { phone("13:00"); plan(study("Art", "15:00", "15:30"), sleep("22:00", "06:00")); val t = fake.Clock.ms; f(); go("21:55"); same("0 0", "${questions(t)} ${Attendance.open(app).size}", how) }
+        // Three days on an older build: one block ran, one was silent and answered with No, one never began. Then the update.
+        phone("10:00"); plan(study("Art", "15:00", "15:30"), sleep("22:00", "06:00")); val t = fake.Clock.ms; val d = 86_400_000L
+        db.blocks["old"] = com.riziuzi.bamboo.data.BlockRow("old", "Art@2026-12-27", "FOCUS", "2026-12-27", "AFTERNOON", 30, 1, 0, "MISSED", "NO_VOICE_REPLY", at(Day.MON, "15:00") - d, at(Day.MON, "15:32") - d, "Asia/Kolkata", 1_800_000L, schemaVersion = 1, ruleVersion = 1)
+        killed(); openBamboo(); putDown(); go("15:30"); asked(); say("art"); go("21:55"); same("0 0", "${questions(t)} ${Attendance.open(app).size}", "the days before the update")
+        // The last block ends after midnight.
+        phone("22:00"); plan(study("Art", "23:30", "00:30")); go("23:00"); restart(100); val t3 = fake.Clock.ms; go("03:00"); same(1, questions(t3), "ends at 00:30"); val m = Attendance.open(app).single(); same("gone ${Day.MON}", "${m.kind} ${java.time.Instant.ofEpochMilli(m.fromMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate()}")
+        run { Attendance.answer(app, m.key, true) }; same("${Day.MON} 60", db.blocks.values.single { it.planRef == "Art@${Day.MON}" && it.status == "COMPLETED" }.let { "${it.habitDay} ${it.kept}" }, "counts for the day before"); val t4 = fake.Clock.ms; go("21:00"); same(0, questions(t4), "asked again")
+    }
     case("C-18b", "A block that began 20 minutes late asks about the time before; one that began 4 minutes late does not") {
         for ((off, want) in listOf(20 to 1, 4 to 0)) {
             phone("16:58"); plan(study("Maths", "17:00", "18:00"), sleep("23:00", "06:00")); putDown(); restart(off + 2); wait(1); if (running == null) goOn(); yes(running != null) { "it did not begin" }; while (running != null) { seconds(20); if (asking) say("maths") }
@@ -72,11 +118,31 @@ fun checkInCases() = area("Check-in answers") {
         same("START_OVER null DONE", listOf("start over", "cancel", "solved maths done").joinToString(" ") { "${CheckInCommands.of(listOf(it))}" })
         for (w in listOf("I solved ten questions of maths", "I am done with the polity chapter", "I cancelled my plan and read history")) yes(CheckInCommands.of(listOf(w)) == null) { "'$w' was taken for a button" }
     }
+    case("C-24", "A cancelled check-in never makes a block 'stopped': first, middle or last one cancelled, no message, widget, story or statistic says so, nobody offers ten minutes, and the button goes to the next block") {
+        for (widget in listOf(false, true)) for (n in 0..3) {
+            val how = "check-in ${n + 1}, widget=$widget"; phone("08:58"); Phone.widget = widget
+            // Four weeks of study before it, so that the numbers of the friends are shown.
+            for (d in 1L..12L) { val t = at(Day.MON, "09:00") - d * 86_400_000L; db.blocks["old$d"] = com.riziuzi.bamboo.data.BlockRow("old$d", null, "FOCUS", java.time.LocalDate.parse(Day.MON).minusDays(d).toString(), "MORNING", 60, 2, 2, "COMPLETED", "ALL_SESSIONS_DONE", t, t + 3_600_000L, "Asia/Kolkata", 1_800_000L, schemaVersion = 1, ruleVersion = 1); for (i in 0..1) db.sessions["old$d" to i] = com.riziuzi.bamboo.data.SessionRow("old$d", i, "Maths", "maths", false, null, coinsAwarded = 10, completedAtUtc = t + (i + 1) * 1_800_000L, schemaVersion = 1, ruleVersion = 1, minutes = 30) }
+            plan(study("Maths", "09:00", "11:00"), study("Polity", "15:00", "16:00")); putDown()
+            for (i in 0..3) { asked(32); if (i == n) cancelCheckIn() else say("maths") }
+            same("ALL_SESSIONS_DONE 3 90", runOf("Maths")!!.let { "${it.endReason} ${it.completedSessions} ${it.kept}" }, how); yes(Math.abs(runOf("Maths")!!.endedAtUtc!! - at(Day.MON, "11:00")) < 30_000L) { "$how: it did not run to its end" }
+            fun said(s: String) = Regex("stopped|Stopped|10 minutes|Just 10|Continue Maths|Start Maths").find(s)?.value
+            while (clock < "14:45") {
+                wait(5); said(button2())?.let { throw Wrong("$clock $how: the button says $it") }
+                notes().firstNotNullOfOrNull { said(it.title + " " + it.text) }?.let { w -> throw Wrong("$clock $how: a message says '$w': ${notes().map { it.title + " / " + it.text }}") }
+                val s = state(); val st = s.getJSONObject("story").getJSONObject("last"); yes(st.get("broke").toString() in setOf("0", "false")) { "$how: the story says it was stopped" }; yes(s.isNull("help") || said(s.get("help").toString()) == null) { "$how: ${s.get("help")}" }
+                val rows = s.getJSONObject("coach").getJSONObject("kon").toString(); yes("[\"Stopped early\",0]" in rows) { "$how: ${Regex(".{40}Stopped early.{6}").find(rows)?.value ?: rows.take(300)}" }
+            }
+            same("3 pm", button2(), how); val r = com.riziuzi.bamboo.focus.Notifications.resultText(runOf("Maths")!!); yes(said(r.first + r.second) == null) { "$how: $r" }
+        }
+    }
     case("C-22", "A tap on the middle of the circle counts at once, with words and without any") {
         block(); tapCircle(); same("1 30 null", "${running?.completedSessions} ${last()?.minutes} ${last()?.heardText}"); go("10:00"); asked(); say("polity notes"); same("Polity", last()?.subjectTag); same("COMPLETED 2", "${runOf("Maths")?.status} ${runOf("Maths")?.completedSessions}")
     }
-    case("C-23", "'Cancel the check-in': only this one is not counted, and the block goes on to the next one") {
-        block("09:00", "10:30"); cancelCheckIn(); same(0, running?.completedSessions); yes(running != null && !asking); go("10:00"); asked(); say("maths"); go("10:30"); asked(); say("maths"); val b = runOf("Maths")!!
+    case("C-23", "'Cancel the check-in': only this one is not counted, the block goes on to the next one, and the widget says 'Answer' only while a check-in waits") {
+        val w = com.riziuzi.bamboo.rest.NextWidget
+        block("09:00", "10:30"); same(true, w.answer, "the widget while it asks"); cancelCheckIn(); same(false, w.answer, "after Cancel"); same(0, running?.completedSessions); yes(running != null && !asking)
+        go("10:00"); asked(); same(true, w.answer); say("maths"); same(false, w.answer, "after an answer"); go("10:30"); asked(); same(true, w.answer); say("maths"); same(false, w.answer, "after the last answer"); val b = runOf("Maths")!!
         same("PARTIAL 2 60", "${b.status} ${b.completedSessions} ${com.riziuzi.bamboo.core.Worked.keptMinutes(b)}"); same(20, db.coins.values.sumOf { it.amount }, "coins")
     }
 }

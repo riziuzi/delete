@@ -31,6 +31,9 @@ object Worked {
     /** The minutes [b] was planned for; a stopwatch: what it counted. */
     fun plannedMinutes(b: BlockRow): Int = if (b.plannedMinutes <= 0) keptMinutes(b) else (Rules.plannedMs(b.plannedMinutes, b.sessionMs) / MIN).toInt().coerceAtLeast(1)
 
+    /** It ran to its end. Some of its check-ins may have been cancelled, but nobody stopped it. */
+    fun whole(b: BlockRow): Boolean = b.endReason == EndReason.ALL_SESSIONS_DONE.name
+
     /** Until rule version 3: the minutes after the last check-in, when the student stopped the block; 0 for every other ending. */
     fun partMinutes(b: BlockRow): Int {
         if (b.ruleVersion >= 4) return 0

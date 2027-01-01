@@ -362,7 +362,7 @@ object Notes {
         CheckIns.scope.launch {
             if (b.blockType == BlockType.SLEEP_WAKE.name) {
                 if (b.endReason != "PUSHUPS_DONE" || !Choices.on(app, "nday") || inWidget(app)) return@launch
-                val n = DayPlan.upcoming(app, DayPlan.real(app, BambooDb.get(app).dao().plan()), System.currentTimeMillis())?.takeIf { it.item.blockType == BlockType.FOCUS.name }
+                val n = DayPlan.announced(app, DayPlan.real(app, BambooDb.get(app).dao().plan()), System.currentTimeMillis())?.takeIf { it.item.blockType == BlockType.FOCUS.name }
                 val next = n?.let { "First block: ${WebState.name(it.item)}, ${DayPlan.label(it.item.startMinute)}" } ?: "No block planned yet"
                 post(app, MORNING_ID, morningNote(app, b.wakeDelaySeconds ?: 0, next))
                 return@launch

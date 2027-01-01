@@ -85,15 +85,23 @@ object GoOn {
     // ------------------------------------------------------------ after "Stop"
 
     private fun hold(ref: String) = "hold:$ref"
+    private fun from(ref: String) = "holdat:$ref"
 
-    /** The block waits for the student, because the block before it in its session was stopped by hand. */
-    fun holds(ctx: Context, ref: String): Boolean = prefs(ctx).getBoolean(hold(ref), false)
+    /**
+     * [item] waits for the student on the day of [ref], because the block before it in its session was stopped by hand. A
+     * block that got another time since then, or stands alone, is a plan of its own again and begins by itself.
+     */
+    fun holds(ctx: Context, item: PlanItem, ref: String): Boolean =
+        prefs(ctx).let { it.getBoolean(hold(ref), false) && it.getInt(from(ref), item.startMinute) == item.startMinute } && item.brk != Sessions.ALONE
+
+    /** The blocks of the session of [id] are taken apart: each of them stands for itself from now on. */
+    suspend fun apart(ctx: Context, id: String) = release(ctx, DayPlan.ref(id))
 
     /** The session of [ref] goes on: its blocks begin by themselves again. */
     suspend fun release(ctx: Context, ref: String) {
         val day = ref.substringAfter("@")
         val e = prefs(ctx).edit()
-        session(ctx, ref.substringBefore("@"), day).forEach { (_, r) -> e.remove(hold(r)) }
+        session(ctx, ref.substringBefore("@"), day).forEach { (_, r) -> e.remove(hold(r)).remove(from(r)) }
         e.apply()
     }
 
@@ -107,7 +115,7 @@ object GoOn {
     suspend fun stopped(ctx: Context, block: BlockRow) {
         val ref = block.planRef ?: block.queueId ?: return
         val e = prefs(ctx).edit()
-        session(ctx, ref.substringBefore("@"), ref.substringAfter("@")).dropWhile { it.second != ref }.drop(1).forEach { (_, r) -> e.putBoolean(hold(r), true) }
+        session(ctx, ref.substringBefore("@"), ref.substringAfter("@")).dropWhile { it.second != ref }.drop(1).forEach { (i, r) -> e.putBoolean(hold(r), true).putInt(from(r), i.startMinute) }
         e.apply()
     }
 

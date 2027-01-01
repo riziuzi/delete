@@ -147,7 +147,7 @@ fun ScheduleScreen() {
                         items = items,
                         colors = tags.associate { it.name to tagColor(it.color) },
                         nowMinute = minute.toInt(),
-                        next = DayPlan.upcoming(ctx, items, now)?.let { n -> n.item to "${clockTime(n.startUtc)} ${DayPlan.dayWord(n.startUtc, now)}".trim() },
+                        next = DayPlan.announced(ctx, items, now)?.let { n -> n.item to "${clockTime(n.startUtc)} ${DayPlan.dayWord(n.startUtc, now)}".trim() },
                         onEdit = { editing = it },
                         onAdd = { at -> addAt = at; adding = true },
                         // Round 19 (your note): a block held and moved to a new time; refused if it would overlap one.

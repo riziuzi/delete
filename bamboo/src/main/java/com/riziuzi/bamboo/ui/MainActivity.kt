@@ -134,6 +134,8 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && com.riziuzi.bamboo.core.CrashLog.shouldTell(this) && !com.riziuzi.bamboo.web.Choices.store(this)) {
             android.widget.Toast.makeText(this, "Bamboo closed by itself last time. What happened is in Test.", android.widget.Toast.LENGTH_LONG).show()
         }
+        // Built again after Android had closed it: the page that was asked for then is not asked for again.
+        if (savedInstanceState != null) intent?.removeExtra("open")
         AppLook.start(this)
         Backdrop.start(this)
         setContent { FollowLook(); BambooTheme { AppRoot() } }

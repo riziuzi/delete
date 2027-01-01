@@ -69,6 +69,29 @@ class Build90Test {
         GatePurpose.entries.forEach { now = it; rule.waitForIdle(); rule.onNodeWithTag("gate").assertExists() }
     }
 
+    /** Light signs over the green picture, dark ones once the light page is under the clock. */
+    @Config(qualifiers = "w360dp-h560dp-xhdpi")
+    @Test fun theClockCanBeReadAboveThePermissions() {
+        rule.setContent { PermissionGate(GatePurpose.REVIEW, {}, {}) }
+        rule.waitForIdle()
+        assertTrue("the green picture", com.riziuzi.bamboo.ui.GateBar.green)
+        rule.onNodeWithTag("need-battery").performScrollTo()
+        rule.waitForIdle()
+        assertFalse("the light page", com.riziuzi.bamboo.ui.GateBar.green)
+    }
+
+    /** The page is in front for a moment while the phone's settings open: the small helper window stays. */
+    @Test fun theHelperOutlivesTheWayToTheSettings() {
+        ShadowSettings.setCanDrawOverlays(false)
+        val helper = org.robolectric.Robolectric.buildActivity(com.riziuzi.bamboo.ui.FloatHelper::class.java, Intent().putExtra("trip", "POP_UP")).create().start()
+        rule.setContent { PermissionGate(GatePurpose.REVIEW, {}, {}) }
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        rule.waitForIdle()
+        assertFalse(helper.get().isFinishing)
+        helper.stop().destroy()
+    }
+
     @Config(sdk = [33]) // From 34 on the full-screen permission is one more item, which this test phone cannot give.
     @Test fun thePermissionPageWaitsForTheBattery() {
         allButBattery()

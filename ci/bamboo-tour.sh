@@ -9,6 +9,18 @@ PKG=com.riziuzi.bamboo
 APK=bamboo/build/outputs/apk/debug/bamboo-x86_64-debug.apk
 TEST=bamboo/build/outputs/apk/androidTest/debug/bamboo-debug-androidTest.apk
 
+# One command to the emulator never waits longer than a minute: run 86 waited 50 minutes for one that had died.
+phone() { timeout 60 adb "$@"; }
+# Did the emulator die? Then why, seen from the runner (kernel log, biggest processes), and the last lines of the phone.
+alive() {
+  if [ "$(timeout 10 adb get-state 2>/dev/null)" = "device" ] && timeout 20 adb shell true; then return 0; fi
+  echo "EMULATOR GONE at: $1, $(date -u +%T)" | tee -a "$OUT/emulator-gone.txt"
+  { pgrep -af qemu || echo "its process has ended"; } >> "$OUT/emulator-gone.txt"
+  sudo dmesg -T 2>/dev/null | tail -60 > "$OUT/host-dmesg.txt" || true
+  ps aux --sort=-rss | head -15 > "$OUT/host-ps.txt" || true
+  return 1
+}
+
 adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
 adb shell settings put global hide_error_dialogs 1
@@ -37,54 +49,40 @@ echo "instrument exit $TOUR_EXIT at $(date -u +%T)" >> "$OUT/instrument.txt"
 if [ "$TOUR_EXIT" = "124" ]; then
   echo "TOUR TIMED OUT after 40 minutes" >> "$OUT/instrument.txt"
 fi
-if [ "$(timeout 10 adb get-state 2>/dev/null)" != "device" ]; then
-  echo "EMULATOR OFFLINE after the tests" >> "$OUT/instrument.txt"
-  # Why the emulator died, seen from the runner: the kernel log (OOM kills) and the biggest processes.
-  sudo dmesg -T 2>/dev/null | tail -60 > "$OUT/host-dmesg.txt" || true
-  ps aux --sort=-rss | head -15 > "$OUT/host-ps.txt" || true
-  exit 1
-fi
+alive "the tests" || exit 1
 if [ "$TOUR_EXIT" = "124" ]; then
   timeout 20 adb shell am force-stop $PKG.test || true
   timeout 20 adb shell am force-stop $PKG || true
 fi
-adb shell dumpsys activity activities > "$OUT/activities.txt" 2>&1 || true
-adb pull /sdcard/Android/data/$PKG/files/screens "$OUT/" || true
-adb logcat -d > "$OUT/logcat.txt"
+phone shell dumpsys activity activities > "$OUT/activities.txt" 2>&1 || true
+timeout 120 adb pull /sdcard/Android/data/$PKG/files/screens "$OUT/" || true
+phone logcat -d > "$OUT/logcat.txt"
 
-# Smoke test of the shrunk release build: does it start without crashing?
-adb uninstall $PKG.test || true
-adb uninstall $PKG || true
-adb install -r -g bamboo/build/outputs/apk/release/bamboo-x86_64-release.apk
-adb logcat -c
-adb shell am start -W -n $PKG/.ui.MainActivity
+# The shrunk release build: it starts, and it still runs after the World was opened and touched.
+phone uninstall $PKG.test || true
+phone uninstall $PKG || true
+timeout 180 adb install -r -g bamboo/build/outputs/apk/release/bamboo-x86_64-release.apk
+phone logcat -c
+phone logcat -v time "*:I" > "$OUT/release-live.txt" 2>&1 &
+phone shell am start -W -n $PKG/.ui.MainActivity
 sleep 8
-adb exec-out screencap -p > "$OUT/release-smoke.png"
-adb shell pidof $PKG > "$OUT/release-pid.txt" || echo "NOT RUNNING" > "$OUT/release-pid.txt"
-adb logcat -d | grep -E "FATAL|AndroidRuntime" -A 25 > "$OUT/release-crash.txt" || true
-
-# The Mountain in the shrunk release build with animations on, as on a phone: it opens with the pull-back and is
-# tapped during it and after, double-tapped and dragged. Does it stay open?
-adb shell settings put global animator_duration_scale 1
-adb shell settings put global transition_animation_scale 1
-adb shell settings put global window_animation_scale 1
-adb shell am force-stop $PKG
-adb logcat -c
-adb shell am start -W -n $PKG/.ui.MainActivity --es open MOUNTAIN
-sleep 0.5
-adb shell "input tap 540 1300; sleep 0.3; input tap 620 1100"
-sleep 2
-adb exec-out screencap -p > "$OUT/release-mountain-1.png"
-for i in 1 2 3; do adb shell "input tap 540 1300; input tap 540 1300"; sleep 1.5; done
-adb shell input swipe 300 1500 700 900 400
-sleep 1
-adb shell input tap 420 1500
+alive "the start of the release build" || exit 1
+phone exec-out screencap -p > "$OUT/release-smoke.png"
+phone shell pidof $PKG > "$OUT/release-pid.txt" || echo "NOT RUNNING" > "$OUT/release-pid.txt"
+phone shell am force-stop $PKG
+phone shell am start -W -n $PKG/.ui.MainActivity --es open WORLD
+sleep 10
+alive "the World of the release build" || exit 1
+phone exec-out screencap -p > "$OUT/release-world-1.png"
+phone shell "input tap 540 1300; sleep 1; input swipe 300 1500 700 900 400; sleep 1; input tap 420 1500"
 sleep 3
-adb exec-out screencap -p > "$OUT/release-mountain-2.png"
-adb shell pidof $PKG > "$OUT/release-mountain-pid.txt" || echo "NOT RUNNING" > "$OUT/release-mountain-pid.txt"
-adb logcat -d | grep -E "FATAL|AndroidRuntime|W Bamboo" -A 40 > "$OUT/release-mountain-log.txt" || true
+alive "touching the World" || exit 1
+phone exec-out screencap -p > "$OUT/release-world-2.png"
+phone shell pidof $PKG > "$OUT/release-world-pid.txt" || echo "NOT RUNNING" > "$OUT/release-world-pid.txt"
+phone logcat -d | grep -E "FATAL|AndroidRuntime" -A 25 > "$OUT/release-crash.txt" || true
 
 if grep -qE "FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|TOUR TIMED OUT" "$OUT/instrument.txt"; then exit 1; fi
+if ! grep -qE "^OK \(" "$OUT/instrument.txt"; then exit 1; fi
 if [ ! -s "$OUT/release-pid.txt" ] || grep -q "NOT RUNNING" "$OUT/release-pid.txt"; then exit 1; fi
-if [ ! -s "$OUT/release-mountain-pid.txt" ] || grep -q "NOT RUNNING" "$OUT/release-mountain-pid.txt"; then exit 1; fi
+if [ ! -s "$OUT/release-world-pid.txt" ] || grep -q "NOT RUNNING" "$OUT/release-world-pid.txt"; then exit 1; fi
 exit 0

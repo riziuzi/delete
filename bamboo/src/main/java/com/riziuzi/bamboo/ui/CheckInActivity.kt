@@ -498,6 +498,7 @@ private fun CheckInScreen(test: Boolean, blockId: String?, index: Int, first: Bo
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         micOk = ok
         if (ok) listenAgain() else {
+            goWithout(ctx, setOf(com.riziuzi.bamboo.phone.What.MIC.name))
             problem = "Microphone permission is off. Please type."
             typeHint = problem
             stage = Stage.TYPING

@@ -116,7 +116,7 @@ class Day {
     }
     fun openBamboo() {
         Phone.unlock(); com.riziuzi.bamboo.ui.shown = true; Phone.use("com.riziuzi.bamboo")
-        run { FocusEngine.recover(app)?.let { com.riziuzi.bamboo.focus.FocusService.start(app) }; SleepEngine.recover(app)?.let { com.riziuzi.bamboo.sleep.SleepService.start(app) }; if (!com.riziuzi.bamboo.plan.FirstDay.due(app)) DayPlan.seedIfNew(app); DayPlan.reschedule(app); com.riziuzi.bamboo.plan.FirstDay.next(app) }
+        run { FocusEngine.recover(app)?.let { com.riziuzi.bamboo.focus.FocusService.start(app) }; SleepEngine.recover(app)?.let { com.riziuzi.bamboo.sleep.SleepService.start(app) }; if (!com.riziuzi.bamboo.plan.FirstDay.due(app)) DayPlan.seedIfNew(app); DayPlan.reschedule(app); com.riziuzi.bamboo.phone.Quiet.look(app); com.riziuzi.bamboo.plan.FirstDay.next(app) }
         Queue.idle()
     }
     /** The person opens another app (and leaves the page of a blocked one, if that lay there). */
