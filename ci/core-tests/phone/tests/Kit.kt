@@ -10,8 +10,6 @@ import com.riziuzi.bamboo.focus.Heard
 import com.riziuzi.bamboo.plan.DayPlan
 import com.riziuzi.bamboo.sleep.SleepEngine
 import com.riziuzi.bamboo.text.Subjects
-import com.riziuzi.bamboo.text.TopicClassifier
-import com.riziuzi.bamboo.text.VoiceCommands
 import com.riziuzi.bamboo.ui.CheckInActivity
 import com.riziuzi.bamboo.web.WebActs
 import com.riziuzi.bamboo.web.WebState
@@ -145,18 +143,12 @@ class Day {
         CheckIns.shownKey = CheckIns.key(a.blockId, a.sessionIndex)
         val b = db.blocks[a.blockId]!!
         val heard = understood(words, b)
-        run { FocusEngine.onCheckIn(app, a.blockId, a.sessionIndex, heard); if (command == VoiceCommands.StopForToday) db.block(a.blockId)?.takeIf { it.status == BlockStatus.IN_PROGRESS.name }?.let { FocusEngine.end(app, a.blockId, com.riziuzi.bamboo.core.EndReason.STOPPED_BY_STUDENT) } }
+        run { FocusEngine.onCheckIn(app, a.blockId, a.sessionIndex, heard); }
         seconds(2)
     }
-    private var command: VoiceCommands.Command? = null
     fun understood(words: String, b: BlockRow? = null): Heard {
-        val subjects = run { Subjects.list(app) }
         val written = com.riziuzi.bamboo.voice.VoiceSettings.note(app, listOf(words))
-        val c = TopicClassifier(subjects)
-        val chosen = Subjects.chosen(app)
-        val found = c.classify("$words $written").best ?: chosen?.takeIf { it in subjects }
-        command = VoiceCommands.parse("$words $written", subjects).takeIf { it == VoiceCommands.StopForToday }
-        return Heard.Words(written, 3000, found, null, confirmed = false)
+        return Heard.Words(written, 3000)
     }
     /** A tap on the middle of the circle before anything was said. */
     fun tapCircle() = answer(Heard.Words("", 3000, com.riziuzi.bamboo.text.Subjects.chosen(app), null, confirmed = false))

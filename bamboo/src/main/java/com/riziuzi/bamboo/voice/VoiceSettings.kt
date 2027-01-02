@@ -16,7 +16,6 @@ object VoiceSettings {
         val hinglishWriting: Boolean = true,
         val soundAlikes: Boolean = true,
         val punctuation: Boolean = true,
-        val commands: Boolean = true,
         val earcon: String = Earcons.DEFAULT,
         val listenSec: Int = 10,
     )
@@ -42,7 +41,6 @@ object VoiceSettings {
             hinglishWriting = p.getBoolean("hinglish", true),
             soundAlikes = p.getBoolean("alikes", true),
             punctuation = p.getBoolean("punct", true),
-            commands = p.getBoolean("commands", true),
             // Round 7: the bamboo chime and the made-up sounds are gone, so a sound saved before moves once to the
             // default (a saved "none" stays).
             earcon = p.getString("earcon", null)?.takeIf { it in EARCONS && (it == "none" || p.getBoolean("earcon7", false)) }
@@ -56,7 +54,7 @@ object VoiceSettings {
         val s = change(now(ctx))
         prefs(ctx).edit()
             .putString("lang", s.lang.name).putBoolean("google", s.googleVoice).putBoolean("hinglish", s.hinglishWriting)
-            .putBoolean("alikes", s.soundAlikes).putBoolean("punct", s.punctuation).putBoolean("commands", s.commands)
+            .putBoolean("alikes", s.soundAlikes).putBoolean("punct", s.punctuation)
             .putString("earcon", s.earcon).putBoolean("earcon7", true).putInt("listen", s.listenSec).putBoolean("listen10", true)
             .apply()
         VoicePrefs.googleVoice = s.googleVoice
@@ -70,19 +68,6 @@ object VoiceSettings {
         val text = if (s.hinglishWriting) com.riziuzi.bamboo.text.Hinglish.convert(joined) else joined
         return if (s.punctuation) com.riziuzi.bamboo.text.Punctuator.sentence(text) else text
     }
-
-    /** Words the student said ✕ to under "Tune it": never learned. */
-    fun notWords(ctx: Context): Set<String> = prefs(ctx).getStringSet("not", emptySet()) ?: emptySet()
-
-    /** Tune it: [word] was right (kept, asked no more) or wrong (dropped from the learned words). */
-    fun tune(ctx: Context, word: String, right: Boolean) {
-        val key = if (right) "sure" else "not"
-        val set = (prefs(ctx).getStringSet(key, emptySet()) ?: emptySet()) + word
-        prefs(ctx).edit().putStringSet(key, set).apply()
-    }
-
-    /** Words already answered under Tune it. */
-    fun tuned(ctx: Context): Set<String> = notWords(ctx) + (prefs(ctx).getStringSet("sure", emptySet()) ?: emptySet())
 
     /** The language a check-in listens in. */
     fun lang(ctx: Context) = now(ctx).lang

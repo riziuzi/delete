@@ -6,6 +6,7 @@ import path from 'node:path';
 import { serve, browser, Hand, cases, OUT, Wrong } from './kit.mjs';
 import './schedule.mjs';
 import './screens.mjs';
+import './edge.mjs';
 
 const here = path.dirname(new URL(import.meta.url).pathname), report = path.join(OUT, 'report'), only = (process.env.ONLY || '').split(',').filter(Boolean), strict = process.env.KNOWN === 'strict';
 const known = Object.fromEntries((fs.existsSync(path.join(here, '../known-open.txt')) ? fs.readFileSync(path.join(here, '../known-open.txt'), 'utf8') : '').split('\n').map(l => l.replace(/#.*/, '').trim()).filter(Boolean).map(l => [l.split(/\s+/)[0], l.split(/\s+/).slice(1).join(' ')]));

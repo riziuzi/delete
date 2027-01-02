@@ -14,7 +14,7 @@ object Choices {
     fun store(ctx: Context): Boolean = ctx.resources.getBoolean(com.riziuzi.bamboo.R.bool.store_build)
 
     /** Everything a person switches on by themselves: nothing here begins without being asked for. */
-    private val OFF_AT_FIRST = setOf("aloud", "offalarm", "game", "videos", "weather", "place", "nboth", "steps", "voicefree")
+    private val OFF_AT_FIRST = setOf("aloud", "offalarm", "game", "videos", "weather", "place", "nboth", "steps", "voicefree", "tests")
     fun set(ctx: Context, key: String, on: Boolean) = prefs(ctx).edit().putBoolean(key, on).apply()
 
     fun flag(ctx: Context, key: String): Boolean = prefs(ctx).getBoolean("is:$key", false)
@@ -28,6 +28,9 @@ object Choices {
 
     fun time(ctx: Context, key: String): Long = prefs(ctx).getLong("at:$key", 0L)
     fun setTime(ctx: Context, key: String, v: Long) = prefs(ctx).edit().putLong("at:$key", v).apply()
+
+    /** Once, with build 99: the red Test buttons are hidden, also where the switch had been used before. Later it stays as it is set. */
+    fun hideTests(ctx: Context) { if (!flag(ctx, "tests99")) { setFlag(ctx, "tests99", true); set(ctx, "tests", false) } }
 
     /** Whether the friends are shown at all (one switch removes them everywhere). */
     fun friends(ctx: Context) = on(ctx, "pan")

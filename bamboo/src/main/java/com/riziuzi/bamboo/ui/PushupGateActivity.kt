@@ -678,7 +678,7 @@ private fun GateScreen(test: Boolean = false, only: String? = null, bubbles: Boo
  * left while it runs.
  */
 @Composable
-private fun BoxScope.GateOverlay(
+internal fun BoxScope.GateOverlay(
     hasCamera: Boolean,
     /** The push-ups are counted by touch: no button for the camera flashes up before that page. */
     byTouch: Boolean = false,

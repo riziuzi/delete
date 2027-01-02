@@ -76,6 +76,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -242,6 +243,8 @@ private fun breathAt(u: Float): Float { val c = u % 10f; return if (u <= 0f) 0f 
 /** [startHeld], [startDone]: for the preview and the tests, a hold already under way or over. */
 @Composable
 internal fun HoldScreen(w: HoldWhat, app: String, icon: ImageBitmap?, startHeld: Float = 0f, startDone: Boolean = false, onBack: () -> Unit, onFive: () -> Unit) {
+    // Beside Kuro is little room: a long name of an app is shortened there.
+    val short = if (app.length > 20) app.take(19).trimEnd() + "…" else app
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val knob = remember { Animatable(if (startHeld > 0f) 1f else 0f) }
@@ -306,7 +309,7 @@ internal fun HoldScreen(w: HoldWhat, app: String, icon: ImageBitmap?, startHeld:
                 Row(Modifier.align(Alignment.BottomStart).padding(bottom = 30.dp).width(180.dp).graphicsLayer { alpha = calm }, verticalAlignment = Alignment.CenterVertically) {
                     if (icon != null) Image(icon, null, Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)), alpha = 0.75f, colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }))
                     Spacer(Modifier.width(10.dp))
-                    T(if (w.hello) "I am Kuro. This app waits." else if (w.sleep) "$app is blocked until the alarm." else "$app is blocked until this block ends.", 15, ink.copy(alpha = 0.8f), align = TextAlign.Start)
+                    T(if (w.hello) "I am Kuro. This app waits." else if (w.sleep) "$short is blocked until the alarm." else "$short is blocked until this block ends.", 15, ink.copy(alpha = 0.8f), align = TextAlign.Start)
                 }
             }
             Column(Modifier.graphicsLayer { translationY = -H * up.value * 1.16f }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -360,13 +363,13 @@ internal fun HoldScreen(w: HoldWhat, app: String, icon: ImageBitmap?, startHeld:
 }
 
 @Composable
-private fun T(s: String, size: Int, color: Color, weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Center) =
-    Text(s, modifier, color = color, fontSize = size.sp, lineHeight = (size * 1.25f).sp, fontWeight = weight, fontFamily = AppFont, textAlign = align)
+private fun T(s: String, size: Int, color: Color, weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Center, lines: Int = Int.MAX_VALUE) =
+    Text(s, modifier, color = color, fontSize = size.sp, lineHeight = (size * 1.25f).sp, fontWeight = weight, fontFamily = AppFont, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis)
 
 @Composable
 private fun Btn(s: String, bg: Color, ink: Color, modifier: Modifier, onClick: () -> Unit) {
     Box(modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp)).background(bg).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        T(s, 18, ink, FontWeight.Medium)
+        T(s, 18, ink, FontWeight.Medium, Modifier.padding(horizontal = 16.dp), lines = 1)
     }
 }
 

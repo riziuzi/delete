@@ -59,7 +59,7 @@ android {
             getByName("debug").manifest.srcFile("src/videos/AndroidManifest.xml")
             getByName("release").manifest.srcFile("src/videos/AndroidManifest.xml")
         }
-        // Kuro comes by himself when Instagram is opened (phone/KuroWatch.kt). If Google refuses that, this leaves it out in one step.
+        // Kuro comes by himself when a video app is opened (phone/KuroWatch.kt). If Google refuses that, this leaves it out in one step.
         val kuro = providers.gradleProperty("kuro").orNull != "false"
         if (!kuro) listOf("debug", "release").forEach { getByName(it).manifest.srcFile("src/nokuro/AndroidManifest.xml") }
         if (store) getByName("release").manifest.srcFile(if (kuro) "src/store/AndroidManifest.xml" else "src/store-nokuro/AndroidManifest.xml")

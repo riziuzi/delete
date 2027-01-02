@@ -14,16 +14,18 @@ class HoldActivity : android.app.Activity() { companion object {
 object KuroOverlay {
     private val main = android.os.Handler(); private var sits: Context? = null; private var away = 0; private var front: String? = null; private var from = 0L
     var size = 0; private set
+    /** The app he sits on. */
+    var on = ""; private set
     fun showing() = sits != null
-    fun stoppedAt(c: Context) = 0
-    fun sitMinutes(c: Context, p: String) { KuroSit.begin(); if (sits == null) fake.Phone.log("kuro:sits"); sits = c; away = 0; size = 0; from = fake.Clock.ms - 60_000L; front = p; main.removeCallbacks(watch); main.postDelayed(watch, 1_000L) }
+    fun stoppedAt(c: Context) = ""
+    fun sitMinutes(c: Context, p: String) { KuroSit.begin(); if (sits == null) fake.Phone.log("kuro:sits"); sits = c; on = p; away = 0; size = 0; from = fake.Clock.ms - 60_000L; front = p; main.removeCallbacks(watch); main.postDelayed(watch, 1_000L) }
     fun leave() { if (sits != null) { sits = null; fake.Phone.log("kuro:leaves") } }
     private val watch: Runnable = object : Runnable { override fun run() {
         val c = sits ?: return; val now = fake.Clock.ms
         val lit = fake.Phone.screenOn && !fake.Phone.locked
-        if (lit) { front = AppGuard.front(c, from, now, front); from = now - 5_000L; away = if (front == KuroWatch.APP) 0 else away + 1 }
+        if (lit) { front = AppGuard.front(c, from, now, front); from = now - 5_000L; away = if (front == on) 0 else away + 1 }
         if (away >= 2) { leave(); return }
-        KuroSit.look(c, now, lit && front == KuroWatch.APP); size = KuroSit.size
+        KuroSit.look(c, now, lit && front == on); size = KuroSit.size
         main.postDelayed(this, 1_000L)
     } }
 }

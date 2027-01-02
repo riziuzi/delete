@@ -329,7 +329,8 @@ class BambooTour {
         assertEquals(BlockStatus.IN_PROGRESS.name, afterFirst.status)
         val s = runBlocking { dao.sessionsOf(afterFirst.clientEventId) }
         assertEquals(1, s.size)
-        assertEquals("History", s[0].subjectTag)
+        // What was said is kept and sorts nothing: the subject is the one of the block.
+        assertEquals(com.riziuzi.bamboo.text.Subjects.chosen(ctx), s[0].subjectTag)
         assertTrue(s[0].heardText.orEmpty().lowercase().contains("history"))
         shot("06-after-first-check", 1_500)
 

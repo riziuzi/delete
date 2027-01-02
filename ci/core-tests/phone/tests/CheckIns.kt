@@ -4,7 +4,6 @@ import com.riziuzi.bamboo.focus.Attendance
 import com.riziuzi.bamboo.focus.CheckIns
 import com.riziuzi.bamboo.focus.Evening
 import com.riziuzi.bamboo.focus.Heard
-import com.riziuzi.bamboo.voice.CheckInCommands
 import fake.Phone
 
 private fun Day.block(from: String = "09:00", to: String = "10:00") { phone("08:58"); plan(study("Maths", from, to)); putDown(); wait(31); asked() }
@@ -17,8 +16,11 @@ fun checkInCases() = area("Check-in answers") {
         for (w in listOf("I solved ten questions of algebra", "yes", "done", "haan", "ho gaya", "no", "nahi padha", "I did not study", "I know history now", "no confidence motion", "nai shiksha niti", "no doubts left in algebra")) { block(); say(w); same(1, running?.completedSessions, "'$w'"); same(30, last()?.minutes, "'$w' minutes") }
     }
     for ((k, p) in listOf("maths padha" to "Maths", "polity ke notes banaye" to "Polity", "history revise kiya" to "History", "I was reading about the constitution" to "Polity", "geometry ke sawal kiye" to "Maths", "itihas padha" to "History", "bhugol padha" to "Geography").withIndex())
-        case("C-04${'a' + k}", "Hindi and English mixed: '${p.first}' is filed under ${p.second}") { block(); say(p.first); same(p.second, last()?.subjectTag) }
-    case("C-06", "Another subject than planned was studied: it counts, and it is filed under what was said") { block(); say("I read history instead"); same("History", last()?.subjectTag); same(1, running?.completedSessions) }
+        case("C-04${'a' + k}", "Hindi and English mixed: '${p.first}' names ${p.second}, and the half hour still belongs to the subject of the block") { block(); say(p.first); same("Maths", last()?.subjectTag) }
+    case("C-06", "Another subject than that of the block is named: the time belongs to the block's subject everywhere, and the words are kept as said") {
+        block(); say("I read history instead"); same("Maths", last()?.subjectTag); same(1, running?.completedSessions); yes("history" in last()?.heardText.orEmpty()) { "${last()?.heardText}" }; go("10:00"); asked(); say("polity")
+        same(listOf("Maths"), db.sessions.values.map { it.subjectTag }.distinct()); same("Maths", state().getJSONObject("result").getString("n"))
+    }
     case("C-07", "Something that is no subject at all ('I cooked dinner'): the answer is kept as said, the block goes on") { block(); say("I cooked dinner"); same(1, running?.completedSessions); yes("dinner" in last()?.heardText.orEmpty()) { "${last()?.heardText}" } }
     case("C-08", "Nobody answers: only this block ends, what was answered before is kept, and the next block of the session begins at its own time") {
         phone("08:58"); plan(study("Maths", "09:00", "10:30"), study("Polity", "10:30", "11:00")); putDown(); wait(31); asked(); say("maths"); go("10:12"); val b = runOf("Maths")!!; same("NO_VOICE_REPLY 1 30", "${b.endReason} ${b.completedSessions} ${com.riziuzi.bamboo.core.Worked.keptMinutes(b)}"); go("10:31"); same("Polity", running?.subject)
@@ -31,7 +33,7 @@ fun checkInCases() = area("Check-in answers") {
         same(1, notes().count { it.title.startsWith("Continue Maths") }, "notes: ${notes().map { it.title }}"); go("10:31"); yes(running == null) { "${running?.subject} began by itself" }
     }
     case("C-13", "Written into the notification instead of said: counts in the same way, whatever is written") {
-        block(); var a = db.act!!; run { CheckIns.written(app, a.blockId, a.sessionIndex, "polity notes") }; same("Polity", last()?.subjectTag); go("10:00"); asked(); a = db.act!!; run { CheckIns.written(app, a.blockId, a.sessionIndex, "nahi") }; same(2, runOf("Maths")?.completedSessions)
+        block(); var a = db.act!!; run { CheckIns.written(app, a.blockId, a.sessionIndex, "polity notes") }; same("Maths", last()?.subjectTag); go("10:00"); asked(); a = db.act!!; run { CheckIns.written(app, a.blockId, a.sessionIndex, "nahi") }; same(2, runOf("Maths")?.completedSessions)
     }
     case("C-14", "The phone cannot listen (no microphone): the half hour counts, it is not the person's fault") { block(); val a = db.act!!; run { com.riziuzi.bamboo.focus.FocusEngine.onCheckIn(app, a.blockId, a.sessionIndex, Heard.Failed("mic")) }; same(1, running?.completedSessions) }
     case("C-15", "The check-in opens by itself on the dark, locked phone (their wish)") { block(); yes(page("CheckInActivity").isNotEmpty()) { "no page opened" }; yes(Phone.screenOn) { "the screen stayed dark" } }
@@ -113,10 +115,8 @@ fun checkInCases() = area("Check-in answers") {
         }
     }
     case("C-19", "A cancelled check-in is not asked about in the evening") { block("09:00", "09:30"); cancelCheckIn(); go("22:00"); same(0, com.riziuzi.bamboo.focus.Attendance.open(app).size) }
-    case("C-20", "'Cancel' and 'stop' said aloud are words like all others and count. 'Start over' and a closing 'done' are still understood") {
-        for (w in listOf("cancel", "stop")) { block(); say(w); same(1, running?.completedSessions, "'$w'") }
-        same("START_OVER null DONE", listOf("start over", "cancel", "solved maths done").joinToString(" ") { "${CheckInCommands.of(listOf(it))}" })
-        for (w in listOf("I solved ten questions of maths", "I am done with the polity chapter", "I cancelled my plan and read history")) yes(CheckInCommands.of(listOf(w)) == null) { "'$w' was taken for a button" }
+    case("C-20", "No words are a command: 'cancel', 'stop', 'start over', 'done' and 'stop for today' count like all others, and the block goes on") {
+        for (w in listOf("cancel", "stop", "start over", "solved maths done", "stop for today", "aaj ke liye bas")) { block(); say(w); same("1 IN_PROGRESS", "${running?.completedSessions} ${running?.status}", "'$w'") }
     }
     case("C-24", "A cancelled check-in never makes a block 'stopped': first, middle or last one cancelled, no message, widget, story or statistic says so, nobody offers ten minutes, and the button goes to the next block") {
         for (widget in listOf(false, true)) for (n in 0..3) {
@@ -137,7 +137,7 @@ fun checkInCases() = area("Check-in answers") {
         }
     }
     case("C-22", "A tap on the middle of the circle counts at once, with words and without any") {
-        block(); tapCircle(); same("1 30 null", "${running?.completedSessions} ${last()?.minutes} ${last()?.heardText}"); go("10:00"); asked(); say("polity notes"); same("Polity", last()?.subjectTag); same("COMPLETED 2", "${runOf("Maths")?.status} ${runOf("Maths")?.completedSessions}")
+        block(); tapCircle(); same("1 30 null", "${running?.completedSessions} ${last()?.minutes} ${last()?.heardText}"); go("10:00"); asked(); say("polity notes"); same("Maths", last()?.subjectTag); same("COMPLETED 2", "${runOf("Maths")?.status} ${runOf("Maths")?.completedSessions}")
     }
     case("C-23", "'Cancel the check-in': only this one is not counted, the block goes on to the next one, and the widget says 'Answer' only while a check-in waits") {
         val w = com.riziuzi.bamboo.rest.NextWidget

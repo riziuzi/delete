@@ -215,7 +215,6 @@ internal class WebActs(
             // "Did you hear the soft music?"
             "heard" -> Morning.heard(ctx, a.optInt("v") == 1)
             "why" -> if (a.optInt("seen") == 1) WhyBroke.seen(ctx) else WhyBroke.stop(ctx)
-            "title" -> ui.edit().putString("title", a.optString("t").take(60)).apply()
             "snd" -> sound(a.optString("key"), a.optInt("taste") == 1)
             "set" -> set(a.getString("k"), a.opt("v")?.toString().orEmpty())
             "storyseen" -> Choices.setFlag(ctx, "storyseen", true)
@@ -249,7 +248,7 @@ internal class WebActs(
                 if (a.optInt("go") == 1) {
                     Choices.set(ctx, "videos", true); Choices.setText(ctx, "videosquiet", ""); KuroWatch.ensure(ctx)
                     val p = Videos.app(ctx)
-                    if (p == null) ctx.startActivity(VideoTestActivity.intent(ctx)) else { ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(p)); if (Videos.minutesOnly(ctx)) KuroOverlay.sitMinutes(ctx, p) }
+                    if (p == null) say("No video app is installed on this phone.") else { ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(p)); if (Videos.minutesOnly(ctx)) KuroOverlay.sitMinutes(ctx, p) }
                 }
             }
             "rest" -> if (a.optInt("on") == 1) Rest.on(ctx) else Rest.off(ctx, if (a.optInt("hour") == 1) t0() + 3_600_000L else Rest.morning(ctx))
@@ -262,7 +261,7 @@ internal class WebActs(
             "alarmplay" -> { val k = a.optString("key"); AlarmPreview.stop(); when (a.optString("t")) { "bird" -> AlarmPreview.loop(ctx, AlarmSounds.bird(k)); "bamboo" -> AlarmPreview.bamboo(ctx, AlarmSounds.bamboo(k)); "bed" -> AlarmPreview.loop(ctx, AlarmSounds.bed(k)) } }
             // An arrow on a page that was opened from the widget: back to where the person came from.
             "leave" -> (ctx as? android.app.Activity)?.moveTaskToBack(true)
-            "test" -> { Trial.setBack(ctx, a.optString("at")); test(a.getString("w")) }
+            "test" -> if (!Choices.store(ctx)) { Trial.setBack(ctx, a.optString("at")); test(a.getString("w")) }
             "trial" -> trial(a.getString("k"), a.optDouble("v", 0.0))
         }
     }
@@ -300,7 +299,7 @@ internal class WebActs(
         if (s == null) ui.edit().putInt("minutes", m).apply()
         BeginSound.play(ctx)
         val plant = s?.plant ?: PlantShop.now(ctx).chosen
-        val title = ui.getString("title", "")!!.trim().ifEmpty { s?.let { DayPlan.title(it) } ?: "" }.ifEmpty { null }
+        val title = s?.let { DayPlan.title(it) }?.ifEmpty { null }
         if (s != null) {
             DayPlan.unskip(ctx, s)
             s.subject?.let { Subjects.choose(ctx, it) }
@@ -315,7 +314,6 @@ internal class WebActs(
             DayPlan.takeByHand(ctx, s)
             DayPlan.reschedule(ctx)
         }
-        ui.edit().putString("title", "").apply()
         PlantShop.markUsed(ctx, plant)
         FocusService.start(ctx)
         com.riziuzi.bamboo.focus.Loop.begin(ctx, run)

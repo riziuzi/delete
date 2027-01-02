@@ -43,7 +43,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** The minutes of one visit to Instagram, second by second. Only what is really looked at counts: a dark or locked screen does not. */
+/** The minutes of one visit to a video app, second by second. Only what is really looked at counts: a dark or locked screen does not. */
 object KuroSit {
     /** After "Four more minutes" Kuro is as large as four minutes before. */
     const val MORE = 4
@@ -68,12 +68,15 @@ object KuroSit {
     /** The same size in videos: four minutes are about ten of them. */
     val size: Int get() = ((minutes - back) * 2.5f).toInt().coerceAtLeast(0)
 
+    /** What the closing page says: the minutes of this visit, or the number of videos. [size] is only how large Kuro is. */
+    fun told(inMinutes: Boolean, videos: Int) = if (inMinutes) "$minutes min" else "$videos"
+
     fun more() { back += MORE }
 }
 
 /**
- * Notices that Instagram was opened, and brings Kuro there. It runs only after Kuro was switched on and its page was agreed
- * to, looks at no other app, and rests while the screen is dark, during a study block and at night. Its quiet notification
+ * Notices that one of the video apps ([Videos.APPS]) was opened, and brings Kuro there. It runs only after Kuro was switched on and its page was agreed
+ * to, and rests while the screen is dark, during a study block and at night. Its quiet notification
  * can stop it. It is a service of its own, so a build can leave it out (-Pkuro=false).
  */
 class KuroWatch : Service() {
@@ -124,7 +127,8 @@ class KuroWatch : Service() {
             if (power?.isInteractive != true || keys?.isKeyguardLocked == true) { rest(5 * 60_000L); continue }
             front = withContext(Dispatchers.Default) { AppGuard.front(this@KuroWatch, from, now, front) }
             from = now - 5_000L
-            if (front == APP && !KuroOverlay.showing() && now - dismissed > 4_000L) KuroOverlay.sitMinutes(this, APP)
+            val app = front?.takeIf { it in Videos.APPS }
+            if (app != null && !KuroOverlay.showing() && now - dismissed > 4_000L) KuroOverlay.sitMinutes(this, app)
             rest(1_000L)
         }
     }
@@ -161,8 +165,6 @@ class KuroWatch : Service() {
     }
 
     companion object {
-        /** Kuro comes for Instagram only: in the other video apps many people watch lectures. */
-        const val APP = "com.instagram.android"
         const val ID = 72
         private const val CHANNEL = "kuro"
         private const val STOP = "com.riziuzi.bamboo.phone.KURO_STOP"
@@ -202,7 +204,7 @@ class KuroWatch : Service() {
         private fun note(ctx: Context): Notification {
             val nm = ctx.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "Kuro", NotificationManager.IMPORTANCE_LOW).apply { description = "Shows that Kuro is on."; setShowBadge(false) })
-            return NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat_bamboo).setContentTitle("Kuro is on").setContentText("Kuro comes when you open Instagram.")
+            return NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat_bamboo).setContentTitle("Kuro is on").setContentText("Kuro comes when you open a video app.")
                 .setSilent(true).setOngoing(true).setShowWhen(false)
                 .setContentIntent(PendingIntent.getActivity(ctx, CODE + 1, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("open", "coach/kuro"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
                 .addAction(0, "Stop", PendingIntent.getService(ctx, CODE + 2, Intent(ctx, KuroWatch::class.java).setAction(STOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))

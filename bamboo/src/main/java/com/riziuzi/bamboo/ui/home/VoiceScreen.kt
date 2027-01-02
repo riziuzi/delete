@@ -84,7 +84,6 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.google.mlkit.genai.common.FeatureStatus
 import com.riziuzi.bamboo.text.Hinglish
-import com.riziuzi.bamboo.text.Subjects
 import com.riziuzi.bamboo.ui.Bamboo
 import com.riziuzi.bamboo.ui.dayNight
 import com.riziuzi.bamboo.ui.LocalGoTo
@@ -92,7 +91,6 @@ import com.riziuzi.bamboo.ui.MenuButton
 import com.riziuzi.bamboo.ui.Tab
 import com.riziuzi.bamboo.voice.Earcons
 import com.riziuzi.bamboo.voice.SilentVoice
-import com.riziuzi.bamboo.voice.CheckInCommands
 import com.riziuzi.bamboo.voice.VoiceInput
 import com.riziuzi.bamboo.voice.VoiceLang
 import com.riziuzi.bamboo.voice.VoiceRecognizer
@@ -123,16 +121,13 @@ private object V {
 /** An offline speech pack: null while unknown, else ML Kit's [FeatureStatus], with download progress. */
 data class Pack(val status: Int?, val progress: Int? = null)
 
-/** ☰ › Voice (round 3): language, offline packs, Google voice, mic test, writing, commands, mic sound, timing, tune it. */
+/** ☰ › Voice (round 3): language, offline packs, Google voice, mic test, writing, mic sound, timing. */
 @Composable
 fun VoiceScreen(onBack: () -> Unit = {}) {
     val ctx = LocalContext.current
     val goTo = LocalGoTo.current
     val scope = rememberCoroutineScope()
     val s = VoiceSettings.state(ctx).collectAsState().value
-    var tunedV by remember { mutableIntStateOf(0) }
-    val learned by produceState(emptyList<String>(), tunedV) { value = runCatching { Subjects.learnedWords(ctx) }.getOrDefault(emptyList()) }
-    val tuned = remember(tunedV) { VoiceSettings.tuned(ctx) }
     val packs = remember { mutableStateListOf(Pack(null), Pack(null)) } // English, Hindi
     androidx.compose.runtime.LaunchedEffect(Unit) {
         packs[0] = Pack(SilentVoice.mlKitStatus(VoiceLang.ENGLISH))
@@ -186,13 +181,12 @@ fun VoiceScreen(onBack: () -> Unit = {}) {
     val heard = (pieces + listOf(partial)).filter { it.isNotBlank() }.let { if (it.isEmpty()) "" else VoiceSettings.note(ctx, it) }
 
     VoiceContent(
-        s = s, packs = packs, learned = learned, tuneWord = learned.firstOrNull { it !in tuned },
+        s = s, packs = packs,
         testing = testing, level = level, heard = heard, testDone = testDone,
         onSet = { f -> VoiceSettings.set(ctx, f) },
         onDownload = ::download,
         onTest = ::test,
         onSound = { k -> VoiceSettings.set(ctx) { it.copy(earcon = k) }; Earcons.play(ctx, open = true, key = k) },
-        onTune = { w, right -> VoiceSettings.tune(ctx, w, right); tunedV++ },
         onCheckToday = { goTo(Tab.CHECK_TODAY) },
         menu = { BackButton(onBack) },
     )
@@ -204,8 +198,6 @@ fun VoiceScreen(onBack: () -> Unit = {}) {
 private fun VoiceContent(
     s: VoiceSettings.State,
     packs: List<Pack>,
-    learned: List<String>,
-    tuneWord: String?,
     testing: Boolean,
     level: Float,
     heard: String,
@@ -214,7 +206,6 @@ private fun VoiceContent(
     onDownload: (Int) -> Unit,
     onTest: () -> Unit,
     onSound: (String) -> Unit,
-    onTune: (String, Boolean) -> Unit,
     onCheckToday: () -> Unit,
     menu: @Composable () -> Unit,
 ) {
@@ -279,30 +270,6 @@ private fun VoiceContent(
                     example = { Example("pollity", "polity", strike = true) }) { v -> onSet { it.copy(soundAlikes = v) } }
                 Divider()
                 SwitchRow(null, "Auto punctuation", null, s.punctuation, "voice-punct", glyph = ".,?") { v -> onSet { it.copy(punctuation = v) } }
-                Divider()
-                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Glyph("M")
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Words it learns from you", fontSize = 14.5.sp, color = V.Ink)
-                        Text("from your tags and what you fix", fontSize = 11.5.sp, color = V.Soft)
-                    }
-                    Pill("${learned.size}", V.Seg, V.Icon)
-                }
-                if (learned.isNotEmpty()) {
-                    FlowRow(Modifier.padding(start = 48.dp, end = 14.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        learned.take(6).forEach { Chip(it) }
-                        if (learned.size > 6) Chip("+${learned.size - 6}")
-                    }
-                }
-            }
-
-            Lbl("Voice commands")
-            Card {
-                SwitchRow(Icons.Rounded.GraphicEq, "Say a command in a check-in", null, s.commands, "voice-commands") { v -> onSet { it.copy(commands = v) } }
-                FlowRow(Modifier.padding(start = 48.dp, end = 14.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    CheckInCommands.SAID.forEach { Chip("\"$it\"") }
-                }
             }
 
             Lbl("Mic on / off sound")
@@ -331,28 +298,6 @@ private fun VoiceContent(
                         colors = SliderDefaults.colors(thumbColor = V.Green, activeTrackColor = V.Green, inactiveTrackColor = V.Seg, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
                         modifier = Modifier.testTag("voice-listen"),
                     )
-                }
-            }
-
-            if (tuneWord != null) {
-                Lbl("Tune it · one question at a time")
-                Column(
-                    Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(V.Card).padding(14.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(Icons.Rounded.Mic, null, tint = V.Green, modifier = Modifier.size(20.dp))
-                    Text(
-                        buildAnnotatedString {
-                            append("Did you say ")
-                            withStyle(SpanStyle(textDecoration = TextDecoration.Underline, color = V.Ink)) { append(tuneWord) }
-                            append("?")
-                        },
-                        fontSize = 21.sp, fontWeight = FontWeight.Light, color = V.Ink, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp).testTag("voice-tune"),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        RoundMark("✓", V.GreenPale, V.Green) { onTune(tuneWord, true) }
-                        RoundMark("✕", V.RedPale, V.Red) { onTune(tuneWord, false) }
-                    }
                 }
             }
 
@@ -536,9 +481,8 @@ fun CheckTodayGlyph(tint: Color, modifier: Modifier = Modifier.size(20.dp)) {
 private fun VoiceContentPreview() {
     VoiceContent(
         s = VoiceSettings.State(), packs = listOf(Pack(FeatureStatus.AVAILABLE), Pack(FeatureStatus.DOWNLOADABLE)),
-        learned = listOf("leetcode", "polity", "preamble", "mauryan", "integration", "graphs", "dp", "rights"),
-        tuneWord = "graphs", testing = false, level = 0f, heard = "Testing the mic, polity and leetcode.", testDone = true,
-        onSet = {}, onDownload = {}, onTest = {}, onSound = {}, onTune = { _, _ -> }, onCheckToday = {}, menu = {},
+        testing = false, level = 0f, heard = "Testing the mic, polity and leetcode.", testDone = true,
+        onSet = {}, onDownload = {}, onTest = {}, onSound = {}, onCheckToday = {}, menu = {},
     )
 }
 

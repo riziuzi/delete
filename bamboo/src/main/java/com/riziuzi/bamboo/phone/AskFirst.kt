@@ -38,10 +38,10 @@ enum class What(val title: String, val text: List<String>, val later: String, va
         "While a study block or your sleep runs, Bamboo sees which app is open, to cover the ones you block.",
         "To show what pulls you away, it also keeps the names of the apps you opened in your last 40 blocks, when you picked up the phone, and whether a message had just come. It doesn’t read messages. We never receive any of this.",
     ), "Apps are not blocked.", Trip.USAGE, backup = true),
-    KURO("Let Kuro come when Instagram opens?", listOf(
-        "While Kuro is on, Bamboo checks which app is open, also when you are not using Bamboo, but only while the screen is on. When you open Instagram, Kuro sits on top and shows your minutes. All time in Instagram counts, chats too. After 16 minutes Kuro covers the screen and suggests a break.",
+    KURO("Let Kuro come when a video app opens?", listOf(
+        "While Kuro is on, Bamboo checks which app is open, also when you are not using Bamboo, but only while the screen is on. When you open Instagram, YouTube, TikTok, Facebook or Snapchat, Kuro sits on top and shows your minutes. All time in these apps counts, chats too. After 16 minutes Kuro covers the screen and suggests a break.",
         "Bamboo keeps only the minutes of each day, for 60 days, on this phone. A notification shows that Kuro is on, and you can stop it there.",
-    ), "Kuro comes only when you open Instagram from Kuro’s page.", Trip.USAGE, backup = true),
+    ), "Kuro comes only when you open a video app from Kuro’s page.", Trip.USAGE, backup = true),
     POP_UP("Let Bamboo open by itself?", listOf(
         "Bamboo opens your check-ins and covers a blocked app with its own page. With Kuro on, the counter sits on top of the video.",
         "The page only covers the other app and can’t read it.",

@@ -4,6 +4,7 @@ import com.riziuzi.bamboo.desk.CheckPhoto
 import com.riziuzi.bamboo.desk.DeskPhotos
 import com.riziuzi.bamboo.phone.AskFirst
 import com.riziuzi.bamboo.phone.KuroOverlay
+import com.riziuzi.bamboo.phone.KuroSit
 import com.riziuzi.bamboo.phone.KuroWatch
 import com.riziuzi.bamboo.phone.Quiet
 import com.riziuzi.bamboo.phone.Videos
@@ -116,11 +117,11 @@ fun askingCases() = area("Permissions, photo, Kuro") {
         run { CheckPhoto.taken(app, a.blockId, a.sessionIndex, a.sessionEndsAtUtc, "yes", android.graphics.Bitmap(), null) }; same(0, kept.size, "taken after Cancel")
     }
 
-    // ------------------------------------------------------------ Kuro and Instagram
+    // ------------------------------------------------------------ Kuro and the video apps
     case("U-01", "Kuro comes when Instagram opens from the home screen, counts only what is looked at, and stops with the switch") {
         phone("10:00"); openBamboo(); act("videos", "on" to 1); agree(What.KURO, ok = false); leaveBamboo(HOME); use(INSTA); seconds(5); yes(!KuroOverlay.showing() && !watcher) { "he came without Agree" }
         openBamboo(); kuro(); yes(watcher); leaveBamboo(HOME); wait(1); yes(!KuroOverlay.showing()) { "on the home screen" }
-        use("com.google.android.youtube"); seconds(6); yes(!KuroOverlay.showing()) { "on another app" }
+        use("com.whatsapp"); seconds(6); yes(!KuroOverlay.showing()) { "on another app" }
         use(INSTA); seconds(3); yes(KuroOverlay.showing()) { "he did not come" }; val a = watched(); wait(5); yes(watched() - a in 295..305) { "5 minutes were ${watched() - a} s" }
         yes(KuroOverlay.size in 10..13) { "size ${KuroOverlay.size} after five minutes" }
         // In the pocket nothing counts.
@@ -129,6 +130,21 @@ fun askingCases() = area("Permissions, photo, Kuro") {
         openBamboo(); act("videos", "on" to 0); leaveBamboo(HOME); use(INSTA); seconds(8); yes(!KuroOverlay.showing() && !watcher) { "he came although he is off" }; yes(KuroWatch.ID !in Phone.notes.showing) { "his note stayed" }
         // "Stop counting for today" ends at midnight.
         openBamboo(); act("videos", "on" to 1); seconds(1); KuroWatch.quiet(app); seconds(2); yes(!watcher) { "still looking" }; putDown(); go("00:01"); yes(watcher) { "not back after midnight" }
+    }
+    case("U-03", "Kuro comes by himself on each of the five video apps, goes with from one to the next, and the minutes of all of them are one number") {
+        phone("10:00"); openBamboo(); kuro(); leaveBamboo(HOME); wait(1)
+        val five = listOf(INSTA, "com.google.android.youtube", "com.zhiliaoapp.musically", "com.ss.android.ugc.trill", "com.facebook.katana", "com.snapchat.android"); val a = watched()
+        for (p in five) { use(p); seconds(5); yes(KuroOverlay.showing()) { "he did not come on $p" }; same(p, KuroOverlay.on); wait(2); use(HOME); seconds(5); yes(!KuroOverlay.showing()) { "he stayed after $p" } }
+        yes(watched() - a in 720..780) { "six times two minutes were ${watched() - a} s" }
+        // Straight from one video app into the next: he leaves the first and sits on the second.
+        use(INSTA); wait(3); use("com.google.android.youtube"); seconds(8); yes(KuroOverlay.showing()) { "he did not go along" }; same("com.google.android.youtube", KuroOverlay.on)
+        // A browser, a messenger and a music app are none of them.
+        for (p in listOf("com.android.chrome", "com.whatsapp", "com.google.android.apps.youtube.music", "com.instagram.barcelona")) { use(p); seconds(6); yes(!KuroOverlay.showing()) { "he came on $p" } }
+    }
+    case("U-04", "After 16 minutes Kuro is as large as after 40 videos, and the closing page says 16 min, not 40") {
+        phone("10:00"); openBamboo(); kuro(); leaveBamboo(HOME); use("com.google.android.youtube"); wait(15); yes(KuroSit.size < 40) { "covered too early: ${KuroSit.size}" }
+        wait(2); yes(KuroSit.size >= 40) { "not covered after 16 minutes: ${KuroSit.size}" }; val m = KuroSit.minutes; yes(m in 16..17) { "$m minutes" }
+        same("$m min", KuroSit.told(true, KuroSit.size)); same("40", KuroSit.told(false, 40))
     }
     case("U-02", "Kuro and a study block: the app is covered once, no minute counts twice, and only one note is seen") {
         phone("10:00"); openBamboo(); kuro(); leaveBamboo(HOME); plan(study("Maths", "10:05", "10:35")); use(INSTA); go("10:04"); yes(KuroOverlay.showing()); go("10:06")

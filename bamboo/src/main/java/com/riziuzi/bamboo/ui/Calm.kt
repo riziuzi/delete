@@ -229,24 +229,24 @@ fun rememberStarted(): Boolean {
 }
 
 /**
- * Small interface sounds from Utho's sound set (handbook Ch 18.3 steps 41, 43, 44): a soft chime when a block
- * starts and a soft drop when it is cancelled. They follow the phone's silent and Do Not Disturb modes.
+ * Small sounds of the phone's side. The bowl that says "a block has begun" follows the alarm volume: media is often turned
+ * down in another app, and then the start must still be heard. Everything else follows the media volume. All of them
+ * follow the phone's silent switch and Do Not Disturb.
  */
 object UiSounds {
     /** The soft singing bowl (round 3's pick): a low beating pair under a little room. Its level is in the file. */
-    fun start(ctx: Context) = play(ctx, R.raw.snd_start_bowl, 1f)
-    fun cancel(ctx: Context) = play(ctx, R.raw.snd_drop_close, 0.3f)
+    fun start(ctx: Context) = play(ctx, R.raw.snd_start_bowl, 1f, AudioAttributes.USAGE_ALARM)
+    fun cancel(ctx: Context) = play(ctx, R.raw.snd_drop_close, 0.3f, AudioAttributes.USAGE_MEDIA)
 
     private var pool: android.media.SoundPool? = null
     private var tickId = 0
 
+    private fun attrs(usage: Int) = AudioAttributes.Builder().setUsage(usage).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+
     /** A very soft click for each mark of a dial (a few ms of filtered noise); the buzz is the view's haptic. */
     fun tick(ctx: Context, volume: Float = 1f) {
         if (runCatching { quiet(ctx) }.getOrDefault(true)) return
-        val p = pool ?: android.media.SoundPool.Builder().setMaxStreams(2).setAudioAttributes(
-            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
-        ).build().also {
+        val p = pool ?: android.media.SoundPool.Builder().setMaxStreams(2).setAudioAttributes(attrs(AudioAttributes.USAGE_MEDIA)).build().also {
             pool = it
             tickId = it.load(ctx.applicationContext, R.raw.tick_soft, 1)
         }
@@ -258,14 +258,10 @@ object UiSounds {
         return am.ringerMode != AudioManager.RINGER_MODE_NORMAL || com.riziuzi.bamboo.phone.Quiet.silent(ctx)
     }
 
-    private fun play(ctx: Context, id: Int, volume: Float) {
+    private fun play(ctx: Context, id: Int, volume: Float, usage: Int) {
         if (runCatching { quiet(ctx) }.getOrDefault(true)) return
-        val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
         val am = ctx.getSystemService(AudioManager::class.java)
-        val mp = runCatching { MediaPlayer.create(ctx.applicationContext, id, attrs, am.generateAudioSessionId()) }.getOrNull() ?: return
+        val mp = runCatching { MediaPlayer.create(ctx.applicationContext, id, attrs(usage), am.generateAudioSessionId()) }.getOrNull() ?: return
         mp.setVolume(volume, volume)
         mp.setOnCompletionListener { it.release() }
         runCatching { mp.start() }.onFailure { mp.release() }

@@ -3,8 +3,12 @@
      an alarm clock is not on its list. There the button opens the app's page in the phone's settings instead (AlarmGuard). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" tools:node="remove" />
-    <!-- The practice alarm belongs to the test buttons, which this build does not have: one service less to explain to Google. -->
+    <!-- This build has no Test: its practice alarm, its pages and its timer are left out, which is also one service less to explain to Google. -->
     <application>
         <service android:name="com.riziuzi.bamboo.sleep.TestAlarmService" tools:node="remove" />
+        <activity android:name="com.riziuzi.bamboo.phone.VideoTestActivity" tools:node="remove" />
+        <activity android:name="com.riziuzi.bamboo.ui.SleepTestActivity" tools:node="remove" />
+        <activity android:name="com.riziuzi.bamboo.rest.OnActivity" tools:node="remove" />
+        <receiver android:name="com.riziuzi.bamboo.web.TryReceiver" tools:node="remove" />
     </application>
 </manifest>

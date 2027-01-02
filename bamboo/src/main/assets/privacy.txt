@@ -1,13 +1,13 @@
-Effective from 1 January 2027.
+Effective from 2 January 2027.
 This policy covers the Android app Bamboo. The developer is riziuzi. Bamboo's page in the Play Store has an email address for questions about privacy.
 Bamboo is an alarm clock and study timer. It has no account and no advertising. We don't receive your study record, photos, voice or location. Your data stays on your phone, except where this page says otherwise.
 # What Bamboo keeps on your phone
-Your schedule, study blocks, sleep times, check-in answers as text, moods, subjects, coins and settings.
+Your schedule, study blocks, sleep times, check-in answers as text, subjects, coins and settings.
 The photos from your check-ins and the morning photo, if you switch them on.
 Your steps of the last 14 days, if you switch on the step counter.
 The names of the apps you opened during your last 40 study blocks, how often you tried to open a blocked app, and when you picked up the phone, if you allow Usage access.
 Whether another app showed a message during a block. Bamboo doesn't read the message.
-How many minutes you spent in Instagram with Kuro on each of the last 60 days, if you switch him on.
+How many minutes you spent in Instagram, YouTube, TikTok, Facebook and Snapchat together on each of the last 60 days, if you switch on Kuro's minute counter.
 # Microphone
 Bamboo listens only while a check-in, a reading page or a microphone test is open. A check-in opens by itself at its time and then listens for some seconds. Your speech is turned into text on your phone. Bamboo keeps the text, not the sound. If your phone can't do this offline, you type your answer.
 If you switch on "Google voice when online", the speech service of your phone may receive the sound. Its own privacy policy applies.
@@ -17,7 +17,7 @@ If you switch on Photo at check-ins, Bamboo takes one photo with the front camer
 Photos stay on your phone and are never uploaded. They are kept until you delete them in Bamboo.
 # Which app is open (Usage access)
 If you allow it, Bamboo reads which app is open while a study block or your sleep runs. It uses this to cover the apps you block and to show what pulled you away. If you miss a block, it also asks Android how long the apps you block were open around that time.
-If you turn Kuro on, Bamboo also does this during the rest of the day, but only while the screen is on, to show Kuro when you open Instagram and to count your minutes there.
+If you turn Kuro on, Bamboo also does this during the rest of the day, but only while the screen is on, to show Kuro when you open Instagram, YouTube, TikTok, Facebook or Snapchat and to count your minutes there.
 # Location
 If you switch on "Ask when away from home", Bamboo looks up your rough place in the evening while it is open and compares it with where you usually sleep. The places of your last 21 evenings stay on your phone.
 If you switch on "Weather on Home", your town or your rough place, rounded to about ten kilometres, is sent to Open-Meteo to receive the weather.

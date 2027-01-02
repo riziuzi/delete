@@ -17,6 +17,7 @@ class BambooApp : Application() {
         if (com.riziuzi.bamboo.sleep.LockedWake.ownProcess() || !com.riziuzi.bamboo.sleep.LockedWake.unlocked(this)) return
         // First, so a crash anywhere later is written down for Test to show.
         com.riziuzi.bamboo.core.CrashLog.install(this)
+        com.riziuzi.bamboo.web.Choices.hideTests(this)
         com.riziuzi.bamboo.sleep.AlarmGuard.watch(this)
         Notifications.ensureChannels(this)
         // The silent on-device speech model is fetched once in the background, so voice checks need no sound

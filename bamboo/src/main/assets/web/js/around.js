@@ -41,7 +41,7 @@ const AROUND = S => {
   function meet(h) { const f = BB.s.first; dot.style.display = MEET.on() && !MEET.had('menu') && ['ready', 'empty'].includes(h.mode) && !h.sheet ? '' : 'none'; if (!MEET.on()) return; if (h.story >= 0) MEET.story = 1;
     still = h.mode === 'ready' && !h.sheet && !h.g && !h.sw && !h.yz && h.story < 0 && !BB.s.result && !BB.s.sleep && !BB.s.run && !shown && S.ui.offsetParent ? still + 1 : 0; if (card && (BB.s.run || BB.s.sleep)) ask('');
     if (still < (MEET.story ? 40 : 4) || MEET.used || card) return; if (f.card) { ask(f.card); return; } if (f.fin && MEET.can('else')) { MEET.did('else'); S.say(null, 'Everything else is here.', 4600, { firm: 1, x: 62, y: 0, below: 82 }); S.bubble && (S.bubble.style.zIndex = 9); } }
-  setInterval(() => { if (document.hidden) return; MEET.seen = Date.now(); quiet(); const h = H(); if (h) meet(h); calm = BB.s.widget && h && h.mode === 'ready' && !h.sheet && !h.g && h.story < 0 && !BB.s.result && !BB.s.sleep && S.ui.offsetParent ? calm + 1 : 0; if (calm > 8 && !shown && !over && !card && !(MEET.on() && (MEET.used || !MEET.had('else')))) offer(1); }, 500);
+  setInterval(() => { if (document.hidden) return; MEET.seen = Date.now(); quiet(); if (shown && BB.s.run) offer(0); const h = H(); if (h) meet(h); calm = BB.s.widget && h && h.mode === 'ready' && !h.sheet && !h.g && h.story < 0 && !BB.s.result && !BB.s.run && !BB.s.sleep && S.ui.offsetParent ? calm + 1 : 0; if (calm > 8 && !shown && !over && !card && !(MEET.on() && (MEET.used || !MEET.had('else')))) offer(1); }, 500);
 
   // the weather outside: only for a person who named their town in Settings
   S.wxSync = () => { S.wx = S.wxTest || (BB.s.wx && BB.s.wx.k) || null; }; S.wxSync(); BB.on.push(() => { S.wxSync(); quiet(); });

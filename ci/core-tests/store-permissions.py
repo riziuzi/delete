@@ -6,6 +6,8 @@ import sys, zipfile, xml.etree.ElementTree as E
 WANT = {"android.permission." + n for n in """INTERNET ACCESS_NETWORK_STATE RECORD_AUDIO CAMERA ACCESS_COARSE_LOCATION ACTIVITY_RECOGNITION POST_NOTIFICATIONS
  FOREGROUND_SERVICE FOREGROUND_SERVICE_SPECIAL_USE USE_FULL_SCREEN_INTENT USE_EXACT_ALARM SCHEDULE_EXACT_ALARM SYSTEM_ALERT_WINDOW RECEIVE_BOOT_COMPLETED
  VIBRATE WAKE_LOCK ACCESS_NOTIFICATION_POLICY PACKAGE_USAGE_STATS""".split()} | {"com.android.vending.BILLING"}
+# Pages and helpers of the page "Test". The file for the Play Store has none of them.
+TESTS = ("VideoTestActivity", "SleepTestActivity", "OnActivity", "TryReceiver", "TestAlarmService")
 # A name of the app's own, which Android's library adds. It is no permission that somebody is asked for.
 OWN = "com.riziuzi.bamboo.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
 
@@ -50,6 +52,7 @@ def main(path):
         if "ACCESSIBILITY" in a.get("permission", "").upper(): wrong.append(f"Accessibility: {a['name']}")
         if a.get("foregroundServiceType") and a["foregroundServiceType"] not in ("specialUse", "1073741824", "0x40000000"): wrong.append(f"{a['name']}: {a['foregroundServiceType']}")
         if a.get("name", "").endswith("DeskCheckService"): wrong.append("the old desk camera")
+    wrong += [f"a test page: {a['name']}" for _, a in l if a.get("name", "").split(".")[-1] in TESTS]
     if not any(t == "service" for t, _ in l): wrong.append("the file could not be read")
     print(f"R-01: {len(got)} permissions, {'right' if not wrong else 'WRONG'}"); [print("  " + w) for w in wrong]
     return bool(wrong)

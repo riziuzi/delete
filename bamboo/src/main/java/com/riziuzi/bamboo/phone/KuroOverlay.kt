@@ -71,8 +71,8 @@ object KuroOverlay {
     private var minutes = false
     private var test = false
 
-    /** The number at which the last sitting was stopped, for Kuro's page. */
-    fun stoppedAt(ctx: Context) = Choices.text(ctx, "videostop").toIntOrNull() ?: 0
+    /** At how many minutes or videos the last sitting was stopped, for Kuro's page. */
+    fun stoppedAt(ctx: Context) = Choices.text(ctx, "videostop")
 
     fun showing() = box != null
 
@@ -143,7 +143,7 @@ object KuroOverlay {
 
     /** She was obeyed: Bamboo comes to the front and says at which number. */
     private fun back(ctx: Context) {
-        Choices.setText(ctx, "videostop", "$n")
+        Choices.setText(ctx, "videostop", KuroSit.told(minutes, n))
         if (!test) Videos.change(ctx) { it.copy(stopped = it.stopped + 1) }
         n = 0
         KuroWatch.obeyed()
@@ -162,6 +162,7 @@ object KuroOverlay {
         private var stop: View? = null
         private var said: TextView? = null
         private var small = false
+        private var bars = 0
         private val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
             if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
@@ -248,7 +249,7 @@ object KuroOverlay {
                 val p = (14 * d).toInt()
                 setPadding(p, p, p, p)
                 val min = (day.ms / 60_000L).toInt()
-                addView(word(if (minutes) "${AppGuard.name(ctx, app)} today: $min min" else "${day.n} today, $min min", 18f), gap(40))
+                addView(word(if (minutes) "Video apps today: $min min" else "${day.n} today, $min min", 18f), gap(40))
                 addView(button("Make it small", 0x29FFFFFF, -1) { shrink(true) }, gap(48))
                 addView(button("Stop counting for today", 0x29FFFFFF, -1) { KuroWatch.quiet(ctx) }, gap(48).apply { topMargin = (8 * d).toInt() })
             }
@@ -279,8 +280,10 @@ object KuroOverlay {
             root.setBackgroundColor(0xB30A0818.toInt())
             root.isClickable = true
             lp.width = WindowManager.LayoutParams.MATCH_PARENT; lp.height = WindowManager.LayoutParams.MATCH_PARENT; lp.y = 0
+            // The whole screen, also the strip at the bottom that Android keeps for its own line.
+            if (Build.VERSION.SDK_INT >= 30) { bars = lp.fitInsetsTypes; lp.fitInsetsTypes = 0 }
             (column.layoutParams as FrameLayout.LayoutParams).topMargin = (50 * d).toInt()
-            root.addView(s, FrameLayout.LayoutParams((320 * d).toInt(), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (64 * d).toInt() })
+            root.addView(s, FrameLayout.LayoutParams((320 * d).toInt(), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = ((if (Build.VERSION.SDK_INT >= 30) 88 else 64) * d).toInt() })
             update()
             if (!test) Videos.change(ctx) { it.copy(asked = it.asked + 1) }
             VoiceLog.add("videos:stopped:$n")
@@ -292,6 +295,7 @@ object KuroOverlay {
             root.background = null
             root.isClickable = false
             lp.width = WindowManager.LayoutParams.WRAP_CONTENT; lp.height = WindowManager.LayoutParams.WRAP_CONTENT; lp.y = (34 * d).toInt()
+            if (Build.VERSION.SDK_INT >= 30) lp.fitInsetsTypes = bars
             (column.layoutParams as FrameLayout.LayoutParams).topMargin = 0
             update()
             say(if (minutes) "Four more minutes, and then we stop." else "Ten more, and then we stop.")

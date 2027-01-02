@@ -364,7 +364,7 @@ internal object WebState {
         "id" to (id ?: "free"), "key" to b.clientEventId, "n" to name, "art" to look.first, "tone" to look.second, "min" to shownMinutes(b),
         "el" to FocusEngine.focusedMs(b, active, pause, now), "at" to now, "graceEnd" to if (b.queueId == null && now < b.startedAtUtc + graceMs) b.startedAtUtc + graceMs else 0,
         "paused" to (pause?.takeIf { it.blockId == b.clientEventId }?.pausedAtUtc ?: 0), "plant" to b.plant, "sess" to b.completedSessions, "of" to if (b.plannedMinutes <= 0) 1 else b.targetSessions, "ev" to (if (b.gap > 0) b.gap else Rules.SESSION_MINUTES),
-        "desk" to desk, "dot" to dot, "title" to (b.title ?: ""), "coins" to sessions.sumOf { it.coinsAwarded },
+        "desk" to desk, "dot" to dot, "title" to (b.title ?: ""), "auto" to if (b.queueId != null) 1 else 0, "from" to b.startedAtUtc, "coins" to sessions.sumOf { it.coinsAwarded },
         // The time of a check-in has come, and nobody has answered yet.
         "ask" to (active != null && active.blockId == b.clientEventId && active.awaitingVoiceReply),
     )
@@ -559,7 +559,7 @@ internal object WebState {
             put("gone", takenOff(items, DayPlan.goneToday(ctx), runs))
             put("gaps", gaps(Attendance.all(ctx), { id -> inp.blocks.firstOrNull { it.clientEventId == id }?.let(::titleOf) ?: "Focus" }, dayStart))
             put("tags", tags.map { t -> val (art, c) = paper(t.color); mapOf("n" to t.name, "c" to c, "art" to art) })
-            put("tag", chosen); put("title", prefs.getString("title", "") ?: ""); put("min", prefs.getInt("minutes", 60)); put("voice", if (Choices.on(ctx, "voicecheck")) 1 else 0); put("vfree", if (Choices.on(ctx, "voicefree")) 1 else 0); put("desk", CheckPhoto.on(ctx))
+            put("tag", chosen); put("min", prefs.getInt("minutes", 60)); put("voice", if (Choices.on(ctx, "voicecheck")) 1 else 0); put("vfree", if (Choices.on(ctx, "voicefree")) 1 else 0); put("desk", CheckPhoto.on(ctx))
             // The loop: on or off, its break, and the round that waits. And the way back to work, if somebody needs one now.
             put("loop", mapOf("on" to if (Loop.on(ctx)) 1 else 0, "br" to Loop.breakMinutes(ctx), "next" to Loop.next(ctx)?.let { mapOf("at" to it.atUtc, "min" to it.minutes, "n" to (it.title ?: chosen ?: "Focus"), "round" to it.round) }))
             val due = runCatching { Back.offer(ctx) }.getOrNull()
@@ -613,8 +613,8 @@ internal object WebState {
                 "next" to (next?.let { n -> "${name(n.item)} ${DayPlan.label(n.item.startMinute).lowercase().replace(":00", "")}" } ?: ""),
                 "days" to week.map { d -> inp.minutesOn(d) > 0 },
             ))
-            // The Test page: the next tried alarm, and what each coach has recorded.
-            if (Choices.on(ctx, "tests")) put("trial", Tries.trial(ctx) + ("live" to Tries.live(ctx, today, focusToday.count { it.status == BlockStatus.COMPLETED.name && !FocusEngine.isTest(ctx, it.clientEventId) }, minutesToday, week.count { d -> inp.minutesOn(d) > 0 }, coins,
+            // The Test page (not in the Play Store): the next tried alarm, and what each coach has recorded.
+            if (!Choices.store(ctx)) put("trial", Tries.trial(ctx) + ("live" to Tries.live(ctx, today, focusToday.count { it.status == BlockStatus.COMPLETED.name && !FocusEngine.isTest(ctx, it.clientEventId) }, minutesToday, week.count { d -> inp.minutesOn(d) > 0 }, coins,
                 inp.blocks.count { it.blockType == BlockType.FOCUS.name && it.status == BlockStatus.COMPLETED.name }, focusToday.sumOf { b -> Touches.between(touches, b.startedAtUtc, b.endedAtUtc ?: now).size })))
             put("set", settings(ctx, hs, night?.startMinute, night?.let { DayPlan.endMinute(it) }) + ("need" to tags.map { listOf(it.name, extra.need[it.name] ?: 0) }))
         }

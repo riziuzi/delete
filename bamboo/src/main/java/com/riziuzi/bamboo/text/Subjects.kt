@@ -3,33 +3,8 @@ package com.riziuzi.bamboo.text
 import android.content.Context
 import com.riziuzi.bamboo.data.BambooDb
 
-/** Loads Utho's on-device meaning table from the app's assets once (about 10 MB, a fraction of a second). */
-object MeaningModel {
-    @Volatile private var loaded: Meaning? = null
-    @Volatile private var failed = false
-
-    fun get(ctx: Context): Meaning? {
-        loaded?.let { return it }
-        if (failed) return null
-        synchronized(this) {
-            loaded?.let { return it }
-            loaded = runCatching {
-                ctx.assets.open("meaning/words.txt").use { w ->
-                    ctx.assets.open("meaning/vectors.bin").use { v -> Meaning.load(w, v) }
-                }
-            }.onFailure { failed = true }.getOrNull()
-            return loaded
-        }
-    }
-
-    /** Start loading in the background so it's ready by the time an answer is finished. */
-    fun preload(ctx: Context) {
-        if (loaded == null && !failed) Thread { get(ctx.applicationContext) }.apply { isDaemon = true }.start()
-    }
-}
-
 /**
- * The subject tags a check-in answer is filed under (the Tags sheet, handbook Ch 18.6). The list starts with
+ * The subjects a block can have (the Tags sheet, handbook Ch 18.6). The list starts with
  * Utho's UPSC subjects; the student can add, rename, recolour and archive tags.
  */
 object Subjects {
@@ -68,41 +43,10 @@ object Subjects {
         return BambooDb.get(ctx).dao().activeTags().map { it.name }.ifEmpty { DEFAULT }
     }
 
-    /** The tag the student picked on the grove; the check-in's guess when the answer names no subject. */
+    /** The subject the student picked on Home; a free block has it. */
     fun chosen(ctx: Context): String? = ctx.getSharedPreferences("tags", Context.MODE_PRIVATE).getString("chosen", null)
 
     fun choose(ctx: Context, name: String?) {
         ctx.getSharedPreferences("tags", Context.MODE_PRIVATE).edit().putString("chosen", name).apply()
-    }
-
-    /**
-     * Utho's classifier: word list + words learned from answers the student confirmed or fixed + the meaning
-     * model. Only confirmed answers teach it, so a wrong guess that saved itself never reinforces itself.
-     */
-    /** Every word the check-ins have learned, most used first (☰ › Voice). */
-    suspend fun learnedWords(ctx: Context): List<String> {
-        val subjects = list(ctx)
-        val counts = HashMap<String, HashMap<String, Int>>()
-        BambooDb.get(ctx).dao().confirmedSessions().filter { it.subjectTag in subjects && !it.heardText.isNullOrBlank() }.forEach { s ->
-            val m = counts.getOrPut(s.subjectTag!!) { HashMap() }
-            Learning.contentWords(s.heardText!!).forEach { w -> m[w] = (m[w] ?: 0) + 1 }
-        }
-        val notWords = com.riziuzi.bamboo.voice.VoiceSettings.notWords(ctx)
-        return Learning.learnedWords(counts).values.flatten().distinct().filter { it !in notWords }
-    }
-
-    suspend fun classifier(ctx: Context): TopicClassifier {
-        val subjects = list(ctx)
-        val confirmed = BambooDb.get(ctx).dao().confirmedSessions()
-            .filter { it.subjectTag in subjects && !it.heardText.isNullOrBlank() }
-        val examples = confirmed.groupBy { it.subjectTag!! }.mapValues { (_, v) -> v.take(30).map { it.heardText!! } }
-        val counts = HashMap<String, HashMap<String, Int>>()
-        confirmed.forEach { s ->
-            val m = counts.getOrPut(s.subjectTag!!) { HashMap() }
-            Learning.contentWords(s.heardText!!).forEach { w -> m[w] = (m[w] ?: 0) + 1 }
-        }
-        val notWords = com.riziuzi.bamboo.voice.VoiceSettings.notWords(ctx)
-        val learned = Learning.learnedWords(counts).mapValues { (_, v) -> v.filter { it !in notWords } }.filterValues { it.isNotEmpty() }
-        return TopicClassifier(subjects, examples, MeaningModel.get(ctx), learned)
     }
 }

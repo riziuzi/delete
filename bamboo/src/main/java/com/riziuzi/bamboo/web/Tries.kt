@@ -79,7 +79,7 @@ object Tries {
             "yuzu" to listOf(listOf("Step counter", if (!Steps.can(ctx)) "Not on this phone" else if (Steps.on(ctx)) "On" else "Off"), listOf("Steps today", if (Steps.on(ctx)) "${Steps.all(ctx)[today] ?: 0}" else "No data")),
             "kuro" to listOf(
                 listOf("App usage access", yes(AppGuard.allowed(ctx))), listOf("Do Not Disturb access", yes(Quiet.allowed(ctx))), listOf("Do Not Disturb now", if (Quiet.on(ctx)) "On" else "Off"),
-                listOf("Blocked apps", if (Choices.on(ctx, "block")) AppGuard.label(ctx) else "Off"), listOf("Short videos today", if (Videos.wanted(ctx)) "${v?.n ?: 0}, ${(v?.ms ?: 0L) / 60_000L} min" else "Off"), listOf("Phone pick-ups in blocks today", "$touches"),
+                listOf("Blocked apps", if (Choices.on(ctx, "block")) AppGuard.label(ctx) else "Off"), listOf("Video apps today", if (Videos.wanted(ctx)) "${(v?.ms ?: 0L) / 60_000L} min" else "Off"), listOf("Phone pick-ups in blocks today", "$touches"),
             ) + reached.map { listOf("Blocked: ${it.key}", "${it.value}") },
             "poko" to listOf(listOf("Coins", "$coins"), listOf("Plants", "$plants"), listOf("Weather", Weather.now(ctx, System.currentTimeMillis()) ?: "Off")),
         )

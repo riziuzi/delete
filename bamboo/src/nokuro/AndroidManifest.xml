@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only in builds made with -Pkuro=false: Kuro does not come by himself when Instagram is opened (he still comes from his own page). -->
+<!-- Only in builds made with -Pkuro=false: Kuro does not come by himself when a video app is opened (he still comes from his own page). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <application>
         <service android:name="com.riziuzi.bamboo.phone.KuroWatch" tools:node="remove" />

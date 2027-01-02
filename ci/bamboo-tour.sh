@@ -70,8 +70,15 @@ alive "the start of the release build" || exit 1
 phone exec-out screencap -p > "$OUT/release-smoke.png"
 phone shell pidof $PKG > "$OUT/release-pid.txt" || echo "NOT RUNNING" > "$OUT/release-pid.txt"
 phone shell am force-stop $PKG
-phone shell am start -W -n $PKG/.ui.MainActivity --es open WORLD
-sleep 10
+phone shell am start -W -n $PKG/.ui.MainActivity --es open world
+# The picture itself is checked: the island has to be on the screen, not only some page of Bamboo.
+WORLD=""
+for i in 1 2 3 4 5 6 7 8; do
+  sleep 5
+  phone exec-out screencap > /tmp/world.raw || true
+  if python3 ci/world-seen.py /tmp/world.raw >> "$OUT/release-world-seen.txt" 2>&1; then WORLD=yes; break; fi
+done
+[ -n "$WORLD" ] && echo "the World is open" > "$OUT/release-world.txt" || echo "NOT OPEN" > "$OUT/release-world.txt"
 alive "the World of the release build" || exit 1
 phone exec-out screencap -p > "$OUT/release-world-1.png"
 phone shell "input tap 540 1300; sleep 1; input swipe 300 1500 700 900 400; sleep 1; input tap 420 1500"
@@ -84,5 +91,6 @@ phone logcat -d | grep -E "FATAL|AndroidRuntime" -A 25 > "$OUT/release-crash.txt
 if grep -qE "FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|TOUR TIMED OUT" "$OUT/instrument.txt"; then exit 1; fi
 if ! grep -qE "^OK \(" "$OUT/instrument.txt"; then exit 1; fi
 if [ ! -s "$OUT/release-pid.txt" ] || grep -q "NOT RUNNING" "$OUT/release-pid.txt"; then exit 1; fi
+if ! grep -q "the World is open" "$OUT/release-world.txt"; then exit 1; fi
 if [ ! -s "$OUT/release-world-pid.txt" ] || grep -q "NOT RUNNING" "$OUT/release-world-pid.txt"; then exit 1; fi
 exit 0

@@ -40,14 +40,12 @@ sleep/RingWatch.kt
 sleep/NightAlarm.kt
 sleep/AlarmGrowth.kt
 sleep/WakePushups.kt
-text/VoiceCommands.kt
 text/TopicClassifier.kt
 text/Subjects.kt
 text/Learning.kt
 text/Topics.kt
 text/Phonetic.kt
 text/Hinglish.kt
-voice/CheckInCommands.kt
 voice/QuietWindow.kt
 voice/AudioGuard.kt
 phone/AppGuard.kt

@@ -288,7 +288,8 @@ object FocusEngine {
         if (heard is Heard.Cancelled) return onCancelled(ctx, block, active, now)
         val answer = heard as? Heard.Words
         val words = answer?.text?.ifBlank { null }
-        val subject = Rules.cleanSubject(if (heard is Heard.Unasked) com.riziuzi.bamboo.text.Subjects.chosen(ctx) else answer?.subject)
+        // The block's own subject, whatever was said. Only a free block that has none takes the one that is chosen on Home.
+        val subject = Rules.cleanSubject(block.subject ?: if (block.planRef != null) null else answer?.subject ?: com.riziuzi.bamboo.text.Subjects.chosen(ctx))
         val done = block.completedSessions + 1
         // The last session is over: with a cancelled check-in before it, the block ends here too, just not in full.
         val complete = done >= block.targetSessions || index + 1 >= block.targetSessions

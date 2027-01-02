@@ -27,7 +27,7 @@
     <!-- Switches on Do Not Disturb during a study block, and off again at its end (phone/Quiet.kt). The student allows it in the phone's settings. -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
-    <!-- To see which app is in front while a block or a night runs, so a closed app can be covered, and for Kuro on Instagram. The student allows it in the phone's settings. -->
+    <!-- To see which app is in front while a block or a night runs, so a closed app can be covered, and for Kuro's minute counter. The student allows it in the phone's settings. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -122,14 +122,14 @@
                 android:value="When the user starts a study block, or a block they planned begins, Bamboo runs a countdown and shows it in a notification. During the block it covers the apps the user chose to block and keeps Do Not Disturb on, if the user allowed both. At each check-in time it opens a page that asks what the user studied. The user can pause or stop the block at any time. If the system stops it, the countdown stops, check-ins do not come and the study record is wrong. It plays no media, sends no data and uses no location, camera or microphone in the background." />
         </service>
 
-        <!-- Kuro on Instagram: only after the student switched him on and agreed (phone/KuroWatch.kt). -Pkuro=false leaves it out. -->
+        <!-- Kuro's minute counter in Instagram, YouTube, TikTok, Facebook and Snapchat: only after the student switched him on and agreed (phone/KuroWatch.kt). -Pkuro=false leaves it out. -->
         <service
             android:name=".phone.KuroWatch"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="The user can switch on Kuro, a figure that shows how long Instagram has been open. While this is on and the screen is in use, Bamboo checks which app is in front. When it is Instagram, a small window on top shows the minutes. After 16 minutes it covers the screen and suggests a break. A notification stays visible and has a button to stop it. If the system stops it, the minutes are wrong and the break is not suggested. It plays no media, sends no data and uses no location, camera or microphone. It rests while the screen is off and during a study block, and it ends when the user switches Kuro off." />
+                android:value="The user can switch on Kuro, a figure that shows how long a video app has been open: Instagram, YouTube, TikTok, Facebook or Snapchat. While this is on and the screen is in use, Bamboo checks which app is in front. When it is one of these five apps, a small window on top shows the minutes. After 16 minutes it covers the screen and suggests a break. A notification stays visible and has a button to stop it. If the system stops it, the minutes are wrong and the break is not suggested. It plays no media, sends no data and uses no location, camera or microphone. It rests while the screen is off and during a study block, and it ends when the user switches Kuro off." />
         </service>
         <receiver
             android:name=".phone.KuroWatch$Again"
@@ -326,7 +326,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="When the user starts sleep or a nap, or the bedtime they planned arrives, Bamboo shows until when they sleep, notices if the phone is picked up, covers blocked apps if the user switched that on, and rings the wake-up alarm at the set time. The alarm stops after the push-ups or taps the user chose. If the system stops it, the alarm may not ring and the user oversleeps. It joins a sleep timer and an alarm clock in one night." />
+                android:value="When the user starts sleep or a nap, or the bedtime they planned arrives, Bamboo shows until when they sleep, notices if the phone is picked up, covers blocked apps if the user allowed it, and rings the wake-up alarm at the set time. The alarm stops after the push-ups or taps the user chose. If the system stops it, the alarm may not ring and the user oversleeps. It joins a sleep timer and an alarm clock in one night." />
         </service>
 
         <!-- Try the alarm (Test): rings like the real wake-up alarm, so clearing the app doesn't stop it. -->

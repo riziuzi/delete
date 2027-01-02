@@ -203,9 +203,7 @@ object CheckIns {
     suspend fun written(ctx: Context, blockId: String, index: Int, said: String) {
         if (said.isBlank()) return
         val words = com.riziuzi.bamboo.voice.VoiceSettings.note(ctx, listOf(said))
-        val subjects = com.riziuzi.bamboo.text.Subjects.list(ctx)
-        val tag = com.riziuzi.bamboo.text.Subjects.classifier(ctx).classify("$said $words").best ?: com.riziuzi.bamboo.text.Subjects.chosen(ctx)?.takeIf { it in subjects }
-        val heard = Heard.Words(words, (System.currentTimeMillis() - openedAt).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(), tag, com.riziuzi.bamboo.text.Moods.detect(words) ?: com.riziuzi.bamboo.text.Moods.detect(said))
+        val heard = Heard.Words(words, (System.currentTimeMillis() - openedAt).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt())
         VoiceLog.add("checkin:$index:written")
         FocusEngine.onCheckIn(ctx, blockId, index, heard)
         // Android keeps a note that was answered in place until it is updated: it says what was understood, and leaves.

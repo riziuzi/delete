@@ -131,6 +131,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // The volume buttons change what the sounds of the pages follow. The alarm and the start of a block have the alarm volume.
+        volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         if (savedInstanceState == null && com.riziuzi.bamboo.core.CrashLog.shouldTell(this) && !com.riziuzi.bamboo.web.Choices.store(this)) {
             android.widget.Toast.makeText(this, "Bamboo closed by itself last time. What happened is in Test.", android.widget.Toast.LENGTH_LONG).show()
         }

@@ -13,11 +13,11 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * The small sounds of the screens (one packed file, made by web/sfx.py; a build without it is silent). The screens ask for one by its name; the phone
  * plays it, because it answers at once and knows the silent switch. Nothing sounds on silent, in Do not disturb, or
- * with "Sounds of the app" off in Settings. The island mixes its own sounds (godsound.js) and asks here whether it may.
+ * with "Sounds of the app" off in Settings. They follow the media volume, never the one of the ringtone. The island mixes its own sounds (godsound.js) and asks here whether it may.
  */
 internal class Sfx(ctx: Context) {
     private val app = ctx.applicationContext
-    private val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+    private val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
     private val pool = SoundPool.Builder().setMaxStreams(8).setAudioAttributes(attrs).build()
     private val ids = ConcurrentHashMap<String, Int>()

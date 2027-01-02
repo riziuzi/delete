@@ -9,6 +9,8 @@ They run in a workflow of their own, `.github/workflows/bamboo-core-tests.yml`. 
 1. **Pretended phone** (`phone/`): Bamboo's own Kotlin code, 69 files of it, compiled together with small stand-ins for Android (alarms, notes, volume, Do Not Disturb, other apps, the clock). The clock is pretended too, so a whole day passes in a moment. The Kotlin compiler comes from Gradle's own folder; no Android build is needed.
 2. **Real pages, with a finger** (`web/`): Bamboo's own pages in a real browser (Chromium, moved by Playwright), joined to the first half. A finger taps, holds and drags on the page, and the Kotlin code answers, as on the phone.
 
+`web/edge.mjs` measures whether any word leaves the screen, on small and large phones and with short and very long subject names. The phone's own pages (check-in, alarm, sleep, blocked app) are measured the same way in `bamboo/src/test/java/com/riziuzi/bamboo/ui/EdgeTest.kt`.
+
 Not in here: sound, voice, camera, push-ups, the look of real Android pages, and phones that close apps. The emulator tour of "Build Bamboo" and a real phone are for that.
 
 ## The result of a case

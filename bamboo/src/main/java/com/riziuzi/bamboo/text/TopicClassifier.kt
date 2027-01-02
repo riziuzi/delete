@@ -4,6 +4,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
+// Not used since build 98: nothing in Bamboo is decided by what was said, and a check-in belongs to the subject of its block
+// (the owner, 2 Jan 2027). Only [TopicClassifier.normalize] and the word lists are still needed elsewhere.
+
 /** Built-in words for a common subject, in English, Hindi and romanised Hindi. */
 data class Lexicon(val aliases: List<String>, val keywords: List<String>)
 

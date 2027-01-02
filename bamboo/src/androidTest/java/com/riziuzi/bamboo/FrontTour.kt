@@ -103,13 +103,15 @@ class FrontTour {
                     shot("new-${p[0]}")
                 }
                 s.ask("APP.go('home')")
+                // "History" is said at the check-in. The time still belongs to the subject of the block.
+                com.riziuzi.bamboo.text.Subjects.choose(ctx, "Maths")
                 s.ask("BB.act('start',{min:60})")
                 waitFor("the block to start") { dao.active() != null }
                 s.until("home to show the block", "BB.s.run")
                 shot("new-focus")
                 waitFor("the check-in to be answered", 70_000) { (dao.latestBlock().first()?.completedSessions ?: 0) >= 1 }
                 val b = runBlocking { dao.latestBlock().first() }!!
-                assertEquals("History", runBlocking { dao.sessionsOf(b.clientEventId) }.first().subjectTag)
+                assertEquals("Maths", runBlocking { dao.sessionsOf(b.clientEventId) }.first().subjectTag)
                 Thread.sleep(6_000)
                 s.ask("BB.act('stop')")
                 waitFor("the block to end") { dao.active() == null }
