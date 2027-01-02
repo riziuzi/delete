@@ -230,6 +230,7 @@ internal class WebActs(
             "prices" -> { com.riziuzi.bamboo.pay.Pro.fresh(); com.riziuzi.bamboo.pay.Pro.refresh(ctx) }
             "subscribe" -> (ctx as? android.app.Activity)?.let { com.riziuzi.bamboo.pay.Pro.buy(it, if (a.optString("plan") == "month") com.riziuzi.bamboo.pay.Pro.MONTH else com.riziuzi.bamboo.pay.Pro.YEAR) }
             "managepro" -> com.riziuzi.bamboo.pay.Pro.manage(ctx)
+            "forgetcode" -> com.riziuzi.bamboo.pay.Pro.forget(ctx)
             "best" -> best()
             "book" -> { val t = Book.refresh(ctx, now = true); js("APP.S.world&&APP.S.world.book&&APP.S.world.book(${Json.of(t)})") }
             // The widget is offered once, after the first finished block; the button in Settings can offer it again.

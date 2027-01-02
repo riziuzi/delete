@@ -13,6 +13,9 @@ val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 // Without the test buttons, and signed with the upload key. That key lies in private/ on this PC and is never committed:
 // the key of the other builds is in the public repository, so anybody could sign with it.
 val store = providers.gradleProperty("store").orNull == "true"
+// The reviewers of Google Play open Bamboo Pro with a code. Only its salted hash is read, from private/ on this PC.
+// Any other build, such as the one on GitHub, has an empty text here, and then the page shows no field for a code.
+val reviewer = Properties().apply { file("private/reviewer.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
 val upload = Properties().apply { file("private/upload.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
 
 android {
@@ -27,6 +30,7 @@ android {
         versionCode = 100 + runNumber
         versionName = if (store) "1.0" else "0.1.$runNumber"
         resValue("bool", "store_build", store.toString())
+        resValue("string", "reviewer", if (reviewer.isEmpty()) "" else "${reviewer.getProperty("salt")}:${reviewer.getProperty("hash")}")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

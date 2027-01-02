@@ -92,3 +92,46 @@ const PAINTED = ms => new Promise(done => {
     const z = st(h), big = () => h.js(() => document.querySelector('.bkw .big').textContent); z.videos.stop = ''; await h.push(JSON.stringify(z)); await h.goTo('videos', 'back'); await sleep(300); same('', await big(), 'a number that nobody counted:'); z.videos.stop = '16 min'; await h.push(JSON.stringify(z)); await sleep(300); same('16 min', await h.js(() => document.querySelector('.bkw .big').textContent)); same([], await h.js(LOOK));
   });
 }
+
+{
+  const pro = group('A code for Bamboo Pro'), test = (id, name, run) => pro.test(id, name, async h => { try { await run(h); } finally { delete h.push; delete h.act; } }); // the next case gets the plain phone again
+  // The phone of these tests cannot sell and knows no code, so its answer is written over: code 0 none, 1 can be typed, 2 opened Pro. real: the app came from the Play Store.
+  const phone = async (h, code, { real = 1, paid = 0, page = 'house', width = 390, height = 844 } = {}) => {
+    const now = { code, paid }; await h.start('12:00', day('Maths'), { page: 'home', width, height }); const send = h.push, act = h.act;
+    h.push = function (x) { const s = JSON.parse(x); s.pro = !!now.paid || now.code === 2; s.pay = { real, st: '', plan: 'yearly', code: now.code === 2 && now.paid ? 1 : now.code }; return send.call(this, JSON.stringify(s)); };
+    h.act = function (n, a) { if (n === 'forgetcode') now.code = 1; return act.call(this, n, a); };
+    await h.pg.exposeFunction('__code', () => { now.code = 2; }); await h.js(() => { window.Droid.code = t => { const ok = t.replace(/[^a-z0-9]/gi, '').toUpperCase() === 'TESTCODE23'; if (ok) window.__code(); return ok ? 1 : 0; }; });
+    await h.push(h.r.state); await sleep(150); await h.goTo(page); await sleep(400); return now;
+  };
+  const field = h => h.js(() => { const e = APP.S.house.ui.querySelector('[data-code]'); return !!e && getComputedStyle(e).display !== 'none'; }), words = h => h.js(() => APP.S[APP.cur].ui.innerText), type = async (h, t) => { await h.js(t => { const i = document.querySelector('.bw input'); i.value = t; document.querySelector('.bw .ok').click(); }, t); await sleep(400); };
+  const open = h => h.js(() => !!BB.s.pro);
+
+  test('Z-31', 'A build without the secret file, such as the one on GitHub, shows no field for a code', async h => { await phone(h, 0); same(false, await field(h)); await h.goTo('pricing'); yes(!/code/i.test(await words(h))); same([], h.errors); });
+  test('Z-32', 'A wrong code opens nothing and says so; the right one lights all seven windows at once, and the page offers no second code', async h => {
+    await phone(h, 1); same(true, await field(h)); await h.js(() => APP.S.house.ui.querySelector('[data-code]').click()); await sleep(300);
+    for (const t of ['', 'WRONG-CODE-99']) { await type(h, t); same('This code is not valid', await h.js(() => document.querySelector('.bw p').textContent)); same(false, await open(h)); }
+    await type(h, 'test-code-23'); same(0, await h.js(() => document.querySelectorAll('.bw').length)); same(true, await open(h)); same('all', await h.js(() => APP.S.house.D.H.mode)); yes(/All coaches unlocked/.test(await words(h)), await words(h)); same(false, await field(h));
+    await h.push(h.r.state); await sleep(200); same(true, await open(h), 'after the next news from the phone'); same([], h.errors);
+  });
+  test('Z-33', 'With a code the further numbers are open, Settings says Active, and My plan names the code and no price; locking it brings the free plan and the field back', async h => {
+    const now = await phone(h, 2); await h.goTo('settings'); await sleep(200); const row = await h.js(() => document.querySelector('[data-r="pro"]').textContent); yes(/Active/.test(row), `Settings says: ${row}, pro ${await open(h)}`);
+    await h.goTo('coach/kon'); await sleep(300); yes(!/Open with Pro/.test(await words(h)), 'the coach is locked'); await h.js(() => APP.open('pay', 'mine')); await sleep(500); let w = await words(h);
+    yes(/Opened with a code/.test(w), w); yes(!/₹|Cancel Pro|Change plan|Renews/.test(w), w); await h.js(() => APP.S.pay.ui.querySelector('[data-no]').click()); await sleep(600);
+    same('house', await h.js(() => APP.cur)); same(1, now.code); same(false, await open(h)); same(true, await field(h)); same([], h.errors);
+  });
+  test('Z-34', 'Who has paid sees the own plan and price, with or without a code on this phone', async h => { for (const c of [1, 2]) { await phone(h, c, { paid: 1, page: 'pay' }); await h.js(() => APP.open('pay', 'mine')); await sleep(400); const w = await words(h); yes(/Yearly plan/.test(w) && /Cancel Pro/.test(w) && !/code/i.test(w), w); } });
+  for (const [k, [width, height]] of WIDTHS.entries()) test(`Z-35${'abcd'[k]}`, `The field for a code and My plan with a code, ${width} wide: no word leaves the glass, and the small window is whole`, async h => {
+    const bad = [], WIDE = 'MWQ4A-WM8GD-HNW6M-QGM9W'; await phone(h, 1, { width, height }); bad.push(...await h.js(LOOK)); await h.js(() => APP.S.house.ui.querySelector('[data-code]').click()); await sleep(350); await type(h, WIDE); bad.push(...await h.js(LOOK)); same(true, await h.js(() => { const i = document.querySelector('.bw input'); return i.scrollWidth <= i.clientWidth; }), 'the whole code can be read');
+    const r = await h.js(() => { const q = document.querySelector('.bw').getBoundingClientRect(); return [q.left >= 0, q.right <= innerWidth, q.bottom <= innerHeight * .55]; }); same([true, true, true], r, 'the window'); await type(h, 'TESTCODE23'); bad.push(...await h.js(LOOK)); await h.js(() => APP.open('pay', 'mine')); await sleep(500); bad.push(...await h.js(LOOK)); same([], bad);
+  });
+}
+
+{
+  const { test } = group('What the island shows');
+  test('Z-41', 'Nobody on the island holds or sells alcohol or tobacco, and no sentence of the app names it', async h => {
+    const J = path.join(ROOT, 'bamboo/src/main/assets/web'), WORD = /\b(beers?|wines?|whisk(e)?y|vodka|rum|liquor|alcohol\w*|drunk\w*|taverns?|pubs?|brewer\w*|champagne|cider|cocktails?|booze|tobacco|cigar\w*|smok(er|ers|ing)|hookah|opium|cannabis)\b/i, bad = [];
+    for (const d of ['js', 'book']) for (const f of fs.readdirSync(path.join(J, d))) if (/\.(js|txt)$/.test(f) && f !== 'three.min.js') fs.readFileSync(path.join(J, d, f), 'utf8').split('\n').forEach((l, i) => { const m = WORD.exec(l); if (m) bad.push(`${f}:${i + 1} ${m[0]}`); });
+    const t = fs.readFileSync(path.join(ROOT, 'book/thoughts.txt'), 'utf8').split('\n'); t.forEach((l, i) => { const m = WORD.exec(l); if (m) bad.push(`book ${i + 1} ${m[0]}`); }); same([], bad);
+    await h.start('12:00', day('Maths'), { page: 'home' }); const it = await h.js(() => Object.fromEntries(Object.entries(GODFOLK.KIND).map(([k, v]) => [k, v.it]))); same(['coco'], it.swim); yes(it.man.includes('mug'));
+  });
+}

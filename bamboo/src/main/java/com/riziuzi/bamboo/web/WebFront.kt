@@ -83,6 +83,9 @@ internal class WebFront(private val ctx: Context, private val scope: CoroutineSc
         /** May anything sound right now? The island asks this for its own sounds. */
         @JavascriptInterface fun hushed(): Int = if (sounds.hushed()) 1 else 0
 
+        /** "Have a code?" on the page of the coaches: 1 if it was right. */
+        @JavascriptInterface fun code(typed: String): Int = if (com.riziuzi.bamboo.pay.Pro.redeem(ctx, typed.take(60))) 1 else 0
+
         /** The newest book of thoughts the phone has fetched, or nothing. */
         @JavascriptInterface fun book(): String = Book.text(ctx)
     }

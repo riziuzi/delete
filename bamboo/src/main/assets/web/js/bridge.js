@@ -7,6 +7,8 @@ const BB = (() => {
   B.now = () => mock && B.clock != null ? B.clock : min(new Date());
   B.push = j => { const o = B.s; B.s = typeof j === 'string' ? JSON.parse(j) : j; B.on.forEach(f => { try { f(B.s, o); } catch (e) { console.error('push', e.stack || e); } }); };
   B.act = (n, a = {}) => { /* a test ends on the page where it was started */ if (n === 'test' && typeof APP !== 'undefined' && APP.cur) { const at = APP.cur === 'home' ? '' : APP.cur + (APP.st ? '/' + APP.st : ''); a = { ...a, at }; B.testAt = /^(minute|desk|ten)/.test(a.w) ? at : ''; } B.calls.push([n, a]); if (N) N.act(n, JSON.stringify(a)); else if (mock) B.phone(n, a); };
+  // typed on the page of the coaches: is it the code? The phone answers at once, without the internet
+  B.code = t => !!(N && N.code && N.code(t));
   B.shown = () => { B.onshow && B.onshow(); };
   // the native theme and the web theme are one
   B.day = key => { const d = new Date(); d.setDate(d.getDate() + key); return d; };

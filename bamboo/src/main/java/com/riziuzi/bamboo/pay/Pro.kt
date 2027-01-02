@@ -19,10 +19,13 @@ import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
+import com.riziuzi.bamboo.R
 import com.riziuzi.bamboo.notify.Notes
 import com.riziuzi.bamboo.voice.VoiceLog
 import com.riziuzi.bamboo.web.Choices
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.io.File
+import java.security.MessageDigest
 import java.time.Period
 
 /**
@@ -85,6 +88,44 @@ object Pro {
 
     fun firstPayment(boughtAt: Long, trialDays: Int): Long = boughtAt + trialDays * DAY
 
+    // ---------------------------------------------------------------- the code for the reviewers of Google Play
+
+    /** Small letters, spaces and lines between the groups make no difference. */
+    fun clean(typed: String): String = typed.uppercase(java.util.Locale.ROOT).filter { it in '0'..'9' || it in 'A'..'Z' }
+
+    /** Is this the code? [secret] is "salt:hash". An app without one accepts nothing. */
+    fun fits(typed: String, secret: String): Boolean {
+        val (salt, hash) = secret.split(":").takeIf { it.size == 2 && it[0].isNotEmpty() && it[1].length == 64 } ?: return false
+        val mine = MessageDigest.getInstance("SHA-256").digest((salt + clean(typed)).toByteArray()).joinToString("") { "%02x".format(it) }
+        return MessageDigest.isEqual(mine.toByteArray(), hash.toByteArray())
+    }
+
+    private fun secret(ctx: Context): String = ctx.getString(R.string.reviewer)
+
+    /** Android never copies this folder, neither to the Google account nor to a new phone: the code counts only where it was typed. */
+    private fun mark(ctx: Context) = File(ctx.noBackupFilesDir, "procode")
+
+    /** The mark holds the hash, so that another code in a later build ends the old one. */
+    private fun coded(ctx: Context): Boolean = secret(ctx).let { s -> s.isNotEmpty() && runCatching { mark(ctx).readText() == s }.getOrDefault(false) }
+
+    /** Opens Pro on this phone if the code is right. Nothing is asked from the internet, and the code is not kept. */
+    fun redeem(ctx: Context, typed: String): Boolean {
+        val s = secret(ctx)
+        if (!fits(typed, s) || runCatching { mark(ctx).writeText(s) }.isFailure) return false
+        VoiceLog.add("pay:code")
+        changed.value++
+        return true
+    }
+
+    /** Locks again what the code has opened. */
+    fun forget(ctx: Context) { mark(ctx).delete(); changed.value++ }
+
+    /** Paid, or opened with the code. What Google says about the payment never touches the code. */
+    fun open(ctx: Context): Boolean = Choices.flag(ctx, "pro") || coded(ctx)
+
+    /** For the pages: 0 this app knows no code, 1 a code can be typed, 2 the code has opened Pro. A payment comes first. */
+    private fun code(ctx: Context): Int = if (secret(ctx).isEmpty()) 0 else if (!Choices.flag(ctx, "pro") && coded(ctx)) 2 else 1
+
     // ---------------------------------------------------------------- what the pages read
 
     /** Only an app from the Play Store can sell. */
@@ -99,7 +140,7 @@ object Pro {
         "real" to if (sells(ctx)) 1 else 0, "st" to step.key, "plan" to Choices.text(ctx, "proplan", YEAR),
         "year" to plans[YEAR]?.price, "month" to plans[MONTH]?.price, "permonth" to plans[YEAR]?.let(::perMonth),
         "trialyear" to plans[YEAR]?.trialDays, "trialmonth" to plans[MONTH]?.trialDays,
-        "first" to Choices.time(ctx, "profirst").takeIf { it > System.currentTimeMillis() }, "ends" to if (Choices.flag(ctx, "proends")) 1 else 0,
+        "first" to Choices.time(ctx, "profirst").takeIf { it > System.currentTimeMillis() }, "ends" to if (Choices.flag(ctx, "proends")) 1 else 0, "code" to code(ctx),
     )
 
     private fun go(s: Step) { step = s; changed.value++ }

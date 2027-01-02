@@ -435,7 +435,7 @@ object Notes {
             return
         }
         val began = Choices.time(ctx, "onboarded")
-        if (began > 0 && now - began > 2 * 86_400_000L && !Choices.flag(ctx, "pro") && !Choices.flag(ctx, "houseshown")) {
+        if (began > 0 && now - began > 2 * 86_400_000L && !com.riziuzi.bamboo.pay.Pro.open(ctx) && !Choices.flag(ctx, "houseshown")) {
             Choices.setFlag(ctx, "houseshown", true)
             post(ctx, HOUSE_ID, houseNote(ctx))
             return

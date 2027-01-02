@@ -3,6 +3,8 @@ package com.riziuzi.bamboo.pay
 import com.riziuzi.bamboo.pay.Pro.Offer
 import com.riziuzi.bamboo.pay.Pro.Phase
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** What the payment page shows is what Google charges: the right offer, the right price, the right days. */
@@ -30,6 +32,15 @@ class ProTest {
         assertEquals("$0.42", Pro.perMonth(Pro.Plan("$4.99", 4_990_000L, "USD", 0, "")))
         assertEquals("25 kr", Pro.perMonth(Pro.Plan("299 kr", 299_000_000L, "SEK", 0, "")))
     }
+
+    // A made-up code for this test. The real one and its hash stay outside the repository.
+    private val secret = "salt:" + java.security.MessageDigest.getInstance("SHA-256").digest("saltTESTCODE23".toByteArray()).joinToString("") { "%02x".format(it) }
+
+    @Test fun theCodeHoweverItIsTyped() = listOf("TEST-CODE-23", "test-code-23", " test code 23 ", "TESTCODE23", "test\u2013code\u201323").forEach { assertTrue(it, Pro.fits(it, secret)) }
+
+    @Test fun anyOtherCodeIsRefused() = listOf("", " ", "-", "TEST-CODE-2", "TEST-CODE-234", "TEST-CODE-32", secret, secret.substringAfter(":")).forEach { assertFalse(it, Pro.fits(it, secret)) }
+
+    @Test fun anAppWithoutACodeAcceptsNothing() = listOf("", ":", "salt:", ":" + "0".repeat(64), "salt:abc").forEach { s -> listOf("", "TEST-CODE-23", s).forEach { assertFalse(Pro.fits(it, s)) } }
 
     @Test fun theFirstPaymentFollowsTheTrial() = assertEquals(1_000L + 7 * 86_400_000L, Pro.firstPayment(1_000L, 7))
 }
