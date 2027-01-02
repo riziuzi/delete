@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.phone.WeatherTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:58:02.983Z" hostname="runnervmdxvd2" time="0.001">
+  <properties/>
+  <testcase name="the place is only a region" classname="com.riziuzi.bamboo.phone.WeatherTest" time="0.001"/>
+  <testcase name="a storm is only rain" classname="com.riziuzi.bamboo.phone.WeatherTest" time="0.0"/>
+  <testcase name="snow, fog, wind, sun, and nothing for a grey sky" classname="com.riziuzi.bamboo.phone.WeatherTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

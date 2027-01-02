@@ -1,0 +1,60 @@
+[Sat Jan  2 11:52:12 2027] mlx5_core ea46:00:02.0: firmware version: 16.30.5026
+[Sat Jan  2 11:52:12 2027] mlx5_core ea46:00:02.0: Flow counters bulk query buffer size increased, bulk_query_len(8)
+[Sat Jan  2 11:52:12 2027] hv_netvsc 7ced8d85-e0ce-7ced-8d85-e0ce7ced8d85 eth0: VF registering: eth1
+[Sat Jan  2 11:52:12 2027] mlx5_core ea46:00:02.0 eth1: joined to eth0
+[Sat Jan  2 11:52:12 2027] mlx5_core ea46:00:02.0: MLX5E: StrdRq(1) RqSz(8) StrdSz(256) RxCqeCmprss(0 basic)
+[Sat Jan  2 11:52:12 2027] mlx5_core ea46:00:02.0 enP59974s1: renamed from eth1
+[Sat Jan  2 11:52:12 2027] MACsec IEEE 802.1AE
+[Sat Jan  2 11:52:12 2027] workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 4 times, consider switching to WQ_UNBOUND
+[Sat Jan  2 11:52:13 2027] workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 5 times, consider switching to WQ_UNBOUND
+[Sat Jan  2 11:52:13 2027] EXT4-fs (nvme0n1p16): Supports (experimental) DIO atomic writes awu_min: 4096, awu_max: 4096
+[Sat Jan  2 11:52:13 2027] EXT4-fs (nvme0n1p16): mounted filesystem 32760ae0-009c-48e9-af18-bc30519b0e05 r/w with ordered data mode. Quota mode: none.
+[Sat Jan  2 11:52:13 2027] hv_utils: KVP IC version 4.0
+[Sat Jan  2 11:52:13 2027] workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 7 times, consider switching to WQ_UNBOUND
+[Sat Jan  2 11:52:13 2027] audit: type=1400 audit(1798890733.368:2): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Discord" pid=392 comm="apparmor_parser"
+[Sat Jan  2 11:52:13 2027] audit: type=1400 audit(1798890733.368:3): apparmor="STATUS" operation="profile_load" profile="unconfined" name="QtWebEngineProcess" pid=394 comm="apparmor_parser"
+[Sat Jan  2 11:52:13 2027] audit: type=1400 audit(1798890733.368:4): apparmor="STATUS" operation="profile_load" profile="unconfined" name="1password" pid=391 comm="apparmor_parser"
+[Sat Jan  2 11:52:13 2027] audit: type=1400 audit(1798890733.368:5): apparmor="STATUS" operation="profile_load" profile="unconfined" name=4D6F6E676F444220436F6D70617373 pid=393 comm="apparmor_parser"
+[Sat Jan  2 11:52:13 2027] audit: type=1400 audit(1798890733.370:6): apparmor="STATUS" operation="profile_load" profile="unconfined" name="balena-etcher" pid=396 comm="apparmor_parser"
+[Sat Jan  2 11:52:13 2027] audit: type=1400 audit(1798890733.370:7): apparmor="STATUS" operation="profile_load" profile="unconfined" name="brave" pid=397 comm="apparmor_parser"
+[Sat Jan  2 11:52:13 2027] audit: type=1400 audit(1798890733.371:8): apparmor="STATUS" operation="profile_load" profile="unconfined" name="buildah" pid=398 comm="apparmor_parser"
+[Sat Jan  2 11:52:13 2027] audit: type=1400 audit(1798890733.372:9): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ch-run" pid=401 comm="apparmor_parser"
+[Sat Jan  2 11:52:13 2027] audit: type=1400 audit(1798890733.373:10): apparmor="STATUS" operation="profile_load" profile="unconfined" name="cam" pid=399 comm="apparmor_parser"
+[Sat Jan  2 11:52:14 2027] /dev/sr0: Can't lookup blockdev
+[Sat Jan  2 11:52:14 2027] mlx5_core ea46:00:02.0 enP59974s1: Link up
+[Sat Jan  2 11:52:14 2027] hv_netvsc 7ced8d85-e0ce-7ced-8d85-e0ce7ced8d85 eth0: Data path switched to VF: enP59974s1
+[Sat Jan  2 11:52:14 2027] mlx5_core ea46:00:02.0 mlx5_0: Port: 1 Link ACTIVE
+[Sat Jan  2 11:52:14 2027] 8021q: 802.1Q VLAN Support v1.8
+[Sat Jan  2 11:52:14 2027] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[Sat Jan  2 11:52:14 2027] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[Sat Jan  2 11:52:14 2027] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[Sat Jan  2 11:52:14 2027] faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2
+[Sat Jan  2 11:52:14 2027] cfg80211: failed to load regulatory.db
+[Sat Jan  2 11:52:15 2027] hv_netvsc 7ced8d85-e0ce-7ced-8d85-e0ce7ced8d85 eth0: Data path switched from VF: enP59974s1
+[Sat Jan  2 11:52:15 2027] mlx5_core ea46:00:02.0 mlx5_0: Port: 1 Link DOWN
+[Sat Jan  2 11:52:16 2027] mlx5_core ea46:00:02.0 enP59974s1: Link up
+[Sat Jan  2 11:52:16 2027] hv_netvsc 7ced8d85-e0ce-7ced-8d85-e0ce7ced8d85 eth0: Data path switched to VF: enP59974s1
+[Sat Jan  2 11:52:16 2027] mlx5_core ea46:00:02.0 mlx5_0: Port: 1 Link ACTIVE
+[Sat Jan  2 11:52:18 2027] EXT4-fs (nvme0n1p1): resizing filesystem from 19398395 to 39059195 blocks
+[Sat Jan  2 11:52:19 2027] EXT4-fs (nvme0n1p1): resized filesystem to 39059195
+[Sat Jan  2 11:52:19 2027] ephemeral0: Can't lookup blockdev
+[Sat Jan  2 11:52:19 2027] systemd-fstab-generator[793]: Checking was requested for "ephemeral0", but it is not a device.
+[Sat Jan  2 11:52:19 2027] systemd-fstab-generator[793]: x-systemd.device-timeout ignored for ephemeral0
+[Sat Jan  2 11:52:20 2027] block nvme0n1: No UUID available providing old NGUID
+[Sat Jan  2 11:52:20 2027] kauditd_printk_skb: 113 callbacks suppressed
+[Sat Jan  2 11:52:20 2027] audit: type=1400 audit(1798890740.538:124): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="rsyslogd" pid=879 comm="apparmor_parser"
+[Sat Jan  2 11:52:20 2027] ephemeral0: Can't lookup blockdev
+[Sat Jan  2 11:52:21 2027] NET: Registered PF_QIPCRTR protocol family
+[Sat Jan  2 11:52:21 2027] evm: overlay not supported
+[Sat Jan  2 11:52:21 2027] loop0: detected capacity change from 0 to 8
+[Sat Jan  2 11:52:21 2027] audit: type=1400 audit(1798890741.289:125): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="/usr/lib/snapd/snap-confine" pid=1163 comm="apparmor_parser"
+[Sat Jan  2 11:52:21 2027] audit: type=1400 audit(1798890741.596:126): apparmor="STATUS" operation="profile_load" profile="unconfined" name="docker-default" pid=1298 comm="apparmor_parser"
+[Sat Jan  2 11:52:22 2027] Initializing XFRM netlink socket
+[Sat Jan  2 11:52:22 2027] bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+[Sat Jan  2 11:52:23 2027] systemd-fstab-generator[1678]: Checking was requested for "ephemeral0", but it is not a device.
+[Sat Jan  2 11:52:23 2027] systemd-fstab-generator[1678]: x-systemd.device-timeout ignored for ephemeral0
+[Sat Jan  2 11:52:23 2027] Adding 3145724k swap on /swapfile.  Priority:-1 extents:10 across:7413756k SS
+[Sat Jan  2 11:52:27 2027] systemd-fstab-generator[1891]: Checking was requested for "ephemeral0", but it is not a device.
+[Sat Jan  2 11:52:27 2027] systemd-fstab-generator[1891]: x-systemd.device-timeout ignored for ephemeral0
+[Sat Jan  2 11:52:58 2027] hv_balloon: Max. dynamic memory size: 16384 MB
+[Sat Jan  2 12:00:29 2027] kvm: kvm [3674]: vcpu0, guest rIP: 0xffffffffb1e03a51 Unhandled WRMSR(0xc0010007) = 0xffff

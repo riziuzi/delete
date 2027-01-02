@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.sleep.OwnPagesTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:58:11.981Z" hostname="runnervmdxvd2" time="3.136">
+  <properties/>
+  <testcase name="aBlockWithoutCheckInsNeedsNoMicrophone" classname="com.riziuzi.bamboo.sleep.OwnPagesTest" time="2.031"/>
+  <testcase name="aPageOfBambooOverAnotherIsNotLeaving" classname="com.riziuzi.bamboo.sleep.OwnPagesTest" time="0.739"/>
+  <testcase name="theSoundsAreLoadedAtTheFirstStart" classname="com.riziuzi.bamboo.sleep.OwnPagesTest" time="0.146"/>
+  <testcase name="anAlarmNeedsNoCamera" classname="com.riziuzi.bamboo.sleep.OwnPagesTest" time="0.094"/>
+  <testcase name="onlyAppsOfThisPhoneAreNamed" classname="com.riziuzi.bamboo.sleep.OwnPagesTest" time="0.125"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+]]></system-err>
+</testsuite>

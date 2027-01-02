@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.Build88Test" tests="7" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:56:50.812Z" hostname="runnervmdxvd2" time="13.701">
+  <properties/>
+  <testcase name="weekdaysCountForEveryWeek" classname="com.riziuzi.bamboo.Build88Test" time="9.941"/>
+  <testcase name="theVolumeSetByHandStays" classname="com.riziuzi.bamboo.Build88Test" time="0.26"/>
+  <testcase name="theDataOfBuild87IsKept" classname="com.riziuzi.bamboo.Build88Test" time="0.647"/>
+  <testcase name="onlyPlannedBlocksAskByThemselves" classname="com.riziuzi.bamboo.Build88Test" time="0.127"/>
+  <testcase name="aNewUserHasMissedNothing" classname="com.riziuzi.bamboo.Build88Test" time="0.681"/>
+  <testcase name="theExampleOfANewPhoneDoesNotRing" classname="com.riziuzi.bamboo.Build88Test" time="1.485"/>
+  <testcase name="kuroHasNoNumbersWhileHeIsOff" classname="com.riziuzi.bamboo.Build88Test" time="0.559"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.sleep.NightAgainTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:58:11.259Z" hostname="runnervmdxvd2" time="0.71">
+  <properties/>
+  <testcase name="endedByHandAndTurnedOnAgainItRuns" classname="com.riziuzi.bamboo.sleep.NightAgainTest" time="0.377"/>
+  <testcase name="theTimesOfTheExampleAreARealNightToo" classname="com.riziuzi.bamboo.sleep.NightAgainTest" time="0.11"/>
+  <testcase name="afterThePushUpsItIsOver" classname="com.riziuzi.bamboo.sleep.NightAgainTest" time="0.221"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

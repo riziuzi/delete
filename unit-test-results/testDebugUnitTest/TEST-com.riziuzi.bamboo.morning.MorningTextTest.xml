@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.morning.MorningTextTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:57:57.015Z" hostname="runnervmdxvd2" time="0.308">
+  <properties/>
+  <testcase name="noQuestionsAndNotTooLong" classname="com.riziuzi.bamboo.morning.MorningTextTest" time="0.285"/>
+  <testcase name="shortNightHasFourLines" classname="com.riziuzi.bamboo.morning.MorningTextTest" time="0.001"/>
+  <testcase name="linesFollowFromTheLastTwoWeeks" classname="com.riziuzi.bamboo.morning.MorningTextTest" time="0.001"/>
+  <testcase name="everyMorningIsDifferent" classname="com.riziuzi.bamboo.morning.MorningTextTest" time="0.009"/>
+  <testcase name="missingFactsAreLeftOut" classname="com.riziuzi.bamboo.morning.MorningTextTest" time="0.001"/>
+  <testcase name="goodDaysAreNamedAndGoOn" classname="com.riziuzi.bamboo.morning.MorningTextTest" time="0.001"/>
+  <testcase name="theExamIsNamedWhenItIsNear" classname="com.riziuzi.bamboo.morning.MorningTextTest" time="0.0"/>
+  <testcase name="linesForTheDesignPage" classname="com.riziuzi.bamboo.morning.MorningTextTest" time="0.0"/>
+  <testcase name="ownDayUsesRealFacts" classname="com.riziuzi.bamboo.morning.MorningTextTest" time="0.005"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

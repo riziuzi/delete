@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.core.StaminaTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:57:35.878Z" hostname="runnervmdxvd2" time="0.011">
+  <properties/>
+  <testcase name="the_goal_grows_slowly_and_ends_at_the_target" classname="com.riziuzi.bamboo.core.StaminaTest" time="0.01"/>
+  <testcase name="the_target_comes_from_the_papers" classname="com.riziuzi.bamboo.core.StaminaTest" time="0.001"/>
+  <testcase name="a_clearly_shorter_block_ends_the_day" classname="com.riziuzi.bamboo.core.StaminaTest" time="0.0"/>
+  <testcase name="three_best_days_make_the_number" classname="com.riziuzi.bamboo.core.StaminaTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

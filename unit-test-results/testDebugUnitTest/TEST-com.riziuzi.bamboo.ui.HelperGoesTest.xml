@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.ui.HelperGoesTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:58:34.109Z" hostname="runnervmdxvd2" time="0.731">
+  <properties/>
+  <testcase name="withTheHomeButtonItGoes" classname="com.riziuzi.bamboo.ui.HelperGoesTest" time="0.232"/>
+  <testcase name="theNextExplanationWaitsForTheSettings" classname="com.riziuzi.bamboo.ui.HelperGoesTest" time="0.163"/>
+  <testcase name="backInBambooItGoes" classname="com.riziuzi.bamboo.ui.HelperGoesTest" time="0.157"/>
+  <testcase name="aNewSizeKeepsThePage" classname="com.riziuzi.bamboo.ui.HelperGoesTest" time="0.081"/>
+  <testcase name="theSettingsBeginAnew" classname="com.riziuzi.bamboo.ui.HelperGoesTest" time="0.096"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Intent = Intent { act=android.intent.action.CLOSE_SYSTEM_DIALOGS (has extras) }; Matching wrappers: [Wrapper[receiver=[com.riziuzi.bamboo.ui.FloatHelper$homeKey$1@837fbc5], context=[android.app.ContextImpl@1715b154], intentFilter=[android.content.IntentFilter@e04133a]]]
+Intent = Intent { act=android.intent.action.CLOSE_SYSTEM_DIALOGS (has extras) }; Matching wrappers: [Wrapper[receiver=[com.riziuzi.bamboo.ui.FloatHelper$homeKey$1@837fbc5], context=[android.app.ContextImpl@1715b154], intentFilter=[android.content.IntentFilter@e04133a]]]
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+]]></system-err>
+</testsuite>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.world.IslandRuleTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:58:40.865Z" hostname="runnervmdxvd2" time="0.039">
+  <properties/>
+  <testcase name="nobodyLivesThereBeforeTheFirstHalfHour" classname="com.riziuzi.bamboo.world.IslandRuleTest" time="0.001"/>
+  <testcase name="oneBadDayHurtsNobody" classname="com.riziuzi.bamboo.world.IslandRuleTest" time="0.008"/>
+  <testcase name="aCoupleIsThereFirstAndTheOthersFollow" classname="com.riziuzi.bamboo.world.IslandRuleTest" time="0.0"/>
+  <testcase name="sameAsTheScreens" classname="com.riziuzi.bamboo.world.IslandRuleTest" time="0.024"/>
+  <testcase name="theTempleComesAndGoesStoneByStone" classname="com.riziuzi.bamboo.world.IslandRuleTest" time="0.002"/>
+  <testcase name="aDayOnlyCountsWhenItIsOver" classname="com.riziuzi.bamboo.world.IslandRuleTest" time="0.001"/>
+  <testcase name="nobodyMovesToAPlaceInTrouble" classname="com.riziuzi.bamboo.world.IslandRuleTest" time="0.003"/>
+  <testcase name="anUnknownDayIsFree" classname="com.riziuzi.bamboo.world.IslandRuleTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

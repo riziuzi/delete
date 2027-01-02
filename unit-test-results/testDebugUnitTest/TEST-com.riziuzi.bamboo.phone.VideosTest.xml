@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.phone.VideosTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:58:02.957Z" hostname="runnervmdxvd2" time="0.018">
+  <properties/>
+  <testcase name="the days are kept and read again" classname="com.riziuzi.bamboo.phone.VideosTest" time="0.01"/>
+  <testcase name="minutes won back need four days to compare with" classname="com.riziuzi.bamboo.phone.VideosTest" time="0.001"/>
+  <testcase name="Kon needs the same way out four times" classname="com.riziuzi.bamboo.phone.VideosTest" time="0.002"/>
+  <testcase name="only the lists of videos count" classname="com.riziuzi.bamboo.phone.VideosTest" time="0.0"/>
+  <testcase name="she grows, and stops at forty and fifty" classname="com.riziuzi.bamboo.phone.VideosTest" time="0.001"/>
+  <testcase name="a list that does not say its item is counted by its bursts" classname="com.riziuzi.bamboo.phone.VideosTest" time="0.0"/>
+  <testcase name="three swipes are three videos" classname="com.riziuzi.bamboo.phone.VideosTest" time="0.0"/>
+  <testcase name="pulled a little and let go again is nothing, and going back is nothing" classname="com.riziuzi.bamboo.phone.VideosTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

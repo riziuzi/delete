@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.world.BookRulesTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:58:40.823Z" hostname="runnervmdxvd2" time="0.028">
+  <properties/>
+  <testcase name="the book in the repository is one the phone accepts" classname="com.riziuzi.bamboo.world.BookRulesTest" time="0.009"/>
+  <testcase name="an error page, a cut-off file and a huge file are refused" classname="com.riziuzi.bamboo.world.BookRulesTest" time="0.016"/>
+  <testcase name="it is asked for once a day" classname="com.riziuzi.bamboo.world.BookRulesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.sleep.AlarmCasesTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:58:03.149Z" hostname="runnervmdxvd2" time="4.946">
+  <properties/>
+  <testcase name="aLowAlarmVolumeIsRaisedAndGivenBack" classname="com.riziuzi.bamboo.sleep.AlarmCasesTest" time="0.066"/>
+  <testcase name="switchedOffWhileItRangItRingsAgain" classname="com.riziuzi.bamboo.sleep.AlarmCasesTest" time="0.651"/>
+  <testcase name="aBlockAtTheTimeOfTheAlarmWaitsForThePushups" classname="com.riziuzi.bamboo.sleep.AlarmCasesTest" time="0.94"/>
+  <testcase name="studyingPastBedtimeKeepsTheAlarm" classname="com.riziuzi.bamboo.sleep.AlarmCasesTest" time="0.171"/>
+  <testcase name="totalSilenceIsNotTheChosenVolume" classname="com.riziuzi.bamboo.sleep.AlarmCasesTest" time="0.026"/>
+  <testcase name="theEveningSaysWhatIsInTheWay" classname="com.riziuzi.bamboo.sleep.AlarmCasesTest" time="1.824"/>
+  <testcase name="pushUpsByTouchTakeTheirTime" classname="com.riziuzi.bamboo.sleep.AlarmCasesTest" time="0.091"/>
+  <testcase name="afterARestartTheLockedPhoneStillKnowsTheAlarm" classname="com.riziuzi.bamboo.sleep.AlarmCasesTest" time="0.199"/>
+  <testcase name="notForANewPhoneAndNotNearItsEnd" classname="com.riziuzi.bamboo.sleep.AlarmCasesTest" time="0.083"/>
+  <testcase name="anEarlyEndSaysThatTheAlarmIsOffAndGivesItBack" classname="com.riziuzi.bamboo.sleep.AlarmCasesTest" time="0.123"/>
+  <testcase name="switchedOnAtNoonItDoesNotRing" classname="com.riziuzi.bamboo.sleep.AlarmCasesTest" time="0.236"/>
+  <testcase name="aNightThatNeverBeganBeginsLate" classname="com.riziuzi.bamboo.sleep.AlarmCasesTest" time="0.194"/>
+  <testcase name="nobodyGotUpTheBlockWasMissed" classname="com.riziuzi.bamboo.sleep.AlarmCasesTest" time="0.251"/>
+  <testcase name="aCallIsNoticedAndItsEndToo" classname="com.riziuzi.bamboo.sleep.AlarmCasesTest" time="0.085"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

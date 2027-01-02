@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.rest.NextRuleTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:58:03.070Z" hostname="runnervmdxvd2" time="0.017">
+  <properties/>
+  <testcase name="study time that runs without the student comes third, and is done without a page" classname="com.riziuzi.bamboo.rest.NextRuleTest" time="0.003"/>
+  <testcase name="open half hours are red only in the evening" classname="com.riziuzi.bamboo.rest.NextRuleTest" time="0.001"/>
+  <testcase name="only the night and its alarm stand above it" classname="com.riziuzi.bamboo.rest.NextRuleTest" time="0.001"/>
+  <testcase name="every state has an example for the Test page" classname="com.riziuzi.bamboo.rest.NextRuleTest" time="0.009"/>
+  <testcase name="times are short" classname="com.riziuzi.bamboo.rest.NextRuleTest" time="0.0"/>
+  <testcase name="a running block shows its minutes and a stopwatch does not" classname="com.riziuzi.bamboo.rest.NextRuleTest" time="0.0"/>
+  <testcase name="it is drawn again when something changes by itself" classname="com.riziuzi.bamboo.rest.NextRuleTest" time="0.0"/>
+  <testcase name="the waiting question comes before everything" classname="com.riziuzi.bamboo.rest.NextRuleTest" time="0.0"/>
+  <testcase name="ten minutes are offered unless a block runs or begins now" classname="com.riziuzi.bamboo.rest.NextRuleTest" time="0.0"/>
+  <testcase name="start appears ten minutes before and the time before that" classname="com.riziuzi.bamboo.rest.NextRuleTest" time="0.0"/>
+  <testcase name="badly, story, plan, in this order" classname="com.riziuzi.bamboo.rest.NextRuleTest" time="0.0"/>
+  <testcase name="half an hour before bedtime it leads to the night" classname="com.riziuzi.bamboo.rest.NextRuleTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

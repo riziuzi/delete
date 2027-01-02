@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.web.StoryNumbersTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:58:40.653Z" hostname="runnervmdxvd2" time="0.106">
+  <properties/>
+  <testcase name="theHardMinuteNeedsFourBlocksThatAgree" classname="com.riziuzi.bamboo.web.StoryNumbersTest" time="0.023"/>
+  <testcase name="theBestTwoHours" classname="com.riziuzi.bamboo.web.StoryNumbersTest" time="0.0"/>
+  <testcase name="theExam" classname="com.riziuzi.bamboo.web.StoryNumbersTest" time="0.004"/>
+  <testcase name="pickUpsAreOnlyKnownWhenTheyWereCounted" classname="com.riziuzi.bamboo.web.StoryNumbersTest" time="0.001"/>
+  <testcase name="sleepIsOnlyComparedWithTwoNightsOfEach" classname="com.riziuzi.bamboo.web.StoryNumbersTest" time="0.001"/>
+  <testcase name="closeToTheExamTheGoalIsThreeHours" classname="com.riziuzi.bamboo.web.StoryNumbersTest" time="0.017"/>
+  <testcase name="theDayAndTheBreakThatHelped" classname="com.riziuzi.bamboo.web.StoryNumbersTest" time="0.005"/>
+  <testcase name="thePlanIsSplitBySubject" classname="com.riziuzi.bamboo.web.StoryNumbersTest" time="0.002"/>
+  <testcase name="gettingUpAtOnceIsOnlyPraisedWhenItHelped" classname="com.riziuzi.bamboo.web.StoryNumbersTest" time="0.01"/>
+  <testcase name="nothingMeasuredMeansNothingToTell" classname="com.riziuzi.bamboo.web.StoryNumbersTest" time="0.008"/>
+  <testcase name="theHoursUntilTheExam" classname="com.riziuzi.bamboo.web.StoryNumbersTest" time="0.017"/>
+  <testcase name="whatAndroidStoppedIsNotABreak" classname="com.riziuzi.bamboo.web.StoryNumbersTest" time="0.0"/>
+  <testcase name="anEmptyDayAndTheWaysBack" classname="com.riziuzi.bamboo.web.StoryNumbersTest" time="0.006"/>
+  <testcase name="silenceAtACheckInCountsOnlyWhatWasKept" classname="com.riziuzi.bamboo.web.StoryNumbersTest" time="0.0"/>
+  <testcase name="theSubjectLeftAlone" classname="com.riziuzi.bamboo.web.StoryNumbersTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

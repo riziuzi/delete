@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.core.LateRuleTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:57:35.814Z" hostname="runnervmdxvd2" time="0.009">
+  <properties/>
+  <testcase name="asks once, and never somebody who has slept" classname="com.riziuzi.bamboo.core.LateRuleTest" time="0.004"/>
+  <testcase name="offers whole hours of sleep, on the quarter hour" classname="com.riziuzi.bamboo.core.LateRuleTest" time="0.0"/>
+  <testcase name="a step is a quarter of an hour and never goes before the alarm" classname="com.riziuzi.bamboo.core.LateRuleTest" time="0.005"/>
+  <testcase name="somebody who plans short nights is asked later" classname="com.riziuzi.bamboo.core.LateRuleTest" time="0.0"/>
+  <testcase name="asks only when little of the night is left" classname="com.riziuzi.bamboo.core.LateRuleTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

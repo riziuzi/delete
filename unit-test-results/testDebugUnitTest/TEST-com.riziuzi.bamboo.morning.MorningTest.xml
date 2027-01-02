@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.morning.MorningTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:57:56.959Z" hostname="runnervmdxvd2" time="0.043">
+  <properties/>
+  <testcase name="a weekday can be free every week" classname="com.riziuzi.bamboo.morning.MorningTest" time="0.007"/>
+  <testcase name="one week at a time" classname="com.riziuzi.bamboo.morning.MorningTest" time="0.005"/>
+  <testcase name="the pause knows when it ends" classname="com.riziuzi.bamboo.morning.MorningTest" time="0.001"/>
+  <testcase name="the music grows and its parts take over from each other" classname="com.riziuzi.bamboo.morning.MorningTest" time="0.004"/>
+  <testcase name="the music is only asked about while the answer changes something" classname="com.riziuzi.bamboo.morning.MorningTest" time="0.0"/>
+  <testcase name="the usual night needs three nights" classname="com.riziuzi.bamboo.morning.MorningTest" time="0.0"/>
+  <testcase name="free weekdays are not counted as missed" classname="com.riziuzi.bamboo.morning.MorningTest" time="0.005"/>
+  <testcase name="mornings and what they taught are kept as text" classname="com.riziuzi.bamboo.morning.MorningTest" time="0.017"/>
+  <testcase name="a holiday does not count as a week" classname="com.riziuzi.bamboo.morning.MorningTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

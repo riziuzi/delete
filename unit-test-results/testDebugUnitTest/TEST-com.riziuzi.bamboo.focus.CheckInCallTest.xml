@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.focus.CheckInCallTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:57:38.356Z" hostname="runnervmdxvd2" time="15.48">
+  <properties/>
+  <testcase name="anEndlessOnlineCallIsAnsweredByTypingAndNeverEndsTheBlock" classname="com.riziuzi.bamboo.focus.CheckInCallTest" time="9.752"/>
+  <testcase name="aRestartInTheMiddleOfACheckInAsksAgain" classname="com.riziuzi.bamboo.focus.CheckInCallTest" time="0.657"/>
+  <testcase name="answeringACallIsNoPickUp" classname="com.riziuzi.bamboo.focus.CheckInCallTest" time="0.148"/>
+  <testcase name="aCallThatInterruptsTheQuestionBringsItBack" classname="com.riziuzi.bamboo.focus.CheckInCallTest" time="1.322"/>
+  <testcase name="theQuestionWaitsForTheEndOfACall" classname="com.riziuzi.bamboo.focus.CheckInCallTest" time="3.597"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[Intent = Intent { act=android.intent.action.USER_PRESENT }; Matching wrappers: [Wrapper[receiver=[com.riziuzi.bamboo.phone.AppGuard$watch$rec$1@30fe616], context=[android.app.ContextImpl@64f5f647], intentFilter=[android.content.IntentFilter@43c9a92d]]]
+Intent = Intent { act=android.intent.action.USER_PRESENT }; Matching wrappers: [Wrapper[receiver=[com.riziuzi.bamboo.phone.AppGuard$watch$rec$1@30fe616], context=[android.app.ContextImpl@64f5f647], intentFilter=[android.content.IntentFilter@43c9a92d]]]
+]]></system-err>
+</testsuite>

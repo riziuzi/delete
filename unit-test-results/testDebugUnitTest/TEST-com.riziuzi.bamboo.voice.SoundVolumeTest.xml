@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.voice.SoundVolumeTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:58:36.874Z" hostname="runnervmdxvd2" time="0.121">
+  <properties/>
+  <testcase name="the_start_of_a_block_follows_the_alarm_volume_and_the_other_small_sounds_media" classname="com.riziuzi.bamboo.voice.SoundVolumeTest" time="0.002"/>
+  <testcase name="every_sound_follows_the_volume_it_belongs_to" classname="com.riziuzi.bamboo.voice.SoundVolumeTest" time="0.119"/>
+  <testcase name="the_volume_buttons_change_media_while_bamboo_is_open" classname="com.riziuzi.bamboo.voice.SoundVolumeTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

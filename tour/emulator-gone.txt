@@ -1,0 +1,2 @@
+EMULATOR GONE at: the tests, 12:02:50
+its process has ended

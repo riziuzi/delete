@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.morning.MornEqTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:57:56.944Z" hostname="runnervmdxvd2" time="0.01">
+  <properties/>
+  <testcase name="equal days share their numbers and different days get their own" classname="com.riziuzi.bamboo.morning.MornEqTest" time="0.006"/>
+  <testcase name="not yet gives less every time and ends" classname="com.riziuzi.bamboo.morning.MornEqTest" time="0.001"/>
+  <testcase name="the loudness is found in three mornings" classname="com.riziuzi.bamboo.morning.MornEqTest" time="0.0"/>
+  <testcase name="one step is never bigger than two minutes" classname="com.riziuzi.bamboo.morning.MornEqTest" time="0.0"/>
+  <testcase name="a short night is louder and gentler, and never earlier" classname="com.riziuzi.bamboo.morning.MornEqTest" time="0.0"/>
+  <testcase name="the same numbers as the page" classname="com.riziuzi.bamboo.morning.MornEqTest" time="0.0"/>
+  <testcase name="after the first month the music gets shorter, down to seven minutes" classname="com.riziuzi.bamboo.morning.MornEqTest" time="0.0"/>
+  <testcase name="the first week only watches" classname="com.riziuzi.bamboo.morning.MornEqTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

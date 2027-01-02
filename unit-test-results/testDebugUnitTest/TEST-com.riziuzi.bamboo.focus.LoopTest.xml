@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.focus.LoopTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:57:54.710Z" hostname="runnervmdxvd2" time="0.004">
+  <properties/>
+  <testcase name="a round is shortened to end one minute before the planned block" classname="com.riziuzi.bamboo.focus.LoopTest" time="0.002"/>
+  <testcase name="the break is five minutes unless somebody chooses another, and none is possible" classname="com.riziuzi.bamboo.focus.LoopTest" time="0.001"/>
+  <testcase name="without a planned block the round keeps its length" classname="com.riziuzi.bamboo.focus.LoopTest" time="0.0"/>
+  <testcase name="less than a quarter of an hour is left free" classname="com.riziuzi.bamboo.focus.LoopTest" time="0.0"/>
+  <testcase name="a round that fits before the planned block keeps its length" classname="com.riziuzi.bamboo.focus.LoopTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

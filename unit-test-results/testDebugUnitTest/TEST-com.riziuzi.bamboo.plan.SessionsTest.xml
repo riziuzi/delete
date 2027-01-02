@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.plan.SessionsTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:58:03.008Z" hostname="runnervmdxvd2" time="0.001">
+  <properties/>
+  <testcase name="aSessionGoesOnAfterMidnight" classname="com.riziuzi.bamboo.plan.SessionsTest" time="0.0"/>
+  <testcase name="weekdays" classname="com.riziuzi.bamboo.plan.SessionsTest" time="0.0"/>
+  <testcase name="otherDaysAreNoSession" classname="com.riziuzi.bamboo.plan.SessionsTest" time="0.0"/>
+  <testcase name="ungroupedStaysUngroupedUntilItMoves" classname="com.riziuzi.bamboo.plan.SessionsTest" time="0.001"/>
+  <testcase name="neighboursAreOneSession" classname="com.riziuzi.bamboo.plan.SessionsTest" time="0.0"/>
+  <testcase name="theKeptPlanRemembersEverything" classname="com.riziuzi.bamboo.plan.SessionsTest" time="0.0"/>
+  <testcase name="breaksKeepTheSessionTogether" classname="com.riziuzi.bamboo.plan.SessionsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

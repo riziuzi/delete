@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.text.SameNameTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:58:15.129Z" hostname="runnervmdxvd2" time="0.182">
+  <properties/>
+  <testcase name="alike from 90 of 100, without capitals, and never across different numbers" classname="com.riziuzi.bamboo.text.SameNameTest" time="0.087"/>
+  <testcase name="the name with the most minutes stands for the group, and the hand is stronger than the rule" classname="com.riziuzi.bamboo.text.SameNameTest" time="0.095"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

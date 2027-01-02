@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.core.WorkedTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:57:38.292Z" hostname="runnervmdxvd2" time="0.032">
+  <properties/>
+  <testcase name="aHalfHourNobodyAskedAboutIsNoAnswer" classname="com.riziuzi.bamboo.core.WorkedTest" time="0.001"/>
+  <testcase name="olderBlocksAreReadFromTheClock" classname="com.riziuzi.bamboo.core.WorkedTest" time="0.0"/>
+  <testcase name="topicsStayAndEverydayWordsAreLeftOut" classname="com.riziuzi.bamboo.core.WorkedTest" time="0.013"/>
+  <testcase name="everydayWordsAreNoTopic" classname="com.riziuzi.bamboo.core.WorkedTest" time="0.01"/>
+  <testcase name="numbersAndFillersAreNoTopic" classname="com.riziuzi.bamboo.core.WorkedTest" time="0.0"/>
+  <testcase name="aGapEndsTheSitting" classname="com.riziuzi.bamboo.core.WorkedTest" time="0.006"/>
+  <testcase name="theLastCheckInCanBeShorter" classname="com.riziuzi.bamboo.core.WorkedTest" time="0.0"/>
+  <testcase name="tenAndNineMinutesAreNineteen" classname="com.riziuzi.bamboo.core.WorkedTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

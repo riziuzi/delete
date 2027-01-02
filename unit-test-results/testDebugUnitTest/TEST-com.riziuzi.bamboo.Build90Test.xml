@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.Build90Test" tests="13" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:57:04.593Z" hostname="runnervmdxvd2" time="31.087">
+  <properties/>
+  <testcase name="aLeftOverDoNotDisturbEndsAtTheNextOpening" classname="com.riziuzi.bamboo.Build90Test" time="6.279"/>
+  <testcase name="theLockScreenNeverLightsUpAfterACheckIn" classname="com.riziuzi.bamboo.Build90Test" time="7.798"/>
+  <testcase name="thePermissionPageOpensForEveryPurposeWithEveryItem" classname="com.riziuzi.bamboo.Build90Test" time="3.307"/>
+  <testcase name="aTestGoesBackToThePageWhereItWasStarted" classname="com.riziuzi.bamboo.Build90Test" time="0.231"/>
+  <testcase name="theHelperOutlivesTheWayToTheSettings" classname="com.riziuzi.bamboo.Build90Test" time="0.674"/>
+  <testcase name="aTestNeverBecomesARealBlock" classname="com.riziuzi.bamboo.Build90Test" time="0.814"/>
+  <testcase name="everyAppIsBlockedExceptTheChosenOnes" classname="com.riziuzi.bamboo.Build90Test" time="0.336"/>
+  <testcase name="aDoNotDisturbOfYourOwnStays" classname="com.riziuzi.bamboo.Build90Test" time="0.185"/>
+  <testcase name="switchedOffInSettingsNothingChanges" classname="com.riziuzi.bamboo.Build90Test" time="0.259"/>
+  <testcase name="doNotDisturbIsOnDuringTheBlockAndOffAfterIt" classname="com.riziuzi.bamboo.Build90Test" time="0.188"/>
+  <testcase name="aNewTestReplacesTheOldOne" classname="com.riziuzi.bamboo.Build90Test" time="0.397"/>
+  <testcase name="thePermissionPageWaitsForTheBattery" classname="com.riziuzi.bamboo.Build90Test" time="10.115"/>
+  <testcase name="theClockCanBeReadAboveThePermissions" classname="com.riziuzi.bamboo.Build90Test" time="0.498"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[Invalid ID 0x00000000.
+Intent = Intent { act=android.intent.action.SCREEN_OFF }; Matching wrappers: [Wrapper[receiver=[com.riziuzi.bamboo.ui.BackToDark$begin$off$1@63326f8], context=[android.app.ContextImpl@10ce98b5], intentFilter=[android.content.IntentFilter@5a1cfa0a]]]
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+]]></system-err>
+</testsuite>

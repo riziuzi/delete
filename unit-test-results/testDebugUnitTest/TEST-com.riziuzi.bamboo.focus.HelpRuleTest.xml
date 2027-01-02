@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.focus.HelpRuleTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:57:54.685Z" hostname="runnervmdxvd2" time="0.024">
+  <properties/>
+  <testcase name="blocks that begin late give a start now, and the time at which it ends" classname="com.riziuzi.bamboo.focus.HelpRuleTest" time="0.006"/>
+  <testcase name="one subject that is never begun is named" classname="com.riziuzi.bamboo.focus.HelpRuleTest" time="0.001"/>
+  <testcase name="somebody new or somebody who does well hears nothing" classname="com.riziuzi.bamboo.focus.HelpRuleTest" time="0.001"/>
+  <testcase name="a short night counts only on the morning after it" classname="com.riziuzi.bamboo.focus.HelpRuleTest" time="0.0"/>
+  <testcase name="after days away nothing has to be made up for" classname="com.riziuzi.bamboo.focus.HelpRuleTest" time="0.0"/>
+  <testcase name="blocks that stop early become short ones" classname="com.riziuzi.bamboo.focus.HelpRuleTest" time="0.0"/>
+  <testcase name="with nothing to start now it offers to move the block, if there is room" classname="com.riziuzi.bamboo.focus.HelpRuleTest" time="0.003"/>
+  <testcase name="every message says why, what to do and what one gets, without an invented word" classname="com.riziuzi.bamboo.focus.HelpRuleTest" time="0.008"/>
+  <testcase name="videos at the time of a block are the reason before anything else" classname="com.riziuzi.bamboo.focus.HelpRuleTest" time="0.001"/>
+  <testcase name="without a reason there is one question, and each answer has its own task" classname="com.riziuzi.bamboo.focus.HelpRuleTest" time="0.0"/>
+  <testcase name="too much planned keeps the first blocks of today and takes the others out" classname="com.riziuzi.bamboo.focus.HelpRuleTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

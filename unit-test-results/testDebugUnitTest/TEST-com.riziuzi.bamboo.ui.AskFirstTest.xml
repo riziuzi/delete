@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.ui.AskFirstTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:58:15.330Z" hostname="runnervmdxvd2" time="7.888">
+  <properties/>
+  <testcase name="aNoToTheMicrophoneMeansTyping" classname="com.riziuzi.bamboo.ui.AskFirstTest" time="0.732"/>
+  <testcase name="theWayIntoThePhonesSettingsBeginsWithThePage" classname="com.riziuzi.bamboo.ui.AskFirstTest" time="0.733"/>
+  <testcase name="notNowAsksNothingAndSwitchesNothingOn" classname="com.riziuzi.bamboo.ui.AskFirstTest" time="0.389"/>
+  <testcase name="theCameraOfThePushUpsIsNoYesToThePhoto" classname="com.riziuzi.bamboo.ui.AskFirstTest" time="0.267"/>
+  <testcase name="whatIsMissingCanBeRead" classname="com.riziuzi.bamboo.ui.AskFirstTest" time="1.368"/>
+  <testcase name="whatIsMissingCanBeReadOnASmallPhone" classname="com.riziuzi.bamboo.ui.AskFirstTest" time="1.497"/>
+  <testcase name="theClockCanBeReadWhereTheAlarmExplainsTheCamera" classname="com.riziuzi.bamboo.ui.AskFirstTest" time="2.243"/>
+  <testcase name="theExplanationComesBeforeEveryQuestion" classname="com.riziuzi.bamboo.ui.AskFirstTest" time="0.659"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

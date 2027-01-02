@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.phone.HoldPageTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:57:58.055Z" hostname="runnervmdxvd2" time="4.889">
+  <properties/>
+  <testcase name="whenThePageIsLeftItIsOver" classname="com.riziuzi.bamboo.phone.HoldPageTest" time="0.723"/>
+  <testcase name="whateverComesWhileTheButtonIsHeldItBeginsAgain" classname="com.riziuzi.bamboo.phone.HoldPageTest" time="2.923"/>
+  <testcase name="whoLetsGoOrGoesFarBackBeginsAgain" classname="com.riziuzi.bamboo.phone.HoldPageTest" time="0.124"/>
+  <testcase name="theNight" classname="com.riziuzi.bamboo.phone.HoldPageTest" time="0.584"/>
+  <testcase name="aFingerThatSlipsALittleKeepsItsTime" classname="com.riziuzi.bamboo.phone.HoldPageTest" time="0.534"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+]]></system-err>
+</testsuite>

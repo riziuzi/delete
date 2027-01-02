@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.plan.OneDayTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:58:02.992Z" hostname="runnervmdxvd2" time="0.01">
+  <properties/>
+  <testcase name="tomorrowIsAnsweredFromTheKeptPlan" classname="com.riziuzi.bamboo.plan.OneDayTest" time="0.005"/>
+  <testcase name="aNewBlockNeverLiesOnAKeptOne" classname="com.riziuzi.bamboo.plan.OneDayTest" time="0.001"/>
+  <testcase name="aChangeForEveryDayLeavesTodaysOwnChangeAlone" classname="com.riziuzi.bamboo.plan.OneDayTest" time="0.0"/>
+  <testcase name="theDayEndsAtFourInTheMorning" classname="com.riziuzi.bamboo.plan.OneDayTest" time="0.001"/>
+  <testcase name="thePlanIsKeptWordForWord" classname="com.riziuzi.bamboo.plan.OneDayTest" time="0.0"/>
+  <testcase name="onlyWhatACallerLooksAtComesBack" classname="com.riziuzi.bamboo.plan.OneDayTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

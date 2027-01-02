@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.focus.BackTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:57:38.336Z" hostname="runnervmdxvd2" time="0.008">
+  <properties/>
+  <testcase name="the easiest subject is the one that gets finished, from its second block on" classname="com.riziuzi.bamboo.focus.BackTest" time="0.002"/>
+  <testcase name="a day that has not begun by four is one to help with" classname="com.riziuzi.bamboo.focus.BackTest" time="0.0"/>
+  <testcase name="the words say what a tap does, and the third time what was already done" classname="com.riziuzi.bamboo.focus.BackTest" time="0.005"/>
+  <testcase name="three offers a day, an hour apart, and then it is quiet" classname="com.riziuzi.bamboo.focus.BackTest" time="0.0"/>
+  <testcase name="nobody is called while a day goes well" classname="com.riziuzi.bamboo.focus.BackTest" time="0.0"/>
+  <testcase name="a broken block is left alone for twenty minutes, and forgotten once work goes on" classname="com.riziuzi.bamboo.focus.BackTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.bamboo.ui.BubblePageTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:58:23.232Z" hostname="runnervmdxvd2" time="4.512">
+  <properties/>
+  <testcase name="whenItRingsAgainTheBubblesAreBack" classname="com.riziuzi.bamboo.ui.BubblePageTest" time="3.952"/>
+  <testcase name="theSignsFitEveryPage" classname="com.riziuzi.bamboo.ui.BubblePageTest" time="0.56"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
