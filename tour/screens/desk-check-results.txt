@@ -1,0 +1,4 @@
+first=Entry(timeMs=1798891238948, result=no, note=Checked again at 12:05 PM)
+second=Entry(timeMs=1798891247789, result=no, note=Timer stopped, counted till 12:00 PM)
+session=StudySession(id=1798891227142, startMs=1798891227142, endMs=1798891238948, subject=Polity, checkIns=[], gaps=[], source=stand, unansweredMs=null)
+prefs: away=1798891238948 misses=2

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riziuzi.utho.core.SubjectListTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2027-01-02T11:54:27.987Z" hostname="runnervmdxvd2" time="0.034">
+  <properties/>
+  <testcase name="mathsStaysMathsWhenItIsASubject" classname="com.riziuzi.utho.core.SubjectListTest" time="0.02"/>
+  <testcase name="mathsIsCsatForUpsc" classname="com.riziuzi.utho.core.SubjectListTest" time="0.013"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
