@@ -15,6 +15,8 @@ KEYS = {
     "a signed token": rb"\beyJhbGciOi[0-9A-Za-z_\-]{10,}\.[0-9A-Za-z_\-]{20,}\.",
     "a password": rb"(?i)\b(?:storePassword|keyPassword)\s*=\s*[\"'][^\"'$]{4,}[\"']",
 }
+# The one public contact address. It stands in the privacy text and on the public page, and nowhere else.
+CONTACT, CONTACT_IN = b"rishiseco" + b"@gmail.com", ("privacy.txt", "bamboo-privacy.html")
 MAIL = rb"(?i)\b[0-9a-z._%+\-]+@(?:gmail|outlook|hotmail|yahoo|icloud|proton|protonmail|rediffmail)\.[a-z]{2,4}\b"
 PHONE = rb"(?<![0-9A-Za-z.+\-])\+91[ \-]?[6-9][0-9]{4}[ \-]?[0-9]{5}(?![0-9])"
 NEVER = re.compile(r"(?i)\.(apk|aab|jks|keystore|p12|pem|mp3|wav|ogg|m4a|flac|opus)$|(^|/)(local\.properties|\.env)$|^bamboo/(private|features|film)/")
@@ -68,7 +70,7 @@ def find(name, data, words, out):
     for what, p in KEYS.items():
         if re.search(p, data) and not (what == "a password" and name.endswith(TEST_KEY)): out.append(f"{name}: {what}")
     # A .riv file names the makers of its fonts.
-    for m in set() if name.endswith(".riv") else set(re.findall(MAIL, data)): out.append(f"{name}: a private email")
+    for m in set() if name.endswith(".riv") else set(re.findall(MAIL, data)) - ({CONTACT} if name.endswith(CONTACT_IN) else set()): out.append(f"{name}: a private email")
     if re.search(PHONE, data): out.append(f"{name}: a phone number")
     low = data.lower()
     for k, w in enumerate(words, 1):

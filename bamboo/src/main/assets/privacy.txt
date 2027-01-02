@@ -1,5 +1,5 @@
 Effective from 2 January 2027.
-This policy covers the Android app Bamboo. The developer is riziuzi. Bamboo's page in the Play Store has an email address for questions about privacy.
+This policy covers the Android app Bamboo. The developer is riziuzi. For questions about privacy, write to rishiseco@gmail.com.
 Bamboo is an alarm clock and study timer. It has no account and no advertising. We don't receive your study record, photos, voice or location. Your data stays on your phone, except where this page says otherwise.
 # What Bamboo keeps on your phone
 Your schedule, study blocks, sleep times, check-in answers as text, subjects, coins and settings.
@@ -38,4 +38,4 @@ Bamboo is made for people aged 13 and older.
 # Changes
 If this policy changes, the new version appears at the same address with a new date.
 # Contact
-Write to the email address on Bamboo's page in the Play Store.
+Write to rishiseco@gmail.com.
