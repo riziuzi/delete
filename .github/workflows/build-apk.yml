@@ -42,7 +42,7 @@ jobs:
           set -o pipefail
           # One retry if a download server refused us (429): that isn't a code error.
           for try in 1 2; do
-            if ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease --stacktrace 2>&1 | tee build.log; then break; fi
+            if ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease --stacktrace 2>&1 | tee build.log; then break; fi
             if [ "$try" = 2 ] || ! grep -q "status code 429" build.log; then exit 1; fi
             echo "Download refused (429), trying again in 60 s"; sleep 60
           done
